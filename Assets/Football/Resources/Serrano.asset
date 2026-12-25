@@ -1,0 +1,53 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 21fc919e5e35c4c6993d16e3cdf8a45f, type: 3}
+  m_Name: Serrano
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerStudio
+  serrano: 1
+  useInMatches: 0
+  faceWidth: 0
+  jawWidth: 0
+  chinDepth: 0
+  chinLength: 0
+  cheekbones: 0
+  brow: 0
+  eyeSpacing: 0
+  eyeSize: 0
+  restingLids: 0
+  noseWidth: 0
+  noseDepth: 0
+  mouthWidth: 0
+  lipVolume: 0
+  ears: 0
+  complexion: 1
+  warmth: 0
+  perspiration: 0.35
+  stubble: 1
+  haircut: 1
+  curlVolume: 0.45
+  hair: {r: 0.14, g: 0.099, b: 0.075, a: 1}
+  iris: {r: 0.42, g: 0.355, b: 0.203, a: 1}
+  heightCm: 186
+  torso: 1
+  shinOffset: 0.018
+  shoulders: 0.184
+  chest: 1
+  waist: 1
+  arms: 1
+  thighs: 1
+  calves: 1
+  sleeves: 0.158
+  hem: 0.043
+  shorts: 0.29
+  sockDrop: 0.055
+  boots: {r: 0.91, g: 0.92, b: 0.93, a: 1}
+  accent: {r: 0.95, g: 0.38, b: 0.085, a: 1}

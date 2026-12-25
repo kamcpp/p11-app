@@ -1,0 +1,52 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 21fc919e5e35c4c6993d16e3cdf8a45f, type: 3}
+  m_Name: AtlasPlayerStudio
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerStudio
+  useInMatches: 0
+  faceWidth: 0.15
+  jawWidth: 0.27
+  chinDepth: 0.35
+  chinLength: 0.12
+  cheekbones: 0.16
+  brow: 0.42
+  eyeSpacing: -0.2
+  eyeSize: 0.24
+  restingLids: 0.082
+  noseWidth: 0.16
+  noseDepth: -0.42
+  mouthWidth: 0.15
+  lipVolume: 0.12
+  ears: -0.32
+  complexion: 1
+  warmth: 0
+  perspiration: 0.35
+  stubble: 0.26
+  haircut: 0
+  curlVolume: 0.45
+  hair: {r: 0.095, g: 0.074, b: 0.062, a: 1}
+  iris: {r: 0.28, g: 0.155, b: 0.07, a: 1}
+  heightCm: 190
+  torso: 0.991
+  shinOffset: 0.042
+  shoulders: 0.183
+  chest: 1.02
+  waist: 0.97
+  arms: 1.03
+  thighs: 0.99
+  calves: 1
+  sleeves: 0.166
+  hem: 0.057
+  shorts: 0.302
+  sockDrop: 0.055
+  boots: {r: 0.84, g: 0.87, b: 0.82, a: 1}
+  accent: {r: 0.86, g: 0.36, b: 0.09, a: 1}

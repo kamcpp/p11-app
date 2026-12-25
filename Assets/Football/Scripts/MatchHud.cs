@@ -1,0 +1,293 @@
+using UnityEngine;
+
+/// <summary>Broadcast score, period summary, and pitch radar shared by playback and capture.</summary>
+internal sealed class MatchHud
+{
+    static readonly Color Panel = new Color(.025f, .052f, .080f, .95f);
+    static readonly Color SummaryBackground = new Color(.010f, .025f, .045f, .98f);
+    static readonly Color SummaryRow = new Color(.027f, .050f, .074f);
+    static readonly Color SummaryDivider = new Color(.055f, .090f, .115f);
+    static readonly Color Ivory = new Color(.93f, .95f, .90f);
+    static readonly Color Muted = new Color(.67f, .75f, .76f);
+    // (the sides' colors, the teams' own: kam, 2026-12-20; the viewer's own until a match names them)
+    static Color Home => Vexus.Viewer.World.TeamColors.Home;
+    static Color Away => Vexus.Viewer.World.TeamColors.Away;
+    static readonly Color Gold = new Color(.91f, .72f, .32f);
+    static readonly Color Divider = new Color(.30f, .40f, .44f, .55f);
+    readonly MatchHudPainter paint = new MatchHudPainter();
+
+    public void Show(RenderTexture target, MatchFeed.Frame frame, string state, float pitchLength, float pitchWidth,
+        bool showRadar, bool showScore = true, bool showDecisions = true,
+        System.Collections.Generic.List<Vector3> staminaBars = null)
+    {
+        int width = target != null ? target.width : Screen.width;
+        int height = target != null ? target.height : Screen.height;
+        Rect safe = target != null ? new Rect(0, 0, width, height) : Screen.safeArea;
+        float scale = Mathf.Min(1.8f, Mathf.Min(safe.width / 1440f, safe.height / 810f));
+        if (scale <= 0f || !paint.Begin(target, width, height)) return;
+        try
+        {
+            bool isFinal = frame.periodEnd.kind == MatchFeed.PeriodEndKind.FullTime;
+            bool isBreak = frame.periodEnd.kind == MatchFeed.PeriodEndKind.HalfTime && frame.restart.wait > 1.2f;
+            // (each part shown or hidden by the page hosting the web build: kam, 2026-12-09, "the
+            // scorboard ... can be shown or hidden", "also for the referee decision, and mini pitch")
+            // each player's stamina over its head (kam, 2026-12-09: "show the stamina bar on top
+            // of their head ... very similar to PES or FIFA"): x, y the head's place on the screen
+            // (0 to 1 from the top left), z its stamina
+            if (staminaBars != null && !isFinal && !isBreak)
+                foreach (var b in staminaBars) StaminaBar(b.x * width, b.y * height, b.z, scale);
+            if (isFinal || isBreak)
+            {
+                if (showScore) Summary(frame, safe.center.x, height - safe.center.y, scale, isFinal);
+            }
+            else
+            {
+                if (showRadar) MatchRadar.Draw(paint, frame, safe, height, pitchLength, pitchWidth);
+                float below = Score(frame, state, safe.xMin + 32f * scale, height - safe.yMax + 28f * scale, scale, showScore, showDecisions);
+                // (the ball's last owner at the top left, as the 2D view's card: kam, 2026-12-09,
+                // "the last owner on top left, like 2d")
+                OwnerCard(frame, safe.xMin + 32f * scale, below, scale);
+                // (the state tag at the bottom left where the score strip is hidden: kam,
+                // 2026-12-09, "but | LIVE will be hidden. show it bottom left")
+                if (!showScore && state != null)
+                    Tag(safe.xMin + 32f * scale, height - safe.yMin - 84f * scale, scale, state, Muted);
+            }
+        }
+        finally
+        {
+            paint.End();
+        }
+    }
+
+    public void Dispose() => paint.Dispose();
+
+    void StaminaBar(float cx, float top, float stamina, float scale)
+    {
+        // (30 % narrower than first drawn: kam, 2026-12-09, "reduce the bar width by 30%")
+        float w = 24f * scale, h = 5f * scale;
+        var frame = new Rect(cx - w / 2f - scale, top - h - scale, w + 2f * scale, h + 2f * scale);
+        paint.Fill(frame, new Color(0f, 0f, 0f, .62f));
+        var (r, g, b) = Vexus.Viewer.World.ViewerLabels.StaminaColour(stamina);
+        paint.Fill(new Rect(cx - w / 2f, top - h, w * Mathf.Clamp01(stamina), h), new Color(r, g, b, .95f));
+    }
+
+    string lastOwner;
+
+    /// <summary>Whoever had the ball last (`possession`, the World's `rules.ball_owner`), kept while
+    /// the ball is loose: number, name, club colour and stamina.</summary>
+    void OwnerCard(MatchFeed.Frame frame, float x, float y, float scale)
+    {
+        MatchFeed.PlayerPose? owner = null;
+        foreach (var p in frame.players) if (p.possession) { owner = p; break; }
+        if (owner.HasValue) lastOwner = owner.Value.id;
+        else if (lastOwner != null)
+            foreach (var p in frame.players) if (p.id == lastOwner) { owner = p; break; }
+        if (!owner.HasValue) return;
+        var o = owner.Value;
+        string club = ShortName(o.team == 0 ? frame.homeName : frame.awayName);
+        string name = string.IsNullOrWhiteSpace(o.name) ? "" : o.name.Trim();
+        float w = Mathf.Max(220f, 70f + 9.5f * Mathf.Max(name.Length + 4, club.Length + 6)) * scale, h = 56f * scale;
+        var card = new Rect(x, y, w, h);
+        paint.Rounded(card, 5f * scale, Panel);
+        paint.Fill(new Rect(x + 5f * scale, y + 8f * scale, 3f * scale, h - 16f * scale), o.team == 0 ? Home : Away);
+        var number = new Rect(x + 14f * scale, y, 40f * scale, h);
+        paint.Text(number, o.number > 0 ? o.number.ToString() : "", 22f * scale, Gold);
+        paint.Text(new Rect(x + 58f * scale, y + 6f * scale, w - 66f * scale, 24f * scale), name, 16f * scale, Ivory, TextAnchor.MiddleLeft);
+        paint.Text(new Rect(x + 58f * scale, y + 29f * scale, w - 130f * scale, 20f * scale), club, 12f * scale, Muted, TextAnchor.MiddleLeft);
+        // its stamina, the bars' colours
+        float bw = 56f * scale, bh = 5f * scale, bx = card.xMax - bw - 12f * scale, by = y + 37f * scale;
+        paint.Fill(new Rect(bx - scale, by - scale, bw + 2f * scale, bh + 2f * scale), new Color(0f, 0f, 0f, .62f));
+        var (r, g, b) = Vexus.Viewer.World.ViewerLabels.StaminaColour(o.stamina);
+        paint.Fill(new Rect(bx, by, bw * Mathf.Clamp01(o.stamina), bh), new Color(r, g, b, .95f));
+    }
+
+    float Score(MatchFeed.Frame frame, string state, float x, float y, float scale, bool showScore = true, bool showDecisions = true)
+    {
+        string home = ShortName(frame.homeName), away = ShortName(frame.awayName);
+        string score = $"{frame.homeScore}–{frame.awayScore}";
+        int second = Mathf.Max(0, Mathf.FloorToInt(frame.clockSeconds));
+        string time = $"{second / 60:00}:{second % 60:00}";
+        var homeCrest=TeamCrest(frame.homeName);
+        var awayCrest=TeamCrest(frame.awayName);
+        float start = x;
+        // (room either side of a team's name: kam, 2026-12-09, "add some spaces around the team
+        // names in the scoreboard")
+        const float nameRoom = 28f;
+        float homeWidth = Mathf.Max(80f, 29f + nameRoom + 11f * home.Length + (homeCrest ? 16f : 0f)) * scale;
+        float awayWidth = Mathf.Max(80f, 29f + nameRoom + 11f * away.Length + (awayCrest ? 16f : 0f)) * scale;
+        float scoreWidth = Mathf.Max(62f, 16f + 11f * score.Length) * scale;
+        float timeWidth = 70f * scale;
+        const float height = 38f;
+        if (showScore)
+        {
+            Rect strip = new Rect(x, y, homeWidth + scoreWidth + awayWidth + timeWidth, height * scale);
+            paint.Rounded(strip, 5f * scale, Panel);
+            var homeCell = new Rect(x, y, homeWidth, strip.height);
+            TeamCell(homeCell,home,homeCrest,Home,false,scale);
+            x += homeWidth;
+            var scoreCell = new Rect(x, y, scoreWidth, strip.height);
+            paint.Fill(scoreCell, Ivory);
+            paint.Text(scoreCell, score, 19f * scale, Panel);
+            x += scoreWidth;
+            var awayCell = new Rect(x, y, awayWidth, strip.height);
+            TeamCell(awayCell,away,awayCrest,Away,true,scale);
+            x += awayWidth;
+            paint.Fill(new Rect(x, y + 7f * scale, scale, 22f * scale), Divider);
+            paint.Text(new Rect(x, y, timeWidth, strip.height), time, 17f * scale, Ivory);
+        }
+        if (showScore) y += 45f * scale;
+        var restart = frame.restart;
+        string decision = showDecisions && restart.Active ? MatchStoppage.Caption(restart) : null;
+        if (decision != null)
+        {
+            int team = restart.cause == MatchFeed.RestartCause.Goal ? 1 - restart.team : restart.team;
+            string caption = $"{decision}  ·  {(team == 0 ? home : away)}";
+            if (restart.cause == MatchFeed.RestartCause.Goal && frame.goalScorer > 0 &&
+                frame.goalScorer <= frame.players.Length)
+            {
+                var scorer = frame.players[frame.goalScorer - 1];
+                string name = string.IsNullOrWhiteSpace(scorer.name) ? "" : $"  {scorer.name}";
+                caption = $"GOAL  ·  {(scorer.team == 0 ? home : away)} #{scorer.number}{name}{(scorer.team == team ? "" : "  (OWN GOAL)")}";
+            }
+            Tag(start, y, scale, caption, Gold);
+            y += 31f * scale;
+        }
+        if (state != null && showScore) { Tag(start, y, scale, state, Muted); y += 33f * scale; }
+        return y;
+    }
+
+    void TeamCell(Rect cell,string label,Texture2D crest,Color colour,bool right,float scale)
+    {
+        float accent=right ? cell.xMax-8f*scale : cell.x+5f*scale;
+        paint.Fill(new Rect(accent,cell.y+8f*scale,3f*scale,22f*scale),colour);
+        if (crest)
+        {
+            float extent=28f*scale, padding=12f*scale;
+            float left=right ? cell.xMax-padding-extent : cell.x+padding;
+            paint.Image(new Rect(left,cell.center.y-extent*.5f,extent,extent),crest);
+            if (!right) cell.xMin+=32f*scale;
+            else cell.xMax-=32f*scale;
+        }
+        paint.Text(cell,label,17f*scale,Ivory);
+    }
+
+    void Tag(float x, float y, float scale, string label, Color accent)
+    {
+        Rect tag = new Rect(x, y, (24f + label.Length * 8.5f) * scale, 26f * scale);
+        paint.Rounded(tag, 4f * scale, Panel);
+        paint.Fill(new Rect(x + 5f * scale, y + 5f * scale, 2f * scale, 16f * scale), accent);
+        paint.Text(tag, label, 13f * scale, Ivory);
+    }
+
+    void Summary(MatchFeed.Frame frame, float centre, float middle, float scale, bool isFinal)
+    {
+        const float width = 810f, rowsStart = 151f, rowHeight = 38f;
+        var stats = frame.stats;
+        int rows = !stats.available ? 0 : stats.hasDetailedStats ? 8 : 3;
+        float height = rowsStart + (rows == 0 ? 58f : rows * rowHeight) + 20f;
+        var box = new Rect(centre - width * scale * .5f, middle - (height * .5f + 32f) * scale,
+            width * scale, height * scale);
+        paint.Rounded(new Rect(box.x, box.y + 7f * scale, box.width, box.height), 14f * scale,
+            new Color(0f, 0f, 0f, .32f));
+        paint.Rounded(box, 14f * scale, SummaryBackground);
+        Rect Cell(float x, float y, float w, float h) =>
+            new Rect(box.x + x * scale, box.y + y * scale, w * scale, h * scale);
+
+        paint.Text(Cell(0f, 14f, width, 27f), isFinal ? "FULL TIME" : "HALF TIME", 20f * scale, Gold);
+        paint.Fill(Cell(33f, 60f, 4f, 34f), Home);
+        paint.Fill(Cell(width - 37f, 60f, 4f, 34f), Away);
+        var homeCrest=TeamCrest(frame.homeName);
+        var awayCrest=TeamCrest(frame.awayName);
+        paint.Image(Cell(47f,55f,44f,44f),homeCrest);
+        paint.Image(Cell(width-91f,55f,44f,44f),awayCrest);
+        paint.Text(Cell(homeCrest ? 98f : 47f, 51f, homeCrest ? 195f : 246f, 52f),
+            TeamName(frame.homeName),24f*scale,Ivory,TextAnchor.MiddleLeft);
+        paint.Text(Cell(width-293f,51f,awayCrest ? 195f : 246f,52f),
+            TeamName(frame.awayName),24f*scale,Ivory,TextAnchor.MiddleRight);
+        paint.Text(Cell(296f, 37f, 218f, 76f), $"{frame.homeScore}–{frame.awayScore}", 58f * scale, Ivory);
+        paint.Fill(Cell(33f, 116f, width - 66f, Mathf.Max(1f, 1f / scale)), SummaryDivider);
+        paint.Text(Cell(33f, 119f, width - 66f, 29f), isFinal ? "MATCH STATS" : "FIRST-HALF STATS",
+            15f * scale, Muted);
+
+        if (!stats.available)
+        {
+            paint.Text(Cell(33f, rowsStart, width - 66f, 58f), "Statistics unavailable",
+                19f * scale, Muted, style: FontStyle.Normal);
+            return;
+        }
+
+        int index = 0;
+        void Row(string name, string home, string away, int homeValue, int awayValue)
+        {
+            StatRow(Cell(33f, rowsStart + index * rowHeight, width - 66f, rowHeight), scale,
+                name, home, away, homeValue, awayValue, (index & 1) == 0);
+            index++;
+        }
+        void Count(string name, int home, int away) => Row(name, home.ToString(), away.ToString(), home, away);
+
+        int possession = stats.homePossessionTicks + stats.awayPossessionTicks;
+        int homeShare = possession > 0 ? Mathf.RoundToInt(100f * stats.homePossessionTicks / possession) : 0;
+        string homePct = possession > 0 ? $"{homeShare}%" : "–";
+        string awayPct = possession > 0 ? $"{100 - homeShare}%" : "–";
+        Row("Possession", homePct, awayPct, stats.homePossessionTicks, stats.awayPossessionTicks);
+        Count("Shots", stats.homeShots, stats.awayShots);
+        if (!stats.hasDetailedStats)
+        {
+            Count("Pass attempts", stats.homePassAttempts, stats.awayPassAttempts);
+            return;
+        }
+
+        Count("Shots on target", stats.homeShotsOnTarget, stats.awayShotsOnTarget);
+        Row("Passes completed / attempted", $"{stats.homeCompletedPasses}/{stats.homePassAttempts}",
+            $"{stats.awayCompletedPasses}/{stats.awayPassAttempts}", stats.homeCompletedPasses, stats.awayCompletedPasses);
+        Count("Saves", stats.homeSaves, stats.awaySaves);
+        Count("Tackles won", stats.homeTacklesWon, stats.awayTacklesWon);
+        Count("Corners", stats.homeCorners, stats.awayCorners);
+        Count("Fouls", stats.homeFouls, stats.awayFouls);
+    }
+
+    void StatRow(Rect row, float scale, string name, string home, string away, int homeValue, int awayValue, bool shade)
+    {
+        if (shade) paint.Fill(row, SummaryRow);
+        float inset = 13f * scale, valueWidth = 108f * scale;
+        paint.Text(new Rect(row.x + inset, row.y, valueWidth, row.height), home, 21f * scale, Ivory, TextAnchor.MiddleLeft);
+        paint.Text(new Rect(row.xMax - inset - valueWidth, row.y, valueWidth, row.height), away, 21f * scale, Ivory,
+            TextAnchor.MiddleRight);
+        float labelWidth = 252f * scale;
+        paint.Text(new Rect(row.center.x - labelWidth * .5f, row.y, labelWidth, row.height),
+            name, 18f * scale, Ivory, style: FontStyle.Normal);
+
+        float offset = 120f * scale, width = 105f * scale, height = Mathf.Max(2f, 3f * scale);
+        float top = row.center.y - height * .5f;
+        var left = new Rect(row.x + offset, top, width, height);
+        var right = new Rect(row.xMax - offset - width, top, width, height);
+        paint.Fill(left, SummaryDivider);
+        paint.Fill(right, SummaryDivider);
+        float total = (float)homeValue + awayValue;
+        if (total <= 0f) return;
+        float homeWidth = width * homeValue / total;
+        float awayWidth = width * awayValue / total;
+        paint.Fill(new Rect(left.xMax - homeWidth, top, homeWidth, height), Home);
+        paint.Fill(new Rect(right.x, top, awayWidth, height), Away);
+    }
+
+    static string TeamName(string name) => string.IsNullOrWhiteSpace(name) ? "TEAM" : name.Trim().ToUpperInvariant();
+
+    static Texture2D TeamCrest(string name)
+    {
+        switch (TeamName(name))
+        {
+            case "ATLAS FC": return AthleteAppearance.CrestTexture(true);
+            case "NOVA UNITED": return AthleteAppearance.CrestTexture(false);
+            // (a Team of this platform's own crest, once read: UP12)
+            default: return TeamLook.Crest(name);
+        }
+    }
+
+    static string ShortName(string name)
+    {
+        string label = TeamName(name);
+        int space = label.IndexOf(' ');
+        return label.Substring(0, Mathf.Min(10, space >= 0 ? space : label.Length));
+    }
+}

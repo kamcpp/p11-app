@@ -1,0 +1,277 @@
+{
+ "_note": "The Stadium Viewer's pitch-side ads (v6 Phase 4; kam, 2026-12-09: \"can we also include the random ads we have for the web viewer in futsal to make it more real? also the movements and change must be realistic\"): the futsal web viewer's thirty made-up brands, copied (sports/2d-futsal/sport.json's presentation.ads.list); none is a real brand.",
+ "rotate_ms": 10000,
+ "fade_ms": 1000,
+ "list": [
+  {
+   "brand": "FIZZORA",
+   "texture": "gloss",
+   "type": "italic",
+   "line": "Open the sparkle",
+   "bg": "#E41E2B",
+   "fg": "#FFFFFF",
+   "logo": "wave"
+  },
+  {
+   "brand": "NORDBANK",
+   "texture": "pinstripe",
+   "type": "light",
+   "line": "Banking, simply",
+   "bg": "#0B2D6B",
+   "fg": "#FFFFFF",
+   "logo": "square"
+  },
+  {
+   "brand": "VOLTRA",
+   "texture": "chevron",
+   "type": "heavy",
+   "line": "Power your play",
+   "bg": "#FFD200",
+   "fg": "#111111",
+   "logo": "bolt"
+  },
+  {
+   "brand": "AEROLUX AIRWAYS",
+   "texture": "sky",
+   "type": "wide",
+   "line": "Fly further",
+   "bg": "#FFFFFF",
+   "fg": "#1453A6",
+   "logo": "wave"
+  },
+  {
+   "brand": "KITSUNE SPORT",
+   "texture": "carbon",
+   "type": "italic",
+   "line": "Run your game",
+   "bg": "#111111",
+   "fg": "#FF6A00",
+   "logo": "stripes"
+  },
+  {
+   "brand": "BREWMONT",
+   "texture": "radial",
+   "type": "shadow",
+   "line": "Brewed for winners",
+   "bg": "#0E6B3A",
+   "fg": "#E8C547",
+   "logo": "circle"
+  },
+  {
+   "brand": "PIXELCOM",
+   "texture": "grid",
+   "type": "wide",
+   "line": "5G everywhere",
+   "bg": "#5B2D90",
+   "fg": "#FFFFFF",
+   "logo": "square"
+  },
+  {
+   "brand": "SUNRIDGE SOLAR",
+   "texture": "gradient",
+   "type": "heavy",
+   "line": "Clean energy",
+   "bg": "#F7931E",
+   "fg": "#FFFFFF",
+   "logo": "sun"
+  },
+  {
+   "brand": "HEXA MOTORS",
+   "texture": "brushed",
+   "type": "condensed",
+   "line": "Drive tomorrow",
+   "bg": "#C9CED6",
+   "fg": "#111111",
+   "logo": "hexagon"
+  },
+  {
+   "brand": "LUMINA TV",
+   "texture": "scanlines",
+   "type": "outline",
+   "line": "Every match, live",
+   "bg": "#111111",
+   "fg": "#00C2FF",
+   "logo": "play"
+  },
+  {
+   "brand": "QUANTIX CLOUD",
+   "texture": "gradient",
+   "type": "light",
+   "line": "Scale without limits",
+   "bg": "#2563EB",
+   "fg": "#FFFFFF",
+   "logo": "circle"
+  },
+  {
+   "brand": "GRANO",
+   "texture": "dots",
+   "type": "script",
+   "line": "Taste of Italy",
+   "bg": "#FFF4D6",
+   "fg": "#C8102E",
+   "logo": "stripes"
+  },
+  {
+   "brand": "ORBIT MOBILE",
+   "texture": "radial",
+   "type": "wide",
+   "line": "Always connected",
+   "bg": "#E6007E",
+   "fg": "#FFFFFF",
+   "logo": "circle"
+  },
+  {
+   "brand": "TERRAMAX TYRES",
+   "texture": "tread",
+   "type": "condensed",
+   "line": "Grip the road",
+   "bg": "#111111",
+   "fg": "#FFD200",
+   "logo": "stripes"
+  },
+  {
+   "brand": "FROSTY ICE TEA",
+   "texture": "gloss",
+   "type": "script",
+   "line": "Chill out",
+   "bg": "#00A19A",
+   "fg": "#FFFFFF",
+   "logo": "wave"
+  },
+  {
+   "brand": "MERIDIAN",
+   "texture": "split",
+   "type": "light",
+   "line": "Insurance for every play",
+   "bg": "#004D40",
+   "fg": "#FFFFFF",
+   "logo": "square"
+  },
+  {
+   "brand": "ZEPHYR RUNNING",
+   "texture": "speed",
+   "type": "italic",
+   "line": "Light as air",
+   "bg": "#FFFFFF",
+   "fg": "#D7192D",
+   "logo": "wave"
+  },
+  {
+   "brand": "BOLTPAY",
+   "texture": "diagonal",
+   "type": "heavy",
+   "line": "Tap. Pay. Play.",
+   "bg": "#3F51B5",
+   "fg": "#FFFFFF",
+   "logo": "bolt"
+  },
+  {
+   "brand": "CROWNFIELD BANK",
+   "texture": "pinstripe",
+   "type": "shadow",
+   "line": "Since 1891",
+   "bg": "#7A1E2C",
+   "fg": "#E8C547",
+   "logo": "star"
+  },
+  {
+   "brand": "NOVA CHIPS",
+   "texture": "dots",
+   "type": "heavy",
+   "line": "Crunch time",
+   "bg": "#FFD200",
+   "fg": "#D7192D",
+   "logo": "circle"
+  },
+  {
+   "brand": "ATLAS LOGISTICS",
+   "texture": "split",
+   "type": "condensed",
+   "line": "Delivered worldwide",
+   "bg": "#F26B21",
+   "fg": "#0B2D6B",
+   "logo": "square"
+  },
+  {
+   "brand": "VIVO WATER",
+   "texture": "waves",
+   "type": "script",
+   "line": "Pure refreshment",
+   "bg": "#8FD3F4",
+   "fg": "#0B2D6B",
+   "logo": "wave"
+  },
+  {
+   "brand": "RAPTOR GAMING",
+   "texture": "scanlines",
+   "type": "outline",
+   "line": "Play to win",
+   "bg": "#111111",
+   "fg": "#39FF14",
+   "logo": "play"
+  },
+  {
+   "brand": "SAKURA AIR",
+   "texture": "sky",
+   "type": "light",
+   "line": "Above the clouds",
+   "bg": "#F7A8C1",
+   "fg": "#1B2A4A",
+   "logo": "circle"
+  },
+  {
+   "brand": "MONTEBLU COFFEE",
+   "texture": "brushed",
+   "type": "script",
+   "line": "Wake up strong",
+   "bg": "#4E342E",
+   "fg": "#FFF4D6",
+   "logo": "circle"
+  },
+  {
+   "brand": "HELIX PHARMA",
+   "texture": "grid",
+   "type": "light",
+   "line": "Healthy every day",
+   "bg": "#FFFFFF",
+   "fg": "#00875A",
+   "logo": "stripes"
+  },
+  {
+   "brand": "KICKSTART ACADEMY",
+   "texture": "chevron",
+   "type": "italic",
+   "line": "Futsal for all",
+   "bg": "#1B8A3C",
+   "fg": "#FFFFFF",
+   "logo": "ball"
+  },
+  {
+   "brand": "ORION WATCHES",
+   "texture": "carbon",
+   "type": "wide",
+   "line": "Every second counts",
+   "bg": "#111111",
+   "fg": "#D4AF37",
+   "logo": "star"
+  },
+  {
+   "brand": "POLARIS FUEL",
+   "texture": "diagonal",
+   "type": "condensed",
+   "line": "Fuel the game",
+   "bg": "#D7192D",
+   "fg": "#FFD200",
+   "logo": "play"
+  },
+  {
+   "brand": "VEXUS ARENA",
+   "texture": "gradient",
+   "type": "outline",
+   "line": "Where AI plays",
+   "bg": "#4FCCC4",
+   "fg": "#0D1F1E",
+   "logo": "hexagon"
+  }
+ ]
+}

@@ -1,0 +1,11 @@
+Referee whistle recording
+
+“metal whistle.wav” by strongbot, published on Freesound.
+https://freesound.org/people/strongbot/sounds/568995/
+
+CC0 1.0 Universal.
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Adapted as mono 24 kHz PCM from the public high-quality preview. Selected
+blasts were filtered, trimmed, level-adjusted and arranged as restart,
+halftime and full-time cues.

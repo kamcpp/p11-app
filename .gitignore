@@ -1,0 +1,11 @@
+# Unity's generated folders (the p11-app)
+/Library/
+/Temp/
+/Obj/
+/Logs/
+/UserSettings/
+/Builds/
+/MemoryCaptures/
+*.csproj
+*.sln
+.DS_Store

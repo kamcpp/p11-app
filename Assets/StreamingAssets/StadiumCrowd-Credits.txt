@@ -1,0 +1,10 @@
+Stadium crowd recording
+
+WWS FootballAustriavs.Sweden.ogg, recorded by Torsten Nilsson for Work With Sounds.
+https://commons.wikimedia.org/wiki/File:WWS_FootballAustriavs.Sweden.ogg
+
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+
+Adapted for FootballPrompt as a 33-second stereo loop. Excerpted, filtered,
+level-adjusted, crossfaded and converted to 24 kHz PCM.

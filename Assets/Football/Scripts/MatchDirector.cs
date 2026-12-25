@@ -1,0 +1,720 @@
+using UnityEngine;
+
+/// <summary>Places the match feed in the stadium. Only the TypeScript engine decides play.</summary>
+public sealed class MatchDirector : MonoBehaviour
+{
+    const float Length = 105f;
+    const float Width = 68f;
+    MatchFeed feed;
+    MatchPresentation presentation;
+    MatchFeed.Frame frame;
+    FootballerVisual[] players;
+    (int team, int number, int seed)[] appearanceKeys;
+
+    bool usingMatchdaySquads;
+    bool UseMatchdaySquads => !feed.IsLive && !feed.UseRecordedSample;
+
+    static readonly bool PreviewLegacyReplaySquads = System.Array.IndexOf(
+        System.Environment.GetCommandLineArgs(), "-footballReviewSquads") >= 0;
+
+    bool RosterChanged(MatchFeed.PlayerPose[] roster)
+    {
+        if (usingMatchdaySquads != UseMatchdaySquads || appearanceKeys.Length != roster.Length) return true;
+        for(int i=0;i<roster.Length;i++)
+        {
+            var p=roster[i];
+            if(appearanceKeys[i]!=(p.team,p.number,p.squadV4)) return true;
+        }
+        return false;
+    }
+    AtlasMatchPlayer[] atlasPlayers;
+    Transform ball;
+    GoalFinish finish;
+    TurfClippings cuttings;
+    TouchlineCast touchline;
+    PitchAudio pitchAudio;
+    StadiumScoreboard scoreboard;
+    StadiumScoreboard originalGround, blueHourGround;
+    int featuredPlayer = -1;
+    float featuredSince;
+    int viewBeforeCelebration = -1;
+    static readonly int BallShaderPosition = Shader.PropertyToID("_MatchdayBall");
+    Vector3 lastBall;
+    int separationTick = -1;
+    Vector3 tackleClearance;
+    float clearanceTime;
+
+    readonly MatchBallSpin ballSpin = new MatchBallSpin();
+    float lastTime = -1;
+    int lastEpoch;
+    float clock;
+    bool replayPaused, firstUpdate=true;
+    bool showHud = true;
+    bool lastLive;
+    readonly MatchHud hud = new MatchHud();
+    PresentationLens hudLens;
+    public bool ManualPlayback { get; set; }
+    public bool CaptureHud { get; set; }
+#if UNITY_EDITOR
+    public bool SkipShoulderContestsForCapture { get; set; }
+#endif
+
+    Vector3 TackleOffset(MatchFeed.RestartState restart)
+    {
+        var offender = frame.players[restart.offender];
+        var victim = frame.players[restart.victim];
+        var gap = offender.position - victim.position;
+        gap.y = 0f;
+        if (separationTick != restart.tick)
+        {
+            // Pick a side once, from the closest point on the relative
+            // approach. A radial push flips direction as the runners cross.
+            separationTick = restart.tick;
+            var approach = offender.velocity - victim.velocity;
+            approach.y = 0f;
+            float closest = Mathf.Clamp(-Vector3.Dot(gap, approach) /
+                Mathf.Max(.01f, approach.sqrMagnitude), 0f, .32f);
+            var side = gap + approach * closest;
+            if (side.sqrMagnitude < .0004f)
+                side = Vector3.Cross(Vector3.up, approach.sqrMagnitude > .01f ? approach : victim.facing);
+            bool slide = offender.slideTackle.valid;
+            float room = slide ? .95f : .74f;
+            float distance = Mathf.Max(0f, room - Mathf.Abs(Vector3.Dot(gap, side.normalized)));
+            tackleClearance = side.normalized * distance;
+            clearanceTime = slide ? Mathf.Clamp(closest + .07f, .245f, .32f) : Mathf.Clamp(closest + .04f, .14f, .22f);
+        }
+        float load = Mathf.SmoothStep(0f, 1f, restart.age / clearanceTime);
+        float release = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.83f, 1.53f, restart.age));
+        float clear = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.8f, 2.25f, gap.magnitude));
+        return tackleClearance * (load * (1f - release) * (1f - clear));
+    }
+
+    public void PlayAtlasMidfieldPassage()
+    {
+        feed.DisconnectLive();
+        if (feed.ScenarioLabel != null) ReturnToMatch();
+        feed.UseRecordedSample = true;
+        ResetPlayback();
+        clock = 67f;
+        presentation.SetView(1);
+        ShowMoment(clock, 1f / 60);
+    }
+#if UNITY_EDITOR
+    public void BeginAudioCapture(int frames, int fps) => pitchAudio.BeginCapture(frames,fps);
+    public void CaptureAudioFrame(int frame, int fps) => pitchAudio.CaptureFrame(frame,fps);
+    public void SaveAudioCapture(string path) => pitchAudio.SaveCapture(path);
+#endif
+    public Camera MatchCamera => presentation.MatchCamera;
+    public MatchPresentation Presentation => presentation;
+
+    static MatchLook StartupLook(string[] args)
+    {
+        if (System.Array.IndexOf(args, "-footballRealisticDaylight") >= 0) return MatchLook.RealisticDaylight;
+        if (System.Array.IndexOf(args, "-footballBlueHour") >= 0) return MatchLook.BlueHour;
+        // Floodlights are a setting of the original presentation.
+        if (System.Array.IndexOf(args, "-footballNight") >= 0 ||
+            System.Array.IndexOf(args, "-footballOriginal") >= 0) return MatchLook.Original;
+        return MatchLook.RealisticDaylight;
+    }
+
+    void Awake()
+    {
+        Application.targetFrameRate = 60;
+        gameObject.AddComponent<FrameTimingProbe>();
+        feed = gameObject.AddComponent<MatchFeed>();
+        feed.Initialize();
+        // (the list a clip ends on: kam, "Stop, then the list", "In-app list, as the Match Viewer")
+        gameObject.AddComponent<MatchListPanel>().Bind(feed, () => clock);
+        // (the replay's slider: UP13, "Live and replay, with a slider for the replay")
+        gameObject.AddComponent<ReplayBar>().Bind(feed, () => frame != null ? frame.clockSeconds : 0f);
+        // (the ads' screen time, measured when the launch asks: kam, 2026-12-09)
+        AdExposure.StartIfAsked(gameObject, feed, presentation, () => frame != null ? frame.matchSeconds : 0f);
+        // (where the memory goes, when the launch asks: v6 Phase 5)
+#if !UNITY_WEBGL || UNITY_EDITOR
+        MemoryReport.StartIfAsked(gameObject);
+#endif
+        // (the ad spots clickable: kam, 2026-12-09)
+        gameObject.AddComponent<AdClicks>().Bind(() => frame != null ? frame.matchSeconds : 0f);
+        // (each player's side and number in a drill, the pointer's tooltip on a player: kam,
+        // 2026-12-12, "show the A7 or B3 next to the player in both views, in drill mode only",
+        // "when hover over the playr in the pitch ... like a tooltip")
+        gameObject.AddComponent<PlayerTagsOverlay>().Bind(() => presentation != null ? presentation.MatchCamera : null,
+            () => frame, () => players, () => ManualPlayback);
+        var args = System.Environment.GetCommandLineArgs();
+        feed.UseRecordedSample = System.Array.IndexOf(args, "-footballReplay") >= 0;
+        int scenarioArg = System.Array.IndexOf(args, "-footballScenario");
+        if (scenarioArg >= 0)
+        {
+            if (scenarioArg + 1 >= args.Length) Debug.LogError("-footballScenario requires a recording path.");
+            else try { feed.OpenScenario(args[scenarioArg + 1]); }
+            catch (System.Exception error) { Debug.LogException(error); }
+        }
+        presentation = gameObject.AddComponent<MatchPresentation>();
+        presentation.Initialize(Length, Width);
+        hudLens = presentation.MatchCamera.GetComponent<PresentationLens>();
+        hudLens.DrawHud = RenderHud;
+        pitchAudio = gameObject.AddComponent<PitchAudio>();
+        pitchAudio.Begin(presentation.MatchCamera,System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-footballSilent") >= 0);
+        SetLook(StartupLook(args));
+        MatchPitch.Build(transform, Length, Width);
+        cuttings = gameObject.AddComponent<TurfClippings>();
+        cuttings.Initialize(transform);
+        touchline = gameObject.AddComponent<TouchlineCast>();
+        touchline.Build(Length, Width);
+        finish = new GoalFinish(transform, Length);
+        ball = MatchPitch.CreateBall(transform);
+        if (System.Array.IndexOf(args, "-footballAtlasPassage") >= 0)
+            PlayAtlasMidfieldPassage();
+        else ShowMoment(0, 1f / 60);
+        presentation.CaptureGroundReflection();
+    }
+
+    void Update()
+    {
+        if (ManualPlayback) return;
+        if (Input.GetKeyDown(KeyCode.R))
+        {
+            feed.DisconnectLive();
+            ResetPlayback();
+        }
+        if (Input.GetKeyDown(KeyCode.H)) showHud = !showHud;
+        // (the wheel zooms the camera's framing, the middle button back to it: kam, 2026-12-09)
+        presentation.Zoom(Input.mouseScrollDelta.y);
+        if (Input.GetMouseButtonDown(2)) presentation.ResetZoom();
+        // (dragging with the left button swings the camera: kam, 2026-12-09)
+        // (a double click back to the camera's own place, angle and zoom: kam, 2026-12-09)
+        if (Input.GetMouseButtonDown(0))
+        {
+            Vector2 at = Input.mousePosition;
+            if (Time.unscaledTime - lastClick < .3f && (at - lastClickAt).sqrMagnitude < 64f)
+                presentation.ResetZoom();
+            lastClick = Time.unscaledTime;
+            lastClickAt = at;
+        }
+        // (the stamina bars on and off: kam, "make stamina bar an option")
+        if (Input.GetKeyDown(KeyCode.S)) showStamina = !showStamina;
+        // (the ball's height for the eye on and off: UP28, "Bounded, with a switch")
+        if (Input.GetKeyDown(KeyCode.B)) feed.BallHeightOn = !feed.BallHeightOn;
+        if (Input.GetMouseButtonDown(0)) lastMouse = Input.mousePosition;
+        else if (Input.GetMouseButton(0))
+        {
+            Vector2 now = Input.mousePosition;
+            presentation.Orbit(now - lastMouse);
+            lastMouse = now;
+        }
+        // (vexus-player f32a357: the looks, blue hour on V and its realistic daylight on G)
+        if (Input.GetKeyDown(KeyCode.V)) SetLook(presentation.BlueHour ? MatchLook.Original : MatchLook.BlueHour);
+        if (Input.GetKeyDown(KeyCode.G)) SetLook(presentation.Look == MatchLook.RealisticDaylight ?
+            MatchLook.Original : MatchLook.RealisticDaylight);
+        if (Input.GetKeyDown(KeyCode.M)) pitchAudio.Toggle();
+        if (Input.GetKeyDown(KeyCode.Space) && feed.CanSeek) feed.PauseReplay(!feed.ReplayPaused);
+        else if (Input.GetKeyDown(KeyCode.Space) && !feed.IsLive) replayPaused = !replayPaused;
+        if (Input.GetKeyDown(KeyCode.L))
+        {
+            if (feed.ScenarioLabel != null) ReturnToMatch();
+            if (feed.LiveRequested) feed.DisconnectLive();
+            else feed.ConnectLive();
+        }
+        // The first engine delta includes the time spent building the rigs
+        // and stadium. Open the match on the authored kickoff pose.
+        float frameTime=firstUpdate ? 0f : Time.unscaledDeltaTime;
+        firstUpdate=false;
+        float dt = Mathf.Min(frameTime, .15f);
+        if (!replayPaused && !feed.IsLive)
+        {
+            clock += frameTime;
+            if (feed.ScenarioLabel != null) clock = Mathf.Min(clock, feed.Duration);
+        }
+        ShowMoment(clock, dt);
+    }
+
+    public void SetBlueHour(bool enabled) => SetLook(enabled ? MatchLook.BlueHour : MatchLook.Original);
+
+    public void SetLook(MatchLook look)
+    {
+        if (scoreboard != null && presentation.Look == look) return;
+        if (touchline) touchline.SetDaylight(look == MatchLook.RealisticDaylight);
+        SetDaylightPosture(look == MatchLook.RealisticDaylight);
+        // Both daylight looks share the same stadium, players and camera state.
+        bool blueHour = look == MatchLook.BlueHour;
+        if (scoreboard != null && blueHour == presentation.BlueHour)
+        {
+            presentation.SetLook(look);
+            return;
+        }
+        if (scoreboard != null) scoreboard.gameObject.SetActive(false);
+        if (blueHour)
+        {
+            if (blueHourGround == null) blueHourGround = StadiumBowl.Build(transform, Length, Width, true);
+            scoreboard = blueHourGround;
+        }
+        else
+        {
+            if (originalGround == null) originalGround = StadiumBowl.Build(transform, Length, Width);
+            scoreboard = originalGround;
+        }
+        scoreboard.gameObject.SetActive(true);
+        presentation.SetLook(look);
+    }
+
+    void ResetPlayback(bool rebuildPlayers = false)
+    {
+        replayPaused = false;
+        clock = 0f;
+        lastTime = -1f;
+        featuredPlayer = -1;
+        firstUpdate = true;
+        if (rebuildPlayers && players != null) RemovePlayers();
+    }
+
+    void RemovePlayers()
+    {
+        foreach (var player in players)
+        {
+            player.gameObject.SetActive(false);
+            // Destroy is deferred. Keep same-frame lookups on the new roster.
+            player.transform.SetParent(null,false);
+            Destroy(player.gameObject);
+        }
+        players = null;
+    }
+
+    public void OpenScenario(string path)
+    {
+        feed.OpenScenario(path);
+        ResetPlayback(rebuildPlayers: true);
+    }
+
+    public void OpenScenarioData(string json, string name)
+    {
+        feed.OpenScenarioJson(json, name);
+        ResetPlayback(rebuildPlayers: true);
+        ShowMoment(0, 1f / 30);
+    }
+
+    public void ReturnToMatch()
+    {
+        if (feed.ScenarioLabel == null) return;
+        feed.ReturnToMatch();
+        ResetPlayback(rebuildPlayers: true);
+    }
+
+    void SetDaylightPosture(bool enabled)
+    {
+        if(players==null) return;
+        foreach(var player in players) player.SetDaylightPosture(enabled && finish.FeaturedScorer<0);
+    }
+
+    public void ShowMoment(float seconds, float delta)
+    {
+        // Restore the exact rig used by the contact and stride solvers.
+        SetDaylightPosture(false);
+        var raw = feed.Sample(seconds);
+        frame = finish.Present(raw, feed.IsLive ? 2 : 0);
+        // (the pitch-side ads at the match's own time: kam, "the movements and change must be realistic")
+        PerimeterAds.Show(frame.matchSeconds);
+        scoreboard.Show(frame.homeName, frame.awayName, frame.homeScore, frame.awayScore, frame.clockSeconds);
+        // A feed change can replace the lineup during a seek. Keep the requested clock.
+        if (players != null && RosterChanged(frame.players)) RemovePlayers();
+        // (UP12, kam: "Team's colours, stand-in faces (Recommended)": a match of this platform's
+        // Teams dressed in their colours and crests, its players' faces by shirt number; the bodies
+        // built again when the look changes, a crest arriving included)
+        string look = Look(frame);
+        if (look != builtLook && players != null) ResetPlayback(rebuildPlayers: true);
+        if (players == null)
+        {
+            builtLook = look;
+            ApplyLook(frame);
+            usingMatchdaySquads = UseMatchdaySquads;
+            players = new FootballerVisual[frame.players.Length];
+            appearanceKeys=new (int,int,int)[players.Length];
+            atlasPlayers = new AtlasMatchPlayer[players.Length];
+            var atlasPrefab = Resources.Load<GameObject>("Atlas/Number 8");
+            var atlasModel = atlasPrefab ? atlasPrefab.GetComponent<AtlasMatchPlayer>() : null;
+            var args = System.Environment.GetCommandLineArgs();
+            bool forceSerrano = System.Array.IndexOf(args, "-footballSerrano") >= 0;
+            bool forceLegacy = System.Array.IndexOf(args, "-footballCustomPlayer") >= 0;
+            var studio = Resources.Load<PlayerStudio>(PlayerStudio.SerranoResource);
+            if (!forceSerrano && (forceLegacy || !studio || !studio.useInMatches))
+                studio = Resources.Load<PlayerStudio>(PlayerStudio.Resource);
+            bool useStudio = studio && (studio.useInMatches || forceSerrano || forceLegacy);
+            var squad=forceSerrano || forceLegacy || frame.players.Length!=22
+                ? null : SquadRecipe.MatchSelection(args);
+            SquadRecipe home=null,away=null;
+            if(!forceSerrano && !forceLegacy && frame.players.Length==22)
+            {
+                foreach(var entry in frame.players)
+                    if(entry.squadV4>0)
+                    {
+                        if(entry.team==0) home??=new SquadRecipe(entry.squadV4);
+                        else away??=new SquadRecipe(entry.squadV4);
+                    }
+                // The editor's Atlas preview can replace the local default.
+                // Live teams and explicitly loaded recordings keep their own IDs.
+                if (usingMatchdaySquads)
+                {
+                    home = squad ?? home ?? new SquadRecipe(SquadRecipe.ExampleSeed);
+                    // The original fallback recording predates squad IDs.
+                    away ??= new SquadRecipe(22073);
+                }
+            }
+            // Allow old review clips without squad IDs to use the current Matchday kits.
+            bool previewSquads = PreviewLegacyReplaySquads && feed.ScenarioLabel != null && !feed.IsLive &&
+                !forceSerrano && !forceLegacy && frame.players.Length == 22 && home == null && away == null;
+            if (previewSquads)
+            {
+                home = squad ?? new SquadRecipe(SquadRecipe.ExampleSeed);
+                away = new SquadRecipe(22073);
+            }
+            touchline.SetSquads(home,away,frame.players,presentation.Look == MatchLook.RealisticDaylight);
+            var generated=squad==null && home==null && away==null ? null : ScriptableObject.CreateInstance<PlayerStudio>();
+            AtlasMatchPlayer sprintSource = null;
+            for (int i = 0; i < players.Length; i++)
+            {
+                var p = frame.players[i];
+                appearanceKeys[i]=(p.team,p.number,p.squadV4);
+                var actor = new GameObject((p.team == 0 ? "Home " : "Away ") + p.number);
+                actor.transform.SetParent(transform, false);
+                string club = p.team == 0 ? frame.homeName : frame.awayName;
+                bool fullMatch = frame.players.Length == 22;
+                var teamSquad=(p.team==0?home:away) ?? (club=="Atlas FC"?squad:null);
+                bool custom = fullMatch && useStudio && club == "Atlas FC" && p.number == 3 && !p.keeper;
+                bool studioOverride = custom && (usingMatchdaySquads || previewSquads) && squad == null;
+                bool fromSquad=!studioOverride && teamSquad!=null && p.number>=1 && p.number<=SquadRecipe.Count &&
+                    (SquadRecipe.Role(p.number)==SquadRecipe.Position.Keeper)==p.keeper;
+                players[i] = actor.AddComponent<FootballerVisual>();
+                if(fromSquad)
+                {
+                    teamSquad.Fill(generated,p.number,true);
+                    generated.awayKit=p.team!=0 && away!=null;
+                    players[i].InitializeGenerated(i,generated);
+                }
+                else
+                {
+                    var profile = custom ? studio.Profile() : fullMatch ? SquadProfiles.Find(club, p.number) : null;
+                    bool atlasKit = profile == null ? p.team == 0 : club == "Atlas FC";
+                    players[i].Initialize(i, atlasKit, p.keeper, p.number, false, profile);
+                    if (!p.keeper && club == "Atlas FC" && atlasModel &&
+                        (p.number == 8 || (!fullMatch && profile == null)))
+                    {
+                        atlasPlayers[i] = Instantiate(atlasModel, actor.transform, false);
+                        atlasPlayers[i].Bind(players[i], p.number);
+                        if (!sprintSource) sprintSource = atlasPlayers[i];
+                    }
+                }
+            }
+            if(generated) Destroy(generated);
+            var squadSprint = SquadSprintMotion.For(atlasModel, sprintSource);
+            foreach (var player in players) player.UseMocapSprint(squadSprint);
+            GetComponent<BootContactShadows>()?.SetPlayers(players);
+        }
+        float elapsed = frame.matchSeconds - lastTime;
+        Vector3 travel = frame.ball - lastBall;
+        bool cut = frame.epoch != lastEpoch || lastTime < 0 || elapsed < 0 || elapsed > .5f ||
+                   travel.sqrMagnitude > 25f || feed.IsLive != lastLive;
+        if (cut) presentation.SetView(presentation.CurrentView);
+        float animDt = cut ? 1f / 30f : Mathf.Clamp(elapsed, 0f, .15f);
+        var restart = frame.restart;
+        bool foulPair = FootballerVisual.ShowingFoulFall(restart) &&
+            restart.victim >= 0 && restart.victim < players.Length &&
+            restart.offender >= 0 && restart.offender < players.Length;
+        if (!foulPair || lastTime < 0f || elapsed < 0f || elapsed > .5f) separationTick = -1;
+        var offenderOffset = foulPair ? TackleOffset(restart) : Vector3.zero;
+        // A whistle or a ball being placed on the line can cut the camera
+        // while the players continue their strides. Only reset the pose of
+        // players that actually changed marks.
+        bool continuingRestart = cut && lastTime >= 0f && elapsed >= 0f && elapsed <= .12f &&
+            feed.IsLive == lastLive && (restart.kind == MatchFeed.RestartKind.ThrowIn ||
+            restart.kind == MatchFeed.RestartKind.Direct || restart.kind == MatchFeed.RestartKind.Indirect);
+        int nearest = 0;
+        int holder = -1;
+        Vector3 holderFacing = Vector3.zero, strikerFacing = Vector3.zero;
+        var launch = MatchFeed.ContactKind.None;
+        float youngestLaunch = .11f;
+        Vector3 westKeeper = Vector3.left * Length * .46f, eastKeeper = -westKeeper;
+        float closest = float.PositiveInfinity;
+        for (int i = 0; i < players.Length; i++)
+        {
+            var p = frame.players[i];
+            players[i].BlueHourFootwork = presentation.BlueHour;
+            players[i].SetMatchContext(frame, i);
+            bool tackler = foulPair && i == restart.offender;
+            var position = tackler ? p.position + offenderOffset : p.position;
+            // Run the sidestep through the same foot planting and braking
+            // as an ordinary stride, including the walk out of the challenge.
+            var strideVelocity = p.velocity;
+            if (tackler && !cut && elapsed > .001f && !p.slideTackle.valid)
+                strideVelocity = (position - players[i].transform.position) / elapsed;
+            bool keepStride = continuingRestart && (players[i].transform.position - position).sqrMagnitude < .65f*.65f;
+            players[i].SetBallContext(frame.ball, p.contactKind, p.contactPoint, p.contactAge, cut && !keepStride);
+            finish.SetKeeperReaction(i, players[i]);
+            players[i].Pose(position, p.facing, strideVelocity, p.contact, p.possession, p.shot, animDt);
+            finish.PoseReaction(i, players[i]);
+            if (p.contactKind == MatchFeed.ContactKind.ThrowSetup ||
+                (p.contactKind == MatchFeed.ContactKind.HandHold && p.possession))
+            {
+                holder = i;
+                holderFacing = p.facing;
+            }
+            if (p.contactAge >= 0f && p.contactAge < youngestLaunch &&
+                (p.contactKind == MatchFeed.ContactKind.Shot || p.contactKind == MatchFeed.ContactKind.HandRelease ||
+                 p.contactKind == MatchFeed.ContactKind.ThrowIn))
+            {
+                launch = p.contactKind;
+                youngestLaunch = p.contactAge;
+                strikerFacing = p.facing;
+            }
+            if (p.keeper)
+            {
+                if (p.position.x < 0) westKeeper = players[i].CameraTarget;
+                else eastKeeper = players[i].CameraTarget;
+            }
+            float distance = p.possession ? -1 : (frame.ball - p.position).sqrMagnitude;
+            if (distance < closest) { closest = distance; nearest = i; }
+        }
+#if UNITY_EDITOR
+        if (!SkipShoulderContestsForCapture)
+#endif
+            FootballerVisual.ResolveShoulderContests(frame, players, animDt, cut);
+        for (int i = 0; i < players.Length; i++)
+            if (atlasPlayers[i]) atlasPlayers[i].Pose(frame, i, animDt, cut);
+        ball.position = frame.ball;
+        Shader.SetGlobalVector(BallShaderPosition, new Vector4(frame.ball.x, frame.ball.y, frame.ball.z, 1));
+        // The close camera holds the passer through follow-through. A loose ball between
+        // opponents should not make an operator switch lens targets every few frames.
+        if (cut || featuredPlayer < 0)
+        {
+            featuredPlayer = nearest;
+            featuredSince = frame.matchSeconds;
+        }
+        else if (nearest != featuredPlayer && frame.matchSeconds - featuredSince >= .55f)
+        {
+            float separation = (frame.ball - frame.players[featuredPlayer].position).sqrMagnitude;
+            if (frame.players[nearest].possession || separation > 16f)
+            {
+                if (presentation.CurrentView == 4 &&
+                    (frame.players[nearest].position - frame.players[featuredPlayer].position).sqrMagnitude > 16f)
+                    presentation.SetView(4);
+                featuredPlayer = nearest;
+                featuredSince = frame.matchSeconds;
+            }
+        }
+        Vector3 velocity = !cut && elapsed > .00001f ? travel / elapsed : Vector3.zero;
+        var turn = ballSpin.Advance(travel,frame.ball.y,raw.ballCurvature,elapsed,cut,holder,holderFacing,launch,strikerFacing);
+        float angle = turn.magnitude;
+        if (angle > .00001f) ball.Rotate(turn / angle,angle * Mathf.Rad2Deg,Space.World);
+        touchline.Present(frame, animDt, cut);
+        int scorer = finish.FeaturedScorer;
+        if (scorer >= 0)
+        {
+            if (viewBeforeCelebration < 0) viewBeforeCelebration = presentation.CurrentView;
+            if (presentation.CurrentView != 4) presentation.SetView(4);
+        }
+        else
+        {
+            if (viewBeforeCelebration >= 0)
+            {
+                presentation.SetView(viewBeforeCelebration);
+                viewBeforeCelebration = -1;
+            }
+            else if (!ManualPlayback)
+                presentation.DirectPlay(frame, nearest);
+            if ((restart.kind == MatchFeed.RestartKind.ThrowIn || RecentThrow(frame)) && presentation.CurrentView != 0)
+                presentation.SetView(0);
+        }
+        int focusIndex = presentation.CurrentView == 4 ? featuredPlayer : nearest;
+        if (scorer >= 0) focusIndex = scorer;
+        bool incident = scorer < 0 && restart.Active && !restart.setup && MatchStoppage.RequiresWhistle(restart.cause);
+        if (incident && restart.victim >= 0 && restart.victim < players.Length) focusIndex = restart.victim;
+        Vector3 focus = frame.players[focusIndex].position;
+        if (incident && restart.offender >= 0 && restart.offender < players.Length)
+            focus = Vector3.Lerp(focus, frame.players[restart.offender].position, .5f);
+        (Vector3 victim,Vector3 offender)? foulSubjects = null;
+        if (foulPair && scorer < 0)
+            foulSubjects = (players[restart.victim].transform.position,players[restart.offender].transform.position);
+        Vector3? cornerGoal = null;
+        if (restart.kind == MatchFeed.RestartKind.Corner && restart.setup)
+            cornerGoal = Vector3.right * (Mathf.Sign(frame.ball.x) * Length * .5f);
+        else
+            foreach (var player in frame.players)
+                if (player.contactKind == MatchFeed.ContactKind.CornerKick && player.contactAge >= 0f && player.contactAge < .55f)
+                {
+                    cornerGoal = Vector3.right * (Mathf.Sign(player.contactPoint.x) * Length * .5f);
+                    break;
+                }
+        presentation.Frame(frame.ball, focus, velocity, delta, frame.matchSeconds, westKeeper, eastKeeper, cornerGoal,
+            touchline.RefereePosition, scorer >= 0 ? frame.players : null, foulSubjects, finish.CelebrationFacing,
+            restart.kind == MatchFeed.RestartKind.Corner && !restart.setup && restart.age >= .35f);
+        cuttings.Show(frame,presentation.MatchCamera.transform.position);
+        pitchAudio.Show(frame,players,elapsed,cut,ManualPlayback,touchline.RefereePosition,raw.periodEnd);
+        if(presentation.Look==MatchLook.RealisticDaylight) SetDaylightPosture(true);
+        lastEpoch = frame.epoch;
+        lastTime = frame.matchSeconds;
+        lastBall = frame.ball;
+        lastLive = feed.IsLive;
+    }
+
+    static bool RecentThrow(MatchFeed.Frame play)
+    {
+        foreach (var p in play.players)
+            if (p.contactKind == MatchFeed.ContactKind.ThrowIn && p.contactAge >= 0f && p.contactAge < .55f)
+                return true;
+        return false;
+    }
+
+    string builtLook, arenaAsked;
+    bool? hudFromPage;
+    Vector2 lastMouse, lastClickAt;
+    float lastClick = -1f;
+    bool showStamina = true;
+    bool crestsAsked;
+
+    /// <summary>The ground's name for the house's boards (kam: "Name the arena, read it
+    /// (Recommended)"): the arena of the field the match is played on.</summary>
+    System.Collections.IEnumerator ReadArena(string fieldId)
+    {
+        if (!VexusCredential.Has) yield break;
+        var client = new Vexus.Viewer.Net.VexusClient(VexusCredential.ApiUrl) { Token = VexusCredential.Token };
+        yield return client.Get("compet", $"/arena-fields/{fieldId}",
+            f => PerimeterAds.SetArena((string)f?["arena_name"]), e => Debug.Log($"[vexus] no arena name: {e}"));
+    }
+
+    static string Look(MatchFeed.Frame f) =>
+        $"{f.homeTeamId}|{f.homePrimary}|{f.homeSecondary}|{f.awayTeamId}|{f.awayPrimary}|{f.awaySecondary}|" +
+        $"{TeamLook.CrestOf(f.homeTeamId) != null}|{TeamLook.CrestOf(f.awayTeamId) != null}";
+
+    void ApplyLook(MatchFeed.Frame f)
+    {
+        (Color, Color)? Kit(string primary, string secondary)
+        {
+            var p = TeamLook.Colour(primary);
+            if (p == null) return null;
+            return (p.Value, TeamLook.Colour(secondary) ?? Color.white);
+        }
+        bool platform = f.figures != null;
+        var homeKit = platform ? Kit(f.homePrimary, f.homeSecondary) : null;
+        var awayKit = platform ? Kit(f.awayPrimary, f.awaySecondary) : null;
+        // (the away side in its second color when its main one is too close to the home side's: kam, 2026-12-20)
+        if (homeKit.HasValue && awayKit.HasValue)
+        {
+            var away = Vexus.Viewer.World.TeamColors.Away_(homeKit.Value.Item1, awayKit.Value.Item1, awayKit.Value.Item2);
+            awayKit = (away.main, away.second);
+        }
+        AthleteAppearance.SideKits[0] = homeKit;
+        AthleteAppearance.SideKits[1] = awayKit;
+        Vexus.Viewer.World.TeamColors.Set(homeKit?.Item1, awayKit?.Item1);
+        AthleteAppearance.CrestOverride[0] = platform ? TeamLook.CrestOf(f.homeTeamId) : null;
+        AthleteAppearance.CrestOverride[1] = platform ? TeamLook.CrestOf(f.awayTeamId) : null;
+        AthleteAppearance.FacesByNumber = platform;
+        FootballerVisual.RefreshCrests();
+        // (the supporters' flags the two sides playing: kam, "The two teams playing (Recommended)")
+        BowlGraphics.RedrawCloths(platform ? f.homeName : null, platform ? f.awayName : null);
+        if (platform && f.fieldId != null && f.fieldId != arenaAsked)
+        {
+            arenaAsked = f.fieldId;
+            StartCoroutine(ReadArena(f.fieldId));
+        }
+        if (platform && !crestsAsked && f.homeTeamId != null)
+        {
+            crestsAsked = true;
+            StartCoroutine(TeamLook.Request(f.homeTeamId, f.homeName));
+            StartCoroutine(TeamLook.Request(f.awayTeamId, f.awayName));
+        }
+    }
+
+    readonly System.Collections.Generic.List<Vector3> staminaBars = new System.Collections.Generic.List<Vector3>();
+
+    /// <summary>Each player's stamina bar's place on the screen, over its head (0 to 1 from the
+    /// top left) and its stamina; those behind the camera or off the screen left out.</summary>
+    System.Collections.Generic.List<Vector3> StaminaBars()
+    {
+        staminaBars.Clear();
+        var cam = presentation.MatchCamera;
+        if (cam == null || frame == null || players == null) return staminaBars;
+        for (int i = 0; i < frame.players.Length && i < players.Length; i++)
+        {
+            var p = frame.players[i];
+            if (p.stamina < 0f || players[i] == null) continue;
+            var head = players[i].transform.position + Vector3.up * 2.12f * players[i].transform.localScale.y;
+            var v = cam.WorldToViewportPoint(head);
+            if (v.z <= 0f || v.x < 0f || v.x > 1f || v.y < 0f || v.y > 1f) continue;
+            staminaBars.Add(new Vector3(v.x, 1f - v.y, p.stamina));
+        }
+        // the officials and coaches too (kam: "also show stamina for referee and others")
+        if (frame.figures != null)
+            foreach (var f in frame.figures)
+            {
+                if (f.stamina < 0f) continue;
+                var v = cam.WorldToViewportPoint(f.position + Vector3.up * 2.05f);
+                if (v.z <= 0f || v.x < 0f || v.x > 1f || v.y < 0f || v.y > 1f) continue;
+                staminaBars.Add(new Vector3(v.x, 1f - v.y, f.stamina));
+            }
+        return staminaBars;
+    }
+
+    bool? soundFromPage;
+    GUIStyle soundStyle;
+
+    /// <summary>The sound button, top right (kam, 2026-12-09: "add an audio button so usercan mute
+    /// the stream"); the `M` key the same; the page's `sound` switch sets it.</summary>
+    void OnGUI()
+    {
+        if (ManualPlayback) return;
+        if (VexusCredential.Sound.HasValue && soundFromPage != VexusCredential.Sound)
+            pitchAudio.SetMuted(!(soundFromPage = VexusCredential.Sound).Value);
+        if (!VexusCredential.SoundButton) return;
+        soundStyle ??= new GUIStyle(GUI.skin.button) { padding = new RectOffset(4, 4, 4, 4) };
+        soundOn ??= SpeakerIcon(false);
+        soundOff ??= SpeakerIcon(true);
+        var r = new Rect(Screen.width - 54f, 14f, 40f, 40f);
+        if (GUI.Button(r, pitchAudio.Muted ? soundOff : soundOn, soundStyle)) pitchAudio.Toggle();
+    }
+
+    Texture2D soundOn, soundOff;
+
+    /// <summary>A speaker, its waves out (sound on) or crossed (muted), white on clear.</summary>
+    static Texture2D SpeakerIcon(bool muted)
+    {
+        const int n = 64;
+        var px = new Color32[n * n];
+        var ink = new Color32(255, 255, 255, 255);
+        for (int y = 0; y < n; y++)
+        for (int x = 0; x < n; x++)
+        {
+            bool on = false;
+            // the box and the cone
+            if (x >= 8 && x < 20 && y >= 24 && y < 40) on = true;
+            if (x >= 20 && x < 34 && Mathf.Abs(y - 32) <= 8 + (x - 20) * 1.1f) on = true;
+            float dx = x - 34, dy = y - 32, d = Mathf.Sqrt(dx * dx + dy * dy);
+            if (!muted && dx > 0 && Mathf.Abs(dy) < dx * 1.3f &&
+                (Mathf.Abs(d - 12f) < 2.2f || Mathf.Abs(d - 21f) < 2.2f)) on = true;
+            if (muted && x >= 40 && x <= 60 && y >= 22 && y <= 42 &&
+                (Mathf.Abs((x - 40) - (y - 22)) < 2.5f || Mathf.Abs((x - 40) - (42 - y)) < 2.5f)) on = true;
+            px[y * n + x] = on ? ink : new Color32(0, 0, 0, 0);
+        }
+        var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { name = muted ? "Sound off" : "Sound on" };
+        tex.SetPixels32(px);
+        tex.Apply();
+        return tex;
+    }
+
+    void RenderHud(RenderTexture target)
+    {
+        // (the page hosting the web build may hide it: its own score strip is shown instead)
+        if (VexusCredential.Hud.HasValue && hudFromPage != VexusCredential.Hud)
+            showHud = (hudFromPage = VexusCredential.Hud).Value;
+        if (!showHud || frame == null || (ManualPlayback && !CaptureHud)) return;
+        // (a clip is marked as one, with its source, where a match shows LIVE: UP26; kam,
+        // 2026-12-09: "use "o REC" or "o CLIP" for the clips")
+        string state = Vexus.Viewer.World.ViewerLabels.State(feed.IsLive, feed.LiveRequested, replayPaused || feed.ReplayPaused,
+            feed.ScenarioLabel, clock >= feed.Duration, feed.ClipSource, feed.IsReplay);
+        hud.Show(target, frame, state, Length, Width, !presentation.IncidentCloseup && VexusCredential.Radar,
+            VexusCredential.Scoreboard, VexusCredential.Decisions, VexusCredential.Stamina && showStamina ? StaminaBars() : null);
+    }
+
+    void OnDestroy()
+    {
+        if (hudLens != null && hudLens.DrawHud == RenderHud) hudLens.DrawHud = null;
+        hud.Dispose();
+    }
+}
