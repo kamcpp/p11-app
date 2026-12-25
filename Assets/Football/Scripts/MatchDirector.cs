@@ -123,7 +123,6 @@ public sealed class MatchDirector : MonoBehaviour
         feed = gameObject.AddComponent<MatchFeed>();
         feed.Initialize();
         // (the list a clip ends on: kam, "Stop, then the list", "In-app list, as the Match Viewer")
-        gameObject.AddComponent<MatchListPanel>().Bind(feed, () => clock);
         // (the replay's slider: UP13, "Live and replay, with a slider for the replay")
         gameObject.AddComponent<ReplayBar>().Bind(feed, () => frame != null ? frame.clockSeconds : 0f);
         // (the ads' screen time, measured when the launch asks: kam, 2026-12-09)
@@ -561,22 +560,12 @@ public sealed class MatchDirector : MonoBehaviour
         return false;
     }
 
-    string builtLook, arenaAsked;
+    string builtLook;
     bool? hudFromPage;
     Vector2 lastMouse, lastClickAt;
     float lastClick = -1f;
     bool showStamina = true;
     bool crestsAsked;
-
-    /// <summary>The ground's name for the house's boards (kam: "Name the arena, read it
-    /// (Recommended)"): the arena of the field the match is played on.</summary>
-    System.Collections.IEnumerator ReadArena(string fieldId)
-    {
-        if (!VexusCredential.Has) yield break;
-        var client = new Vexus.Viewer.Net.VexusClient(VexusCredential.ApiUrl) { Token = VexusCredential.Token };
-        yield return client.Get("compet", $"/arena-fields/{fieldId}",
-            f => PerimeterAds.SetArena((string)f?["arena_name"]), e => Debug.Log($"[vexus] no arena name: {e}"));
-    }
 
     static string Look(MatchFeed.Frame f) =>
         $"{f.homeTeamId}|{f.homePrimary}|{f.homeSecondary}|{f.awayTeamId}|{f.awayPrimary}|{f.awaySecondary}|" +
@@ -608,11 +597,6 @@ public sealed class MatchDirector : MonoBehaviour
         FootballerVisual.RefreshCrests();
         // (the supporters' flags the two sides playing: kam, "The two teams playing (Recommended)")
         BowlGraphics.RedrawCloths(platform ? f.homeName : null, platform ? f.awayName : null);
-        if (platform && f.fieldId != null && f.fieldId != arenaAsked)
-        {
-            arenaAsked = f.fieldId;
-            StartCoroutine(ReadArena(f.fieldId));
-        }
         if (platform && !crestsAsked && f.homeTeamId != null)
         {
             crestsAsked = true;
@@ -659,9 +643,9 @@ public sealed class MatchDirector : MonoBehaviour
     void OnGUI()
     {
         if (ManualPlayback) return;
-        if (VexusCredential.Sound.HasValue && soundFromPage != VexusCredential.Sound)
-            pitchAudio.SetMuted(!(soundFromPage = VexusCredential.Sound).Value);
-        if (!VexusCredential.SoundButton) return;
+        if (ViewerContext.Sound.HasValue && soundFromPage != ViewerContext.Sound)
+            pitchAudio.SetMuted(!(soundFromPage = ViewerContext.Sound).Value);
+        if (!ViewerContext.SoundButton) return;
         soundStyle ??= new GUIStyle(GUI.skin.button) { padding = new RectOffset(4, 4, 4, 4) };
         soundOn ??= SpeakerIcon(false);
         soundOff ??= SpeakerIcon(true);
@@ -700,15 +684,15 @@ public sealed class MatchDirector : MonoBehaviour
     void RenderHud(RenderTexture target)
     {
         // (the page hosting the web build may hide it: its own score strip is shown instead)
-        if (VexusCredential.Hud.HasValue && hudFromPage != VexusCredential.Hud)
-            showHud = (hudFromPage = VexusCredential.Hud).Value;
+        if (ViewerContext.Hud.HasValue && hudFromPage != ViewerContext.Hud)
+            showHud = (hudFromPage = ViewerContext.Hud).Value;
         if (!showHud || frame == null || (ManualPlayback && !CaptureHud)) return;
         // (a clip is marked as one, with its source, where a match shows LIVE: UP26; kam,
         // 2026-12-09: "use "o REC" or "o CLIP" for the clips")
         string state = Vexus.Viewer.World.ViewerLabels.State(feed.IsLive, feed.LiveRequested, replayPaused || feed.ReplayPaused,
             feed.ScenarioLabel, clock >= feed.Duration, feed.ClipSource, feed.IsReplay);
-        hud.Show(target, frame, state, Length, Width, !presentation.IncidentCloseup && VexusCredential.Radar,
-            VexusCredential.Scoreboard, VexusCredential.Decisions, VexusCredential.Stamina && showStamina ? StaminaBars() : null);
+        hud.Show(target, frame, state, Length, Width, !presentation.IncidentCloseup && ViewerContext.Radar,
+            ViewerContext.Scoreboard, ViewerContext.Decisions, ViewerContext.Stamina && showStamina ? StaminaBars() : null);
     }
 
     void OnDestroy()

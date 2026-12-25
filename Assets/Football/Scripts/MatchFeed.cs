@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using UnityEngine;
 using Vexus.Viewer.World;
 
-/// <summary>Samples a match in world metres: a match of this engine through `VexusSource` (v6
+/// <summary>Samples a match in world metres: a P11 Match through `P11Source` (the p11-app; v6
 /// Phase 3), else a bundled clip (UP7). Sample() reuses its output.</summary>
 public sealed class MatchFeed : MonoBehaviour
 {
@@ -223,7 +223,7 @@ public sealed class MatchFeed : MonoBehaviour
     internal const float ThrowPreparationLead = .57f;
     private readonly Frame sampled = new Frame();
     // a match of this engine (v6 Phase 3), in place of vexus-player's WebSocket and its receive thread
-    private VexusSource vexus;
+    private P11Source vexus;
     private Coroutine vexusRun;
     /// <summary>How long a clip holds full time before the viewer leaves it (kam, 2026-12-08: "Stop,
     /// then the list").</summary>
@@ -256,7 +256,6 @@ public sealed class MatchFeed : MonoBehaviour
         var file = Resources.Load<TextAsset>("BaselineMatch");
         if (file == null) throw new InvalidOperationException("Missing Resources/BaselineMatch.json.");
         LoadClip(file);
-        VexusCredential.Start(this);
         ConnectLive();
     }
 
@@ -310,12 +309,12 @@ public sealed class MatchFeed : MonoBehaviour
     }
 #endif
 
-    /// <summary>Reads the match the launch names (`VexusSource.FromLaunch`); the bundled clip
+    /// <summary>Reads the Match the launch names (`P11Source.FromLaunch`); the bundled clip
     /// plays while none is named or none has arrived.</summary>
     public void ConnectLive()
     {
         if (vexus != null) return;
-        vexus = VexusSource.FromLaunch();
+        vexus = P11Source.FromLaunch();
         if (vexus != null) vexusRun = StartCoroutine(vexus.Run());
     }
 
@@ -323,7 +322,7 @@ public sealed class MatchFeed : MonoBehaviour
     /// read live, or as a replay once it has ended.</summary>
     public void OpenInstance(string instance, bool replay)
     {
-        var next = VexusSource.For(instance, replay);
+        var next = P11Source.For(instance, replay);
         if (next == null) return;
         DisconnectLive();
         ScenarioLabel = null;
@@ -363,7 +362,7 @@ public sealed class MatchFeed : MonoBehaviour
     /// touched it or it is held; its place over the ground always the World's.</summary>
     float BallLift(StadiumSnapshot s)
     {
-        if (!VexusCredential.BallHeight || !BallHeightOn || s.BallHolder != null) return 0f;
+        if (!ViewerContext.BallHeight || !BallHeightOn || s.BallHolder != null) return 0f;
         string by = null;
         long at = long.MinValue;
         foreach (var p in s.Players)

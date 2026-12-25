@@ -62,7 +62,7 @@ public sealed class PlayerTagsOverlay : MonoBehaviour
         if (matchCamera == null) return;
         var f = frame();
         Circles(f);
-        string ringed = VexusCredential.Ringed;
+        string ringed = ViewerContext.Ringed;
         int at = -1;
         if (!hidden() && f != null && f.players != null && !string.IsNullOrEmpty(ringed))
             for (int i = 0; i < f.players.Length; i++)
@@ -83,7 +83,7 @@ public sealed class PlayerTagsOverlay : MonoBehaviour
     /// <summary>Each player's circle moved to its feet, or all hidden.</summary>
     void Circles(MatchFeed.Frame f)
     {
-        bool on = VexusCredential.Circles && !hidden() && f != null && f.players != null;
+        bool on = ViewerContext.Circles && !hidden() && f != null && f.players != null;
         int shownNow = on ? f.players.Length : 0;
         var bodies = on ? players() : null;
         for (int i = 0; i < shownNow; i++)
@@ -157,7 +157,7 @@ public sealed class PlayerTagsOverlay : MonoBehaviour
         // (each saying's cloud over its speaker's head, above its label's place, with a small tail to it)
         foreach (var tag in tags)
         {
-            if (!VexusCredential.Clouds || string.IsNullOrEmpty(tag.saying)) continue;
+            if (!ViewerContext.Clouds || string.IsNullOrEmpty(tag.saying)) continue;
             var size = cloudStyle.CalcSize(new GUIContent(tag.saying));
             float lift = (!string.IsNullOrEmpty(tag.label) ? 30f : 12f) * scale;
             var cloud = new Rect(tag.top.x - size.x / 2f - 6f * scale, tag.top.y - size.y - lift - 6f * scale,
@@ -181,7 +181,7 @@ public sealed class PlayerTagsOverlay : MonoBehaviour
             }
         }
         // (the pointer's place, the GUI's top-left origin; none while the left button swings the camera)
-        if (!VexusCredential.PointerInside || Input.GetMouseButton(0)) return;
+        if (!ViewerContext.PointerInside || Input.GetMouseButton(0)) return;
         Vector2 mouse = Input.mousePosition;
         if (mouse.x < 0f || mouse.y < 0f || mouse.x > Screen.width || mouse.y > Screen.height) return;
         var at = new Vector2(mouse.x, Screen.height - mouse.y);
@@ -211,8 +211,8 @@ public sealed class PlayerTagsOverlay : MonoBehaviour
             string label = ViewerLabels.PlayerLabel(p.side, p.number);
             // (what stands over its head: its side and number in a drill or when the page shows numbers, its
             // name when the page shows names; nothing otherwise)
-            string over = ViewerLabels.OverHead(label, p.displayName, VexusCredential.Labels || VexusCredential.Numbers,
-                VexusCredential.Names);
+            string over = ViewerLabels.OverHead(label, p.displayName, ViewerContext.Labels || ViewerContext.Numbers,
+                ViewerContext.Names);
             Add(cam, feet, tall, over, ViewerLabels.HoverText(p.displayName, label, "player"), p.saying);
         }
         if (f.figures != null)

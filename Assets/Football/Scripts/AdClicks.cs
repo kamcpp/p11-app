@@ -37,7 +37,7 @@ public sealed class AdClicks : MonoBehaviour
     {
         if (presentation == null) presentation = GetComponent<MatchPresentation>();
         hoverLink = null;
-        if (VexusCredential.ClickableAdSpots && askLink == null && presentation != null && presentation.MatchCamera != null)
+        if (ViewerContext.ClickableAdSpots && askLink == null && presentation != null && presentation.MatchCamera != null)
             Hover(presentation.MatchCamera, Input.mousePosition);
         SetCursor(hoverLink != null);
         ShowOverlay(hoverLink != null && askLink == null);

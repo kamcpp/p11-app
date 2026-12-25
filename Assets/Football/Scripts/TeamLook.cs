@@ -3,7 +3,6 @@ using System.Collections;
 using System.Collections.Generic;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
-using Vexus.Viewer.Net;
 
 /// <summary>How a Team of this platform looks (v6 Phase 4, UP12; kam, 2026-12-08: "Team's colours,
 /// stand-in faces (Recommended)"): its kit's colours as the World carries them, and its crest from
@@ -36,22 +35,9 @@ public static class TeamLook
     {
         if (string.IsNullOrEmpty(teamId)) yield break;
         if (!string.IsNullOrEmpty(name)) idByName[name] = teamId;
-        if (!asked.Add(teamId) || !VexusCredential.Has) yield break;
-        var client = new VexusClient(VexusCredential.ApiUrl) { Token = VexusCredential.Token };
-        JArray teams = null;
-        yield return client.Get("compet", "/teams", t => teams = t as JArray, e => Debug.Log($"[vexus] no crest for {name}: {e}"));
-        foreach (var t in teams ?? new JArray())
-        {
-            if ((string)t["id"] != teamId) continue;
-            var logos = t["metadata"]?["logos"];
-            string data = (string)(logos?["crest_128"] ?? logos?["crest_64"] ?? logos?["crest_256"]);
-            var tex = Decode(data);
-            if (tex != null)
-            {
-                crestsById[teamId] = tex;
-                CrestArrived?.Invoke();
-            }
-        }
+        // (P11's Teams show their Club's flag on the scoreboard; no crest is read from the lab's API)
+        asked.Add(teamId);
+        yield break;
     }
 
     static Texture2D Decode(string dataUri)

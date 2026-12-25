@@ -1,0 +1,11 @@
+{
+  "name": "P11.Viewer",
+  "rootNamespace": "P11.Viewer",
+  "references": ["P11.Protocol", "VexusViewer"],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "autoReferenced": true,
+  "noEngineReferences": false
+}

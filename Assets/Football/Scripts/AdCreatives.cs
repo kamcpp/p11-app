@@ -45,7 +45,7 @@ public sealed class AdCreatives : MonoBehaviour
     void Start()
     {
         // (beside the web build on its own origin; the plane's from the macOS viewer's `-vexusUrl`)
-        var origin = VexusCredential.ApiUrl;
+        var origin = ViewerContext.ApiUrl;
         if (string.IsNullOrEmpty(origin)) { failed = true; return; }
         baseUrl = origin.TrimEnd('/') + "/stadium/ads/";
         var shader = Resources.Load<Shader>("AdSlot");

@@ -1,0 +1,130 @@
+// P11's frames as the Stadium Viewer draws them (step 1.6.4): each MatchFrame of the protocol layer a
+// StadiumSnapshot, the lab viewer's own picture. P11's Pitch runs 0 to 105 by 0 to 68 metres; the viewer's is
+// centred, its goals at ±52.5. P11's frames carry no kicks: a kick is seen where the ball leaps away from a
+// Player, so the footballers still swing at it.
+using System;
+using System.Collections.Generic;
+using P11.Protocol;
+using Vexus.Viewer.World;
+
+namespace P11.Viewer
+{
+    public sealed class P11Snapshots
+    {
+        /// <summary>The Pitch's half length and half width, metres.</summary>
+        public const float HalfLength = 52.5f, HalfWidth = 34f;
+
+        /// <summary>A kick seen: the ball faster by this much (m/s) from one frame to the next, by a Player.</summary>
+        const float KickLeap = 4f;
+
+        /// <summary>How near the ball a Player must be to have kicked it, metres.</summary>
+        const float KickReach = 1.6f;
+
+        /// <summary>The sides' names and colours, as the Watch list gives them (the web viewer's blue and red).</summary>
+        public string HomeName = "Home", AwayName = "Away";
+        public string HomeColour = "#1E63D6", AwayColour = "#E0262B";
+
+        MatchFrame previous;
+        readonly Dictionary<string, (long at, float power, float dir)> kicks = new Dictionary<string, (long, float, float)>();
+
+        /// <summary>The snapshot of a frame, the one before it giving velocities and kicks.</summary>
+        public StadiumSnapshot From(MatchFrame f)
+        {
+            long simMs = f.Tick * 100L;
+            var s = new StadiumSnapshot
+            {
+                Version = f.Tick,
+                SimMs = simMs,
+                PlayingMs = f.ClockMs,
+                BallX = f.Ball.X - HalfLength,
+                BallY = f.Ball.Y - HalfWidth,
+                BallZ = f.Ball.Z,
+                BallHeightKnown = true,
+                BallVx = f.Ball.Vx,
+                BallVy = f.Ball.Vy,
+                LaunchVx = f.Ball.Vx,
+                LaunchVy = f.Ball.Vy,
+                HasBall = true,
+                ScoreA = f.HomeGoals,
+                ScoreB = f.AwayGoals,
+                Period = f.Phase == Phase.SecondHalf || (f.Phase == Phase.Finished) ? 2 : 1,
+                PlayMode = PlayModeOf(f.Phase),
+                NameA = HomeName,
+                NameB = AwayName,
+                PrimaryA = HomeColour,
+                PrimaryB = AwayColour,
+                SecondaryA = "#FFFFFF",
+                SecondaryB = "#FFFFFF",
+            };
+            var kicker = Kicker(f);
+            if (kicker != null)
+                kicks[kicker] = (simMs, Speed(f.Ball.Vx, f.Ball.Vy), (float)Math.Atan2(f.Ball.Vy, f.Ball.Vx));
+            foreach (var p in f.Players)
+            {
+                var before = previous?.Players.Find(q => q.PlayerId == p.PlayerId);
+                float dt = previous == null ? 0 : (f.Tick - previous.Tick) * 0.1f;
+                var b = new StadiumBody
+                {
+                    Id = p.PlayerId,
+                    Side = p.Side == Side.Home ? "A" : "B",
+                    Name = p.PlayerId,
+                    Number = p.ShirtNumber,
+                    Keeper = p.Goalkeeper,
+                    X = p.X - HalfLength,
+                    Y = p.Y - HalfWidth,
+                    Facing = p.Heading,
+                    Vx = before != null && dt > 0 ? (p.X - before.X) / dt : 0,
+                    Vy = before != null && dt > 0 ? (p.Y - before.Y) / dt : 0,
+                    Stamina = p.Stamina > 0 ? p.Stamina : -1,
+                };
+                if (kicks.TryGetValue(p.PlayerId, out var k))
+                {
+                    b.KickedAtMs = k.at;
+                    b.KickPower = k.power;
+                    b.KickDir = k.dir;
+                }
+                if (p.HasBall) s.LastTouchActor = p.PlayerId;
+                s.Players.Add(b);
+            }
+            previous = f;
+            return s;
+        }
+
+        /// <summary>Who kicked the ball since the frame before: the nearest within reach when it leapt away.</summary>
+        string Kicker(MatchFrame f)
+        {
+            if (previous == null) return null;
+            if (Speed(f.Ball.Vx, f.Ball.Vy) - Speed(previous.Ball.Vx, previous.Ball.Vy) < KickLeap) return null;
+            string who = null;
+            float best = KickReach;
+            foreach (var p in previous.Players)
+            {
+                float d = (float)Math.Sqrt((p.X - previous.Ball.X) * (p.X - previous.Ball.X) + (p.Y - previous.Ball.Y) * (p.Y - previous.Ball.Y));
+                if (d < best)
+                {
+                    best = d;
+                    who = p.PlayerId;
+                }
+            }
+            return who;
+        }
+
+        static float Speed(float vx, float vy) => (float)Math.Sqrt(vx * vx + vy * vy);
+
+        /// <summary>The play mode the viewer knows for a phase.</summary>
+        public static string PlayModeOf(Phase p) => p switch
+        {
+            Phase.PreMatch => "before_kick_off",
+            Phase.HalfTime => "half_time",
+            Phase.Finished => "full_time",
+            _ => "play_on",
+        };
+
+        /// <summary>Starts afresh (a replay moved).</summary>
+        public void Reset()
+        {
+            previous = null;
+            kicks.Clear();
+        }
+    }
+}

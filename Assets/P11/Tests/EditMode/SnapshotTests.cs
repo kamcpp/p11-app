@@ -1,0 +1,63 @@
+// P11's frames as the Stadium Viewer draws them (step 1.6.4).
+using System.Linq;
+using NUnit.Framework;
+using P11.Protocol;
+using P11.Viewer;
+
+namespace P11.Tests
+{
+    public class SnapshotTests
+    {
+        static MatchFrame Frame(uint tick, float ballX, float ballVx, Phase phase = Phase.FirstHalf) => new MatchFrame
+        {
+            MatchId = "m1",
+            Tick = tick,
+            ClockMs = tick * 100,
+            Phase = phase,
+            HomeGoals = 2,
+            AwayGoals = 1,
+            Ball = new BallFrame { X = ballX, Y = 34, Z = 0.11f, Vx = ballVx },
+            Players =
+            {
+                new PlayerFrame { PlayerId = "p9", Side = Side.Home, ShirtNumber = 9, X = ballX - 0.5f, Y = 34, Heading = 0.3f, Stamina = 0.8f, HasBall = true },
+                new PlayerFrame { PlayerId = "k1", Side = Side.Away, ShirtNumber = 1, X = 100, Y = 34, Goalkeeper = true },
+            },
+        };
+
+        [Test]
+        public void AFrameIsDrawnOnTheViewersCentredPitch()
+        {
+            var s = new P11Snapshots { HomeName = "Kam FC", AwayName = "Bot" }.From(Frame(10, 52.5f, 0));
+            Assert.AreEqual((10L, 1000L, 1000L), (s.Version, s.SimMs, s.PlayingMs));
+            Assert.AreEqual((0f, 0f, 0.11f, true), (s.BallX, s.BallY, s.BallZ, s.BallHeightKnown), "the centre spot at the viewer's origin");
+            Assert.AreEqual((2, 1, "Kam FC", "Bot", "play_on", 1), (s.ScoreA, s.ScoreB, s.NameA, s.NameB, s.PlayMode, s.Period));
+            var p9 = s.Players.Single(p => p.Id == "p9");
+            Assert.AreEqual(("A", 9, -0.5f, 0f, 0.3f, 0.8f), (p9.Side, p9.Number, p9.X, p9.Y, p9.Facing, p9.Stamina));
+            var k1 = s.Players.Single(p => p.Id == "k1");
+            Assert.AreEqual(("B", true, -1f), (k1.Side, k1.Keeper, k1.Stamina), "no Stamina carried: none shown");
+            Assert.AreEqual("p9", s.LastTouchActor);
+        }
+
+        [Test]
+        public void AKickIsSeenWhereTheBallLeapsAwayFromAPlayer()
+        {
+            var snapshots = new P11Snapshots();
+            snapshots.From(Frame(10, 52.5f, 0));
+            var s = snapshots.From(Frame(11, 53.5f, 18));
+            var p9 = s.Players.Single(p => p.Id == "p9");
+            Assert.AreEqual(1100L, p9.KickedAtMs, "kicked at that frame");
+            Assert.AreEqual(18f, p9.KickPower, 1e-3);
+            Assert.AreEqual(10f, p9.Vx, 1e-3, "its own velocity from the frame before");
+            Assert.IsNull(s.Players.Single(p => p.Id == "k1").KickedAtMs);
+        }
+
+        [Test]
+        public void ThePhasesAreTheViewersPlayModes()
+        {
+            Assert.AreEqual("before_kick_off", P11Snapshots.PlayModeOf(Phase.PreMatch));
+            Assert.AreEqual("half_time", P11Snapshots.PlayModeOf(Phase.HalfTime));
+            Assert.AreEqual("full_time", P11Snapshots.PlayModeOf(Phase.Finished));
+            Assert.AreEqual(2, new P11Snapshots().From(Frame(5000, 50, 0, Phase.SecondHalf)).Period);
+        }
+    }
+}

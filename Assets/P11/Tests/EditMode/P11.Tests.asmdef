@@ -1,7 +1,7 @@
 {
   "name": "P11.Tests",
   "rootNamespace": "P11.Tests",
-  "references": ["P11.Protocol", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
+  "references": ["P11.Protocol", "P11.Viewer", "VexusViewer", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
   "includePlatforms": ["Editor"],
   "excludePlatforms": [],
   "allowUnsafeCode": false,
