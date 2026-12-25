@@ -569,7 +569,8 @@ public sealed class MatchDirector : MonoBehaviour
 
     static string Look(MatchFeed.Frame f) =>
         $"{f.homeTeamId}|{f.homePrimary}|{f.homeSecondary}|{f.awayTeamId}|{f.awayPrimary}|{f.awaySecondary}|" +
-        $"{TeamLook.CrestOf(f.homeTeamId) != null}|{TeamLook.CrestOf(f.awayTeamId) != null}";
+        $"{TeamLook.CrestOf(f.homeTeamId) != null}|{TeamLook.CrestOf(f.awayTeamId) != null}|" +
+        $"{f.players != null && System.Array.Exists(f.players, p => p.team == 0 && p.bot)}|{f.players != null && System.Array.Exists(f.players, p => p.team == 1 && p.bot)}";
 
     void ApplyLook(MatchFeed.Frame f)
     {
@@ -590,6 +591,8 @@ public sealed class MatchDirector : MonoBehaviour
         }
         AthleteAppearance.SideKits[0] = homeKit;
         AthleteAppearance.SideKits[1] = awayKit;
+        AthleteAppearance.SideBots[0] = f.players != null && System.Array.Exists(f.players, p => p.team == 0 && p.bot);
+        AthleteAppearance.SideBots[1] = f.players != null && System.Array.Exists(f.players, p => p.team == 1 && p.bot);
         Vexus.Viewer.World.TeamColors.Set(homeKit?.Item1, awayKit?.Item1);
         AthleteAppearance.CrestOverride[0] = platform ? TeamLook.CrestOf(f.homeTeamId) : null;
         AthleteAppearance.CrestOverride[1] = platform ? TeamLook.CrestOf(f.awayTeamId) : null;

@@ -177,7 +177,10 @@ public sealed class P11App : MonoBehaviour
                 if (string.IsNullOrEmpty(team)) continue;
                 var people = await Info.People(team);
                 if (feed.Source != null)
+                {
                     foreach (var kv in people.Names) feed.Source.Names[kv.Key] = kv.Value;
+                    if (people.CaptainId != null) feed.Source.Captains.Add(people.CaptainId);
+                }
             }
         }
         catch (System.Exception e) { Debug.Log($"[p11] the Match's sides not read: {e.Message}"); }

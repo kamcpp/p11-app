@@ -51,6 +51,16 @@ namespace Vexus.Viewer.World
             return number.Length > 0 && named.Length > 0 ? number + " " + named : number + named;
         }
 
+        /// <summary>P11's markers on the label over a Player (ADR-0285, as the web viewer's): a Bot's number in
+        /// black, the captain's (C), a caution's yellow card; rich text.</summary>
+        public static string Marked(string over, bool captain, bool cautioned, bool bot)
+        {
+            string text = bot && over.Length > 0 ? $"<color=#000000>{over}</color>" : over;
+            if (captain) text = text.Length > 0 ? text + " (C)" : "(C)";
+            if (cautioned) text += (text.Length > 0 ? " " : "") + "<color=#FFD21F>▮</color>";
+            return text;
+        }
+
         /// <summary>What the pointer on a player shows (kam, 2026-12-12: "when hover over the playr
         /// in the pitch in both 2d and 3d viewer, must show the name, the side (A/B) and the number
         /// of the player like a tooltip"), as the 2D view's `hoverText`: its name (the World's

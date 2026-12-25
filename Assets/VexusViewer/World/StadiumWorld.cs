@@ -22,6 +22,8 @@ namespace Vexus.Viewer.World
         public string Kind;
         public int Number;
         public bool Keeper;
+        /// <summary>P11's markers (ADR-0285): its side's captain, cautioned (a yellow card), a Bot's Player.</summary>
+        public bool Captain, Cautioned, Bot;
         public float X, Y, Facing, Vx, Vy;
         /// <summary>Its stamina, 0 spent to 1 fresh (`fatigue.stamina` of `fatigue.stamina_max`);
         /// -1 when the World carries none (v6 Phase 4; kam, 2026-12-09: "show the stamina bar on

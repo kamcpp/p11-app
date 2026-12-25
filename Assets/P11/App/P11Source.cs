@@ -50,6 +50,9 @@ public sealed class P11Source
     /// <summary>The Players' names by id, for the labels over their heads.</summary>
     public Dictionary<string, string> Names => snapshots.Names;
 
+    /// <summary>The sides' captains, for their (C).</summary>
+    public HashSet<string> Captains => snapshots.Captains;
+
     uint speed = 1;
 
     /// <summary>A replay's speed: 1, 4 or 16 ticks a 100 ms (ADR-0284); P11 asked again from where it is.</summary>

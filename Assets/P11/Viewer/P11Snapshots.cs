@@ -27,6 +27,9 @@ namespace P11.Viewer
         /// <summary>The Players' names by id, as far as they are known (a Bot's are none).</summary>
         public readonly Dictionary<string, string> Names = new Dictionary<string, string>();
 
+        /// <summary>The sides' captains, by id (their Teams' tactics name them; a Bot has none).</summary>
+        public readonly HashSet<string> Captains = new HashSet<string>();
+
         MatchFrame previous;
         readonly Dictionary<string, (long at, float power, float dir)> kicks = new Dictionary<string, (long, float, float)>();
 
@@ -74,6 +77,9 @@ namespace P11.Viewer
                     DisplayName = Names.TryGetValue(p.PlayerId, out var name) ? name : null,
                     Number = p.ShirtNumber,
                     Keeper = p.Goalkeeper,
+                    Captain = Captains.Contains(p.PlayerId),
+                    Cautioned = p.Cautioned,
+                    Bot = p.PlayerId.StartsWith("bot-", StringComparison.Ordinal),
                     X = p.X - HalfLength,
                     Y = p.Y - HalfWidth,
                     Facing = p.Heading,

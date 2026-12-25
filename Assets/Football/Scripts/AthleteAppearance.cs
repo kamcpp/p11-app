@@ -25,6 +25,8 @@ internal sealed class AthleteAppearance
     /// secondary; null for a clip's own kits) and crest, and its players' faces handed out by
     /// shirt number from the 22 made faces, the same face for the same number in every match.</summary>
     internal static readonly (Color primary, Color secondary)?[] SideKits = new (Color, Color)?[2];
+    /// <summary>Whether each side is a Bot, its kits' trim black (ADR-0285).</summary>
+    internal static readonly bool[] SideBots = new bool[2];
     internal static readonly Texture2D[] CrestOverride = new Texture2D[2];
     internal static bool FacesByNumber;
     const int MadeFaces = 22;
@@ -66,7 +68,8 @@ internal sealed class AthleteAppearance
         TorsoLength=profile?.torsoLength ?? (body == null || keeper ? 1f : 1f+((variant/7)%5-2)*.022f);
         skin=portrait == null ? Hex(complexion[variant%complexion.Length]) : (Color)portrait.skin;
         hair=Hex(hairColors[variant%hairColors.Length]);
-        shirt=keeper ? (home?Hex(0xe4bb51):Hex(0x7e70c3)) : (home?Hex(0x087b72):Hex(0xe5463d));
+        // (the keepers in P11's light blue and pink, kam: "light blue for the blue gk", "pink colors for the red gk")
+        shirt=keeper ? (home?Hex(0x7fd3ff):Hex(0xff8fc8)) : (home?Hex(0x087b72):Hex(0xe5463d));
         panel=keeper ? Shade(shirt,.72f) : (home?Hex(0x123c46):Hex(0x512538));
         trim=keeper ? (home?Hex(0x272d31):Hex(0xe5e2fc)) : (home?Hex(0xcde6b5):Hex(0xffce91));
         shorts=keeper ? (home?Hex(0x454036):Hex(0x373750)) : (home?Hex(0xe6e9dc):Hex(0x1f3046));
@@ -105,6 +108,8 @@ internal sealed class AthleteAppearance
             shorts=secondary; sock=primary;
             ink=primary.grayscale > .55f ? dark : chalk;
         }
+        // (a Bot's side: its kit's trim black, P11's band for a Bot, ADR-0285)
+        if (!official && SideBots[home ? 0 : 1]) trim=Hex(0x0a0a0a);
         if(official)
         {
             // (the officials in black: kam, 2026-12-09, "use black color for the referees")

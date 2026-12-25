@@ -74,6 +74,8 @@ public sealed class MatchFeed : MonoBehaviour
         public int team, number, squadV4;
         internal bool radarControl;
         public bool keeper, possession, wallMember;
+        /// <summary>P11's markers (ADR-0285): the captain, a caution, a Bot's Player.</summary>
+        public bool captain, cautioned, bot;
         public float wallLift;
         public Vector3 position, facing, velocity;
         public float contact, shot;
@@ -506,6 +508,7 @@ public sealed class MatchFeed : MonoBehaviour
             var p = s.Players[i];
             sampled.players[i] = new PlayerPose {
                 id = p.Id, name = p.Name ?? p.Number.ToString(), side = p.Side, displayName = p.DisplayName, team = p.Side == "B" ? 1 : 0, number = p.Number, keeper = p.Keeper,
+                captain = p.Captain, cautioned = p.Cautioned, bot = p.Bot,
                 position = new Vector3(p.X, 0f, p.Y),
                 velocity = new Vector3(p.Vx, 0f, p.Vy),
                 facing = new Vector3(Mathf.Cos(p.Facing), 0f, Mathf.Sin(p.Facing)),

@@ -143,6 +143,7 @@ public sealed class PlayerTagsOverlay : MonoBehaviour
         float scale = Mathf.Clamp(Mathf.Min(Screen.width / 1440f, Screen.height / 810f), .75f, 1.8f);
         labelStyle ??= new GUIStyle(GUI.skin.label)
         {
+            richText = true,
             fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, normal = { textColor = Color.white },
         };
         tooltipStyle ??= new GUIStyle(GUI.skin.label) { wordWrap = false, normal = { textColor = Color.white } };
@@ -211,8 +212,8 @@ public sealed class PlayerTagsOverlay : MonoBehaviour
             string label = ViewerLabels.PlayerLabel(p.side, p.number);
             // (what stands over its head: its side and number in a drill or when the page shows numbers, its
             // name when the page shows names; nothing otherwise)
-            string over = ViewerLabels.OverHead(label, p.displayName, ViewerContext.Labels || ViewerContext.Numbers,
-                ViewerContext.Names);
+            string over = ViewerLabels.Marked(ViewerLabels.OverHead(label, p.displayName, ViewerContext.Labels || ViewerContext.Numbers,
+                ViewerContext.Names), p.captain, p.cautioned, p.bot);
             Add(cam, feet, tall, over, ViewerLabels.HoverText(p.displayName, label, "player"), p.saying);
         }
         if (f.figures != null)
