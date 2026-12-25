@@ -9,3 +9,7 @@
 *.csproj
 *.sln
 .DS_Store
+
+# the plane's address, written by make app-macos from p11's plane settings (never kept here)
+/Assets/StreamingAssets/server.txt
+/Assets/StreamingAssets/server.txt.meta
