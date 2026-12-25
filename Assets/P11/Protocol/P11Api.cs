@@ -13,10 +13,14 @@ using Pb = global::P11.Live.V1;
 namespace P11.Protocol
 {
     /// <summary>A P11's session: the tokens, signing in and out, a refused call's one renewal.</summary>
-    public sealed class P11Session : ISessionApi
+    public sealed class P11Session : ISessionApi, Rest.IRestAuth
     {
         readonly HttpClient http;
         readonly ITokenStore store;
+        Rest.P11Rest api;
+
+        /// <summary>P11's REST API, generated from openapi/ (ADR-0300), its calls signed by this session.</summary>
+        public Rest.P11Rest Api => api ??= new Rest.P11Rest(http, Server, this);
 
         public string Server { get; }
         public string AccessToken { get; private set; }

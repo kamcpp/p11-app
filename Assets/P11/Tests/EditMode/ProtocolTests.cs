@@ -126,6 +126,39 @@ namespace P11.Tests
         }
 
         [Test]
+        public async Task TheGeneratedRestClientReadsSendsAndRenewsAsTheWebs()
+        {
+            int wallets = 0;
+            var p11 = new FakeP11((r, body) => r.RequestUri.AbsolutePath switch
+            {
+                "/api/v1/sessions" => FakeP11.Json(HttpStatusCode.OK, "{\"access_token\":\"a1\",\"refresh_token\":\"r1\"}"),
+                "/api/v1/sessions/refresh" => FakeP11.Json(HttpStatusCode.OK, "{\"access_token\":\"a2\",\"refresh_token\":\"r2\"}"),
+                "/api/v1/me" => FakeP11.Json(HttpStatusCode.OK, "{\"id\":\"u1\",\"username\":\"kam\"}"),
+                // the first call's token refused, the renewed one taken
+                "/api/v1/wallet" => ++wallets == 1
+                    ? FakeP11.Json(HttpStatusCode.Unauthorized, "{\"error\":{\"code\":\"unauthenticated\",\"message\":\"expired\"}}")
+                    : FakeP11.Json(HttpStatusCode.OK, "{\"wallet\":{\"total\":120,\"earned\":20,\"bought\":100},\"clubs\":[{\"club_id\":\"c1\",\"total\":5,\"earned\":5,\"bought\":0}]}"),
+                "/api/v1/transfers" => FakeP11.Json(HttpStatusCode.BadRequest, "{\"error\":{\"code\":\"short\",\"message\":\"the Wallet is short\"}}"),
+                _ => FakeP11.Json(HttpStatusCode.NotFound, "{\"error\":{\"code\":\"not_found\",\"message\":\"no\"}}"),
+            });
+            var http = new HttpClient(p11);
+            var session = new P11Session(Server, new MemoryTokenStore(), http);
+            await session.SignIn("kam", "secret");
+            var w = await session.Api.Wallet();
+            Assert.AreEqual(120L, w.Wallet.Total);
+            Assert.AreEqual(20L, w.Wallet.Earned);
+            Assert.AreEqual(100L, w.Wallet.Bought);
+            Assert.AreEqual("c1", w.Clubs.Single().ClubId);
+            Assert.AreEqual("a2", p11.Asked.Last().auth, "renewed once");
+            // a body sent as its schema; the error contract thrown
+            var e = Assert.ThrowsAsync<ApiException>(() => session.Api.Transfer(new P11.Protocol.Rest.TransferIn { ClubId = "c1", To = "club", Earned = 5 }));
+            Assert.AreEqual(("short", "the Wallet is short"), (e.Code, e.Message));
+            var sent = Newtonsoft.Json.Linq.JObject.Parse(p11.Asked.Last().body);
+            Assert.AreEqual(("c1", "club", 5L), ((string)sent["club_id"], (string)sent["to"], (long)sent["earned"]));
+            Assert.IsNull(sent["bought"], "an unset field not sent");
+        }
+
+        [Test]
         public void TheWatchListIsReadAsTheWebAppReadsIt()
         {
             var list = P11Watch.Read(Newtonsoft.Json.Linq.JToken.Parse(
