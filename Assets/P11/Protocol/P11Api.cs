@@ -34,13 +34,13 @@ namespace P11.Protocol
         public async Task<Me> SignIn(string login, string password)
         {
             var t = await HttpJson.Send(http, HttpMethod.Post, Url("/api/v1/sessions"), null, new JObject { ["login"] = login, ["password"] = password });
-            Keep(t);
+            await Keep(t);
             return await LoadMe();
         }
 
         public async Task<bool> Restore()
         {
-            if (store.Load(Server) == null) return false;
+            if (await Stored() == null) return false;
             if (!await Refresh()) return false;
             try
             {
@@ -49,24 +49,28 @@ namespace P11.Protocol
             }
             catch (ApiException)
             {
-                Forget();
+                await Forget();
                 return false;
             }
         }
 
+        /// <summary>The refresh token kept on the device, read off the app's thread: the OS's secure store may ask
+        /// the User for leave first, and the app must not hang meanwhile.</summary>
+        Task<string> Stored() => Task.Run(() => store.Load(Server));
+
         public async Task<bool> Refresh()
         {
-            var refresh = store.Load(Server);
+            var refresh = await Stored();
             if (refresh == null) return false;
             try
             {
-                Keep(await HttpJson.Send(http, HttpMethod.Post, Url("/api/v1/sessions/refresh"), null, new JObject { ["refresh_token"] = refresh }));
+                await Keep(await HttpJson.Send(http, HttpMethod.Post, Url("/api/v1/sessions/refresh"), null, new JObject { ["refresh_token"] = refresh }));
                 return true;
             }
             catch (ApiException)
             {
                 // a refused renewal signs out (as on the web)
-                Forget();
+                await Forget();
                 return false;
             }
         }
@@ -75,7 +79,7 @@ namespace P11.Protocol
         {
             try { await HttpJson.Send(http, HttpMethod.Delete, Url("/api/v1/sessions/current"), AccessToken); }
             catch (ApiException) { }
-            Forget();
+            await Forget();
         }
 
         /// <summary>A call, renewed once when its access token was refused (401).</summary>
@@ -96,17 +100,18 @@ namespace P11.Protocol
             return Me;
         }
 
-        void Keep(JToken tokens)
+        Task Keep(JToken tokens)
         {
             AccessToken = (string)tokens["access_token"];
-            store.Save(Server, (string)tokens["refresh_token"]);
+            var refresh = (string)tokens["refresh_token"];
+            return Task.Run(() => store.Save(Server, refresh));
         }
 
-        void Forget()
+        Task Forget()
         {
             AccessToken = null;
             Me = null;
-            store.Clear(Server);
+            return Task.Run(() => store.Clear(Server));
         }
     }
 
@@ -236,7 +241,8 @@ namespace P11.Protocol
             Open("Replay", new Pb.ReplayRequest { MatchId = matchId, FromTick = fromTick, Speed = Math.Clamp(speed, 1u, 16u) }, b => Pb.ReplayResponse.Parser.ParseFrom(b).Frame);
 
         IMatchStream Open(string method, IMessage request, Func<byte[], Pb.WorldFrame> frameOf) =>
-            new GrpcWebMatchStream(GrpcWebCall.Start(http, session.Server + Service + method, session.AccessToken, request.ToByteArray()), frameOf);
+            new GrpcWebMatchStream(GrpcWebCall.Start(http, session.Server + Service + method, session.AccessToken, request.ToByteArray(),
+                b => frameOf(b) is Pb.WorldFrame f ? Frames.From(f) : null));
 
         public Task<CommandAnswer> SetMentality(string matchId, string teamId, string commandId, string tacticsJson, string mentality)
         {
@@ -286,16 +292,13 @@ namespace P11.Protocol
 
         public event Action<MatchFrame> Frame;
         public event Action<string> Ended;
-        public bool HasEnded => call.Ended;
+        public bool HasEnded => call.Ended && !call.Waiting;
 
-        public GrpcWebMatchStream(GrpcWebCall call, Func<byte[], Pb.WorldFrame> frameOf)
+        /// <summary>The frames come decoded from the call's worker thread (none decoded on the app's).</summary>
+        public GrpcWebMatchStream(GrpcWebCall call)
         {
             this.call = call;
-            call.OnMessage += b =>
-            {
-                var f = frameOf(b);
-                if (f != null) Frame?.Invoke(Frames.From(f));
-            };
+            call.OnDecoded += f => Frame?.Invoke((MatchFrame)f);
             call.OnEnd += (status, message) => Ended?.Invoke(status == 0 ? null : (string.IsNullOrEmpty(message) ? $"gRPC status {status}" : message));
         }
 

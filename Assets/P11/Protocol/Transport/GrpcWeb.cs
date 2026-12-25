@@ -34,7 +34,7 @@ namespace P11.Protocol.Transport
             req.Content.Headers.ContentType = new MediaTypeHeaderValue(ContentType);
             req.Headers.Add("x-grpc-web", "1");
             if (!string.IsNullOrEmpty(token)) req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-            using var resp = await http.SendAsync(req);
+            using var resp = await http.SendAsync(req).ConfigureAwait(false);
             if (resp.Headers.TryGetValues("grpc-status", out var st))
             {
                 foreach (var v in st)
@@ -47,7 +47,7 @@ namespace P11.Protocol.Transport
                 }
             }
             if (!resp.IsSuccessStatusCode) throw new ApiException((int)resp.StatusCode, "http", $"HTTP {(int)resp.StatusCode}");
-            var bytes = await resp.Content.ReadAsByteArrayAsync();
+            var bytes = await resp.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
             byte[] message = null;
             (int status, string text) end = (0, "");
             var dec = new GrpcWebDecoder();
@@ -107,8 +107,10 @@ namespace P11.Protocol.Transport
     }
 
     /// <summary>
-    /// One gRPC-web call over HTTP/1.1: a server stream, or a unary call (its one message). The messages and the
-    /// end arrive on the transport's thread and are queued; <see cref="Pump"/> hands them out on the caller's.
+    /// One gRPC-web call over HTTP/1.1: a server stream, or a unary call (its one message). The call is read and its
+    /// messages decoded on a worker thread, never the app's (kam: "the ui/ux sometimes hangs and become
+    /// not-responding"); they are queued, and <see cref="Pump"/> hands them out on the caller's thread a few
+    /// milliseconds' worth at a time, so a burst (a replay, a Match joined partway) never stalls a frame.
     /// </summary>
     public sealed class GrpcWebCall : IDisposable
     {
@@ -117,18 +119,33 @@ namespace P11.Protocol.Transport
 
         public event Action<byte[]> OnMessage;
 
+        /// <summary>A message as the call's decoder made it on the worker thread (see <see cref="Start"/>).</summary>
+        public event Action<object> OnDecoded;
+
         /// <summary>The call's end: its gRPC status (0 when fine) and message.</summary>
         public event Action<int, string> OnEnd;
 
         public bool Ended { get; private set; }
 
-        public static GrpcWebCall Start(HttpClient http, string url, string token, byte[] request)
+        /// <summary>The call started on a worker thread; <paramref name="decode"/>, when given, turns each message into
+        /// what <see cref="OnDecoded"/> hands out, on that worker thread too (null: nothing handed out).</summary>
+        public static GrpcWebCall Start(HttpClient http, string url, string token, byte[] request, Func<byte[], object> decode = null)
         {
             var c = new GrpcWebCall();
             var dec = new GrpcWebDecoder();
-            dec.OnMessage += m => c.inbox.Enqueue(() => c.OnMessage?.Invoke(m));
+            dec.OnMessage += m =>
+            {
+                if (decode == null)
+                {
+                    c.inbox.Enqueue(() => c.OnMessage?.Invoke(m));
+                    return;
+                }
+                var item = decode(m);
+                if (item != null) c.inbox.Enqueue(() => c.OnDecoded?.Invoke(item));
+            };
             dec.OnTrailers += (s, msg) => c.inbox.Enqueue(() => c.Finish(s, msg));
-            _ = c.Run(http, url, token, GrpcWeb.Frame(request), dec);
+            var body = GrpcWeb.Frame(request);
+            _ = Task.Run(() => c.Run(http, url, token, body, dec));
             return c;
         }
 
@@ -140,7 +157,7 @@ namespace P11.Protocol.Transport
                 req.Content.Headers.ContentType = new MediaTypeHeaderValue(GrpcWeb.ContentType);
                 req.Headers.Add("x-grpc-web", "1");
                 if (!string.IsNullOrEmpty(token)) req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-                using var resp = await http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, cancel.Token);
+                using var resp = await http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, cancel.Token).ConfigureAwait(false);
                 // a trailers-only answer (an error at once) comes in the headers
                 if (resp.Headers.TryGetValues("grpc-status", out var st))
                 {
@@ -159,10 +176,10 @@ namespace P11.Protocol.Transport
                     inbox.Enqueue(() => Finish(14, $"HTTP {(int)resp.StatusCode}"));
                     return;
                 }
-                using var stream = await resp.Content.ReadAsStreamAsync();
+                using var stream = await resp.Content.ReadAsStreamAsync().ConfigureAwait(false);
                 var buf = new byte[16384];
                 int n;
-                while ((n = await stream.ReadAsync(buf, 0, buf.Length, cancel.Token)) > 0) dec.Feed(buf, n);
+                while ((n = await stream.ReadAsync(buf, 0, buf.Length, cancel.Token).ConfigureAwait(false)) > 0) dec.Feed(buf, n);
                 inbox.Enqueue(() => Finish(0, "")); // the stream closed without trailers
             }
             catch (OperationCanceledException) { }
@@ -176,11 +193,20 @@ namespace P11.Protocol.Transport
             OnEnd?.Invoke(status, message);
         }
 
-        /// <summary>Hands out what arrived, on the caller's thread.</summary>
-        public void Pump()
+        /// <summary>Hands out what arrived, in order, on the caller's thread: at most <paramref name="budgetMs"/>
+        /// milliseconds' worth (at least one), the rest on the next call.</summary>
+        public void Pump(double budgetMs = 6)
         {
-            while (inbox.TryDequeue(out var a)) a();
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            while (inbox.TryDequeue(out var a))
+            {
+                a();
+                if (clock.Elapsed.TotalMilliseconds >= budgetMs) break;
+            }
         }
+
+        /// <summary>Whether anything waits to be handed out.</summary>
+        public bool Waiting => !inbox.IsEmpty;
 
         public void Dispose() => cancel.Cancel();
     }

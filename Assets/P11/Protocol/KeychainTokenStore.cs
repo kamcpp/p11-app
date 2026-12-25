@@ -1,5 +1,5 @@
 // The refresh token in the macOS Keychain (ADR-0292): a generic password per server, the app's own; nothing
-// readable on disk. Elsewhere (Windows and mobile come later) the app keeps it in memory for now.
+// readable on disk. The viewer's settings likewise, a set per account under their own service. Elsewhere (Windows and mobile come later) the app keeps it in memory for now.
 using System;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -14,10 +14,10 @@ public sealed class KeychainTokenStore : ITokenStore
     public KeychainTokenStore(string service = "P11 app") { this.service = service; }
 
     /// <summary>The store for this platform: the Keychain on macOS, else one in memory.</summary>
-    public static ITokenStore ForPlatform()
+    public static ITokenStore ForPlatform(string service = "P11 app")
     {
 #if UNITY_STANDALONE_OSX || UNITY_EDITOR_OSX
-        return new KeychainTokenStore();
+        return new KeychainTokenStore(service);
 #else
         return new MemoryTokenStore();
 #endif

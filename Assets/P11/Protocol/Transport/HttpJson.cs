@@ -14,8 +14,8 @@ namespace P11.Protocol.Transport
             var req = new HttpRequestMessage(method, url);
             if (body != null) req.Content = new StringContent(body.ToString(Newtonsoft.Json.Formatting.None), Encoding.UTF8, "application/json");
             if (!string.IsNullOrEmpty(token)) req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-            using var resp = await http.SendAsync(req);
-            var text = await resp.Content.ReadAsStringAsync();
+            using var resp = await http.SendAsync(req).ConfigureAwait(false);
+            var text = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
             if (!resp.IsSuccessStatusCode)
             {
                 string code = "http", message = $"HTTP {(int)resp.StatusCode}";
@@ -35,9 +35,9 @@ namespace P11.Protocol.Transport
         {
             var req = new HttpRequestMessage(HttpMethod.Get, url);
             if (!string.IsNullOrEmpty(token)) req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-            using var resp = await http.SendAsync(req);
+            using var resp = await http.SendAsync(req).ConfigureAwait(false);
             if (!resp.IsSuccessStatusCode) throw new ApiException((int)resp.StatusCode, "http", $"HTTP {(int)resp.StatusCode}");
-            return await resp.Content.ReadAsByteArrayAsync();
+            return await resp.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
         }
     }
 }
