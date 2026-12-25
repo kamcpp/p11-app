@@ -124,7 +124,7 @@ public sealed class MatchDirector : MonoBehaviour
         feed.Initialize();
         // (the list a clip ends on: kam, "Stop, then the list", "In-app list, as the Match Viewer")
         // (the replay's slider: UP13, "Live and replay, with a slider for the replay")
-        gameObject.AddComponent<ReplayBar>().Bind(feed, () => frame != null ? frame.clockSeconds : 0f);
+        // (the replay's controls are the app's, over the stadium: the lab's own bar is gone)
         // (the ads' screen time, measured when the launch asks: kam, 2026-12-09)
         AdExposure.StartIfAsked(gameObject, feed, presentation, () => frame != null ? frame.matchSeconds : 0f);
         // (where the memory goes, when the launch asks: v6 Phase 5)
@@ -177,11 +177,13 @@ public sealed class MatchDirector : MonoBehaviour
         }
         if (Input.GetKeyDown(KeyCode.H)) showHud = !showHud;
         // (the wheel zooms the camera's framing, the middle button back to it: kam, 2026-12-09)
-        presentation.Zoom(Input.mouseScrollDelta.y);
-        if (Input.GetMouseButtonDown(2)) presentation.ResetZoom();
+        // (the pointer on the app's controls is theirs, never the stadium's: kam)
+        bool free = ViewerContext.PointerFree;
+        if (free) presentation.Zoom(Input.mouseScrollDelta.y);
+        if (free && Input.GetMouseButtonDown(2)) presentation.ResetZoom();
         // (dragging with the left button swings the camera: kam, 2026-12-09)
         // (a double click back to the camera's own place, angle and zoom: kam, 2026-12-09)
-        if (Input.GetMouseButtonDown(0))
+        if (free && Input.GetMouseButtonDown(0))
         {
             Vector2 at = Input.mousePosition;
             if (Time.unscaledTime - lastClick < .3f && (at - lastClickAt).sqrMagnitude < 64f)
@@ -193,8 +195,12 @@ public sealed class MatchDirector : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.S)) showStamina = !showStamina;
         // (the ball's height for the eye on and off: UP28, "Bounded, with a switch")
         if (Input.GetKeyDown(KeyCode.B)) feed.BallHeightOn = !feed.BallHeightOn;
-        if (Input.GetMouseButtonDown(0)) lastMouse = Input.mousePosition;
-        else if (Input.GetMouseButton(0))
+        if (Input.GetMouseButtonDown(0))
+        {
+            lastMouse = Input.mousePosition;
+            dragging = free;
+        }
+        else if (dragging && Input.GetMouseButton(0))
         {
             Vector2 now = Input.mousePosition;
             presentation.Orbit(now - lastMouse);
@@ -563,6 +569,8 @@ public sealed class MatchDirector : MonoBehaviour
     string builtLook;
     bool? hudFromPage;
     Vector2 lastMouse, lastClickAt;
+    /// <summary>A left-button drag begun on the stadium (one begun on the app's controls never swings the camera).</summary>
+    bool dragging;
     float lastClick = -1f;
     bool showStamina = true;
     bool crestsAsked;

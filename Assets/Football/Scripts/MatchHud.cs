@@ -43,14 +43,15 @@ internal sealed class MatchHud
             else
             {
                 if (showRadar) MatchRadar.Draw(paint, frame, safe, height, pitchLength, pitchWidth);
-                float below = Score(frame, state, safe.xMin + 32f * scale, height - safe.yMax + 28f * scale, scale, showScore, showDecisions);
-                // (the ball's last owner at the top left, as the 2D view's card: kam, 2026-12-09,
-                // "the last owner on top left, like 2d")
-                OwnerCard(frame, safe.xMin + 32f * scale, below, scale);
+                Score(frame, state, safe.xMin + 32f * scale, height - safe.yMax + 28f * scale, scale, showScore, showDecisions);
+                // (the ball's last owner at the bottom right, its bottom on the mini pitch's: kam, "show the last
+                // player bottom right, align from bottom")
+                OwnerCard(frame, safe.xMax - 32f * scale, height - MatchRadar.BottomGap(safe), scale);
                 // (the state tag at the bottom left where the score strip is hidden: kam,
                 // 2026-12-09, "but | LIVE will be hidden. show it bottom left")
+                // (its bottom on the mini pitch's and the app's scoreboard's: kam, "also LIVE must be aligned from bottom")
                 if (!showScore && state != null)
-                    Tag(safe.xMin + 32f * scale, height - safe.yMin - 84f * scale, scale, state, Muted);
+                    Tag(safe.xMin + 32f * scale, height - MatchRadar.BottomGap(safe) - 26f * scale, scale, state, Muted);
             }
         }
         finally
@@ -75,7 +76,8 @@ internal sealed class MatchHud
 
     /// <summary>Whoever had the ball last (`possession`, the World's `rules.ball_owner`), kept while
     /// the ball is loose: number, name, club colour and stamina.</summary>
-    void OwnerCard(MatchFeed.Frame frame, float x, float y, float scale)
+    /// <summary>The card of the ball's last owner, its bottom right corner at (right, bottom).</summary>
+    void OwnerCard(MatchFeed.Frame frame, float right, float bottom, float scale)
     {
         MatchFeed.PlayerPose? owner = null;
         foreach (var p in frame.players) if (p.possession) { owner = p; break; }
@@ -87,8 +89,9 @@ internal sealed class MatchHud
         string club = ShortName(o.team == 0 ? frame.homeName : frame.awayName);
         string name = string.IsNullOrWhiteSpace(o.name) ? "" : o.name.Trim();
         float w = Mathf.Max(220f, 70f + 9.5f * Mathf.Max(name.Length + 4, club.Length + 6)) * scale, h = 56f * scale;
+        float x = right - w, y = bottom - h;
         var card = new Rect(x, y, w, h);
-        paint.Rounded(card, 5f * scale, Panel);
+        paint.Rounded(card, 0f, Panel); // (square: no rounded corners in P11's UI)
         paint.Fill(new Rect(x + 5f * scale, y + 8f * scale, 3f * scale, h - 16f * scale), o.team == 0 ? Home : Away);
         var number = new Rect(x + 14f * scale, y, 40f * scale, h);
         paint.Text(number, o.number > 0 ? o.number.ToString() : "", 22f * scale, Gold);
@@ -174,7 +177,7 @@ internal sealed class MatchHud
     void Tag(float x, float y, float scale, string label, Color accent)
     {
         Rect tag = new Rect(x, y, (24f + label.Length * 8.5f) * scale, 26f * scale);
-        paint.Rounded(tag, 4f * scale, Panel);
+        paint.Rounded(tag, 0f, Panel); // (square: no rounded corners in P11's UI)
         paint.Fill(new Rect(x + 5f * scale, y + 5f * scale, 2f * scale, 16f * scale), accent);
         paint.Text(tag, label, 13f * scale, Ivory);
     }

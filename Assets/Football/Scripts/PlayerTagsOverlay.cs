@@ -182,7 +182,7 @@ public sealed class PlayerTagsOverlay : MonoBehaviour
             }
         }
         // (the pointer's place, the GUI's top-left origin; none while the left button swings the camera)
-        if (!ViewerContext.PointerInside || Input.GetMouseButton(0)) return;
+        if (!ViewerContext.PointerFree || Input.GetMouseButton(0)) return;
         Vector2 mouse = Input.mousePosition;
         if (mouse.x < 0f || mouse.y < 0f || mouse.x > Screen.width || mouse.y > Screen.height) return;
         var at = new Vector2(mouse.x, Screen.height - mouse.y);

@@ -71,6 +71,11 @@ public sealed class WatchPage : VisualElement
 
     async void Load()
     {
+        // the wait shown where the cards go (kam: "these must be replaced with loadings")
+        parts.Clear();
+        var wait = new Label("Loading the Matches…");
+        wait.AddToClassList("loading-text");
+        parts.Add(wait);
         try
         {
             list = await app.Watch.List(search.value, chip == "mine" ? null : chip, chip == "mine");
@@ -79,12 +84,13 @@ public sealed class WatchPage : VisualElement
         }
         catch (ApiException e) { error.text = e.Message; }
         catch (Exception e) { error.text = "P11 cannot be reached: " + e.Message; }
+        finally { wait.RemoveFromHierarchy(); }
     }
 
     void Render()
     {
-        parts.Clear();
         if (list == null) return;
+        parts.Clear();
         float width = parts.resolvedStyle.width, height = parts.resolvedStyle.height;
         if (float.IsNaN(width) || width <= 0) return;
         int columns = Mathf.Clamp(Mathf.FloorToInt((width + Gap) / (CardWidth + Gap)), 1, 6);

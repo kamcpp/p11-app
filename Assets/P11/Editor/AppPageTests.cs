@@ -31,15 +31,17 @@ public class AppPageTests
     public void TheSignInPageBuilds()
     {
         var page = new SignInPage(null, "http://localhost:58080");
-        Assert.AreEqual(3, page.Query<TextField>().ToList().Count, "the server, the login, the password");
-        Assert.AreEqual("http://localhost:58080", page.Q<TextField>().value);
+        Assert.AreEqual(2, page.Query<TextField>().ToList().Count, "the login, the password");
+        var server = page.Q<DropdownField>();
+        Assert.AreEqual("http://localhost:58080", server.value);
+        CollectionAssert.Contains(server.choices, P11App.LocalServer, "the local stack among the choices");
     }
 
     [Test]
     public void TheViewersOverlayBuildsItsSettingsKeptPerAccount()
     {
         const string account = "p11-app-tests";
-        foreach (var k in new[] { "stamina", "numbers", "names" }) PlayerPrefs.DeleteKey(ViewerSettings.Key(account, k));
+        ViewerSettings.Store = new P11.Protocol.MemoryTokenStore();
         // the defaults (kam): Stamina and numbers shown, names not
         ViewerSettings.Load(account);
         Assert.AreEqual((true, true, false), (ViewerContext.Stamina, ViewerContext.Numbers, ViewerContext.Names));
@@ -47,12 +49,17 @@ public class AppPageTests
         overlay.Open(new P11.Protocol.MatchInfo { HomeName = "Kam FC", AwayName = "Bot", HomeCountry = "NL" }, true);
         overlay.ToggleSettings(account);
         var toggles = overlay.Query<Toggle>().ToList();
-        Assert.AreEqual(3, toggles.Count, "Stamina bars, shirt numbers, names");
+        Assert.AreEqual(6, toggles.Count, "Stamina bars, shirt numbers, names, the scoreboard, see-through, sound");
         ViewerSettings.Set(account, "names", true);
         Assert.IsTrue(ViewerContext.Names, "shown at once");
         ViewerContext.Names = false;
         ViewerSettings.Load(account);
         Assert.IsTrue(ViewerContext.Names, "kept for the account");
-        foreach (var k in new[] { "stamina", "numbers", "names" }) PlayerPrefs.DeleteKey(ViewerSettings.Key(account, k));
+        // another User on the same device: its own set, the defaults
+        ViewerSettings.Load("another-account");
+        Assert.IsFalse(ViewerContext.Names, "each account's set apart");
+        ViewerSettings.Set(account, "board", false);
+        ViewerSettings.Load(account);
+        Assert.AreEqual((true, false), (ViewerContext.Names, ViewerContext.BoardShown), "the whole set kept");
     }
 }

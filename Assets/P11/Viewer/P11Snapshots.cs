@@ -73,8 +73,9 @@ namespace P11.Viewer
                 {
                     Id = p.PlayerId,
                     Side = p.Side == Side.Home ? "A" : "B",
-                    Name = p.PlayerId,
-                    DisplayName = Names.TryGetValue(p.PlayerId, out var name) ? name : null,
+                    // (its name where known; never its id, which the lab's ball-owner card would show)
+                    Name = Names.TryGetValue(p.PlayerId, out var name) ? name : "",
+                    DisplayName = name,
                     Number = p.ShirtNumber,
                     Keeper = p.Goalkeeper,
                     Captain = Captains.Contains(p.PlayerId),

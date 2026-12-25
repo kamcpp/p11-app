@@ -37,11 +37,12 @@ public sealed class AdClicks : MonoBehaviour
     {
         if (presentation == null) presentation = GetComponent<MatchPresentation>();
         hoverLink = null;
-        if (ViewerContext.ClickableAdSpots && askLink == null && presentation != null && presentation.MatchCamera != null)
+        // (only the pointer on the stadium itself: a click on the app's controls never reaches an ad, kam)
+        if (ViewerContext.ClickableAdSpots && ViewerContext.PointerFree && askLink == null && presentation != null && presentation.MatchCamera != null)
             Hover(presentation.MatchCamera, Input.mousePosition);
         SetCursor(hoverLink != null);
         ShowOverlay(hoverLink != null && askLink == null);
-        if (Input.GetMouseButtonDown(0)) { downAt = Input.mousePosition; pressed = true; }
+        if (Input.GetMouseButtonDown(0)) { downAt = Input.mousePosition; pressed = hoverLink != null; }
         if (Input.GetMouseButtonUp(0) && pressed)
         {
             pressed = false;
@@ -117,48 +118,15 @@ public sealed class AdClicks : MonoBehaviour
         linkCursor = on;
 #if UNITY_WEBGL && !UNITY_EDITOR
         VexusSetLinkCursor(on ? 1 : 0);
-#else
-        Cursor.SetCursor(on ? HandCursor() : null, new Vector2(6, 1), CursorMode.Auto);
 #endif
+        // (the system's pointer always in the app: the lab's drawn hand is gone, kam: "what is this weired mouse
+        // pointer !!?"; the ad's highlight shows it can be clicked)
     }
 
-    static Texture2D hand;
-    // a pointing hand, drawn once (macOS has no system link cursor for a player)
-    static Texture2D HandCursor()
+    void OnDisable()
     {
-        if (hand) return hand;
-        const int n = 32;
-        var px = new Color32[n * n];
-        string[] art = {
-            "......##........", ".....#..#.......", ".....#..#.......", ".....#..#.......",
-            ".....#..###.....", ".....#..#..##...", ".##..#..#..#.##.", "#..#.#........#.",
-            "#...##........#.", ".#...#........#.", "..#............#", "..#............#",
-            "...#...........#", "...#..........#.", "....#.........#.", ".....#.......#..",
-            "......#######...", "................" };
-        for (int y = 0; y < art.Length; y++)
-        for (int x = 0; x < art[y].Length; x++)
-        {
-            bool edge = art[y][x] == '#';
-            int py = n - 1 - y * 2 / 1;
-            if (py < 0) continue;
-            for (int dy = 0; dy < 1; dy++)
-            {
-                int row = n - 1 - (y + dy);
-                if (row < 0) continue;
-                px[row * n + x * 2] = px[row * n + x * 2 + 1] = edge ? new Color32(0, 0, 0, 255) : new Color32(0, 0, 0, 0);
-            }
-        }
-        // fill the hand white inside its outline, row by row
-        for (int row = 0; row < n; row++)
-        {
-            int first = -1, last = -1;
-            for (int x = 0; x < n; x++) if (px[row * n + x].a > 0) { if (first < 0) first = x; last = x; }
-            for (int x = first + 1; x < last; x++) if (px[row * n + x].a == 0) px[row * n + x] = new Color32(255, 255, 255, 255);
-        }
-        hand = new Texture2D(n, n, TextureFormat.RGBA32, false) { name = "Link pointer" };
-        hand.SetPixels32(px);
-        hand.Apply();
-        return hand;
+        linkCursor = false;
+        Cursor.SetCursor(null, Vector2.zero, CursorMode.Auto);
     }
 
     void Open(string url)

@@ -74,7 +74,7 @@ namespace P11.Tests
             Assert.IsTrue(s.Players.Single(p => p.Id == "bot-m1-a-7").Bot);
             // on the label over the head (as the web viewer's)
             Assert.AreEqual("A9 (C) <color=#FFD21F>▮</color>", Vexus.Viewer.World.ViewerLabels.Marked("A9", true, true, false));
-            Assert.AreEqual("<color=#000000>B7</color>", Vexus.Viewer.World.ViewerLabels.Marked("B7", false, false, true));
+            Assert.AreEqual("<color=#FF8FC8>B7</color>", Vexus.Viewer.World.ViewerLabels.Marked("B7", false, false, true));
         }
     }
 }

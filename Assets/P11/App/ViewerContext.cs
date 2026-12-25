@@ -22,16 +22,31 @@ public static class ViewerContext
     public static bool Stamina = true;
     public static bool BallHeight = true;
     public static bool? Sound;
-    public static bool SoundButton = true;
+    /// <summary>The lab's speaker button off: the sound is a setting in the app (kam: "remove the audio button and make it
+    /// a settings").</summary>
+    public static bool SoundButton = false;
     public static bool ClickableAdSpots = true;
     public static bool Labels;
     public static bool Clouds = true;
     public static bool Names;
     public static bool Numbers = true;
+
+    /// <summary>The app's scoreboard shown, and see-through (kam: "make the scorboard transparent, and also hide it").</summary>
+    public static bool BoardShown = true;
+    public static bool BoardClear = true;
     public static bool Circles;
     /// <summary>The Player ringed, by its id, or null.</summary>
     public static string Ringed;
     /// <summary>A tick held to show (none in the app: the replay's own controls move it).</summary>
     public static long? Shown;
     public static bool PointerInside = true;
+
+    /// <summary>Whether one of the app's controls (a button, the settings, the scoreboard, the viewer's bar) is
+    /// under a screen point; set by the app.</summary>
+    public static System.Func<UnityEngine.Vector2, bool> OverApp;
+
+    /// <summary>The pointer on the stadium itself, not on the app's controls: only then do the stadium and its ads
+    /// take it (kam: "when clicking the items, the click must not be passed to the scene below and to ads").</summary>
+    public static bool PointerFree =>
+        PointerInside && !(OverApp?.Invoke(UnityEngine.Input.mousePosition) ?? false);
 }

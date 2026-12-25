@@ -10,16 +10,33 @@ using UnityEngine.UIElements;
 
 public sealed class P11App : MonoBehaviour
 {
-    /// <summary>The address on the sign-in page at first: the plane's (set at build time, not kept in the
-    /// repo), else the local stack.</summary>
-    public static string DefaultServer
+    /// <summary>The local stack's address.</summary>
+    public const string LocalServer = "http://localhost:58080";
+
+    /// <summary>The plane's address, set at build time (never kept in the repo); null when the build has none.</summary>
+    public static string PlaneServer
     {
         get
         {
             var built = Path.Combine(Application.streamingAssetsPath, "server.txt");
-            return File.Exists(built) ? File.ReadAllText(built).Trim() : "http://localhost:58080";
+            return File.Exists(built) ? File.ReadAllText(built).Trim() : null;
         }
     }
+
+    /// <summary>The servers the sign-in page offers (kam: "show the local and remote servers both in a combo box"):
+    /// the local stack, then the plane.</summary>
+    public static System.Collections.Generic.List<string> Servers
+    {
+        get
+        {
+            var list = new System.Collections.Generic.List<string> { LocalServer };
+            if (PlaneServer is string plane) list.Add(plane);
+            return list;
+        }
+    }
+
+    /// <summary>The server the sign-in page shows at first: the local stack (kam: "local by default").</summary>
+    public const string DefaultServer = LocalServer;
 
     const string ServerKey = "p11.server";
 
@@ -31,6 +48,11 @@ public sealed class P11App : MonoBehaviour
 
     VisualElement root, pages, viewerBar;
     ViewerOverlay overlay;
+
+    /// <summary>The stadium (the viewer's director and its feed): running only while a Match is open (kam: "sign in
+    /// page must be sign in page").</summary>
+    GameObject stadium;
+    MatchFeed feed;
     Label viewerTitle;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -45,6 +67,12 @@ public sealed class P11App : MonoBehaviour
     void Awake()
     {
         Tokens = KeychainTokenStore.ForPlatform();
+        // the viewer's settings in the secure store too, a set per account (kam)
+        ViewerSettings.Store = KeychainTokenStore.ForPlatform("P11 app settings");
+        var director = FindAnyObjectByType<MatchDirector>();
+        stadium = director != null ? director.gameObject : null;
+        feed = director != null ? director.GetComponent<MatchFeed>() : null;
+        if (stadium != null) stadium.SetActive(false);
         var panel = ScriptableObject.CreateInstance<PanelSettings>();
         panel.themeStyleSheet = Resources.Load<ThemeStyleSheet>("P11/P11Theme");
         panel.scaleMode = PanelScaleMode.ScaleWithScreenSize;
@@ -54,6 +82,14 @@ public sealed class P11App : MonoBehaviour
         var doc = gameObject.AddComponent<UIDocument>();
         doc.panelSettings = panel;
         root = doc.rootVisualElement;
+        // the root and the full-screen layers let the pointer through; the controls on them do not
+        root.pickingMode = PickingMode.Ignore;
+        ViewerContext.OverApp = screen =>
+        {
+            if (root.panel == null) return false;
+            var at = RuntimePanelUtils.ScreenToPanel(root.panel, new Vector2(screen.x, Screen.height - screen.y));
+            return root.panel.Pick(at) != null;
+        };
         root.styleSheets.Add(Resources.Load<StyleSheet>("P11/App"));
         root.style.flexGrow = 1;
         pages = new VisualElement();
@@ -72,17 +108,54 @@ public sealed class P11App : MonoBehaviour
         viewerBar.Add(settings);
         viewerBar.style.display = DisplayStyle.None;
         // the scoreboard, the replay's controls and the settings over the stadium (step 1.6.6a)
-        overlay = new ViewerOverlay(() => FindAnyObjectByType<MatchFeed>()?.Source);
+        overlay = new ViewerOverlay(() => feed != null ? feed.Source : null);
         overlay.style.display = DisplayStyle.None;
         root.Add(overlay);
         root.Add(viewerBar);
+        // the app starting: P11's loading page at once, after the splash (kam)
+        ShowLoading("Loading P11…");
     }
+
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+    /// <summary>A launch argument's value, or null (the development arguments: <c>-p11Server</c>,
+    /// <c>-p11Login</c>, <c>-p11Password</c>, <c>-p11Match</c>, <c>-p11Screenshots</c> a folder,
+    /// <c>-p11ShotAt</c> seconds, comma-separated, <c>-p11QuitAt</c> seconds).</summary>
+    static string Arg(string name)
+    {
+        var args = System.Environment.GetCommandLineArgs();
+        for (int i = 0; i + 1 < args.Length; i++)
+            if (args[i] == name) return args[i + 1];
+        return null;
+    }
+
+#endif
 
     async void Start()
     {
-        // signed in before on this server: straight to Watch
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+        // the development arguments, never in a release build (kam): signed in and the Match opened at once
+        // (a local stack's test account), screenshots
+        DevelopmentShots();
+        if (Arg("-p11Server") is string devServer && Arg("-p11Login") is string login && Arg("-p11Password") is string password)
+        {
+            // a test run keeps nothing in the Keychain (no prompt on the User's screen, no User's token touched)
+            Tokens = new MemoryTokenStore();
+            ViewerSettings.Store = new MemoryTokenStore();
+            var refused = await SignIn(devServer, login, password);
+            if (refused == null)
+            {
+                if (Arg("-p11Match") is string match) await OpenMatchById(match);
+                return;
+            }
+            // refused: the sign-in page, as without the arguments
+            Debug.Log("[p11] the development sign-in refused: " + refused);
+        }
+#endif
+        // signed in before on this server: straight to Watch; a loading page meanwhile, the secure store read off
+        // the app's thread (it may ask the User for leave first)
         var server = PlayerPrefs.GetString(ServerKey, DefaultServer);
-        if (Tokens.Load(server) != null)
+        ShowLoading("Signing in…");
+        if (await System.Threading.Tasks.Task.Run(() => Tokens.Load(server)) != null)
         {
             Use(server);
             if (await Session.Restore())
@@ -128,6 +201,30 @@ public sealed class P11App : MonoBehaviour
         ShowSignIn(Session?.Server ?? DefaultServer);
     }
 
+    /// <summary>A wait as a page: the wordmark and what is being done (never a hang, kam).</summary>
+    void ShowLoading(string what)
+    {
+        pages.Clear();
+        var page = new VisualElement();
+        page.AddToClassList("loading-page");
+        // the logo over the wordmark, as the splash before it
+        var logo = new VisualElement();
+        logo.AddToClassList("loading-logo");
+        logo.style.backgroundImage = Resources.Load<Texture2D>("P11/mark");
+        page.Add(logo);
+        var mark = new VisualElement();
+        mark.AddToClassList("wordmark");
+        mark.style.width = 300;
+        mark.style.height = 36;
+        mark.style.backgroundImage = Resources.Load<Texture2D>("P11/wordmark");
+        page.Add(mark);
+        var text = new Label(what);
+        text.AddToClassList("loading-text");
+        page.Add(text);
+        pages.Add(page);
+        Show(pages);
+    }
+
     void ShowSignIn(string server)
     {
         pages.Clear();
@@ -147,18 +244,19 @@ public sealed class P11App : MonoBehaviour
         pages.style.display = layer == pages ? DisplayStyle.Flex : DisplayStyle.None;
         viewerBar.style.display = layer == viewerBar ? DisplayStyle.Flex : DisplayStyle.None;
         overlay.style.display = layer == viewerBar ? DisplayStyle.Flex : DisplayStyle.None;
-        // the stadium's own pointer handling only while it shows
+        // the stadium runs only while a Match is open: nothing playing, drawn or heard behind the pages
         ViewerContext.PointerInside = layer == viewerBar;
+        if (stadium != null && stadium.activeSelf != (layer == viewerBar)) stadium.SetActive(layer == viewerBar);
     }
 
     /// <summary>A Match chosen on Watch: the stadium uncovered, live or replayed.</summary>
     public async void OpenMatch(WatchItem m)
     {
-        var feed = FindAnyObjectByType<MatchFeed>();
         if (feed == null) return;
+        Show(viewerBar);
         // P11's scoreboard in place of the lab's; the settings kept for the account
         ViewerContext.Scoreboard = false;
-        ViewerSettings.Load(Session?.Me?.Id);
+        await ViewerSettings.LoadAsync(Session?.Me?.Id);
         feed.OpenInstance(m.MatchId, !m.Live, m.HomeName, m.AwayName);
         viewerTitle.text = $"{m.HomeName}  –  {m.AwayName}{(m.Live ? "" : "    replay")}";
         overlay.Open(new MatchInfo
@@ -186,9 +284,47 @@ public sealed class P11App : MonoBehaviour
         catch (System.Exception e) { Debug.Log($"[p11] the Match's sides not read: {e.Message}"); }
     }
 
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+    /// <summary>A Match by its id (the development arguments): found on the Watch list, opened.</summary>
+    async Task OpenMatchById(string id)
+    {
+        var list = await Watch.List(null, null, false);
+        var m = System.Linq.Enumerable.FirstOrDefault(System.Linq.Enumerable.Concat(list.Live, list.Past), x => x.MatchId == id);
+        if (m != null) OpenMatch(m);
+        else Debug.Log("[p11] no such Match on the Watch list: " + id);
+    }
+
+    /// <summary>Screenshots the app takes of itself (the development arguments), then quits if asked.</summary>
+    void DevelopmentShots()
+    {
+        var folder = Arg("-p11Screenshots");
+        if (folder == null) return;
+        Directory.CreateDirectory(folder);
+        foreach (var at in (Arg("-p11ShotAt") ?? "5").Split(','))
+            if (float.TryParse(at, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var seconds))
+                StartCoroutine(Shot(Path.Combine(folder, $"p11-{seconds:0}s.png"), seconds));
+        if (float.TryParse(Arg("-p11QuitAt"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var quit))
+            StartCoroutine(QuitAt(quit));
+    }
+
+    static System.Collections.IEnumerator Shot(string path, float seconds)
+    {
+        yield return new WaitForSecondsRealtime(seconds);
+        yield return new WaitForEndOfFrame();
+        ScreenCapture.CaptureScreenshot(path);
+        Debug.Log("[p11] screenshot " + path);
+    }
+
+    static System.Collections.IEnumerator QuitAt(float seconds)
+    {
+        yield return new WaitForSecondsRealtime(seconds);
+        Application.Quit();
+    }
+#endif
+
     public void CloseMatch()
     {
-        FindAnyObjectByType<MatchFeed>()?.DisconnectLive();
+        if (feed != null) feed.DisconnectLive();
         if (viewerBar.style.display == DisplayStyle.Flex) Show(pages);
     }
 }

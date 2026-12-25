@@ -51,11 +51,11 @@ namespace Vexus.Viewer.World
             return number.Length > 0 && named.Length > 0 ? number + " " + named : number + named;
         }
 
-        /// <summary>P11's markers on the label over a Player (ADR-0285, as the web viewer's): a Bot's number in
-        /// black, the captain's (C), a caution's yellow card; rich text.</summary>
+        /// <summary>P11's markers on the label over a Player (ADR-0285, as the web viewer's): a Bot's in pink (kam:
+        /// "do not use black font for bots, use pink instead"), the captain's (C), a caution's yellow card; rich text.</summary>
         public static string Marked(string over, bool captain, bool cautioned, bool bot)
         {
-            string text = bot && over.Length > 0 ? $"<color=#000000>{over}</color>" : over;
+            string text = bot && over.Length > 0 ? $"<color=#FF8FC8>{over}</color>" : over;
             if (captain) text = text.Length > 0 ? text + " (C)" : "(C)";
             if (cautioned) text += (text.Length > 0 ? " " : "") + "<color=#FFD21F>▮</color>";
             return text;

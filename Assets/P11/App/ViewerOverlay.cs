@@ -1,7 +1,7 @@
 // What the app shows over the Stadium Viewer (ADR-0294, step 1.6.6a), as the web viewer does: P11's scoreboard
 // (flags, names, scorers and minutes, cautions, the score, the clock and phase or the pause counted down, the real
 // time, LIVE or REPLAY), the replay's controls (play and pause, 1×, 4× and 16×, the scrubber) and the settings
-// (Stamina bars, shirt numbers, names; kept for the account).
+// (Stamina bars, shirt numbers, names, the scoreboard shown and see-through, sound; kept for the account).
 using System;
 using System.Linq;
 using P11.Protocol;
@@ -13,7 +13,8 @@ public sealed class ViewerOverlay : VisualElement
     readonly Func<P11Source> source;
     readonly VisualElement board, replayBar, settings;
     readonly Label score, clock, how, homeName, awayName, homeScorers, awayScorers, homeCards, awayCards;
-    readonly VisualElement homeFlag, awayFlag;
+    readonly VisualElement homeFlag, awayFlag, scorersRow;
+    readonly Label loading;
     readonly Button play;
     readonly Button[] speeds = new Button[3];
     readonly Slider scrubber;
@@ -29,57 +30,66 @@ public sealed class ViewerOverlay : VisualElement
         style.position = Position.Absolute;
         style.left = style.right = style.top = style.bottom = 0;
 
+        // the scoreboard, small (kam: "too big scoreboard, make the hehgit half, widht half, re-aarange the elements, and
+        // show it left bottom next between live and mini pitch"): the sides and the score on one line, the clock and
+        // how it is watched under it, the scorers under that only once there are goals
         board = new VisualElement();
         board.AddToClassList("scoreboard");
-        VisualElement Side(bool home, out Label name, out Label scorers, out Label cards, out VisualElement flag)
+        var top = new VisualElement();
+        top.AddToClassList("sb-row");
+        homeFlag = new VisualElement();
+        homeFlag.AddToClassList("sb-flagbox");
+        awayFlag = new VisualElement();
+        awayFlag.AddToClassList("sb-flagbox");
+        Label Text(string cls)
         {
-            var side = new VisualElement();
-            side.AddToClassList("sb-side");
-            side.AddToClassList(home ? "sb-home" : "sb-away");
-            flag = new VisualElement();
-            flag.AddToClassList("sb-flagbox");
-            var text = new VisualElement();
-            text.AddToClassList("sb-text");
-            name = new Label();
-            name.AddToClassList("sb-name");
-            scorers = new Label();
-            scorers.AddToClassList("sb-scorers");
-            cards = new Label();
-            cards.AddToClassList("sb-cards");
-            text.Add(name);
-            text.Add(scorers);
-            text.Add(cards);
-            var stripe = new VisualElement();
-            stripe.AddToClassList("sb-stripe");
-            stripe.AddToClassList(home ? "sb-stripe-home" : "sb-stripe-away");
-            if (home)
-            {
-                side.Add(flag);
-                side.Add(text);
-                side.Add(stripe);
-            }
-            else
-            {
-                side.Add(stripe);
-                side.Add(text);
-                side.Add(flag);
-            }
-            return side;
+            var l = new Label();
+            l.AddToClassList(cls);
+            return l;
         }
-        board.Add(Side(true, out homeName, out homeScorers, out homeCards, out homeFlag));
-        var middle = new VisualElement();
-        middle.AddToClassList("sb-middle");
-        score = new Label("0 – 0");
-        score.AddToClassList("sb-score");
-        clock = new Label();
-        clock.AddToClassList("sb-clock");
-        how = new Label();
-        how.AddToClassList("sb-how");
-        middle.Add(score);
-        middle.Add(clock);
-        middle.Add(how);
-        board.Add(middle);
-        board.Add(Side(false, out awayName, out awayScorers, out awayCards, out awayFlag));
+        homeName = Text("sb-name");
+        homeName.AddToClassList("sb-name-home");
+        awayName = Text("sb-name");
+        awayName.AddToClassList("sb-name-away");
+        homeCards = Text("sb-cards");
+        awayCards = Text("sb-cards");
+        score = Text("sb-score");
+        score.text = "0 – 0";
+        var homeStripe = new VisualElement();
+        homeStripe.AddToClassList("sb-stripe");
+        homeStripe.AddToClassList("sb-stripe-home");
+        var awayStripe = new VisualElement();
+        awayStripe.AddToClassList("sb-stripe");
+        awayStripe.AddToClassList("sb-stripe-away");
+        top.Add(homeFlag);
+        top.Add(homeName);
+        top.Add(homeCards);
+        top.Add(homeStripe);
+        top.Add(score);
+        top.Add(awayStripe);
+        top.Add(awayCards);
+        top.Add(awayName);
+        top.Add(awayFlag);
+        board.Add(top);
+        var under = new VisualElement();
+        under.AddToClassList("sb-row");
+        under.AddToClassList("sb-under");
+        clock = Text("sb-clock");
+        how = Text("sb-how");
+        under.Add(clock);
+        under.Add(how);
+        board.Add(under);
+        var scorers = new VisualElement();
+        scorers.AddToClassList("sb-row");
+        scorers.AddToClassList("sb-under");
+        homeScorers = Text("sb-scorers");
+        homeScorers.AddToClassList("sb-scorers-home");
+        awayScorers = Text("sb-scorers");
+        awayScorers.AddToClassList("sb-scorers-away");
+        scorers.Add(homeScorers);
+        scorers.Add(awayScorers);
+        board.Add(scorers);
+        scorersRow = scorers;
         Add(board);
 
         replayBar = new VisualElement();
@@ -113,12 +123,18 @@ public sealed class ViewerOverlay : VisualElement
         settings.AddToClassList("settings-menu");
         settings.style.display = DisplayStyle.None;
         Add(settings);
+        // until the Match's first frame: a loading state, never a still or empty stadium (kam: "the ui/ux sometimes
+        // hangs and become not-responding, these must be replaced with loadings")
+        loading = new Label("Loading the Match…");
+        loading.AddToClassList("viewer-loading");
+        Add(loading);
         schedule.Execute(Refresh).Every(200);
     }
 
     /// <summary>A Match opened: its sides, and whether it is a replay.</summary>
     public void Open(MatchInfo m, bool isReplay)
     {
+        if (info?.MatchId != m.MatchId) loading.style.display = DisplayStyle.Flex;
         info = m;
         replay = isReplay;
         homeName.text = m.HomeName;
@@ -150,6 +166,9 @@ public sealed class ViewerOverlay : VisualElement
         Switch("Stamina bars", "stamina", ViewerContext.Stamina);
         Switch("Shirt numbers", "numbers", ViewerContext.Numbers);
         Switch("Names", "names", ViewerContext.Names);
+        Switch("Scoreboard", "board", ViewerContext.BoardShown);
+        Switch("Transparent scoreboard", "board-clear", ViewerContext.BoardClear);
+        Switch("Sound", "sound", ViewerContext.Sound ?? true);
         settings.style.display = DisplayStyle.Flex;
     }
 
@@ -157,6 +176,13 @@ public sealed class ViewerOverlay : VisualElement
     {
         var s = source();
         var f = s?.Latest;
+        loading.style.display = f == null ? DisplayStyle.Flex : DisplayStyle.None;
+        board.style.display = ViewerContext.BoardShown && f != null ? DisplayStyle.Flex : DisplayStyle.None;
+        board.EnableInClassList("scoreboard-clear", ViewerContext.BoardClear);
+        // its bottom on the mini pitch's (the HUD draws in screen pixels, the panel in its own units)
+        var root = panel?.visualTree;
+        if (root != null && Screen.height > 0 && root.layout.height > 0)
+            board.style.bottom = MatchRadar.BottomGap(Screen.safeArea) * root.layout.height / Screen.height;
         if (f == null || info == null) return;
         score.text = $"{f.HomeGoals} – {f.AwayGoals}";
         // the minute before the kick-off and half-time counted down; else the Match's clock and phase
@@ -184,11 +210,12 @@ public sealed class ViewerOverlay : VisualElement
             };
             clock.text = $"{Clock((int)f.ClockMs)} / 15:00  ·  {phase}";
         }
-        how.text = replay ? "REPLAY" : $"LIVE   real {Clock(Math.Max(0, (int)(DateTime.UtcNow - info.StartedAt).TotalMilliseconds))}";
+        how.text = replay ? "REPLAY" : $"real {Clock(Math.Max(0, (int)(DateTime.UtcNow - info.StartedAt).TotalMilliseconds))}";
         string Scorers(Side side) => string.Join(", ",
             s.Goals.Where(g => g.Side == side).Select(g => $"{Name(s, g.PlayerId, f)} {g.Tick / 600 + 1}'"));
         homeScorers.text = Scorers(Side.Home);
         awayScorers.text = Scorers(Side.Away);
+        scorersRow.style.display = homeScorers.text.Length + awayScorers.text.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
         string Cards(Side side) => new string('▮', f.Players.Count(p => p.Side == side && p.Cautioned));
         homeCards.text = Cards(Side.Home);
         awayCards.text = Cards(Side.Away);
@@ -211,28 +238,86 @@ public sealed class ViewerOverlay : VisualElement
 }
 
 /// <summary>The viewer's settings kept per account (as the web's), loaded when a Match opens.</summary>
+/// <summary>The viewer's settings, kept on the device in its secure store (the Keychain on macOS), one set per
+/// account so Users sharing a device keep theirs apart (kam: "on the device, in the secure storage. but if 2 or 3
+/// users use the same device, they have their own ettings isolated from each other").</summary>
 public static class ViewerSettings
 {
-    public static string Key(string account, string name) => $"p11.view.{account ?? "nobody"}.{name}";
+    /// <summary>The store: the platform's secure one (set by the app; a test uses one in memory).</summary>
+    public static ITokenStore Store = new MemoryTokenStore();
 
-    /// <summary>A setting changed: the viewer shows it at once, and it is kept for the account.</summary>
-    public static void Set(string account, string name, bool on)
+    static readonly (string name, bool fallback)[] Options =
+    {
+        ("stamina", true), ("numbers", true), ("names", false), ("board", true), ("board-clear", true), ("sound", true),
+    };
+
+    static string Key(string account) => $"viewer settings {account ?? "nobody"}";
+
+    /// <summary>The account's kept set, each option to its value (the defaults where none is kept).</summary>
+    static System.Collections.Generic.Dictionary<string, bool> Kept(string account)
+    {
+        var kept = (Store.Load(Key(account)) ?? "").Split(';')
+            .Select(kv => kv.Split('='))
+            .Where(kv => kv.Length == 2)
+            .ToDictionary(kv => kv[0], kv => kv[1] == "1");
+        return Options.ToDictionary(o => o.name, o => kept.TryGetValue(o.name, out var on) ? on : o.fallback);
+    }
+
+    static void Apply(string name, bool on)
     {
         switch (name)
         {
             case "stamina": ViewerContext.Stamina = on; break;
             case "numbers": ViewerContext.Numbers = on; break;
             case "names": ViewerContext.Names = on; break;
+            case "board": ViewerContext.BoardShown = on; break;
+            case "board-clear": ViewerContext.BoardClear = on; break;
+            case "sound": ViewerContext.Sound = on; break;
         }
-        PlayerPrefs.SetInt(Key(account, name), on ? 1 : 0);
-        PlayerPrefs.Save();
     }
 
+    /// <summary>The store's reads and writes, one after another on a worker thread: the secure store may ask the User
+    /// for leave first, and the app must not hang meanwhile.</summary>
+    static System.Threading.Tasks.Task pending = System.Threading.Tasks.Task.CompletedTask;
+
+    /// <summary>A setting changed: the viewer shows it at once, and the account's set is kept (off the app's thread).</summary>
+    public static void Set(string account, string name, bool on)
+    {
+        Apply(name, on);
+        lock (Options)
+            pending = pending.ContinueWith(_ =>
+            {
+                // only this account's set changes, whoever's was shown before
+                var kept = Kept(account);
+                kept[name] = on;
+                Store.Save(Key(account), string.Join(";", kept.Select(kv => $"{kv.Key}={(kv.Value ? 1 : 0)}")));
+            }, System.Threading.Tasks.TaskScheduler.Default);
+    }
+
+    /// <summary>The account's kept set, else the defaults (kam: Stamina and numbers shown, names not; the scoreboard
+    /// shown, see-through: "default the scoreboard is transparent unless user turns it off"); read off the app's
+    /// thread, shown on it.</summary>
+    public static async System.Threading.Tasks.Task LoadAsync(string account)
+    {
+        System.Threading.Tasks.Task before;
+        lock (Options) before = pending;
+        var kept = await System.Threading.Tasks.Task.Run(async () =>
+        {
+            await before;
+            return Kept(account);
+        });
+        foreach (var kv in kept) Apply(kv.Key, kv.Value);
+    }
+
+    /// <summary>The same, waited for (the tests, with a store in memory).</summary>
     public static void Load(string account)
     {
-        bool Get(string name, bool fallback) => PlayerPrefs.GetInt(Key(account, name), fallback ? 1 : 0) == 1;
-        ViewerContext.Stamina = Get("stamina", true);
-        ViewerContext.Numbers = Get("numbers", true);
-        ViewerContext.Names = Get("names", false);
+        System.Threading.Tasks.Task before;
+        lock (Options) before = pending;
+        before.Wait();
+        foreach (var kv in Kept(account)) Apply(kv.Key, kv.Value);
     }
+
+    /// <summary>The account's set forgotten (the tests).</summary>
+    public static void Forget(string account) => Store.Clear(Key(account));
 }

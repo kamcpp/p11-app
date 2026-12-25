@@ -23,7 +23,15 @@ public sealed class SignInPage : VisualElement
             card.Add(f);
             return f;
         }
-        var serverField = Field("Server", server);
+        // the plane or the local stack (kam: "show the local and remote servers both in a combo box")
+        var serverLabel = new Label("Server");
+        serverLabel.AddToClassList("field-label");
+        card.Add(serverLabel);
+        var servers = P11App.Servers;
+        if (!servers.Contains(server)) servers.Add(server);
+        var serverField = new DropdownField(servers, server);
+        serverField.AddToClassList("server-choice");
+        card.Add(serverField);
         var login = Field("Email or username", "");
         var password = Field("Password", "", true);
         var error = new Label();

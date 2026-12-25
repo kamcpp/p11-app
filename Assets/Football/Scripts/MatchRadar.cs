@@ -17,10 +17,19 @@ internal static class MatchRadar
     static readonly Color Ball = new Color(1f, .98f, .86f);
     static readonly Color Referee = new Color(.02f, .02f, .02f);
 
+    /// <summary>The mini pitch's width at scale 1: 198, 10% over the lab's 180 (kam: "make the mini-pitch 10% bigger").</summary>
+    const float PitchWidth = 198f;
+
+    static float ScaleOf(Rect safeArea) => Mathf.Min(1.45f, Mathf.Min(safeArea.width / 1600f, safeArea.height / 900f));
+
+    /// <summary>The screen pixels under the mini pitch's panel: the app's scoreboard sits on the same line (kam:
+    /// "make scoreboard and mini-pitch aligned from bottom").</summary>
+    public static float BottomGap(Rect safeArea) => safeArea.yMin + 15f * ScaleOf(safeArea);
+
     internal static Rect Layout(Rect safeArea, float screenHeight, float length, float width, out float scale)
     {
-        scale = Mathf.Min(1.45f, Mathf.Min(safeArea.width / 1600f, safeArea.height / 900f));
-        float pitchWidth = 180f * scale;
+        scale = ScaleOf(safeArea);
+        float pitchWidth = PitchWidth * scale;
         float pitchHeight = pitchWidth * width / length;
         return new Rect(safeArea.center.x - pitchWidth * .5f,
             screenHeight - safeArea.yMin - 23f * scale - pitchHeight, pitchWidth, pitchHeight);
@@ -39,7 +48,7 @@ internal static class MatchRadar
         Rect pitch = Layout(safeArea, screenHeight, length, width, out float scale);
         float padX = 11f * scale, padY = 8f * scale;
         var surround = new Rect(pitch.x - padX, pitch.y - padY, pitch.width + 2 * padX, pitch.height + 2 * padY);
-        paint.Rounded(surround, 7f * scale, Panel);
+        paint.Rounded(surround, 0f, Panel); // (square: no rounded corners in P11's UI)
 
         float metre = pitch.width / length;
         float stroke = Mathf.Max(.7f, scale);
