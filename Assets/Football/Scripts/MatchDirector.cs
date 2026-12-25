@@ -120,7 +120,6 @@ public sealed class MatchDirector : MonoBehaviour
     void Awake()
     {
         Application.targetFrameRate = 60;
-        gameObject.AddComponent<FrameTimingProbe>();
         feed = gameObject.AddComponent<MatchFeed>();
         feed.Initialize();
         // (the list a clip ends on: kam, "Stop, then the list", "In-app list, as the Match Viewer")

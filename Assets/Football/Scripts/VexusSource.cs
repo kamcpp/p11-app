@@ -139,43 +139,8 @@ public sealed class VexusSource
             }
             if (!Replaying) yield break;
         }
-        // an ended Instance: its recording, read once and fed a few versions ahead of where the
-        // match plays (kam, 2026-12-09: "Fix it: read the recording (Recommended)"; the replay
-        // call a version at a time gave one every 4 s on the plane); the replay call if there is
-        // no recording to read
-        byte[] recording = null;
-        yield return client.GetBytes("compet", $"/instances/{instanceId}/recording.mir", b => recording = b, e => Debug.Log($"[vexus] no recording, the replay call instead: {e}"));
-        if (recording != null)
-        {
-            RecordingReader reader = null;
-            try { reader = new RecordingReader(recording); }
-            catch (Exception e) { Error = $"the recording could not be read: {e.Message}"; }
-            if (reader != null)
-            {
-                fromRecording = true;
-                int batch = 0;
-                while (true)
-                {
-                    bool more;
-                    long simMs;
-                    JObject world, stats;
-                    try { more = reader.Next(out simMs, out world, out stats); }
-                    catch (Exception e) { Error = $"the recording could not be read: {e.Message}"; break; }
-                    if (!more) break;
-                    if (world == null) continue;
-                    var s = StadiumWorld.Read(world, stats);
-                    if (timeline.Count > 0 && s.SimMs <= timeline[timeline.Count - 1].SimMs) continue;
-                    // (a hand's release is seen between two versions, as on the live stream)
-                    StadiumWorld.MarkReleases(timeline.Count > 0 ? timeline[timeline.Count - 1] : null, s);
-                    timeline.Add(s);
-                    received++;
-                    // (read in batches, the match playing meanwhile)
-                    if (++batch % 150 == 0) yield return null;
-                }
-                Ended = true;
-                yield break;
-            }
-        }
+        // an ended Instance: its replay, a version at a time (the lab's recordings reader is not part of
+        // the p11-app; P11's replays come through its live API, step 1.6.4)
         long version = 0;
         while (true)
         {
