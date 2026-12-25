@@ -165,6 +165,54 @@ namespace P11.Protocol
             s != null && DateTime.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var t) ? t : (DateTime?)null;
     }
 
+    /// <summary>A Match's sides (match-control) and their Teams' people (club-service).</summary>
+    public sealed class P11MatchInfo : IMatchInfoApi
+    {
+        readonly P11Session session;
+        readonly HttpClient http;
+
+        public P11MatchInfo(P11Session session, HttpClient http = null)
+        {
+            this.session = session;
+            this.http = http ?? Shared.Http;
+        }
+
+        public async Task<MatchInfo> Info(string matchId)
+        {
+            var j = await session.Call(t => HttpJson.Send(http, HttpMethod.Get, session.Server + "/api/v1/live/matches/" + Uri.EscapeDataString(matchId), t));
+            return new MatchInfo
+            {
+                MatchId = (string)j["match_id"] ?? matchId,
+                HomeName = (string)j["home_name"] ?? "",
+                AwayName = (string)j["away_name"] ?? "",
+                HomeTeamId = (string)j["home_team_id"],
+                AwayTeamId = (string)j["away_team_id"],
+                HomeCountry = (string)j["home_country"],
+                AwayCountry = (string)j["away_country"],
+                HomeFlag = j["home_flag"] is JObject hf ? hf.ToString(Newtonsoft.Json.Formatting.None) : null,
+                AwayFlag = j["away_flag"] is JObject af ? af.ToString(Newtonsoft.Json.Formatting.None) : null,
+                StartedAt = DateTime.TryParse((string)j["started_at"], CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var at) ? at : DateTime.UtcNow,
+                State = (string)j["state"] ?? "",
+            };
+        }
+
+        public async Task<TeamPeople> People(string teamId)
+        {
+            var people = new TeamPeople();
+            var players = await session.Call(t => HttpJson.Send(http, HttpMethod.Get, session.Server + "/api/v1/teams/" + Uri.EscapeDataString(teamId) + "/players", t));
+            foreach (var p in players as JArray ?? new JArray())
+                people.Names[(string)p["id"] ?? ""] = $"{(string)p["first_name"]} {(string)p["last_name"]}".Trim();
+            var team = await session.Call(t => HttpJson.Send(http, HttpMethod.Get, session.Server + "/api/v1/teams/" + Uri.EscapeDataString(teamId), t));
+            if (team["tactics"] is JObject tactics)
+            {
+                people.TacticsJson = tactics.ToString(Newtonsoft.Json.Formatting.None);
+                var captain = (string)tactics["set_pieces"]?["captain_id"];
+                people.CaptainId = string.IsNullOrEmpty(captain) ? null : captain;
+            }
+            return people;
+        }
+    }
+
     /// <summary>The live API over gRPC-web (streaming-service), its frames mapped to the app's own.</summary>
     public sealed class P11Live : ILiveApi, ICommandApi
     {

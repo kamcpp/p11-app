@@ -71,3 +71,30 @@ TextField > .unity-text-field__input, .unity-base-text-field__input { background
 
 .viewer-bar { position: absolute; top: 0; left: 0; right: 0; height: 48px; flex-direction: row; align-items: center; padding: 0 12px; background-color: rgba(17, 18, 29, 0.85); border-bottom-width: 1px; border-color: var(--line); }
 .viewer-bar .title { color: var(--off-white); font-size: 16px; margin-left: 12px; flex-grow: 1; }
+
+/* the viewer's scoreboard, the web's (on the earlier lab's wireframe), square-cornered */
+.scoreboard { position: absolute; top: 58px; left: 50%; translate: -50% 0; width: 760px; flex-direction: row; align-items: center; padding: 6px 16px; background-color: #14244A; border-width: 1px; border-color: rgba(255, 255, 255, 0.24); }
+.sb-side { flex-direction: row; align-items: center; flex-grow: 1; flex-basis: 0; }
+.sb-flagbox .flag, .sb-flagbox .flag-code { width: 30px; height: 22px; margin: 0 12px; }
+.sb-text { flex-grow: 1; }
+.sb-home .sb-text { align-items: flex-end; }
+.sb-away .sb-text { align-items: flex-start; }
+.sb-name { color: #FFFFFF; font-size: 16px; -unity-font-style: bold; }
+.sb-scorers { color: rgba(255, 255, 255, 0.7); font-size: 12px; }
+.sb-cards { color: #FFD21F; font-size: 12px; }
+.sb-stripe { width: 5px; height: 40px; margin: 0 10px; }
+.sb-stripe-home { background-color: #1E63D6; }
+.sb-stripe-away { background-color: #E0262B; }
+.sb-middle { align-items: center; }
+.sb-score { background-color: #FFFFFF; color: #000000; font-size: 24px; -unity-font-style: bold; padding: 1px 14px; }
+.sb-clock { color: #FFD54F; font-size: 13px; -unity-font-style: bold; margin-top: 4px; }
+.sb-how { color: rgba(255, 255, 255, 0.7); font-size: 11px; }
+
+.replay-bar { position: absolute; bottom: 16px; left: 50%; translate: -50% 0; width: 900px; flex-direction: row; align-items: center; padding: 6px 12px; background-color: rgba(17, 18, 29, 0.85); border-width: 1px; border-color: var(--line); }
+.replay-button, .replay-speed { height: 30px; min-width: 40px; margin-right: 6px; background-color: transparent; border-width: 1px; border-color: var(--line); color: var(--off-white); }
+.replay-speed.on { background-color: var(--lavender); border-color: var(--lavender); color: var(--ink); }
+.replay-scrubber { margin-left: 8px; }
+
+.settings-menu { position: absolute; top: 52px; right: 12px; width: 220px; padding: 10px 14px; background-color: var(--surface); border-width: 1px; border-color: var(--line); }
+.settings-toggle { color: var(--off-white); margin: 4px 0; }
+.settings-toggle Label { color: var(--off-white); }

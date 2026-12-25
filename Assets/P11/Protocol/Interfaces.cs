@@ -81,6 +81,15 @@ namespace P11.Protocol
         Task<CommandAnswer> Substitute(string matchId, string teamId, string commandId, string playerOff, string playerOn);
     }
 
+    /// <summary>A Match's sides and their people, for the viewer's scoreboard and labels.</summary>
+    public interface IMatchInfoApi
+    {
+        Task<MatchInfo> Info(string matchId);
+
+        /// <summary>A Team's Players' names, its captain and its tactics.</summary>
+        Task<TeamPeople> People(string teamId);
+    }
+
     /// <summary>The stadium's ads from ad-service (ADR-0290).</summary>
     public interface IAdsApi
     {

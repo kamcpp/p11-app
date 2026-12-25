@@ -41,6 +41,30 @@ public sealed class P11Source
     public long AtVersion { get; private set; }
     public string InstanceId => matchId;
 
+    /// <summary>The newest frame received: the scoreboard's score, phase, clock and cautions.</summary>
+    public MatchFrame Latest { get; private set; }
+
+    /// <summary>The goals seen, oldest first, for the scoreboard's scorers.</summary>
+    public readonly List<MatchEvent> Goals = new List<MatchEvent>();
+
+    /// <summary>The Players' names by id, for the labels over their heads.</summary>
+    public Dictionary<string, string> Names => snapshots.Names;
+
+    uint speed = 1;
+
+    /// <summary>A replay's speed: 1, 4 or 16 ticks a 100 ms (ADR-0284); P11 asked again from where it is.</summary>
+    public uint Speed
+    {
+        get => speed;
+        set
+        {
+            var v = Math.Clamp(value, 1u, 16u);
+            if (v == speed || !Replaying) return;
+            speed = v;
+            Seek(AtMs);
+        }
+    }
+
     P11Source(ILiveApi live, string matchId, bool replay, bool delayed, string home, string away)
     {
         this.live = live;
@@ -86,8 +110,14 @@ public sealed class P11Source
     void Open(uint fromTick)
     {
         stream?.Dispose();
-        stream = Replaying ? live.Replay(matchId, fromTick, 1) : delayed ? live.WatchDelayed(matchId) : live.Watch(matchId);
-        stream.Frame += f => Add(snapshots.From(f));
+        stream = Replaying ? live.Replay(matchId, fromTick, speed) : delayed ? live.WatchDelayed(matchId) : live.Watch(matchId);
+        stream.Frame += f =>
+        {
+            Latest = f;
+            foreach (var e in f.Events)
+                if (e.Kind == EventKind.Goal && !Goals.Exists(g => g.Tick == e.Tick && g.PlayerId == e.PlayerId)) Goals.Add(e);
+            Add(snapshots.From(f));
+        };
         stream.Ended += why =>
         {
             if (why != null) Error = why;
@@ -129,7 +159,7 @@ public sealed class P11Source
         if (playMs < 0) playMs = Replaying ? worlds[0].SimMs : Math.Max(worlds[0].SimMs, target);
         else if (lastRealtime >= 0 && !Paused)
         {
-            double pace = Replaying ? 1.0 : StadiumWorld.Pace(paced);
+            double pace = Replaying ? speed : StadiumWorld.Pace(paced);
             double nudge = Replaying ? 0 : Math.Max(-.2, Math.Min(.2, (target - playMs) / 1000.0 * .1));
             playMs += (realtime - lastRealtime) * 1000.0 * pace * (1.0 + nudge);
         }

@@ -173,5 +173,27 @@ namespace P11.Tests
             Assert.AreEqual((true, 4500u), (a.Accepted, a.AppliesAtTick));
             Assert.AreEqual("/p11.live.v1.LiveMatchService/SendCommand", p11.Asked.Single().path);
         }
+    
+        [Test]
+        public async Task AMatchsSidesAndTheirPeopleAreRead()
+        {
+            var p11 = new FakeP11((r, body) => r.RequestUri.AbsolutePath switch
+            {
+                "/api/v1/live/matches/m1" => FakeP11.Json(HttpStatusCode.OK,
+                    "{\"match_id\":\"m1\",\"home_name\":\"Kam FC\",\"away_name\":\"Kam FC Sparring Bot\",\"home_team_id\":\"t1\",\"home_country\":\"NL\",\"started_at\":\"2026-12-25T12:00:00Z\",\"state\":\"live\",\"tick\":10,\"grpc_web_service\":\"x\"}"),
+                "/api/v1/teams/t1/players" => FakeP11.Json(HttpStatusCode.OK, "[{\"id\":\"p9\",\"first_name\":\"James\",\"last_name\":\"De Jong\"}]"),
+                "/api/v1/teams/t1" => FakeP11.Json(HttpStatusCode.OK, "{\"id\":\"t1\",\"tactics\":{\"formation_id\":\"4-4-2\",\"set_pieces\":{\"captain_id\":\"p9\"}}}"),
+                _ => FakeP11.Json(HttpStatusCode.NotFound, "{\"error\":{\"code\":\"not_found\",\"message\":\"no\"}}"),
+            });
+            var http = new HttpClient(p11);
+            var info = new P11MatchInfo(new P11Session(Server, new MemoryTokenStore(), http), http);
+            var m = await info.Info("m1");
+            Assert.AreEqual(("Kam FC", "t1", "NL", "live"), (m.HomeName, m.HomeTeamId, m.HomeCountry, m.State));
+            Assert.IsNull(m.AwayTeamId, "a Bot has no Team");
+            Assert.AreEqual(new DateTime(2026, 12, 25, 12, 0, 0, DateTimeKind.Utc), m.StartedAt);
+            var people = await info.People("t1");
+            Assert.AreEqual(("James De Jong", "p9"), (people.Names["p9"], people.CaptainId));
+            StringAssert.Contains("4-4-2", people.TacticsJson);
+        }
     }
 }

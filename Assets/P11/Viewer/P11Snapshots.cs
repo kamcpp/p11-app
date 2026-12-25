@@ -24,6 +24,9 @@ namespace P11.Viewer
         public string HomeName = "Home", AwayName = "Away";
         public string HomeColour = "#1E63D6", AwayColour = "#E0262B";
 
+        /// <summary>The Players' names by id, as far as they are known (a Bot's are none).</summary>
+        public readonly Dictionary<string, string> Names = new Dictionary<string, string>();
+
         MatchFrame previous;
         readonly Dictionary<string, (long at, float power, float dir)> kicks = new Dictionary<string, (long, float, float)>();
 
@@ -68,6 +71,7 @@ namespace P11.Viewer
                     Id = p.PlayerId,
                     Side = p.Side == Side.Home ? "A" : "B",
                     Name = p.PlayerId,
+                    DisplayName = Names.TryGetValue(p.PlayerId, out var name) ? name : null,
                     Number = p.ShirtNumber,
                     Keeper = p.Goalkeeper,
                     X = p.X - HalfLength,

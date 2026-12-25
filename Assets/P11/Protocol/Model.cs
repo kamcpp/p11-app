@@ -99,6 +99,30 @@ namespace P11.Protocol
         public List<WatchItem> Past = new List<WatchItem>();
     }
 
+    /// <summary>A Match's sides as the live API's info gives them (<c>GET /api/v1/live/matches/{id}</c>).</summary>
+    public sealed class MatchInfo
+    {
+        public string MatchId = "";
+        public string HomeName = "", AwayName = "";
+        /// <summary>Each side's Team; null for a Bot.</summary>
+        public string HomeTeamId, AwayTeamId;
+        public string HomeCountry, AwayCountry;
+        /// <summary>Each side's Club's own flag (its design as JSON), if set.</summary>
+        public string HomeFlag, AwayFlag;
+        public DateTime StartedAt;
+        /// <summary><c>live</c>, <c>finished</c> or <c>settled</c>.</summary>
+        public string State = "";
+    }
+
+    /// <summary>A Team's Players' names and its captain, for the labels and the scoreboard.</summary>
+    public sealed class TeamPeople
+    {
+        public readonly Dictionary<string, string> Names = new Dictionary<string, string>();
+        public string CaptainId;
+        /// <summary>Its tactics as the REST API gives them (JSON), for its User's commands.</summary>
+        public string TacticsJson;
+    }
+
     /// <summary>The signed-in User.</summary>
     public sealed class Me
     {

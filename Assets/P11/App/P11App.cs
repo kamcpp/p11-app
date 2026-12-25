@@ -27,8 +27,10 @@ public sealed class P11App : MonoBehaviour
     public P11Session Session { get; private set; }
     public P11Watch Watch { get; private set; }
     public P11Live Live { get; private set; }
+    public P11MatchInfo Info { get; private set; }
 
     VisualElement root, pages, viewerBar;
+    ViewerOverlay overlay;
     Label viewerTitle;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -65,7 +67,14 @@ public sealed class P11App : MonoBehaviour
         viewerTitle = new Label();
         viewerTitle.AddToClassList("title");
         viewerBar.Add(viewerTitle);
+        var settings = new Button(() => overlay.ToggleSettings(Session?.Me?.Id)) { text = "Settings" };
+        settings.AddToClassList("button-outline");
+        viewerBar.Add(settings);
         viewerBar.style.display = DisplayStyle.None;
+        // the scoreboard, the replay's controls and the settings over the stadium (step 1.6.6a)
+        overlay = new ViewerOverlay(() => FindAnyObjectByType<MatchFeed>()?.Source);
+        overlay.style.display = DisplayStyle.None;
+        root.Add(overlay);
         root.Add(viewerBar);
     }
 
@@ -91,6 +100,7 @@ public sealed class P11App : MonoBehaviour
         Session = new P11Session(server, Tokens);
         Watch = new P11Watch(Session);
         Live = new P11Live(Session);
+        Info = new P11MatchInfo(Session);
         ViewerContext.Session = Session;
         ViewerContext.Live = Live;
         ViewerContext.Ads = new P11Ads(server);
@@ -136,18 +146,41 @@ public sealed class P11App : MonoBehaviour
     {
         pages.style.display = layer == pages ? DisplayStyle.Flex : DisplayStyle.None;
         viewerBar.style.display = layer == viewerBar ? DisplayStyle.Flex : DisplayStyle.None;
+        overlay.style.display = layer == viewerBar ? DisplayStyle.Flex : DisplayStyle.None;
         // the stadium's own pointer handling only while it shows
         ViewerContext.PointerInside = layer == viewerBar;
     }
 
     /// <summary>A Match chosen on Watch: the stadium uncovered, live or replayed.</summary>
-    public void OpenMatch(WatchItem m)
+    public async void OpenMatch(WatchItem m)
     {
         var feed = FindAnyObjectByType<MatchFeed>();
         if (feed == null) return;
+        // P11's scoreboard in place of the lab's; the settings kept for the account
+        ViewerContext.Scoreboard = false;
+        ViewerSettings.Load(Session?.Me?.Id);
         feed.OpenInstance(m.MatchId, !m.Live, m.HomeName, m.AwayName);
         viewerTitle.text = $"{m.HomeName}  –  {m.AwayName}{(m.Live ? "" : "    replay")}";
+        overlay.Open(new MatchInfo
+        {
+            MatchId = m.MatchId, HomeName = m.HomeName, AwayName = m.AwayName, HomeCountry = m.HomeCountry, AwayCountry = m.AwayCountry,
+            HomeFlag = m.HomeFlag, AwayFlag = m.AwayFlag, HomeTeamId = m.HomeBot ? null : "", AwayTeamId = m.AwayBot ? null : "", StartedAt = m.KickoffAt,
+        }, !m.Live);
         Show(viewerBar);
+        // the sides' Teams and their Players' names, for the labels and the scorers
+        try
+        {
+            var info = await Info.Info(m.MatchId);
+            overlay.Open(info, !m.Live);
+            foreach (var team in new[] { info.HomeTeamId, info.AwayTeamId })
+            {
+                if (string.IsNullOrEmpty(team)) continue;
+                var people = await Info.People(team);
+                if (feed.Source != null)
+                    foreach (var kv in people.Names) feed.Source.Names[kv.Key] = kv.Value;
+            }
+        }
+        catch (System.Exception e) { Debug.Log($"[p11] the Match's sides not read: {e.Message}"); }
     }
 
     public void CloseMatch()

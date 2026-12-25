@@ -34,4 +34,25 @@ public class AppPageTests
         Assert.AreEqual(3, page.Query<TextField>().ToList().Count, "the server, the login, the password");
         Assert.AreEqual("http://localhost:58080", page.Q<TextField>().value);
     }
+
+    [Test]
+    public void TheViewersOverlayBuildsItsSettingsKeptPerAccount()
+    {
+        const string account = "p11-app-tests";
+        foreach (var k in new[] { "stamina", "numbers", "names" }) PlayerPrefs.DeleteKey(ViewerSettings.Key(account, k));
+        // the defaults (kam): Stamina and numbers shown, names not
+        ViewerSettings.Load(account);
+        Assert.AreEqual((true, true, false), (ViewerContext.Stamina, ViewerContext.Numbers, ViewerContext.Names));
+        var overlay = new ViewerOverlay(() => null);
+        overlay.Open(new P11.Protocol.MatchInfo { HomeName = "Kam FC", AwayName = "Bot", HomeCountry = "NL" }, true);
+        overlay.ToggleSettings(account);
+        var toggles = overlay.Query<Toggle>().ToList();
+        Assert.AreEqual(3, toggles.Count, "Stamina bars, shirt numbers, names");
+        ViewerSettings.Set(account, "names", true);
+        Assert.IsTrue(ViewerContext.Names, "shown at once");
+        ViewerContext.Names = false;
+        ViewerSettings.Load(account);
+        Assert.IsTrue(ViewerContext.Names, "kept for the account");
+        foreach (var k in new[] { "stamina", "numbers", "names" }) PlayerPrefs.DeleteKey(ViewerSettings.Key(account, k));
+    }
 }

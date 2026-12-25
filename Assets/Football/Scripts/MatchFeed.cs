@@ -396,6 +396,9 @@ public sealed class MatchFeed : MonoBehaviour
         DisconnectLive();
     }
 
+    /// <summary>The P11 Match being read, if any (the app's scoreboard and replay controls).</summary>
+    public P11Source Source => vexus;
+
     public void DisconnectLive()
     {
         if (vexusRun != null) StopCoroutine(vexusRun);
