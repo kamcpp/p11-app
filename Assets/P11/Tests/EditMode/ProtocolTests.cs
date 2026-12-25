@@ -1,0 +1,177 @@
+// The p11-app's protocol layer (ADR-0289), tested against a fake P11: a handler answering HTTP as P11 would.
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using Google.Protobuf;
+using NUnit.Framework;
+using P11.Protocol;
+using P11.Protocol.Transport;
+using Pb = global::P11.Live.V1;
+
+namespace P11.Tests
+{
+    /// <summary>A P11 in a test: each request answered by the function given, every request kept.</summary>
+    sealed class FakeP11 : HttpMessageHandler
+    {
+        readonly Func<HttpRequestMessage, string, HttpResponseMessage> answer;
+        public readonly List<(HttpMethod method, string path, string body, string auth)> Asked = new List<(HttpMethod, string, string, string)>();
+
+        public FakeP11(Func<HttpRequestMessage, string, HttpResponseMessage> answer) { this.answer = answer; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken c)
+        {
+            var body = r.Content == null ? "" : await r.Content.ReadAsStringAsync();
+            Asked.Add((r.Method, r.RequestUri.PathAndQuery, body, r.Headers.Authorization?.Parameter));
+            return answer(r, body);
+        }
+
+        public static HttpResponseMessage Json(HttpStatusCode code, string json) =>
+            new HttpResponseMessage(code) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
+
+        public static HttpResponseMessage GrpcWeb(params IMessage[] messages)
+        {
+            var bytes = new MemoryStream();
+            foreach (var m in messages) bytes.Write(P11.Protocol.Transport.GrpcWeb.Frame(m.ToByteArray()));
+            var trailer = Encoding.ASCII.GetBytes("grpc-status: 0\r\n");
+            bytes.WriteByte(0x80);
+            bytes.Write(new[] { (byte)(trailer.Length >> 24), (byte)(trailer.Length >> 16), (byte)(trailer.Length >> 8), (byte)trailer.Length });
+            bytes.Write(trailer);
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(bytes.ToArray()) };
+        }
+    }
+
+    public class ProtocolTests
+    {
+        const string Server = "https://p11.test";
+
+        static Pb.WorldFrame Frame(uint tick) => new Pb.WorldFrame
+        {
+            MatchId = "m1",
+            Tick = tick,
+            ClockMs = tick * 100,
+            Phase = Pb.MatchPhase.FirstHalf,
+            Score = new Pb.Score { Home = 1, Away = 0 },
+            Ball = new Pb.Ball { Position = new Pb.Vec3 { X = 52.5f, Y = 34f, Z = 0.11f }, Velocity = new Pb.Vec3 { X = 3f } },
+            Players =
+            {
+                new Pb.PlayerState { PlayerId = "p9", Side = Pb.Side.Home, ShirtNumber = 9, Position = new Pb.Vec3 { X = 50, Y = 30 }, Heading = 1.5f, Stamina = 0.8f, Cautioned = true },
+                new Pb.PlayerState { PlayerId = "bot-x-a-1", Side = Pb.Side.Away, ShirtNumber = 1, Goalkeeper = true },
+            },
+            Events = { new Pb.MatchEvent { Tick = tick, Side = Pb.Side.Home, Goal = new Pb.Goal { ScorerPlayerId = "p9" } } },
+        };
+
+        [Test]
+        public void GrpcWebFramesComeOutWholeFromAnyChunks()
+        {
+            var a = new Pb.WatchResponse { Frame = Frame(1) };
+            var bytes = GrpcWeb.Frame(a.ToByteArray()).Concat(GrpcWeb.Frame(new Pb.WatchResponse { Frame = Frame(2) }.ToByteArray())).ToArray();
+            var got = new List<byte[]>();
+            var dec = new GrpcWebDecoder();
+            dec.OnMessage += got.Add;
+            // fed a byte at a time: the frames still come out whole
+            foreach (var b in bytes) dec.Feed(new[] { b }, 1);
+            Assert.AreEqual(2, got.Count);
+            Assert.AreEqual(2u, Pb.WatchResponse.Parser.ParseFrom(got[1]).Frame.Tick);
+            Assert.AreEqual((5, "no such Match"), GrpcWebDecoder.ParseTrailers("grpc-status: 5\r\ngrpc-message: no%20such%20Match"));
+        }
+
+        [Test]
+        public void AFrameIsTheAppsOwn()
+        {
+            var m = Frames.From(Frame(7));
+            Assert.AreEqual(("m1", 7u, 700u, Phase.FirstHalf, 1, 0), (m.MatchId, m.Tick, m.ClockMs, m.Phase, m.HomeGoals, m.AwayGoals));
+            Assert.AreEqual(2, m.Players.Count);
+            var p9 = m.Players[0];
+            Assert.AreEqual(("p9", Side.Home, 9, 50f, 30f, 1.5f, true), (p9.PlayerId, p9.Side, p9.ShirtNumber, p9.X, p9.Y, p9.Heading, p9.Cautioned));
+            Assert.IsTrue(m.Players[1].Goalkeeper);
+            Assert.AreEqual((52.5f, 34f, 3f), (m.Ball.X, m.Ball.Y, m.Ball.Vx));
+            Assert.AreEqual((EventKind.Goal, "p9"), (m.Events.Single().Kind, m.Events.Single().PlayerId));
+        }
+
+        [Test]
+        public async Task SigningInKeepsTheRefreshTokenAndARefusedCallIsRenewedOnce()
+        {
+            int watched = 0;
+            var p11 = new FakeP11((r, body) => r.RequestUri.AbsolutePath switch
+            {
+                "/api/v1/sessions" => FakeP11.Json(HttpStatusCode.OK, "{\"access_token\":\"a1\",\"refresh_token\":\"r1\"}"),
+                "/api/v1/sessions/refresh" => FakeP11.Json(HttpStatusCode.OK, "{\"access_token\":\"a2\",\"refresh_token\":\"r2\"}"),
+                "/api/v1/me" => FakeP11.Json(HttpStatusCode.OK, "{\"id\":\"u1\",\"username\":\"kam\"}"),
+                // the first Watch call's token refused, the renewed one taken
+                "/api/v1/watch" => ++watched == 1
+                    ? FakeP11.Json(HttpStatusCode.Unauthorized, "{\"error\":{\"code\":\"unauthenticated\",\"message\":\"expired\"}}")
+                    : FakeP11.Json(HttpStatusCode.OK, "{\"live\":[],\"past\":[]}"),
+                _ => FakeP11.Json(HttpStatusCode.NotFound, "{\"error\":{\"code\":\"not_found\",\"message\":\"no\"}}"),
+            });
+            var http = new HttpClient(p11);
+            var store = new MemoryTokenStore();
+            var session = new P11Session(Server, store, http);
+            var me = await session.SignIn("kam", "secret");
+            Assert.AreEqual("kam", me.Username);
+            Assert.AreEqual("r1", store.Load(Server), "the refresh token kept for the server");
+            await new P11Watch(session, http).List(null, null, true);
+            Assert.AreEqual("a2", session.AccessToken, "renewed once");
+            Assert.AreEqual("r2", store.Load(Server));
+            Assert.AreEqual("a2", p11.Asked.Last().auth);
+            // a new run: signed in again from the kept token
+            var again = new P11Session(Server, store, http);
+            Assert.IsTrue(await again.Restore());
+            Assert.AreEqual("u1", again.Me.Id);
+        }
+
+        [Test]
+        public void TheWatchListIsReadAsTheWebAppReadsIt()
+        {
+            var list = P11Watch.Read(Newtonsoft.Json.Linq.JToken.Parse(
+                "{\"live\":[{\"match_id\":\"m1\",\"kind\":\"friendly\",\"state\":\"live\",\"home_name\":\"Kam FC\",\"away_name\":\"Kam FC Sparring Bot\"," +
+                "\"home_country\":\"NL\",\"home_flag\":{\"background\":\"#d00000\",\"emblem\":\"star\"},\"home_bot\":false,\"away_bot\":true,\"kickoff_at\":\"2026-12-25T12:00:00Z\",\"tick\":2710,\"mine\":true,\"team_id\":\"t1\"}]," +
+                "\"past\":[{\"match_id\":\"m2\",\"kind\":\"league\",\"state\":\"finished\",\"home_name\":\"A\",\"away_name\":\"B\",\"home_goals\":2,\"away_goals\":1,\"kickoff_at\":\"2026-12-24T12:00:00Z\",\"finished_at\":\"2026-12-24T12:19:00Z\"}]}"));
+            var m1 = list.Live.Single();
+            Assert.AreEqual(("m1", true, "NL", true, 2710u, "t1"), (m1.MatchId, m1.Live, m1.HomeCountry, m1.AwayBot, m1.Tick.Value, m1.TeamId));
+            StringAssert.Contains("#d00000", m1.HomeFlag);
+            var m2 = list.Past.Single();
+            Assert.AreEqual((2, 1, false), (m2.HomeGoals.Value, m2.AwayGoals.Value, m2.Live));
+        }
+
+        [Test]
+        public void ALiveStreamHandsOutItsFramesOnPumpThenItsEnd()
+        {
+            var p11 = new FakeP11((r, body) => FakeP11.GrpcWeb(new Pb.WatchResponse { Frame = Frame(1) }, new Pb.WatchResponse { Frame = Frame(2) }));
+            var http = new HttpClient(p11);
+            var live = new P11Live(new P11Session(Server, new MemoryTokenStore(), http), http);
+            var frames = new List<MatchFrame>();
+            string end = "not yet";
+            using var stream = live.Watch("m1");
+            stream.Frame += frames.Add;
+            stream.Ended += e => end = e;
+            // nothing is handed out until pumped, on the caller's thread
+            var until = DateTime.UtcNow.AddSeconds(5);
+            while (!stream.HasEnded && DateTime.UtcNow < until)
+            {
+                stream.Pump();
+                Thread.Sleep(10);
+            }
+            stream.Pump();
+            Assert.AreEqual(new uint[] { 1, 2 }, frames.Select(f => f.Tick).ToArray());
+            Assert.IsNull(end, "the stream ended as the Match did");
+            Assert.AreEqual("/p11.live.v1.LiveMatchService/Watch", p11.Asked.Single().path);
+        }
+
+        [Test]
+        public async Task ACommandIsAnsweredAcceptedOrRefused()
+        {
+            var p11 = new FakeP11((r, body) => FakeP11.GrpcWeb(new Pb.SendCommandResponse { Status = Pb.CommandStatus.Accepted, AppliesAtTick = 4500 }));
+            var http = new HttpClient(p11);
+            var live = new P11Live(new P11Session(Server, new MemoryTokenStore(), http), http);
+            var a = await live.SetMentality("m1", "t1", "c1", "{\"formation_id\":\"4-4-2\",\"players\":[{\"player_id\":\"p9\",\"slot\":9,\"role_id\":\"striker\"}]}", "attacking");
+            Assert.AreEqual((true, 4500u), (a.Accepted, a.AppliesAtTick));
+            Assert.AreEqual("/p11.live.v1.LiveMatchService/SendCommand", p11.Asked.Single().path);
+        }
+    }
+}

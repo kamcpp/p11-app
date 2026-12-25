@@ -1,0 +1,12 @@
+{
+  "name": "P11.Protocol",
+  "rootNamespace": "P11.Protocol",
+  "references": [],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": true,
+  "precompiledReferences": ["Google.Protobuf.dll", "Newtonsoft.Json.dll", "System.Runtime.CompilerServices.Unsafe.dll"],
+  "autoReferenced": true,
+  "noEngineReferences": true
+}

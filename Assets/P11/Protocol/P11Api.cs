@@ -1,0 +1,293 @@
+// The interfaces as P11 answers them (ADR-0289): REST for signing in, the Watch list and the ads; gRPC-web for
+// the live API. One P11 at a time, its address chosen on the sign-in page (ADR-0293).
+using System;
+using System.Globalization;
+using System.Net;
+using System.Net.Http;
+using System.Threading.Tasks;
+using Google.Protobuf;
+using Newtonsoft.Json.Linq;
+using P11.Protocol.Transport;
+using Pb = global::P11.Live.V1;
+
+namespace P11.Protocol
+{
+    /// <summary>A P11's session: the tokens, signing in and out, a refused call's one renewal.</summary>
+    public sealed class P11Session : ISessionApi
+    {
+        readonly HttpClient http;
+        readonly ITokenStore store;
+
+        public string Server { get; }
+        public string AccessToken { get; private set; }
+        public Me Me { get; private set; }
+
+        public P11Session(string server, ITokenStore store, HttpClient http = null)
+        {
+            Server = server.TrimEnd('/');
+            this.store = store;
+            this.http = http ?? Shared.Http;
+        }
+
+        string Url(string path) => Server + path;
+
+        public async Task<Me> SignIn(string login, string password)
+        {
+            var t = await HttpJson.Send(http, HttpMethod.Post, Url("/api/v1/sessions"), null, new JObject { ["login"] = login, ["password"] = password });
+            Keep(t);
+            return await LoadMe();
+        }
+
+        public async Task<bool> Restore()
+        {
+            if (store.Load(Server) == null) return false;
+            if (!await Refresh()) return false;
+            try
+            {
+                await LoadMe();
+                return true;
+            }
+            catch (ApiException)
+            {
+                Forget();
+                return false;
+            }
+        }
+
+        public async Task<bool> Refresh()
+        {
+            var refresh = store.Load(Server);
+            if (refresh == null) return false;
+            try
+            {
+                Keep(await HttpJson.Send(http, HttpMethod.Post, Url("/api/v1/sessions/refresh"), null, new JObject { ["refresh_token"] = refresh }));
+                return true;
+            }
+            catch (ApiException)
+            {
+                // a refused renewal signs out (as on the web)
+                Forget();
+                return false;
+            }
+        }
+
+        public async Task SignOut()
+        {
+            try { await HttpJson.Send(http, HttpMethod.Delete, Url("/api/v1/sessions/current"), AccessToken); }
+            catch (ApiException) { }
+            Forget();
+        }
+
+        /// <summary>A call, renewed once when its access token was refused (401).</summary>
+        public async Task<T> Call<T>(Func<string, Task<T>> call)
+        {
+            try { return await call(AccessToken); }
+            catch (ApiException e) when (e.Status == (int)HttpStatusCode.Unauthorized)
+            {
+                if (!await Refresh()) throw;
+                return await call(AccessToken);
+            }
+        }
+
+        async Task<Me> LoadMe()
+        {
+            var me = await HttpJson.Send(http, HttpMethod.Get, Url("/api/v1/me"), AccessToken);
+            Me = new Me { Id = (string)me["id"] ?? "", Username = (string)me["username"] ?? "" };
+            return Me;
+        }
+
+        void Keep(JToken tokens)
+        {
+            AccessToken = (string)tokens["access_token"];
+            store.Save(Server, (string)tokens["refresh_token"]);
+        }
+
+        void Forget()
+        {
+            AccessToken = null;
+            Me = null;
+            store.Clear(Server);
+        }
+    }
+
+    /// <summary>The Watch list from match-control (<c>GET /api/v1/watch</c>).</summary>
+    public sealed class P11Watch : IWatchApi
+    {
+        readonly P11Session session;
+        readonly HttpClient http;
+
+        public P11Watch(P11Session session, HttpClient http = null)
+        {
+            this.session = session;
+            this.http = http ?? Shared.Http;
+        }
+
+        public async Task<WatchList> List(string query, string kind, bool mine)
+        {
+            var q = "?mine=" + (mine ? "true" : "false");
+            if (!string.IsNullOrEmpty(query)) q += "&q=" + Uri.EscapeDataString(query);
+            if (!string.IsNullOrEmpty(kind)) q += "&kind=" + Uri.EscapeDataString(kind);
+            var j = await session.Call(t => HttpJson.Send(http, HttpMethod.Get, session.Server + "/api/v1/watch" + q, t));
+            return Read(j);
+        }
+
+        public static WatchList Read(JToken j)
+        {
+            var list = new WatchList();
+            foreach (var i in j["live"] ?? new JArray()) list.Live.Add(Item(i));
+            foreach (var i in j["past"] ?? new JArray()) list.Past.Add(Item(i));
+            return list;
+        }
+
+        static WatchItem Item(JToken i) => new WatchItem
+        {
+            MatchId = (string)i["match_id"] ?? "",
+            Kind = (string)i["kind"] ?? "",
+            State = (string)i["state"] ?? "",
+            HomeName = (string)i["home_name"] ?? "",
+            AwayName = (string)i["away_name"] ?? "",
+            HomeCountry = (string)i["home_country"],
+            AwayCountry = (string)i["away_country"],
+            HomeFlag = i["home_flag"] is JObject hf ? hf.ToString(Newtonsoft.Json.Formatting.None) : null,
+            AwayFlag = i["away_flag"] is JObject af ? af.ToString(Newtonsoft.Json.Formatting.None) : null,
+            HomeBot = (bool?)i["home_bot"] ?? false,
+            AwayBot = (bool?)i["away_bot"] ?? false,
+            HomeGoals = (int?)i["home_goals"],
+            AwayGoals = (int?)i["away_goals"],
+            KickoffAt = Time((string)i["kickoff_at"]) ?? DateTime.MinValue,
+            FinishedAt = Time((string)i["finished_at"]),
+            Tick = (uint?)i["tick"],
+            Mine = (bool?)i["mine"] ?? false,
+            TeamId = (string)i["team_id"],
+        };
+
+        static DateTime? Time(string s) =>
+            s != null && DateTime.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var t) ? t : (DateTime?)null;
+    }
+
+    /// <summary>The live API over gRPC-web (streaming-service), its frames mapped to the app's own.</summary>
+    public sealed class P11Live : ILiveApi, ICommandApi
+    {
+        const string Service = "/p11.live.v1.LiveMatchService/";
+        readonly P11Session session;
+        readonly HttpClient http;
+
+        public P11Live(P11Session session, HttpClient http = null)
+        {
+            this.session = session;
+            this.http = http ?? Shared.Http;
+        }
+
+        public IMatchStream Watch(string matchId) =>
+            Open("Watch", new Pb.WatchRequest { MatchId = matchId }, b => Pb.WatchResponse.Parser.ParseFrom(b).Frame);
+
+        public IMatchStream WatchDelayed(string matchId) =>
+            Open("WatchDelayed", new Pb.WatchDelayedRequest { MatchId = matchId }, b => Pb.WatchDelayedResponse.Parser.ParseFrom(b).Frame);
+
+        public IMatchStream Replay(string matchId, uint fromTick, uint speed) =>
+            Open("Replay", new Pb.ReplayRequest { MatchId = matchId, FromTick = fromTick, Speed = Math.Clamp(speed, 1u, 16u) }, b => Pb.ReplayResponse.Parser.ParseFrom(b).Frame);
+
+        IMatchStream Open(string method, IMessage request, Func<byte[], Pb.WorldFrame> frameOf) =>
+            new GrpcWebMatchStream(GrpcWebCall.Start(http, session.Server + Service + method, session.AccessToken, request.ToByteArray()), frameOf);
+
+        public Task<CommandAnswer> SetMentality(string matchId, string teamId, string commandId, string tacticsJson, string mentality)
+        {
+            var t = Tactics.FromJson(tacticsJson);
+            t.MentalityId = mentality;
+            return Send(new Pb.SendCommandRequest { MatchId = matchId, TeamId = teamId, CommandId = commandId, SetTactics = t });
+        }
+
+        public Task<CommandAnswer> Substitute(string matchId, string teamId, string commandId, string playerOff, string playerOn) =>
+            Send(new Pb.SendCommandRequest
+            {
+                MatchId = matchId,
+                TeamId = teamId,
+                CommandId = commandId,
+                Substitute = new Pb.Substitution { PlayerOffId = playerOff, PlayerOnId = playerOn },
+            });
+
+        async Task<CommandAnswer> Send(Pb.SendCommandRequest r)
+        {
+            var bytes = await session.Call(t => GrpcWeb.Unary(http, session.Server + Service + "SendCommand", t, r.ToByteArray()));
+            var a = Pb.SendCommandResponse.Parser.ParseFrom(bytes);
+            return new CommandAnswer { Accepted = a.Status == Pb.CommandStatus.Accepted, AppliesAtTick = a.AppliesAtTick, Reason = a.Reason };
+        }
+    }
+
+    /// <summary>The stadium's ads from ad-service (<c>/stadium/ads/</c>).</summary>
+    public sealed class P11Ads : IAdsApi
+    {
+        readonly string server;
+        readonly HttpClient http;
+
+        public P11Ads(string server, HttpClient http = null)
+        {
+            this.server = server.TrimEnd('/');
+            this.http = http ?? Shared.Http;
+        }
+
+        public async Task<string> Catalogue() => System.Text.Encoding.UTF8.GetString(await HttpJson.Bytes(http, server + "/stadium/ads/catalogue.json", null));
+        public async Task<string> Spots() => System.Text.Encoding.UTF8.GetString(await HttpJson.Bytes(http, server + "/stadium/ads/spots.json", null));
+        public Task<byte[]> Creative(string name) => HttpJson.Bytes(http, server + "/stadium/ads/" + Uri.EscapeDataString(name), null);
+    }
+
+    /// <summary>A gRPC-web stream of frames, mapped to the app's own as they are handed out.</summary>
+    sealed class GrpcWebMatchStream : IMatchStream
+    {
+        readonly GrpcWebCall call;
+
+        public event Action<MatchFrame> Frame;
+        public event Action<string> Ended;
+        public bool HasEnded => call.Ended;
+
+        public GrpcWebMatchStream(GrpcWebCall call, Func<byte[], Pb.WorldFrame> frameOf)
+        {
+            this.call = call;
+            call.OnMessage += b =>
+            {
+                var f = frameOf(b);
+                if (f != null) Frame?.Invoke(Frames.From(f));
+            };
+            call.OnEnd += (status, message) => Ended?.Invoke(status == 0 ? null : (string.IsNullOrEmpty(message) ? $"gRPC status {status}" : message));
+        }
+
+        public void Pump() => call.Pump();
+        public void Dispose() => call.Dispose();
+    }
+
+    /// <summary>The wire's tactics from a Team's tactics as the REST API gives them (JSON).</summary>
+    static class Tactics
+    {
+        public static Pb.Tactics FromJson(string json)
+        {
+            var t = string.IsNullOrEmpty(json) ? new JObject() : JObject.Parse(json);
+            var r = new Pb.Tactics
+            {
+                FormationId = (string)t["formation_id"] ?? "",
+                MentalityId = (string)t["mentality_id"] ?? "",
+                PressingId = (string)t["pressing_id"] ?? "",
+                DefensiveLineId = (string)t["defensive_line_id"] ?? "",
+                WidthId = (string)t["width_id"] ?? "",
+                TempoId = (string)t["tempo_id"] ?? "",
+                PassingId = (string)t["passing_id"] ?? "",
+            };
+            foreach (var p in t["players"] ?? new JArray())
+            {
+                r.Players.Add(new Pb.PlayerAssignment
+                {
+                    PlayerId = (string)p["player_id"] ?? "",
+                    Slot = (uint?)p["slot"] ?? 0,
+                    RoleId = (string)p["role_id"] ?? "",
+                    InstructionId = (string)p["instruction_id"] ?? "",
+                });
+            }
+            return r;
+        }
+    }
+
+    /// <summary>One HTTP client for the app: no time limit, the live streams lasting a Match.</summary>
+    static class Shared
+    {
+        public static readonly HttpClient Http = new HttpClient { Timeout = System.Threading.Timeout.InfiniteTimeSpan };
+    }
+}
