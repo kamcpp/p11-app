@@ -41,4 +41,22 @@ public class CameraControlTests
         Assert.GreaterOrEqual(top, back, "the stand's top behind its last row");
         Assert.AreEqual(top, StadiumBowl.SeatHeight(length, width, false, 0f, width * .5f + 200f), "no higher beyond it");
     }
+
+    [Test]
+    public void TheCameraIsKeptInsideTheBowl()
+    {
+        // (kam: "the limits are the ground and the ceiling of the bowl, never behind or under the support seats")
+        const float length = 105f, width = 68f, clear = MatchPresentation.SeatClearance;
+        float ceiling = StadiumBowl.Ceiling(length, width, false);
+        var low = StadiumBowl.KeepInside(length, width, false, new Vector3(0f, -3f, 0f), clear);
+        Assert.AreEqual(.5f, low.y, 1e-4f, "on the pitch: half a meter above the grass");
+        var high = StadiumBowl.KeepInside(length, width, false, new Vector3(0f, 500f, 0f), clear);
+        Assert.AreEqual(ceiling, high.y, 1e-4f, "no higher than the roof");
+        var under = StadiumBowl.KeepInside(length, width, false, new Vector3(0f, 1f, width * .5f + 20f), clear);
+        Assert.AreEqual(StadiumBowl.SeatHeight(length, width, false, 0f, width * .5f + 20f) + clear, under.y, 1e-4f,
+            "over the stand: above its seats");
+        var behind = StadiumBowl.KeepInside(length, width, false, new Vector3(0f, 20f, width * .5f + 200f), clear);
+        Assert.Less(behind.z, width * .5f + 60f, "never behind the last row");
+        Assert.AreEqual(0f, behind.x, 1e-4f, "pulled straight back in along the side");
+    }
 }

@@ -9,12 +9,47 @@ public static class StadiumBowl
     /// metres: 0 on the pitch's side of the stands' front wall; a lower-tier row's tread, its walkway, an upper-tier
     /// row's, the stand's top behind its last row (P11: the watcher's camera never below the seats, kam: "do not let
     /// the camera go below the supporter seats").</summary>
-    public static float SeatHeight(float length, float width, bool blueHour, float x, float z)
+    public static float SeatHeight(float length, float width, bool blueHour, float x, float z) =>
+        SeatHeight(new Layout(length, width, blueHour), Depth(new Layout(length, width, blueHour), x, z, out _));
+
+    /// <summary>How far a point of the ground lies beyond the stands' front wall, metres (below 0 on the pitch's side),
+    /// and the way out from the pitch there: the wall straight along each side, a quarter circle at each corner.</summary>
+    static float Depth(Layout l, float x, float z, out Vector2 outward)
+    {
+        float qx = Mathf.Abs(x) - l.cx, qz = Mathf.Abs(z) - l.cz;
+        if (qx > 0f && qz > 0f)
+        {
+            outward = new Vector2(Mathf.Sign(x) * qx, Mathf.Sign(z) * qz).normalized;
+            return Mathf.Sqrt(qx * qx + qz * qz) - l.radius;
+        }
+        outward = qx > qz ? new Vector2(Mathf.Sign(x), 0f) : new Vector2(0f, Mathf.Sign(z));
+        return Mathf.Max(qx, qz) - l.radius;
+    }
+
+    /// <summary>The lowest height of the bowl's roof (its crown at a gallery's ends), metres: the ceiling of the
+    /// watcher's camera.</summary>
+    public static float Ceiling(float length, float width, bool blueHour) => new Layout(length, width, blueHour).rearY + 5.45f;
+
+    /// <summary>A camera's place kept inside the bowl (kam: "the limits are the ground and the ceiling of the bowl,
+    /// never behind or under the support seats"): no farther out than the stand's last row, no lower than `clearance`
+    /// above the seats under it nor than half a meter above the grass, no higher than the roof.</summary>
+    public static Vector3 KeepInside(float length, float width, bool blueHour, Vector3 eye, float clearance)
     {
         var l = new Layout(length, width, blueHour);
-        // (the front wall: straight along each side, a quarter circle of the layout's radius at each corner)
-        float qx = Mathf.Abs(x) - l.cx, qz = Mathf.Abs(z) - l.cz;
-        float depth = qx > 0f && qz > 0f ? Mathf.Sqrt(qx * qx + qz * qz) - l.radius : Mathf.Max(qx, qz) - l.radius;
+        float depth = Depth(l, eye.x, eye.z, out var outward);
+        if (depth > l.rear)
+        {
+            eye.x -= outward.x * (depth - l.rear);
+            eye.z -= outward.y * (depth - l.rear);
+            depth = l.rear;
+        }
+        float floor = Mathf.Max(.5f, depth > 0f ? SeatHeight(l, depth) + clearance : 0f);
+        eye.y = Mathf.Clamp(eye.y, floor, Mathf.Max(floor, l.rearY + 5.45f));
+        return eye;
+    }
+
+    static float SeatHeight(Layout l, float depth)
+    {
         if (depth <= 0f) return 0f;
         if (depth < l.RowDepth(l.lowerRows))
         {
