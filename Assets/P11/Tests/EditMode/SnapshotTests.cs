@@ -25,6 +25,21 @@ namespace P11.Tests
         };
 
         [Test]
+        public void AStandingTickStillMovesTheViewersTime()
+        {
+            // the minute before the kick-off and the half-time pause send frames whose tick stands: none dropped
+            var snapshots = new P11Snapshots();
+            var a = snapshots.From(Frame(0, 52.5f, 0, Phase.PreMatch));
+            var b = snapshots.From(Frame(0, 52.5f, 0, Phase.PreMatch));
+            var c = snapshots.From(Frame(1, 52.5f, 0));
+            Assert.AreEqual(0L, a.SimMs);
+            Assert.AreEqual(100L, b.SimMs, "100 ms on though the tick stood");
+            Assert.AreEqual(200L, c.SimMs, "never back");
+            snapshots.Reset();
+            Assert.AreEqual(4500L, snapshots.From(Frame(45, 52.5f, 0)).SimMs, "afresh after a seek: the tick's own");
+        }
+
+        [Test]
         public void AFrameIsDrawnOnTheViewersCentredPitch()
         {
             var s = new P11Snapshots { HomeName = "Kam FC", AwayName = "Bot" }.From(Frame(10, 52.5f, 0));

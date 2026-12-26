@@ -45,6 +45,9 @@ public static class Notices
     public static void Add(string title, string link = null, bool error = false)
     {
         var n = new Notice { Id = $"{DateTime.UtcNow.Ticks}-{made++}", Title = title, Link = link, Error = error, At = DateTime.Now };
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+        Debug.Log($"[p11] notice{(error ? " (error)" : "")}: {title}");
+#endif
         All.Insert(0, n);
         if (All.Count > Kept) All.RemoveRange(Kept, All.Count - Kept);
         Fresh?.Invoke(n);

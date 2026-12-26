@@ -45,7 +45,9 @@ public sealed class P11Source
     public long StartMs => 0;
     /// <summary>The end of a replay: the Match's 15 minutes of ticks.</summary>
     public long EndMs => Replaying ? 9000 * 100L : newestMs;
-    public long AtMs => (long)Math.Max(0, playMs);
+    /// <summary>Where the Match is, by its tick (the scrubber's and a seek's measure; a pause's frames carry on in
+    /// the viewer's own time, not the Match's).</summary>
+    public long AtMs => AtVersion * 100L;
     public long AtVersion { get; private set; }
     public string InstanceId => matchId;
 
@@ -173,8 +175,20 @@ public sealed class P11Source
         long target = newest - lead;
         if (playMs < 0) playMs = Replaying ? worlds[0].SimMs : Math.Max(worlds[0].SimMs, target);
         // the lead filled before playing on (at the start, after a seek, after the frames ran dry)
+        bool was = filling;
+        // a pause (the minute before the kick-off, half-time) or full time: the engine sends one frame and waits, so
+        // there is nothing to buffer; it is shown at once
+        bool still = Latest != null && (Latest.Phase == Phase.PreMatch || Latest.Phase == Phase.HalfTime || Latest.Phase == Phase.Finished);
+        if (still)
+        {
+            filling = false;
+            playMs = newest;
+        }
         if (filling && newest - playMs >= lead) filling = false;
-        if (!filling && playMs >= newest) filling = true;
+        if (!still && !filling && playMs >= newest) filling = true;
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+        if (was != filling) Debug.Log($"[p11] buffering {(filling ? "on" : "off")}: newest {newest} ms, playing {playMs:0} ms, {worlds.Count} frames held");
+#endif
         if (!filling && lastRealtime >= 0 && !Paused)
         {
             double pace = Replaying ? speed : StadiumWorld.Pace(paced);

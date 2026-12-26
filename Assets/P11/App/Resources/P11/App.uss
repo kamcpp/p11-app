@@ -261,3 +261,8 @@ TextField > .unity-text-field__input, .unity-base-text-field__input { background
 .unity-base-popup-field__arrow { -unity-background-image-tint-color: var(--muted); }
 .unity-base-field > .unity-base-field__label { color: var(--muted); }
 .unity-toggle__checkmark { background-color: var(--ink); border-color: var(--line); }
+
+/* a side's commands over the stadium (step 1.6.6c) */
+.commands { position: absolute; top: 120px; right: 12px; width: 340px; padding: 12px 14px; background-color: rgba(30, 30, 44, 0.95); border-width: 1px; border-color: var(--line); }
+.commands-title { color: var(--off-white); -unity-font-style: bold; font-size: 16px; margin-bottom: 8px; }
+.commands .row > Button { margin: 0 6px 8px 0; }

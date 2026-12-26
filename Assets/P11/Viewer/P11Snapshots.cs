@@ -31,12 +31,19 @@ namespace P11.Viewer
         public readonly HashSet<string> Captains = new HashSet<string>();
 
         MatchFrame previous;
+        long lastSim = -1;
         readonly Dictionary<string, (long at, float power, float dir)> kicks = new Dictionary<string, (long, float, float)>();
 
         /// <summary>The snapshot of a frame, the one before it giving velocities and kicks.</summary>
         public StadiumSnapshot From(MatchFrame f)
         {
+            // the frame's time, always on: its tick's, or 100 ms past the one before when the tick stands (the minute
+            // before the kick-off, the half-time pause: the Players walk to their places while the clock waits), so no
+            // frame is dropped as a repeat and the picture never stands while they move
             long simMs = f.Tick * 100L;
+            if (previous != null && simMs <= lastSim) simMs = lastSim + 100;
+            long sincePrevious = previous == null ? 0 : simMs - lastSim;
+            lastSim = simMs;
             var s = new StadiumSnapshot
             {
                 Version = f.Tick,
@@ -68,7 +75,7 @@ namespace P11.Viewer
             foreach (var p in f.Players)
             {
                 var before = previous?.Players.Find(q => q.PlayerId == p.PlayerId);
-                float dt = previous == null ? 0 : (f.Tick - previous.Tick) * 0.1f;
+                float dt = sincePrevious * 0.001f;
                 var b = new StadiumBody
                 {
                     Id = p.PlayerId,
@@ -135,6 +142,7 @@ namespace P11.Viewer
         public void Reset()
         {
             previous = null;
+            lastSim = -1;
             kicks.Clear();
         }
     }

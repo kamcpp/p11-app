@@ -108,6 +108,12 @@ public sealed class P11App : MonoBehaviour
         viewerTitle = new Label();
         viewerTitle.AddToClassList("title");
         viewerBar.Add(viewerTitle);
+        // a side's commands, for the User whose Team plays this live Match (step 1.6.6c)
+        commandsButton = new Button(ToggleCommands) { text = "Commands" };
+        commandsButton.AddToClassList("button-outline");
+        commandsButton.style.marginRight = 8;
+        commandsButton.style.display = DisplayStyle.None;
+        viewerBar.Add(commandsButton);
         var settings = new Button(() => overlay.ToggleSettings(Session?.Me?.Id)) { text = "Settings" };
         settings.AddToClassList("button-outline");
         viewerBar.Add(settings);
@@ -157,7 +163,20 @@ public sealed class P11App : MonoBehaviour
             var refused = await SignIn(devServer, login, password);
             if (refused == null)
             {
-                if (Arg("-p11Match") is string match) await OpenMatchById(match);
+                if (Arg("-p11Match") is string match)
+                {
+                    await OpenMatchById(match);
+                    // the side's commands opened, and a mentality sent, for a test run
+                    if (Arg("-p11Commands") != null && commands != null)
+                    {
+                        ToggleCommands();
+                        if (Arg("-p11Mentality") is string mentality)
+                        {
+                            await System.Threading.Tasks.Task.Delay(15000);
+                            commands.Mentality(mentality);
+                        }
+                    }
+                }
                 else if (Arg("-p11Tour") is string tour && Arg("-p11Screenshots") is string folder) await Tour(folder, tour);
                 return;
             }
@@ -354,10 +373,33 @@ public sealed class P11App : MonoBehaviour
     }
 
     /// <summary>A Match chosen on Watch: the stadium uncovered, live or replayed.</summary>
+    Button commandsButton;
+    CommandsPanel commands;
+
+    void ToggleCommands()
+    {
+        if (commands == null) return;
+        commands.style.display = commands.style.display == DisplayStyle.None ? DisplayStyle.Flex : DisplayStyle.None;
+    }
+
+    /// <summary>The commands for this Match: only for its live side's User (the web's "commanding").</summary>
+    void CommandsFor(WatchItem m)
+    {
+        commands?.RemoveFromHierarchy();
+        commands = null;
+        bool mine = m.Live && !string.IsNullOrEmpty(m.TeamId);
+        commandsButton.style.display = mine ? DisplayStyle.Flex : DisplayStyle.None;
+        if (!mine) return;
+        commands = new CommandsPanel(Live, Session.Api, () => feed != null ? feed.Source : null, m.MatchId, m.TeamId);
+        commands.style.display = DisplayStyle.None;
+        overlay.Add(commands);
+    }
+
     public async void OpenMatch(WatchItem m)
     {
         if (feed == null) return;
         Show(viewerBar);
+        CommandsFor(m);
         // P11's scoreboard in place of the lab's; the settings kept for the account
         ViewerContext.Scoreboard = false;
         await ViewerSettings.LoadAsync(Session?.Me?.Id);
