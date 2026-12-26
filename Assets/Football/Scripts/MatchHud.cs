@@ -18,7 +18,7 @@ internal sealed class MatchHud
 
     public void Show(RenderTexture target, MatchFeed.Frame frame, string state, float pitchLength, float pitchWidth,
         bool showRadar, bool showScore = true, bool showDecisions = true,
-        System.Collections.Generic.List<Vector3> staminaBars = null)
+        System.Collections.Generic.List<Vector4> staminaBars = null)
     {
         int width = target != null ? target.width : Screen.width;
         int height = target != null ? target.height : Screen.height;
@@ -35,7 +35,12 @@ internal sealed class MatchHud
             // of their head ... very similar to PES or FIFA"): x, y the head's place on the screen
             // (0 to 1 from the top left), z its stamina
             if (staminaBars != null && !isFinal && !isBreak)
-                foreach (var b in staminaBars) StaminaBar(b.x * width, b.y * height, b.z, scale);
+                foreach (var b in staminaBars)
+                {
+                    if (b.z >= 0f) StaminaBar(b.x * width, b.y * height, b.z, scale);
+                    // its Condition, a blue bar under the Stamina bar (P11 ADR-0318)
+                    if (b.w >= 0f) ConditionBar(b.x * width, b.y * height, b.w, scale);
+                }
             if (isFinal || isBreak)
             {
                 if (showScore) Summary(frame, safe.center.x, height - safe.center.y, scale, isFinal);
@@ -70,6 +75,16 @@ internal sealed class MatchHud
         paint.Fill(frame, new Color(0f, 0f, 0f, .62f));
         var (r, g, b) = Vexus.Viewer.World.ViewerLabels.StaminaColour(stamina);
         paint.Fill(new Rect(cx - w / 2f, top - h, w * Mathf.Clamp01(stamina), h), new Color(r, g, b, .95f));
+    }
+
+    /// <summary>A Player's Condition bar (P11 ADR-0318; kam: "another bar shown under the stamina bar, it is a blue bar"):
+    /// the Stamina bar's size, just under it.</summary>
+    void ConditionBar(float cx, float top, float condition, float scale)
+    {
+        float w = 24f * scale, h = 5f * scale, below = h + 3f * scale;
+        var frame = new Rect(cx - w / 2f - scale, top - h - scale + below, w + 2f * scale, h + 2f * scale);
+        paint.Fill(frame, new Color(0f, 0f, 0f, .62f));
+        paint.Fill(new Rect(cx - w / 2f, top - h + below, w * Mathf.Clamp01(condition), h), new Color(.18f, .55f, 1f, .95f));
     }
 
     string lastOwner;

@@ -20,6 +20,8 @@ public static class ViewerContext
     public static bool Decisions = true;
     public static bool Radar = true;
     public static bool Stamina = true;
+    /// <summary>Each Player's Condition bar, blue under its Stamina bar (P11 ADR-0318), shown by default.</summary>
+    public static bool Condition = true;
     public static bool BallHeight = true;
     public static bool? Sound;
     /// <summary>The lab's speaker button off: the sound is a setting in the app (kam: "remove the audio button and make it

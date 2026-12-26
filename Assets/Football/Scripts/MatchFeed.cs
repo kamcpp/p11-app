@@ -87,6 +87,8 @@ public sealed class MatchFeed : MonoBehaviour
         public bool cornerLofted;
         /// <summary>Its stamina, 0 to 1; -1 none (a clip's).</summary>
         public float stamina;
+        /// <summary>Its Condition, 0 to 1 (P11 ADR-0318); -1 for none.</summary>
+        public float condition;
         public bool upcomingPassLofted, contactPassLofted;
         public float kickIn;
         public Vector3 kickPoint, kickDirection, kickSamplePosition, kickSampleFacing;
@@ -512,6 +514,7 @@ public sealed class MatchFeed : MonoBehaviour
                 kickIn = -1f,
                 contactAge = -1f,
                 stamina = p.Stamina,
+                condition = p.Condition,
                 saying = p.Id != null && s.Sayings.TryGetValue(p.Id, out var words) ? words : null,
             };
             ref var pose = ref sampled.players[i];

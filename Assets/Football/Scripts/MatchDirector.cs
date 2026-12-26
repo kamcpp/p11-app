@@ -696,11 +696,13 @@ public sealed class MatchDirector : MonoBehaviour
         }
     }
 
-    readonly System.Collections.Generic.List<Vector3> staminaBars = new System.Collections.Generic.List<Vector3>();
+    readonly System.Collections.Generic.List<Vector4> staminaBars = new System.Collections.Generic.List<Vector4>();
 
     /// <summary>Each player's stamina bar's place on the screen, over its head (0 to 1 from the
     /// top left) and its stamina; those behind the camera or off the screen left out.</summary>
-    System.Collections.Generic.List<Vector3> StaminaBars()
+    /// <summary>Each Player's bars over its head as the camera sees it: x and y its place (0 to 1 from the top left), z its
+    /// Stamina, w its Condition (P11 ADR-0318), each -1 when not shown.</summary>
+    System.Collections.Generic.List<Vector4> StaminaBars(bool stamina, bool condition)
     {
         staminaBars.Clear();
         var cam = presentation.MatchCamera;
@@ -708,20 +710,21 @@ public sealed class MatchDirector : MonoBehaviour
         for (int i = 0; i < frame.players.Length && i < players.Length; i++)
         {
             var p = frame.players[i];
-            if (p.stamina < 0f || players[i] == null) continue;
+            float st = stamina ? p.stamina : -1f, co = condition ? p.condition : -1f;
+            if ((st < 0f && co < 0f) || players[i] == null) continue;
             var head = players[i].transform.position + Vector3.up * 2.12f * players[i].transform.localScale.y;
             var v = cam.WorldToViewportPoint(head);
             if (v.z <= 0f || v.x < 0f || v.x > 1f || v.y < 0f || v.y > 1f) continue;
-            staminaBars.Add(new Vector3(v.x, 1f - v.y, p.stamina));
+            staminaBars.Add(new Vector4(v.x, 1f - v.y, st, co));
         }
         // the officials and coaches too (kam: "also show stamina for referee and others")
         if (frame.figures != null)
             foreach (var f in frame.figures)
             {
-                if (f.stamina < 0f) continue;
+                if (!stamina || f.stamina < 0f) continue;
                 var v = cam.WorldToViewportPoint(f.position + Vector3.up * 2.05f);
                 if (v.z <= 0f || v.x < 0f || v.x > 1f || v.y < 0f || v.y > 1f) continue;
-                staminaBars.Add(new Vector3(v.x, 1f - v.y, f.stamina));
+                staminaBars.Add(new Vector4(v.x, 1f - v.y, f.stamina, -1f));
             }
         return staminaBars;
     }
@@ -784,7 +787,10 @@ public sealed class MatchDirector : MonoBehaviour
         string state = Vexus.Viewer.World.ViewerLabels.State(feed.IsLive, feed.LiveRequested, replayPaused || feed.ReplayPaused,
             feed.ScenarioLabel, clock >= feed.Duration, feed.ClipSource, feed.IsReplay);
         hud.Show(target, frame, state, Length, Width, !presentation.IncidentCloseup && ViewerContext.Radar,
-            ViewerContext.Scoreboard, ViewerContext.Decisions, ViewerContext.Stamina && showStamina ? StaminaBars() : null);
+            ViewerContext.Scoreboard, ViewerContext.Decisions,
+            (ViewerContext.Stamina && showStamina) || ViewerContext.Condition
+                ? StaminaBars(ViewerContext.Stamina && showStamina, ViewerContext.Condition)
+                : null);
     }
 
     void OnDestroy()

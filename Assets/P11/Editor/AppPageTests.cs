@@ -42,14 +42,15 @@ public class AppPageTests
     {
         const string account = "p11-app-tests";
         ViewerSettings.Store = new P11.Protocol.MemoryTokenStore();
-        // the defaults (kam): Stamina and numbers shown, names not
+        // the defaults (kam): Stamina, Condition, the calls and numbers shown, names not
         ViewerSettings.Load(account);
         Assert.AreEqual((true, true, false), (ViewerContext.Stamina, ViewerContext.Numbers, ViewerContext.Names));
+        Assert.AreEqual((true, true), (ViewerContext.Condition, ViewerContext.Clouds), "the Condition bars and calls shown");
         var overlay = new ViewerOverlay(() => null);
         overlay.Open(new P11.Protocol.MatchInfo { HomeName = "Kam FC", AwayName = "Bot", HomeCountry = "NL" }, true);
         overlay.ToggleSettings(account);
         var toggles = overlay.Query<Toggle>().ToList();
-        Assert.AreEqual(6, toggles.Count, "Stamina bars, shirt numbers, names, the scoreboard, see-through, sound");
+        Assert.AreEqual(8, toggles.Count, "Stamina bars, Condition bars, calls, shirt numbers, names, the scoreboard, see-through, sound");
         ViewerSettings.Set(account, "names", true);
         Assert.IsTrue(ViewerContext.Names, "shown at once");
         ViewerContext.Names = false;

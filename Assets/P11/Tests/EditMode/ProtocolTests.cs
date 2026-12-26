@@ -60,7 +60,7 @@ namespace P11.Tests
             Ball = new Pb.Ball { Position = new Pb.Vec3 { X = 52.5f, Y = 34f, Z = 0.11f }, Velocity = new Pb.Vec3 { X = 3f } },
             Players =
             {
-                new Pb.PlayerState { PlayerId = "p9", Side = Pb.Side.Home, ShirtNumber = 9, Position = new Pb.Vec3 { X = 50, Y = 30 }, Heading = 1.5f, Stamina = 0.8f, Cautioned = true },
+                new Pb.PlayerState { PlayerId = "p9", Side = Pb.Side.Home, ShirtNumber = 9, Position = new Pb.Vec3 { X = 50, Y = 30 }, Heading = 1.5f, Stamina = 0.8f, Cautioned = true, Condition = 0.6f, Call = "I've got 7!" },
                 new Pb.PlayerState { PlayerId = "bot-x-a-1", Side = Pb.Side.Away, ShirtNumber = 1, Goalkeeper = true },
             },
             Events = { new Pb.MatchEvent { Tick = tick, Side = Pb.Side.Home, Goal = new Pb.Goal { ScorerPlayerId = "p9" } } },
@@ -88,6 +88,8 @@ namespace P11.Tests
             Assert.AreEqual(("m1", 7u, 700u, Phase.FirstHalf, 1, 0), (m.MatchId, m.Tick, m.ClockMs, m.Phase, m.HomeGoals, m.AwayGoals));
             Assert.AreEqual(2, m.Players.Count);
             var p9 = m.Players[0];
+            // its Condition and its call (P11 ADR-0316, ADR-0312)
+            Assert.AreEqual((0.6f, "I've got 7!"), (p9.Condition, p9.Call));
             Assert.AreEqual(("p9", Side.Home, 9, 50f, 30f, 1.5f, true), (p9.PlayerId, p9.Side, p9.ShirtNumber, p9.X, p9.Y, p9.Heading, p9.Cautioned));
             Assert.IsTrue(m.Players[1].Goalkeeper);
             Assert.AreEqual((52.5f, 34f, 3f), (m.Ball.X, m.Ball.Y, m.Ball.Vx));

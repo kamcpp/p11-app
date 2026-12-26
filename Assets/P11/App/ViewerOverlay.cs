@@ -179,6 +179,8 @@ public sealed class ViewerOverlay : VisualElement
             settings.Add(t);
         }
         Switch("Stamina bars", "stamina", ViewerContext.Stamina);
+        Switch("Condition bars", "condition", ViewerContext.Condition);
+        Switch("Calls", "calls", ViewerContext.Clouds);
         Switch("Shirt numbers", "numbers", ViewerContext.Numbers);
         Switch("Names", "names", ViewerContext.Names);
         Switch("Scoreboard", "board", ViewerContext.BoardShown);
@@ -264,7 +266,8 @@ public static class ViewerSettings
 
     static readonly (string name, bool fallback)[] Options =
     {
-        ("stamina", true), ("numbers", true), ("names", false), ("board", true), ("board-clear", true), ("sound", true),
+        ("stamina", true), ("condition", true), ("calls", true), ("numbers", true), ("names", false), ("board", true),
+        ("board-clear", true), ("sound", true),
     };
 
     static string Key(string account) => $"viewer settings {account ?? "nobody"}";
@@ -284,6 +287,9 @@ public static class ViewerSettings
         switch (name)
         {
             case "stamina": ViewerContext.Stamina = on; break;
+            case "condition": ViewerContext.Condition = on; break;
+            // the calls are the viewer's text clouds (P11 ADR-0312)
+            case "calls": ViewerContext.Clouds = on; break;
             case "numbers": ViewerContext.Numbers = on; break;
             case "names": ViewerContext.Names = on; break;
             case "board": ViewerContext.BoardShown = on; break;

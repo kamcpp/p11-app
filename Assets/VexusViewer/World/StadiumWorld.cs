@@ -29,6 +29,8 @@ namespace Vexus.Viewer.World
         /// -1 when the World carries none (v6 Phase 4; kam, 2026-12-09: "show the stamina bar on
         /// top of their head").</summary>
         public float Stamina;
+        /// <summary>Its Condition, 0 to 1 (P11 ADR-0318: the blue bar under its Stamina); -1 when none is carried.</summary>
+        public float Condition;
         /// <summary>The hand sign it shows (an official's call, an assistant's flag; v6 Phase 4,
         /// "with their hand signs and flags as the World carries them"): its word while the
         /// World's hands carry it (`hand_sign.word` until `until_ms`), else null.</summary>
@@ -213,6 +215,7 @@ namespace Vexus.Viewer.World
                         // (the officials' and coaches' stamina too: kam, 2026-12-09, "also show
                         // stamina for referee and others")
                         Stamina = StaminaOf(a),
+                        Condition = -1,
                         Sign = SignOf(a, s.SimMs),
                     });
                     continue;
@@ -235,6 +238,7 @@ namespace Vexus.Viewer.World
                     Vx = v != null && v.Count >= 2 ? (float)v[0] : 0f,
                     Vy = v != null && v.Count >= 2 ? (float)v[1] : 0f,
                     Stamina = StaminaOf(a),
+                    Condition = -1,
                     KickedAtMs = (long?)At(At(viewActors, (string)At(a, "actor_id") ?? ""), "kicked_at_ms"),
                     KickPower = (float?)At(At(viewActors, (string)At(a, "actor_id") ?? ""), "kick_power") ?? 0f,
                     KickDir = (float?)At(At(viewActors, (string)At(a, "actor_id") ?? ""), "kick_dir") ?? 0f,
@@ -363,6 +367,7 @@ namespace Vexus.Viewer.World
                 m.Vx = Lerp(p.Vx, q.Vx, t); m.Vy = Lerp(p.Vy, q.Vy, t);
                 m.Facing = LerpAngle(p.Facing, q.Facing, t);
                 m.Stamina = p.Stamina < 0f || q.Stamina < 0f ? q.Stamina : Lerp(p.Stamina, q.Stamina, t);
+                m.Condition = p.Condition < 0f || q.Condition < 0f ? q.Condition : Lerp(p.Condition, q.Condition, t);
                 s.Players.Add(m);
             }
             var laterFigures = new Dictionary<string, StadiumBody>();

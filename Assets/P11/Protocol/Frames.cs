@@ -35,6 +35,8 @@ namespace P11.Protocol
                 Y = p.Position?.Y ?? 0,
                 Heading = p.Heading,
                 Stamina = p.Stamina,
+                Condition = p.Condition,
+                Call = p.Call ?? "",
                 HasBall = p.HasBall,
                 Cautioned = p.Cautioned,
                 Goalkeeper = p.Goalkeeper,

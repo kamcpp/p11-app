@@ -24,6 +24,10 @@ namespace P11.Protocol
         public float Heading;
         /// <summary>0 to 1; 0 when the frame carries none (a viewer 30 seconds behind).</summary>
         public float Stamina;
+        /// <summary>Its Condition now, 0 to 1 (P11 ADR-0316); 0 when the frame carries none.</summary>
+        public float Condition;
+        /// <summary>What it calls to its teammates now, for a text cloud (P11 ADR-0312); empty for none.</summary>
+        public string Call = "";
         public bool HasBall;
         public bool Cautioned;
         public bool Goalkeeper;

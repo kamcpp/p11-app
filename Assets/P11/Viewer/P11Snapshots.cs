@@ -94,7 +94,11 @@ namespace P11.Viewer
                     Vx = before != null && dt > 0 ? (p.X - before.X) / dt : 0,
                     Vy = before != null && dt > 0 ? (p.Y - before.Y) / dt : 0,
                     Stamina = p.Stamina > 0 ? p.Stamina : -1,
+                    // its Condition, the blue bar under its Stamina (P11 ADR-0318); none carried, none shown
+                    Condition = p.Condition > 0 ? p.Condition : -1,
                 };
+                // its call, a text cloud over its head (P11 ADR-0312)
+                if (!string.IsNullOrEmpty(p.Call)) s.Sayings[p.PlayerId] = p.Call;
                 if (kicks.TryGetValue(p.PlayerId, out var k))
                 {
                     b.KickedAtMs = k.at;
