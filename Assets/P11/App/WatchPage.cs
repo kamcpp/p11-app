@@ -34,7 +34,7 @@ public sealed class WatchPage : VisualElement
         search.RegisterValueChangedCallback(_ =>
         {
             typing?.Pause();
-            typing = schedule.Execute(Load).StartingIn(300);
+            typing = schedule.Execute(Reload).StartingIn(300);
         });
         Add(search);
         chips = new VisualElement();
@@ -47,7 +47,8 @@ public sealed class WatchPage : VisualElement
         parts.RegisterCallback<GeometryChangedEvent>(_ => Render());
         Add(parts);
         DrawChips();
-        Load();
+        Reload();
+        // (refreshed in place: the cards stay until the new list has come, never a blank page, kam)
         schedule.Execute(Load).Every(5000);
     }
 
@@ -63,28 +64,42 @@ public sealed class WatchPage : VisualElement
             {
                 chip = value;
                 DrawChips();
-                Load();
+                Reload();
             });
             chips.Add(c);
         }
     }
 
-    async void Load()
+    int asks;
+
+    /// <summary>Another list asked for (a chip, a search): the loading state where the cards go until it comes
+    /// (kam: "these must be replaced with loadings").</summary>
+    void Reload()
     {
-        // the wait shown where the cards go (kam: "these must be replaced with loadings")
+        list = null;
         parts.Clear();
         var wait = new Label("Loading the Matches…");
         wait.AddToClassList("loading-text");
         parts.Add(wait);
+        Load();
+    }
+
+    /// <summary>The list read off the app's thread; the newest answer only, drawn in one step and only when it
+    /// differs from what is shown (kam: "NOTHING IN THE APP MUST BLOCK THE UI THREAD !! ... WATCH PAGE IS
+    /// BLANKING").</summary>
+    async void Load()
+    {
+        int asked = ++asks;
         try
         {
-            list = await app.Watch.List(search.value, chip == "mine" ? null : chip, chip == "mine");
+            var got = await app.Watch.List(search.value, chip == "mine" ? null : chip, chip == "mine");
+            if (asked != asks) return; // a newer ask's answer is the one shown
+            list = got;
             error.text = "";
             Render();
         }
-        catch (ApiException e) { error.text = e.Message; }
-        catch (Exception e) { error.text = "P11 cannot be reached: " + e.Message; }
-        finally { wait.RemoveFromHierarchy(); }
+        catch (ApiException e) { if (asked == asks) error.text = e.Message; }
+        catch (Exception e) { if (asked == asks) error.text = "P11 cannot be reached: " + e.Message; }
     }
 
     void Render()

@@ -20,6 +20,7 @@ public static class AppBuild
         PlayerSettings.defaultScreenHeight = 900;
         PlayerSettings.resizableWindow = true;
         Splash();
+        Icon();
         var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
         {
             scenes = new[] { Scene },
@@ -31,12 +32,28 @@ public static class AppBuild
         EditorApplication.Exit(report.summary.result == BuildResult.Succeeded ? 0 : 1);
     }
 
+    /// <summary>The app's icon on every platform: P11's logo over its name on the site's ink, square (kam: "use the p11 logo
+    /// for the icon", "i meant the app icon in macos and other platrfomrs. use the p11 logo. must show the name and the logo").</summary>
+    static void Icon()
+    {
+        const string Path = "Assets/P11/App/Splash/icon.png";
+        var importer = (TextureImporter)AssetImporter.GetAtPath(Path);
+        if (importer != null && importer.textureType != TextureImporterType.Default)
+        {
+            importer.textureType = TextureImporterType.Default;
+            importer.SaveAndReimport();
+        }
+        var icon = AssetDatabase.LoadAssetAtPath<Texture2D>(Path);
+        PlayerSettings.SetIcons(UnityEditor.Build.NamedBuildTarget.Unknown, new[] { icon }, IconKind.Application);
+    }
+
     /// <summary>The splash while the app starts (kam: "the initialization of the app must also show a slpash and
-    /// loading of P11"): P11's logo on the site's ink (kam: "in the splash show the the logo"), no Unity logo; the
-    /// app's own "Loading P11…" page follows.</summary>
+    /// loading of P11"): P11's logo over its wordmark on the site's ink (kam: "the splash was ok, why di you change
+    /// it,i just said add the logo too"), no Unity logo; the app's own "Loading P11…" page follows. The image is the
+    /// two composed (Assets/P11/App/Splash/splash.png): Unity's splash shows one at a time.</summary>
     static void Splash()
     {
-        const string Logo = "Assets/P11/App/Resources/P11/mark.png";
+        const string Logo = "Assets/P11/App/Splash/splash.png";
         var importer = (TextureImporter)AssetImporter.GetAtPath(Logo);
         if (importer.textureType != TextureImporterType.Sprite)
         {

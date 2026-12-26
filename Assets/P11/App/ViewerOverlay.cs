@@ -14,7 +14,7 @@ public sealed class ViewerOverlay : VisualElement
     readonly VisualElement board, replayBar, settings;
     readonly Label score, clock, how, homeName, awayName, homeScorers, awayScorers, homeCards, awayCards;
     readonly VisualElement homeFlag, awayFlag, scorersRow;
-    readonly Label loading;
+    readonly Label loading, buffering;
     readonly Button play;
     readonly Button[] speeds = new Button[3];
     readonly Slider scrubber;
@@ -128,6 +128,11 @@ public sealed class ViewerOverlay : VisualElement
         loading = new Label("Loading the Match…");
         loading.AddToClassList("viewer-loading");
         Add(loading);
+        // (a seek or a speed change: the picture held while the frames come, said so)
+        buffering = new Label("Buffering…");
+        buffering.AddToClassList("viewer-buffering");
+        buffering.pickingMode = PickingMode.Ignore;
+        Add(buffering);
         schedule.Execute(Refresh).Every(200);
     }
 
@@ -177,6 +182,7 @@ public sealed class ViewerOverlay : VisualElement
         var s = source();
         var f = s?.Latest;
         loading.style.display = f == null ? DisplayStyle.Flex : DisplayStyle.None;
+        buffering.style.display = f != null && s.Buffering ? DisplayStyle.Flex : DisplayStyle.None;
         board.style.display = ViewerContext.BoardShown && f != null ? DisplayStyle.Flex : DisplayStyle.None;
         board.EnableInClassList("scoreboard-clear", ViewerContext.BoardClear);
         // its bottom on the mini pitch's (the HUD draws in screen pixels, the panel in its own units)

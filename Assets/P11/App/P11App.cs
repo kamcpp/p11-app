@@ -72,7 +72,7 @@ public sealed class P11App : MonoBehaviour
         var director = FindAnyObjectByType<MatchDirector>();
         stadium = director != null ? director.gameObject : null;
         feed = director != null ? director.GetComponent<MatchFeed>() : null;
-        if (stadium != null) stadium.SetActive(false);
+        ShowStadium(false);
         var panel = ScriptableObject.CreateInstance<PanelSettings>();
         panel.themeStyleSheet = Resources.Load<ThemeStyleSheet>("P11/P11Theme");
         panel.scaleMode = PanelScaleMode.ScaleWithScreenSize;
@@ -132,6 +132,8 @@ public sealed class P11App : MonoBehaviour
 
     async void Start()
     {
+        // (behind "Loading P11…": the stadium's first frame, so a Match opens without a freeze)
+        await WarmStadium();
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
         // the development arguments, never in a release build (kam): signed in and the Match opened at once
         // (a local stack's test account), screenshots
@@ -201,6 +203,54 @@ public sealed class P11App : MonoBehaviour
         ShowSignIn(Session?.Server ?? DefaultServer);
     }
 
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+    /// <summary>A frame far over its time, logged with what was shown: the app's thread held (kam: "NOTHING IN THE APP
+    /// MUST BLOCK THE UI THREAD").</summary>
+    void Update()
+    {
+        if (Time.frameCount > 2 && Time.unscaledDeltaTime > .1f)
+            Debug.Log($"[p11] a frame of {Time.unscaledDeltaTime * 1000:0} ms on {(viewerBar.style.display == DisplayStyle.Flex ? "the viewer" : "the pages")}");
+    }
+#endif
+
+    /// <summary>The stadium drawn once behind the loading page, muted: its first frame compiles its shaders and uploads
+    /// its textures (a second of the app's thread, which Unity cannot move off it), so opening a Match later does not
+    /// freeze (kam: "NOTHING IN THE APP MUST BLOCK THE UI THREAD").</summary>
+    async System.Threading.Tasks.Task WarmStadium()
+    {
+        if (stadium == null) return;
+        foreach (var c in cameras) c.enabled = true;
+        await Awaitable.NextFrameAsync();
+        await Awaitable.NextFrameAsync();
+        if (!stadiumShown) foreach (var c in cameras) c.enabled = false;
+    }
+
+    Camera[] cameras = new Camera[0];
+    Behaviour[] stadiumScripts = new Behaviour[0];
+    bool stadiumShown = true;
+
+    /// <summary>The stadium shown or not, never switched off: a switch of its whole tree (crowds, rigs, boards) took a
+    /// second of the app's thread each time (measured). Hidden: its cameras draw nothing, its scripts and their
+    /// on-screen labels stop, its sound pauses; nothing of it behind the pages (kam: "sign in page must be sign in
+    /// page").</summary>
+    void ShowStadium(bool shown)
+    {
+        if (stadium == null || shown == stadiumShown) return;
+        if (cameras.Length == 0)
+        {
+            cameras = stadium.GetComponentsInChildren<Camera>(true);
+            stadiumScripts = new Behaviour[]
+            {
+                stadium.GetComponent<MatchDirector>(), stadium.GetComponent<MatchPresentation>(),
+                stadium.GetComponent<AdClicks>(), stadium.GetComponent<PlayerTagsOverlay>(),
+            };
+        }
+        stadiumShown = shown;
+        foreach (var c in cameras) if (c != null) c.enabled = shown;
+        foreach (var b in stadiumScripts) if (b != null) b.enabled = shown;
+        AudioListener.pause = !shown;
+    }
+
     /// <summary>A wait as a page: the wordmark and what is being done (never a hang, kam).</summary>
     void ShowLoading(string what)
     {
@@ -232,11 +282,29 @@ public sealed class P11App : MonoBehaviour
         Show(pages);
     }
 
-    void ShowWatch()
+    void ShowWatch() => ShowTab(0);
+
+    /// <summary>A destination of the left menu, its page in the app's frame.</summary>
+    public void ShowTab(int tab)
     {
         pages.Clear();
-        pages.Add(new AppFrame(this, "Watch", new WatchPage(this)));
+        VisualElement page = tab switch
+        {
+            0 => new WatchPage(this),
+            _ => Coming(AppFrame.Destinations[tab].name),
+        };
+        pages.Add(new AppFrame(this, tab, page));
         Show(pages);
+    }
+
+    /// <summary>A page not brought over yet (step 1.6.5b: one at a time, each reviewed).</summary>
+    static VisualElement Coming(string name)
+    {
+        var page = new VisualElement { style = { flexGrow = 1 } };
+        var l = new Label($"{name}: coming in the next steps (1.6.5b).");
+        l.AddToClassList("loading-text");
+        page.Add(l);
+        return page;
     }
 
     void Show(VisualElement layer)
@@ -246,7 +314,7 @@ public sealed class P11App : MonoBehaviour
         overlay.style.display = layer == viewerBar ? DisplayStyle.Flex : DisplayStyle.None;
         // the stadium runs only while a Match is open: nothing playing, drawn or heard behind the pages
         ViewerContext.PointerInside = layer == viewerBar;
-        if (stadium != null && stadium.activeSelf != (layer == viewerBar)) stadium.SetActive(layer == viewerBar);
+        ShowStadium(layer == viewerBar);
     }
 
     /// <summary>A Match chosen on Watch: the stadium uncovered, live or replayed.</summary>
@@ -331,9 +399,38 @@ public sealed class P11App : MonoBehaviour
 
 /// <summary>The app's one frame (as the web's): the top bar with the brand, the section and the User, and the
 /// left menu, around a page.</summary>
+/// <summary>The icons of the web app's menu: Flutter's Material icons font and its codepoints, so the two look alike.</summary>
+public static class P11Icons
+{
+    public const char Watch = '\ue387', Clubs = '\ue596', Wallet = '\ue041', Leagues = '\ue22c', Market = '\ue625',
+        Account = '\ue491', Bell = '\ue451', Close = '\ue16a', Error = '\ue238';
+
+    static Font font;
+
+    /// <summary>An icon as a label, its size in points.</summary>
+    public static Label Of(char glyph, int size = 24)
+    {
+        font ??= Resources.Load<Font>("P11/Fonts/MaterialIcons-Regular");
+        var l = new Label(glyph.ToString());
+        l.AddToClassList("icon");
+        l.style.unityFontDefinition = FontDefinition.FromFont(font);
+        l.style.fontSize = size;
+        return l;
+    }
+}
+
+/// <summary>The app's one frame, as the web's (kam: every page has the left menu): the top bar (the wordmark, the
+/// section, the User) and the left menu of the web's six destinations around the page.</summary>
 public sealed class AppFrame : VisualElement
 {
-    public AppFrame(P11App app, string section, VisualElement page)
+    /// <summary>The web's destinations, in its order (Watch first, kam).</summary>
+    public static readonly (char icon, string name)[] Destinations =
+    {
+        (P11Icons.Watch, "Watch"), (P11Icons.Clubs, "Clubs"), (P11Icons.Wallet, "Wallet"),
+        (P11Icons.Leagues, "Leagues and Cups"), (P11Icons.Market, "Market"), (P11Icons.Account, "Account"),
+    };
+
+    public AppFrame(P11App app, int tab, VisualElement page)
     {
         AddToClassList("frame");
         style.flexGrow = 1;
@@ -343,7 +440,7 @@ public sealed class AppFrame : VisualElement
         mark.AddToClassList("wordmark");
         mark.style.backgroundImage = Resources.Load<Texture2D>("P11/wordmark");
         top.Add(mark);
-        var title = new Label(section);
+        var title = new Label(Destinations[tab].name);
         title.AddToClassList("title");
         top.Add(title);
         var user = new Label(app.Session?.Me?.Username ?? "");
@@ -358,12 +455,23 @@ public sealed class AppFrame : VisualElement
         body.AddToClassList("body");
         var rail = new VisualElement();
         rail.AddToClassList("rail");
-        var watch = new VisualElement();
-        watch.AddToClassList("rail-item");
-        watch.AddToClassList("on");
-        watch.Add(new Label("▶"));
-        watch.Add(new Label("Watch"));
-        rail.Add(watch);
+        for (int i = 0; i < Destinations.Length; i++)
+        {
+            int at = i;
+            var item = new VisualElement();
+            item.AddToClassList("rail-item");
+            if (i == tab) item.AddToClassList("on");
+            // (as the web's rail: the selected one's icon on a square of surface2, in cyan; its label off-white)
+            var indicator = new VisualElement();
+            indicator.AddToClassList("rail-indicator");
+            indicator.Add(P11Icons.Of(Destinations[i].icon));
+            item.Add(indicator);
+            var label = new Label(Destinations[i].name);
+            label.AddToClassList("rail-label");
+            item.Add(label);
+            item.RegisterCallback<ClickEvent>(_ => app.ShowTab(at));
+            rail.Add(item);
+        }
         body.Add(rail);
         var content = new VisualElement();
         content.AddToClassList("content");

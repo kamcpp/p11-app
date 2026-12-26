@@ -22,9 +22,15 @@
 .wordmark { height: 24px; width: 200px; background-size: contain; background-repeat: no-repeat; background-position-x: center; background-position-y: center; }
 .body { flex-direction: row; flex-grow: 1; }
 .rail { width: 96px; background-color: var(--ink); border-right-width: 1px; border-color: var(--line); padding-top: 12px; align-items: center; }
-.rail-item { width: 80px; padding: 8px 0; align-items: center; margin-bottom: 4px; }
-.rail-item.on { background-color: var(--surface2); }
-.rail-item Label { color: var(--off-white); font-size: 12px; }
+.rail-item { width: 88px; padding: 4px 0 12px 0; align-items: center; }
+.rail-indicator { width: 56px; height: 32px; align-items: center; justify-content: center; margin-bottom: 4px; }
+.rail-item.on .rail-indicator { background-color: var(--surface2); }
+.rail-indicator .icon { color: var(--muted); -unity-text-align: middle-center; padding: 0; margin: 0; }
+.rail-item.on .rail-indicator .icon { color: var(--cyan); }
+.rail-label { color: var(--muted); font-size: 12px; -unity-text-align: middle-center; white-space: normal; }
+.rail-item.on .rail-label { color: var(--off-white); }
+.rail-item:hover .rail-indicator { background-color: var(--surface); }
+.rail-item.on:hover .rail-indicator { background-color: var(--surface2); }
 .content { flex-grow: 1; padding: 16px 32px 32px 24px; }
 
 .signin { flex-grow: 1; align-items: center; justify-content: center; background-color: var(--ink); }
@@ -93,7 +99,8 @@ TextField > .unity-text-field__input, .unity-base-text-field__input { background
 .sb-scorers { color: rgba(255, 255, 255, 0.7); font-size: 10px; flex-grow: 1; flex-basis: 0; overflow: hidden; text-overflow: ellipsis; }
 .sb-scorers-away { -unity-text-align: middle-right; }
 
-.replay-bar { position: absolute; bottom: 16px; left: 50%; translate: -50% 0; width: 900px; flex-direction: row; align-items: center; padding: 6px 12px; background-color: rgba(17, 18, 29, 0.85); border-width: 1px; border-color: var(--line); }
+/* (at the top, under the viewer's bar: the bottom line is the LIVE tag's, the scoreboard's, the mini pitch's and the owner card's) */
+.replay-bar { position: absolute; top: 64px; left: 50%; translate: -50% 0; width: 900px; flex-direction: row; align-items: center; padding: 6px 12px; background-color: rgba(17, 18, 29, 0.85); border-width: 1px; border-color: var(--line); }
 .replay-button, .replay-speed { height: 30px; min-width: 40px; margin-right: 6px; background-color: transparent; border-width: 1px; border-color: var(--line); color: var(--off-white); }
 .replay-speed.on { background-color: var(--lavender); border-color: var(--lavender); color: var(--ink); }
 .replay-scrubber { margin-left: 8px; }
@@ -118,3 +125,4 @@ TextField > .unity-text-field__input, .unity-base-text-field__input { background
 .loading-page .wordmark { margin-bottom: 24px; }
 .loading-text { color: var(--muted); font-size: 16px; }
 .loading-logo { width: 200px; height: 145px; margin-bottom: 28px; background-size: contain; background-repeat: no-repeat; background-position-x: center; background-position-y: center; }
+.viewer-buffering { position: absolute; top: 120px; left: 0; right: 0; -unity-text-align: middle-center; color: var(--off-white); font-size: 15px; display: none; }

@@ -311,13 +311,10 @@ public sealed class MatchFeed : MonoBehaviour
     }
 #endif
 
-    /// <summary>Reads the Match the launch names (`P11Source.FromLaunch`); the bundled clip
-    /// plays while none is named or none has arrived.</summary>
+    /// <summary>The lab read a Match named at launch here; in the p11-app a Match is opened only by the app's pages
+    /// (OpenInstance), so nothing reads the launch's arguments twice.</summary>
     public void ConnectLive()
     {
-        if (vexus != null) return;
-        vexus = P11Source.FromLaunch();
-        if (vexus != null) vexusRun = StartCoroutine(vexus.Run());
     }
 
     /// <summary>An Instance picked from the list a clip ends on, or named by the web build's page:

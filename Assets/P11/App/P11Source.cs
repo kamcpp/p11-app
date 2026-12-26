@@ -12,8 +12,16 @@ using Vexus.Viewer.World;
 
 public sealed class P11Source
 {
-    /// <summary>How far behind the newest frame the Match plays, in frames.</summary>
-    public int DelayVersions = 2;
+    /// <summary>How far behind the newest frame the Match plays, in real seconds (in a replay, times its speed in
+    /// Match time): frames that come in bursts (proxies on the way buffer a stream) are played evenly, and a kick is
+    /// known a second ahead for its wind-up (StadiumWorld.AheadSeconds). Without it a replay froze while the ball
+    /// travelled and then jumped (kam: "you should see how replay skips frams when ball is in transition").</summary>
+    public double LeadSeconds = 1.5;
+
+    /// <summary>Waiting for the lead to fill again after the frames ran dry: the picture holds once, then plays
+    /// evenly, never a stutter of frame-by-frame steps.</summary>
+    bool filling = true;
+    double lastArrival = -1;
 
     readonly ILiveApi live;
     readonly string matchId;
@@ -84,21 +92,6 @@ public sealed class P11Source
             ? new P11Source(ViewerContext.Live, matchId, replay, delayed, home, away)
             : null;
 
-    /// <summary>The Match the launch names, for working on the viewer alone: <c>-p11Match</c> (and
-    /// <c>-p11Replay</c>), the session the app signed in with.</summary>
-    public static P11Source FromLaunch()
-    {
-        string match = null;
-        bool replay = false;
-        var args = Environment.GetCommandLineArgs();
-        for (int i = 0; i < args.Length; i++)
-        {
-            if (args[i] == "-p11Match" && i + 1 < args.Length) match = args[i + 1];
-            if (args[i] == "-p11Replay") replay = true;
-        }
-        return match == null ? null : For(match, replay);
-    }
-
     /// <summary>Reads the Match until it ends or is stopped.</summary>
     public IEnumerator Run()
     {
@@ -110,9 +103,20 @@ public sealed class P11Source
         }
     }
 
+    /// <summary>A stream closed off the app's thread: cancelling its HTTP read may wait on the connection (kam:
+    /// "changing the speed now blocks UI").</summary>
+    static void Close(IMatchStream s)
+    {
+        if (s != null) System.Threading.Tasks.Task.Run(s.Dispose);
+    }
+
+    /// <summary>Waiting for frames: at the start, after a seek or a speed change, or after they ran dry (the
+    /// overlay says so).</summary>
+    public bool Buffering => filling && !Ended;
+
     void Open(uint fromTick)
     {
-        stream?.Dispose();
+        Close(stream);
         stream = Replaying ? live.Replay(matchId, fromTick, speed) : delayed ? live.WatchDelayed(matchId) : live.Watch(matchId);
         stream.Frame += f =>
         {
@@ -131,6 +135,12 @@ public sealed class P11Source
     void Add(StadiumSnapshot s)
     {
         if (worlds.Count > 0 && s.SimMs <= worlds[worlds.Count - 1].SimMs) return;
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+        // (the frames' arrival measured: a gap far over a frame's time is a burst on the way)
+        double nowReal = Time.realtimeSinceStartupAsDouble;
+        if (lastArrival >= 0 && nowReal - lastArrival > .35) Debug.Log($"[p11] a frame gap of {(nowReal - lastArrival) * 1000:0} ms at {s.SimMs} ms");
+        lastArrival = nowReal;
+#endif
         paced.Add((s.SimMs, Time.realtimeSinceStartupAsDouble));
         if (paced.Count > PaceOver) paced.RemoveAt(0);
         if (worlds.Count > 0) tickMs = Math.Max(1, s.SimMs - worlds[worlds.Count - 1].SimMs);
@@ -148,6 +158,7 @@ public sealed class P11Source
         snapshots.Reset();
         playMs = -1;
         lastRealtime = -1;
+        filling = true;
         Ended = false;
         Open((uint)Math.Max(0, simMs / 100));
     }
@@ -158,9 +169,13 @@ public sealed class P11Source
     {
         if (worlds.Count == 0) return null;
         long newest = worlds[worlds.Count - 1].SimMs;
-        long target = newest - DelayVersions * tickMs;
+        long lead = (long)(LeadSeconds * 1000.0 * (Replaying ? speed : 1));
+        long target = newest - lead;
         if (playMs < 0) playMs = Replaying ? worlds[0].SimMs : Math.Max(worlds[0].SimMs, target);
-        else if (lastRealtime >= 0 && !Paused)
+        // the lead filled before playing on (at the start, after a seek, after the frames ran dry)
+        if (filling && newest - playMs >= lead) filling = false;
+        if (!filling && playMs >= newest) filling = true;
+        if (!filling && lastRealtime >= 0 && !Paused)
         {
             double pace = Replaying ? speed : StadiumWorld.Pace(paced);
             double nudge = Replaying ? 0 : Math.Max(-.2, Math.Min(.2, (target - playMs) / 1000.0 * .1));
@@ -179,7 +194,7 @@ public sealed class P11Source
 
     public void Stop()
     {
-        stream?.Dispose();
+        Close(stream);
         stream = null;
         Ended = true;
     }
