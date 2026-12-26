@@ -157,9 +157,14 @@ public sealed class ViewerOverlay : VisualElement
     public void CloseSettings() => settings.style.display = DisplayStyle.None;
 
     /// <summary>Whether a picked element is the settings menu or within it.</summary>
-    public bool InSettings(VisualElement e)
+    public bool InSettings(VisualElement e) => Within(e, settings);
+
+    /// <summary>Whether a clicked element is in `panel`, or in a dropdown's open list (drawn apart from the panel it
+    /// belongs to: a choice picked there is no click outside).</summary>
+    public static bool Within(VisualElement e, VisualElement panel)
     {
-        for (; e != null; e = e.parent) if (e == settings) return true;
+        for (; e != null; e = e.parent)
+            if (e == panel || e.ClassListContains("unity-base-dropdown")) return true;
         return false;
     }
 
@@ -289,8 +294,8 @@ public static class ViewerSettings
     {
         ("stamina", true), ("condition", true), ("calls", true), ("numbers", true), ("names", false), ("board", true),
         ("board-clear", true), ("sound", true), ("director", false),
-        // the switches the lab had with no menu (P11 ADR-0342): the circles on by default, the rest as they were
-        ("circles", true), ("radar", true), ("decisions", true), ("ball-height", true), ("labels", false),
+        // the switches the lab had with no menu (P11 ADR-0342), as they were (kam: "the circles are off by default")
+        ("circles", false), ("radar", true), ("decisions", true), ("ball-height", true), ("labels", false),
     };
 
     /// <summary>The settings with a value among several: the camera (0 to 4) and the look (P11 ADR-0341).</summary>

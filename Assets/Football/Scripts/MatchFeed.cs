@@ -65,6 +65,9 @@ public sealed class MatchFeed : MonoBehaviour
     public struct PlayerPose
     {
         public string id, name;
+        /// <summary>Moved faster than any run since the last sample: the referee placing it for a restart (P11
+        /// ADR-0286), shown on its new spot at once and its pose begun afresh there (P11 todo 1.5.32).</summary>
+        public bool placed;
         /// <summary>Its side as the World writes it (`A`, `B`) and its `metadata.display_name`, for
         /// its label in a drill and the pointer on it (kam, 2026-12-12); null when not known.</summary>
         public string side, displayName;
@@ -1275,7 +1278,12 @@ public sealed class MatchFeed : MonoBehaviour
             // The first wall entry is jump height in cm, followed by roster indices.
             bool wallA = a.wall != null && a.wall.Length > 1 && Array.IndexOf(a.wall, i, 1) >= 0;
             bool wallB = b.wall != null && b.wall.Length > 1 && Array.IndexOf(b.wall, i, 1) >= 0;
+            // (a move faster than any run is a placing: no glide across the pitch, the feet not left behind)
+            Vector3 fromA = Ground(a.p, k), toB = Ground(b.p, k);
+            float span = (b.tick - a.tick) / TickRate;
+            bool placed = a.epoch == b.epoch && span > 0f && (toB - fromA).magnitude > Mathf.Max(.5f, 12f * span);
             sampled.players[i] = new PlayerPose {
+                placed = placed && t > 0f,
                 wallMember = t < .5f ? wallA : wallB,
                 wallLift = Mathf.Lerp(wallA ? a.wall[0] * .01f : 0f, wallB ? b.wall[0] * .01f : 0f, t),
                 id = roster[i].id, name = roster[i].name, team = roster[i].team, number = roster[i].number, squadV4 = roster[i].squadV4, keeper = roster[i].keeper,
@@ -1283,8 +1291,8 @@ public sealed class MatchFeed : MonoBehaviour
                 side = roster[i].team == 0 ? "A" : "B", displayName = roster[i].name,
                 possession = moment.owner == i,
                 radarControl = radarOwner == i,
-                position = Vector3.Lerp(Ground(a.p, k), Ground(b.p, k), t),
-                velocity = waiting ? Vector3.zero : Vector3.Lerp(Ground(a.p, k + 2), Ground(b.p, k + 2), t),
+                position = placed ? (t > 0f ? toB : fromA) : Vector3.Lerp(fromA, toB, t),
+                velocity = waiting || placed ? Vector3.zero : Vector3.Lerp(Ground(a.p, k + 2), Ground(b.p, k + 2), t),
                 facing = Facing(a,b,k,t),
                 contact = Mathf.Lerp(a.p[k + 5], b.p[k + 5], t) / 255f,
                 shot = Mathf.Lerp(a.p[k + 6], b.p[k + 6], t) / 255f,

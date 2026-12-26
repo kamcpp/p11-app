@@ -50,6 +50,22 @@ public sealed class PlayerTagsOverlay : MonoBehaviour
     /// see-through (kam, 2026-12-20: "thecircles are not reflecting the team's colors").</summary>
     static Color CircleOf(int team) { var c = team == 1 ? TeamColors.Away : TeamColors.Home; c.a = .85f; return c; }
 
+    /// <summary>A side's circle color: the shirt its outfield Players wear (a keeper's own kit set apart, its circle
+    /// its side's), else the viewer's side color (kam: "the color of the circle on the ground is not red, the color of
+    /// the team").</summary>
+    static Color SideCircle(int team, MatchFeed.Frame f, FootballerVisual[] bodies)
+    {
+        if (bodies != null)
+            for (int i = 0; i < f.players.Length && i < bodies.Length; i++)
+                if (f.players[i].team == team && bodies[i] != null && !bodies[i].IsKeeper)
+                {
+                    var c = bodies[i].ShirtColor;
+                    c.a = .85f;
+                    return c;
+                }
+        return CircleOf(team);
+    }
+
     public void Bind(Func<Camera> cameraShown, Func<MatchFeed.Frame> shown, Func<FootballerVisual[]> bodiesShown,
         Func<bool> hide, Func<int, bool, int> barsOver = null)
     {
@@ -91,6 +107,7 @@ public sealed class PlayerTagsOverlay : MonoBehaviour
         bool on = ViewerContext.Circles && !hidden() && f != null && f.players != null;
         int shownNow = on ? f.players.Length : 0;
         var bodies = on ? players() : null;
+        Color home = on ? SideCircle(0, f, bodies) : default, away = on ? SideCircle(1, f, bodies) : default;
         for (int i = 0; i < shownNow; i++)
         {
             if (i >= circles.Count)
@@ -102,7 +119,7 @@ public sealed class PlayerTagsOverlay : MonoBehaviour
             var body = bodies != null && i < bodies.Length && bodies[i] != null ? bodies[i].transform : null;
             Vector3 feet = body != null ? body.position : f.players[i].position;
             circles[i].transform.position = new Vector3(feet.x, feet.y + RingLift * .8f, feet.z);
-            circles[i].GetComponent<MeshRenderer>().sharedMaterial.color = CircleOf(f.players[i].team);
+            circles[i].GetComponent<MeshRenderer>().sharedMaterial.color = f.players[i].team == 1 ? away : home;
             circles[i].SetActive(true);
         }
         for (int i = shownNow; i < circles.Count; i++) circles[i].SetActive(false);
@@ -243,7 +260,7 @@ public sealed class PlayerTagsOverlay : MonoBehaviour
         Vector2 footAt = Gui(foot), headAt = Gui(head);
         bodies.Add((footAt.x, footAt.y, headAt.x, headAt.y));
         var mark = Gui(top);
-        float s = BarStack.Scale(Screen.safeArea) * BarStack.Size(cam, feet + Vector3.up * LabelHeight * tall);
+        float s = BarStack.Final(BarStack.Scale(Screen.safeArea), BarStack.Size(cam, feet + Vector3.up * LabelHeight * tall));
         tags.Add((label, hover, mark, saying, BarStack.Top(mark.y, barsShown, s)));
     }
 

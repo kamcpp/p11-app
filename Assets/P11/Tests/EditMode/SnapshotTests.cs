@@ -58,6 +58,24 @@ namespace P11.Tests
         }
 
         [Test]
+        public void APlayerPlacedByTheRefereeStandsWithNoSpeed()
+        {
+            // (P11 todo 1.5.32: at a kick-off P11 places every Player on its spot, ADR-0286; a jump faster than any
+            // run is a placing, not a sprint, so the viewer does not run the Player there with its feet left behind)
+            var snapshots = new P11Snapshots();
+            var first = Frame(10, 52.5f, 0);
+            snapshots.From(first);
+            var next = Frame(11, 52.5f, 0);
+            next.Players[0].X += 30f;
+            var placed = snapshots.From(next).Players.Single(p => p.Id == next.Players[0].PlayerId);
+            Assert.AreEqual((0f, 0f), (placed.Vx, placed.Vy), "30 m in 100 ms: placed, standing");
+            var walk = Frame(12, 52.5f, 0);
+            walk.Players[0].X = next.Players[0].X + .5f;
+            var walking = snapshots.From(walk).Players.Single(p => p.Id == walk.Players[0].PlayerId);
+            Assert.Greater(walking.Vx, 0f, "half a meter in 100 ms: a walk, its speed kept");
+        }
+
+        [Test]
         public void AKickIsSeenWhereTheBallLeapsAwayFromAPlayer()
         {
             var snapshots = new P11Snapshots();

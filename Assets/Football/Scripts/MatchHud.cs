@@ -26,6 +26,10 @@ public static class BarStack
     public static float Size(Camera cam, Vector3 at) =>
         Mathf.Clamp(40f / Mathf.Max(1f, Vector3.Distance(cam.transform.position, at)), .7f, 3f);
 
+    /// <summary>A Player's bars' drawing scale: the HUD's by the camera's distance, never below 1, where a bar is 7 px tall
+    /// and its percentage (at least 7 px) fits beside it; seen on screen cut to "10" and "1" when smaller.</summary>
+    public static float Final(float hudScale, float size) => Mathf.Max(1f, hudScale * size);
+
     /// <summary>The bottom of the k-th bar from below (0 the lowest), pixels down the screen.</summary>
     public static float Bottom(float mark, int k, float s) => mark + (Base - Pitch * k) * s;
 
@@ -70,7 +74,7 @@ internal sealed class MatchHud
                 foreach (var b in staminaBars)
                 {
                     // larger the nearer the camera, so a zoomed-in Player's values can be read (kam)
-                    float s = scale * b.size, cx = b.at.x * width, mark = b.at.y * height;
+                    float s = BarStack.Final(scale, b.size), cx = b.at.x * width, mark = b.at.y * height;
                     // its Condition lowest, a purple bar under the Stamina bar (P11 ADR-0318); a hidden bar's place
                     // filled by the one over it (kam)
                     int k = 0;

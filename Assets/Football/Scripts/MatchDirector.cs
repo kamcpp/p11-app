@@ -603,7 +603,8 @@ public sealed class MatchDirector : MonoBehaviour
             if (tackler && !cut && elapsed > .001f && !p.slideTackle.valid)
                 strideVelocity = (position - players[i].transform.position) / elapsed;
             bool keepStride = continuingRestart && (players[i].transform.position - position).sqrMagnitude < .65f*.65f;
-            players[i].SetBallContext(frame.ball, p.contactKind, p.contactPoint, p.contactAge, cut && !keepStride);
+            // (a Player placed by the referee begins its pose afresh where it stands: P11 todo 1.5.32)
+            players[i].SetBallContext(frame.ball, p.contactKind, p.contactPoint, p.contactAge, (cut && !keepStride) || p.placed);
             finish.SetKeeperReaction(i, players[i]);
             players[i].Pose(position, p.facing, strideVelocity, p.contact, p.possession, p.shot, animDt);
             finish.PoseReaction(i, players[i]);
@@ -634,7 +635,7 @@ public sealed class MatchDirector : MonoBehaviour
 #endif
             FootballerVisual.ResolveShoulderContests(frame, players, animDt, cut);
         for (int i = 0; i < players.Length; i++)
-            if (atlasPlayers[i]) atlasPlayers[i].Pose(frame, i, animDt, cut);
+            if (atlasPlayers[i]) atlasPlayers[i].Pose(frame, i, animDt, cut || frame.players[i].placed);
         ball.position = frame.ball;
         Shader.SetGlobalVector(BallShaderPosition, new Vector4(frame.ball.x, frame.ball.y, frame.ball.z, 1));
         // The close camera holds the passer through follow-through. A loose ball between

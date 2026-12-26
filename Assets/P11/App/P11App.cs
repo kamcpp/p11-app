@@ -263,6 +263,12 @@ public sealed class P11App : MonoBehaviour
     {
         bool onSettingsButton = target is Button b && b.text == "Settings";
         if (!overlay.InSettings(target) && !onSettingsButton) overlay.CloseSettings();
+        // the side's Commands as the settings: a click outside closes them, and so does the Settings button; the
+        // Commands button closes the settings in turn (kam: "clicking outside must close Commands too if open,
+        // choosing Settings also closes Commands. coosing Commands also closes Settings.")
+        bool onCommandsButton = target is Button c && c.text == "Commands";
+        if (commands != null && !ViewerOverlay.Within(target, commands) && !onCommandsButton)
+            commands.style.display = DisplayStyle.None;
         root.Query<Bell>().ForEach(bell => { if (!bell.Holds(target)) bell.Close(); });
     }
 

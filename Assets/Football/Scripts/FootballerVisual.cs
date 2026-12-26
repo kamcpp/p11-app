@@ -33,6 +33,11 @@ public sealed partial class FootballerVisual : MonoBehaviour
     Vector2 gaze;
     int exertion=-1;
     bool keeper, official, posed;
+
+    /// <summary>The shirt's color it wears, and whether it is a keeper (P11: the circle under it in its side's color,
+    /// kam: "the color of the circle on the ground is not red, the color of the team").</summary>
+    public Color ShirtColor { get; private set; } = Color.white;
+    public bool IsKeeper { get; private set; }
     float scale, phase, wind, move, lastContact, lastShot;
     bool wallMember;
     float wallLift, wallBrace;
@@ -196,6 +201,7 @@ public sealed partial class FootballerVisual : MonoBehaviour
         var authoredShorts = authoredKit == null && !official && profile?.Fit != null
             ? AuthoredAtlasKit.Shared : null;
         var appearance=new AthleteAppearance(mesh,index,home,keeper,shirtNumber,official,profile,authoredKit != null);
+        ShirtColor=appearance.Shirt; IsKeeper=keeper;
         float neckHeight=.529f*appearance.TorsoLength+(profile?.neckLengthOffset ?? 0f);
         neck=Joint(chest,"Neck",new Vector3(0,neckHeight,-.001f));
         head=Joint(neck,"Head",new Vector3(0,.004f,.002f));

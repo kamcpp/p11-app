@@ -95,8 +95,10 @@ namespace P11.Viewer
                     X = p.X - HalfLength,
                     Y = p.Y - HalfWidth,
                     Facing = p.Heading,
-                    Vx = before != null && dt > 0 ? (p.X - before.X) / dt : 0,
-                    Vy = before != null && dt > 0 ? (p.Y - before.Y) / dt : 0,
+                    // (no faster than a run: a jump beyond it is the referee placing it for a restart, P11 ADR-0286,
+                    // standing where it lands; P11 todo 1.5.32)
+                    Vx = Moved(before, p, dt) is (float vx, float) ? vx : 0,
+                    Vy = Moved(before, p, dt) is (float, float vy) ? vy : 0,
                     Stamina = Stripped ? -1 : p.Stamina,
                     // its Condition, the blue bar under its Stamina (P11 ADR-0318); none carried, none shown
                     Condition = Stripped ? -1 : p.Condition,
@@ -136,6 +138,17 @@ namespace P11.Viewer
         }
 
         static float Speed(float vx, float vy) => (float)Math.Sqrt(vx * vx + vy * vy);
+
+        /// <summary>No Player runs faster than this, m/s: a move beyond it between two frames is a placing.</summary>
+        public const float FastestRun = 12f;
+
+        /// <summary>A Player's velocity from its last frame to this one, or none where it had none or was placed.</summary>
+        static (float, float)? Moved(PlayerFrame before, PlayerFrame now, float dt)
+        {
+            if (before == null || dt <= 0) return null;
+            float vx = (now.X - before.X) / dt, vy = (now.Y - before.Y) / dt;
+            return Speed(vx, vy) > FastestRun ? null : (vx, vy);
+        }
 
         /// <summary>The play mode the viewer knows for a phase.</summary>
         public static string PlayModeOf(Phase p) => p switch

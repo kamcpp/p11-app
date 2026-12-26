@@ -9,6 +9,9 @@ internal sealed class AthleteAppearance
     readonly bool keeper, home, official, atlasKit, detailLimbs, useAuthoredAtlasKit;
     readonly int variant, number;
     readonly Color shirt, panel, trim, shorts, sock, skin, hair, boot, sole, ink;
+
+    /// <summary>The shirt's color as worn (P11: the circle under an outfield Player in it).</summary>
+    public Color Shirt => shirt;
     readonly float shirtFit, shortLength, build;
     readonly SquadProfiles.BodyFit fit;
     readonly PlayerHeads.Head portrait;

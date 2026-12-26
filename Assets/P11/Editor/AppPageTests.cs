@@ -52,9 +52,9 @@ public class AppPageTests
         var toggles = overlay.Query<Toggle>().ToList();
         Assert.AreEqual(14, toggles.Count, "Stamina bars, Condition bars, calls, shirt numbers, names, the scoreboard, " +
             "see-through, sound, circles, mini pitch, decisions, ball height, labels, the Director");
-        Assert.AreEqual((true, true, true, true, false),
+        Assert.AreEqual((false, true, true, true, false),
             (ViewerContext.Circles, ViewerContext.Radar, ViewerContext.Decisions, ViewerContext.BallHeight, ViewerContext.Labels),
-            "the circles on by default, the rest as they were (P11 ADR-0342)");
+            "as they were, the circles off (kam: \"the circles are off by default\")");
         // the camera and the look, each a choice among several (P11 ADR-0341)
         var choices = overlay.Query<DropdownField>().ToList();
         Assert.AreEqual(2, choices.Count, "the camera, the look");
@@ -77,5 +77,23 @@ public class AppPageTests
         ViewerSettings.Set(account, "board", false);
         ViewerSettings.Load(account);
         Assert.AreEqual((true, false), (ViewerContext.Names, ViewerContext.BoardShown), "the whole set kept");
+    }
+
+    [Test]
+    public void AChoiceInADropdownsListIsNoClickOutsideItsMenu()
+    {
+        // (kam: a click outside Settings or Commands closes it; a dropdown's list is drawn apart from its menu, so a
+        // choice picked there must not close the menu it belongs to)
+        var menu = new VisualElement();
+        var inside = new Label();
+        menu.Add(inside);
+        var list = new VisualElement();
+        list.AddToClassList("unity-base-dropdown");
+        var item = new Label();
+        list.Add(item);
+        Assert.IsTrue(ViewerOverlay.Within(inside, menu), "in the menu");
+        Assert.IsTrue(ViewerOverlay.Within(item, menu), "in a dropdown's open list");
+        Assert.IsFalse(ViewerOverlay.Within(new Label(), menu), "elsewhere: outside");
+        Assert.IsFalse(ViewerOverlay.Within(null, menu), "the stadium: outside");
     }
 }
