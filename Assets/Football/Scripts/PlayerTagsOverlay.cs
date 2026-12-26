@@ -26,11 +26,15 @@ public sealed class PlayerTagsOverlay : MonoBehaviour
     Func<MatchFeed.Frame> frame;
     Func<FootballerVisual[]> players;
     Func<bool> hidden;
+    /// <summary>How many bars stand over a Player's (or an official's) head, the HUD's: its label sits on them.</summary>
+    Func<int, bool, int> bars;
     GUIStyle labelStyle, tooltipStyle;
     readonly List<(float footX, float footY, float headX, float headY)> bodies =
         new List<(float footX, float footY, float headX, float headY)>();
-    readonly List<(string label, string hover, Vector2 top, string saying)> tags =
-        new List<(string label, string hover, Vector2 top, string saying)>();
+    /// <summary>Each tag: its label, hover, its head's mark, its saying, and where what stands over its bars begins
+    /// (pixels down the screen).</summary>
+    readonly List<(string label, string hover, Vector2 top, string saying, float over)> tags =
+        new List<(string label, string hover, Vector2 top, string saying, float over)>();
     GUIStyle cloudStyle;
     /// <summary>A cloud's white, a little see-through so the play behind it shows (the 2D view's cloud), and
     /// its words' dark.</summary>
@@ -47,8 +51,9 @@ public sealed class PlayerTagsOverlay : MonoBehaviour
     static Color CircleOf(int team) { var c = team == 1 ? TeamColors.Away : TeamColors.Home; c.a = .85f; return c; }
 
     public void Bind(Func<Camera> cameraShown, Func<MatchFeed.Frame> shown, Func<FootballerVisual[]> bodiesShown,
-        Func<bool> hide)
+        Func<bool> hide, Func<int, bool, int> barsOver = null)
     {
+        bars = barsOver;
         matchCamera = cameraShown;
         frame = shown;
         players = bodiesShown;
@@ -160,8 +165,11 @@ public sealed class PlayerTagsOverlay : MonoBehaviour
         {
             if (!ViewerContext.Clouds || string.IsNullOrEmpty(tag.saying)) continue;
             var size = cloudStyle.CalcSize(new GUIContent(tag.saying));
-            float lift = (!string.IsNullOrEmpty(tag.label) ? 30f : 12f) * scale;
-            var cloud = new Rect(tag.top.x - size.x / 2f - 6f * scale, tag.top.y - size.y - lift - 6f * scale,
+            // (on its label, or on its bars where it has none: a hidden bar's place filled, kam)
+            float under = !string.IsNullOrEmpty(tag.label)
+                ? tag.over - 3f * scale - labelStyle.CalcSize(new GUIContent(tag.label)).y
+                : tag.over;
+            var cloud = new Rect(tag.top.x - size.x / 2f - 6f * scale, under - 8f * scale - size.y - 4f * scale,
                 size.x + 12f * scale, size.y + 4f * scale);
             cloud.x = Mathf.Clamp(cloud.x, 2f, Mathf.Max(2f, Screen.width - cloud.width - 2f));
             Fill(cloud, CloudColour);
@@ -174,8 +182,8 @@ public sealed class PlayerTagsOverlay : MonoBehaviour
             {
                 if (string.IsNullOrEmpty(tag.label)) continue;
                 var size = labelStyle.CalcSize(new GUIContent(tag.label));
-                // (over the stamina bar, which sits at the same height)
-                var r = new Rect(tag.top.x - size.x / 2f - 3f * scale, tag.top.y - size.y - 9f * scale,
+                // (on the bars shown over its head, a hidden bar's place filled: kam)
+                var r = new Rect(tag.top.x - size.x / 2f - 3f * scale, tag.over - size.y - 3f * scale,
                     size.x + 6f * scale, size.y);
                 Fill(r, new Color(0f, 0f, 0f, .55f));
                 GUI.Label(r, tag.label, labelStyle);
@@ -214,14 +222,18 @@ public sealed class PlayerTagsOverlay : MonoBehaviour
             // name when the page shows names; nothing otherwise)
             string over = ViewerLabels.Marked(ViewerLabels.OverHead(label, p.displayName, ViewerContext.Labels || ViewerContext.Numbers,
                 ViewerContext.Names), p.captain, p.cautioned, p.bot);
-            Add(cam, feet, tall, over, ViewerLabels.HoverText(p.displayName, label, "player"), p.saying);
+            Add(cam, feet, tall, over, ViewerLabels.HoverText(p.displayName, label, "player"), p.saying, bars?.Invoke(i, false) ?? 0);
         }
         if (f.figures != null)
-            foreach (var figure in f.figures)
-                Add(cam, figure.position, 1f, "", ViewerLabels.HoverText(figure.displayName, "", figure.kind), figure.saying);
+            for (int i = 0; i < f.figures.Length; i++)
+            {
+                var figure = f.figures[i];
+                Add(cam, figure.position, 1f, "", ViewerLabels.HoverText(figure.displayName, "", figure.kind), figure.saying,
+                    bars?.Invoke(i, true) ?? 0);
+            }
     }
 
-    void Add(Camera cam, Vector3 feet, float tall, string label, string hover, string saying)
+    void Add(Camera cam, Vector3 feet, float tall, string label, string hover, string saying, int barsShown)
     {
         var foot = cam.WorldToViewportPoint(feet);
         var head = cam.WorldToViewportPoint(feet + Vector3.up * BodyHeight * tall);
@@ -230,7 +242,9 @@ public sealed class PlayerTagsOverlay : MonoBehaviour
         Vector2 Gui(Vector3 v) => new Vector2(v.x * Screen.width, (1f - v.y) * Screen.height);
         Vector2 footAt = Gui(foot), headAt = Gui(head);
         bodies.Add((footAt.x, footAt.y, headAt.x, headAt.y));
-        tags.Add((label, hover, Gui(top), saying));
+        var mark = Gui(top);
+        float s = BarStack.Scale(Screen.safeArea) * BarStack.Size(cam, feet + Vector3.up * LabelHeight * tall);
+        tags.Add((label, hover, mark, saying, BarStack.Top(mark.y, barsShown, s)));
     }
 
     static void Fill(Rect r, Color colour)

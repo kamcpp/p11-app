@@ -164,7 +164,7 @@ public sealed class MatchDirector : MonoBehaviour
         // 2026-12-12, "show the A7 or B3 next to the player in both views, in drill mode only",
         // "when hover over the playr in the pitch ... like a tooltip")
         gameObject.AddComponent<PlayerTagsOverlay>().Bind(() => presentation != null ? presentation.MatchCamera : null,
-            () => frame, () => players, () => ManualPlayback);
+            () => frame, () => players, () => ManualPlayback, BarsOver);
         var args = System.Environment.GetCommandLineArgs();
         feed.UseRecordedSample = System.Array.IndexOf(args, "-footballReplay") >= 0;
         int scenarioArg = System.Array.IndexOf(args, "-footballScenario");
@@ -698,10 +698,22 @@ public sealed class MatchDirector : MonoBehaviour
 
     readonly System.Collections.Generic.List<BarMark> staminaBars = new System.Collections.Generic.List<BarMark>();
 
-    /// <summary>How large a Player's bars draw at this distance from the camera: as drawn at 40 m, larger nearer, from 0.7
-    /// to 3 times (kam: "the bars must also get bigger when zooming").</summary>
-    static float BarSize(Camera cam, Vector3 at) =>
-        Mathf.Clamp(40f / Mathf.Max(1f, Vector3.Distance(cam.transform.position, at)), .7f, 3f);
+    static float BarSize(Camera cam, Vector3 at) => BarStack.Size(cam, at);
+
+    /// <summary>How many bars stand over a Player's head (or an official's, `figure`) now, as the HUD draws them: what
+    /// stands over them sits on them (kam).</summary>
+    int BarsOver(int i, bool figure)
+    {
+        if (!showHud || frame == null || (ManualPlayback && !CaptureHud)) return 0;
+        if (frame.periodEnd.kind == MatchFeed.PeriodEndKind.FullTime ||
+            (frame.periodEnd.kind == MatchFeed.PeriodEndKind.HalfTime && frame.restart.wait > 1.2f)) return 0;
+        bool stamina = ViewerContext.Stamina && showStamina;
+        if (figure)
+            return frame.figures != null && i < frame.figures.Length && stamina && frame.figures[i].stamina >= 0f ? 1 : 0;
+        if (frame.players == null || i >= frame.players.Length) return 0;
+        var p = frame.players[i];
+        return (stamina && p.stamina >= 0f ? 1 : 0) + (ViewerContext.Condition && p.condition >= 0f ? 1 : 0);
+    }
 
     /// <summary>Each player's stamina bar's place on the screen, over its head (0 to 1 from the
     /// top left) and its stamina; those behind the camera or off the screen left out.</summary>

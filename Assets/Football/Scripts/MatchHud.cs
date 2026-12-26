@@ -10,6 +10,29 @@ public struct BarMark
     public float stamina, condition, size;
 }
 
+/// <summary>The stack over a Player's head (kam: "when one bar is hidden, all of the remaining things above it (names,
+/// other bars, objects) must bedrawn lower to fill its space"): its lowest bar's frame bottom 9 px (at its scale) under
+/// the head's mark, each bar 8 px above the one under it, the Condition bar lowest; the label on the topmost shown,
+/// the cloud on the label.</summary>
+public static class BarStack
+{
+    const float Base = 9f, Pitch = 8f, Frame = 7f;
+
+    /// <summary>The HUD's scale for the screen's safe area.</summary>
+    public static float Scale(Rect safe) => Mathf.Min(1.8f, Mathf.Min(safe.width / 1440f, safe.height / 810f));
+
+    /// <summary>How large a Player's bars draw at this distance from the camera: as drawn at 40 m, larger nearer, from
+    /// 0.7 to 3 times (kam: "the bars must also get bigger when zooming").</summary>
+    public static float Size(Camera cam, Vector3 at) =>
+        Mathf.Clamp(40f / Mathf.Max(1f, Vector3.Distance(cam.transform.position, at)), .7f, 3f);
+
+    /// <summary>The bottom of the k-th bar from below (0 the lowest), pixels down the screen.</summary>
+    public static float Bottom(float mark, int k, float s) => mark + (Base - Pitch * k) * s;
+
+    /// <summary>The top of a stack of n bars: where what stands over them begins.</summary>
+    public static float Top(float mark, int n, float s) => n > 0 ? mark + (Base - Frame - Pitch * (n - 1)) * s : mark + Base * s;
+}
+
 internal sealed class MatchHud
 {
     static readonly Color Panel = new Color(.025f, .052f, .080f, .95f);
@@ -32,7 +55,7 @@ internal sealed class MatchHud
         int width = target != null ? target.width : Screen.width;
         int height = target != null ? target.height : Screen.height;
         Rect safe = target != null ? new Rect(0, 0, width, height) : Screen.safeArea;
-        float scale = Mathf.Min(1.8f, Mathf.Min(safe.width / 1440f, safe.height / 810f));
+        float scale = BarStack.Scale(safe);
         if (scale <= 0f || !paint.Begin(target, width, height)) return;
         try
         {
@@ -47,10 +70,12 @@ internal sealed class MatchHud
                 foreach (var b in staminaBars)
                 {
                     // larger the nearer the camera, so a zoomed-in Player's values can be read (kam)
-                    float s = scale * b.size;
-                    if (b.stamina >= 0f) StaminaBar(b.at.x * width, b.at.y * height, b.stamina, s);
-                    // its Condition, a purple bar under the Stamina bar (P11 ADR-0318)
-                    if (b.condition >= 0f) ConditionBar(b.at.x * width, b.at.y * height, b.condition, s);
+                    float s = scale * b.size, cx = b.at.x * width, mark = b.at.y * height;
+                    // its Condition lowest, a purple bar under the Stamina bar (P11 ADR-0318); a hidden bar's place
+                    // filled by the one over it (kam)
+                    int k = 0;
+                    if (b.condition >= 0f) ConditionBar(cx, BarStack.Bottom(mark, k++, s), b.condition, s);
+                    if (b.stamina >= 0f) StaminaBar(cx, BarStack.Bottom(mark, k, s), b.stamina, s);
                 }
             if (isFinal || isBreak)
             {
@@ -78,15 +103,21 @@ internal sealed class MatchHud
 
     public void Dispose() => paint.Dispose();
 
-    void StaminaBar(float cx, float top, float stamina, float scale)
+    void StaminaBar(float cx, float bottom, float stamina, float scale)
+    {
+        var (r, g, b) = Vexus.Viewer.World.ViewerLabels.StaminaColour(stamina);
+        Bar(cx, bottom, stamina, new Color(r, g, b, .95f), scale);
+    }
+
+    /// <summary>A bar whose frame's bottom is at `bottom`, its value as a percentage on its right.</summary>
+    void Bar(float cx, float bottom, float value, Color colour, float scale)
     {
         // (30 % narrower than first drawn: kam, 2026-12-09, "reduce the bar width by 30%")
         float w = 24f * scale, h = 5f * scale;
-        var frame = new Rect(cx - w / 2f - scale, top - h - scale, w + 2f * scale, h + 2f * scale);
+        var frame = new Rect(cx - w / 2f - scale, bottom - h - 2f * scale, w + 2f * scale, h + 2f * scale);
         paint.Fill(frame, new Color(0f, 0f, 0f, .62f));
-        var (r, g, b) = Vexus.Viewer.World.ViewerLabels.StaminaColour(stamina);
-        paint.Fill(new Rect(cx - w / 2f, top - h, w * Mathf.Clamp01(stamina), h), new Color(r, g, b, .95f));
-        Percent(frame, stamina, scale);
+        paint.Fill(new Rect(cx - w / 2f, bottom - h - scale, w * Mathf.Clamp01(value), h), colour);
+        Percent(frame, value, scale);
     }
 
     /// <summary>A bar's value as a percentage on its right, as tall as its frame (kam: "show a small percentage on the
@@ -105,14 +136,8 @@ internal sealed class MatchHud
 
     /// <summary>A Player's Condition bar (P11 ADR-0318; kam: "another bar shown under the stamina bar", purple):
     /// the Stamina bar's size, just under it.</summary>
-    void ConditionBar(float cx, float top, float condition, float scale)
-    {
-        float w = 24f * scale, h = 5f * scale, below = h + 3f * scale;
-        var frame = new Rect(cx - w / 2f - scale, top - h - scale + below, w + 2f * scale, h + 2f * scale);
-        paint.Fill(frame, new Color(0f, 0f, 0f, .62f));
-        paint.Fill(new Rect(cx - w / 2f, top - h + below, w * Mathf.Clamp01(condition), h), ConditionColour(condition));
-        Percent(frame, condition, scale);
-    }
+    void ConditionBar(float cx, float bottom, float condition, float scale) =>
+        Bar(cx, bottom, condition, ConditionColour(condition), scale);
 
     string lastOwner;
 
