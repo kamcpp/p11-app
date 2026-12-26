@@ -75,6 +75,16 @@ internal sealed class MatchHud
         paint.Fill(frame, new Color(0f, 0f, 0f, .62f));
         var (r, g, b) = Vexus.Viewer.World.ViewerLabels.StaminaColour(stamina);
         paint.Fill(new Rect(cx - w / 2f, top - h, w * Mathf.Clamp01(stamina), h), new Color(r, g, b, .95f));
+        Percent(frame, stamina, scale);
+    }
+
+    /// <summary>A bar's value as a percentage on its right, as tall as its frame (kam: "show a small percentage on the
+    /// right of side of the bar like 47%, the hgith must be the same heihgt as the bar it self").</summary>
+    void Percent(Rect bar, float value, float scale)
+    {
+        string text = $"{Mathf.RoundToInt(Mathf.Clamp01(value) * 100f)}%";
+        paint.Fill(new Rect(bar.xMax, bar.y, 22f * scale, bar.height), new Color(0f, 0f, 0f, .62f));
+        paint.Text(new Rect(bar.xMax + scale, bar.y, 21f * scale, bar.height), text, bar.height, Color.white, TextAnchor.MiddleLeft);
     }
 
     /// <summary>A Player's Condition bar (P11 ADR-0318; kam: "another bar shown under the stamina bar, it is a blue bar"):
@@ -85,6 +95,7 @@ internal sealed class MatchHud
         var frame = new Rect(cx - w / 2f - scale, top - h - scale + below, w + 2f * scale, h + 2f * scale);
         paint.Fill(frame, new Color(0f, 0f, 0f, .62f));
         paint.Fill(new Rect(cx - w / 2f, top - h + below, w * Mathf.Clamp01(condition), h), new Color(.18f, .55f, 1f, .95f));
+        Percent(frame, condition, scale);
     }
 
     string lastOwner;

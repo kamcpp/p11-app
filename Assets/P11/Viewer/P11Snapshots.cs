@@ -24,6 +24,10 @@ namespace P11.Viewer
         public string HomeName = "Home", AwayName = "Away";
         public string HomeColour = "#1E63D6", AwayColour = "#E0262B";
 
+        /// <summary>Whether the stream carries no Stamina nor Condition (a viewer 30 seconds behind): then no bars; else
+        /// a 0 is an empty bar, shown (kam: "dont do it, show it empty").</summary>
+        public bool Stripped;
+
         /// <summary>The Players' names by id, as far as they are known (a Bot's are none).</summary>
         public readonly Dictionary<string, string> Names = new Dictionary<string, string>();
 
@@ -93,9 +97,9 @@ namespace P11.Viewer
                     Facing = p.Heading,
                     Vx = before != null && dt > 0 ? (p.X - before.X) / dt : 0,
                     Vy = before != null && dt > 0 ? (p.Y - before.Y) / dt : 0,
-                    Stamina = p.Stamina > 0 ? p.Stamina : -1,
+                    Stamina = Stripped ? -1 : p.Stamina,
                     // its Condition, the blue bar under its Stamina (P11 ADR-0318); none carried, none shown
-                    Condition = p.Condition > 0 ? p.Condition : -1,
+                    Condition = Stripped ? -1 : p.Condition,
                 };
                 // its call, a text cloud over its head (P11 ADR-0312)
                 if (!string.IsNullOrEmpty(p.Call)) s.Sayings[p.PlayerId] = p.Call;

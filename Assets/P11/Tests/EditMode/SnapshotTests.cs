@@ -49,7 +49,11 @@ namespace P11.Tests
             var p9 = s.Players.Single(p => p.Id == "p9");
             Assert.AreEqual(("A", 9, -0.5f, 0f, 0.3f, 0.8f), (p9.Side, p9.Number, p9.X, p9.Y, p9.Facing, p9.Stamina));
             var k1 = s.Players.Single(p => p.Id == "k1");
-            Assert.AreEqual(("B", true, -1f), (k1.Side, k1.Keeper, k1.Stamina), "no Stamina carried: none shown");
+            Assert.AreEqual(("B", true, 0f), (k1.Side, k1.Keeper, k1.Stamina), "an empty Stamina: its bar shown empty");
+            // 30 seconds behind, the frames carry none: no bars
+            var behind = new P11Snapshots { Stripped = true }.From(Frame(10, 52.5f, 0));
+            var k1b = behind.Players.Single(p => p.Id == "k1");
+            Assert.AreEqual((-1f, -1f), (k1b.Stamina, k1b.Condition), "none carried: none shown");
             Assert.AreEqual("p9", s.LastTouchActor);
         }
 

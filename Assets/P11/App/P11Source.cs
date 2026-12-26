@@ -83,6 +83,8 @@ public sealed class P11Source
         this.live = live;
         this.matchId = matchId;
         this.delayed = delayed;
+        // 30 seconds behind, the frames carry no Stamina nor Condition (ADR-0258, ADR-0316)
+        snapshots.Stripped = delayed;
         Replaying = replay;
         snapshots.HomeName = home ?? "Home";
         snapshots.AwayName = away ?? "Away";
