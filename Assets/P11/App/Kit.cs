@@ -222,6 +222,16 @@ public static class Kit
 
     public static long Number(TextField f) => long.TryParse(f.value?.Trim(), out var n) ? n : 0;
 
+    /// <summary>A field and its button on one line, level at the bottom.</summary>
+    public static VisualElement FieldRow(VisualElement field, VisualElement button)
+    {
+        var r = new VisualElement();
+        r.AddToClassList("field-row");
+        r.Add(field);
+        r.Add(button);
+        return r;
+    }
+
     public static VisualElement Card()
     {
         var c = new VisualElement();
@@ -564,7 +574,7 @@ public sealed class PaymentSection : VisualElement
         box.RegisterValueChangedCallback(e => p.FromWallet = e.newValue);
         byClub.Add(box);
         var amount = Kit.Field("Move funds from my Wallet now (Tokens)", "", number: true);
-        byClub.Add(Kit.Row(amount, Kit.Busy("Move", async () =>
+        byClub.Add(Kit.FieldRow(amount, Kit.Busy("Move", async () =>
         {
             long n = Kit.Number(amount);
             if (n <= 0) { error.text = "Name how many Tokens to move."; return; }
@@ -619,5 +629,45 @@ public sealed class PaymentSection : VisualElement
         shortfall.text = p.Shortfall > 0
             ? club ? $"The Club is {Fmt.Tokens(p.Shortfall)} short." : $"Your Wallet is {Fmt.Tokens(p.Shortfall)} short: buy Tokens in the Wallet."
             : "";
+    }
+}
+
+/// <summary>The text caret in every text box white and blinking (kam: "the cursor inside the textbox ... must be white
+/// and blinking, for every text box"): UI Toolkit draws it but never blinks it, so the focused box's caret is shown and
+/// hidden every half second here.</summary>
+public static class Caret
+{
+    static readonly Color White = new Color32(0xF5, 0xF7, 0xFC, 0xFF);
+    static IVisualElementScheduledItem blinking;
+    static TextElement current;
+
+    /// <summary>Every text box under a root blinks its caret while focused.</summary>
+    public static void Watch(VisualElement root)
+    {
+        root.RegisterCallback<FocusInEvent>(e => Start(e.target as VisualElement), TrickleDown.TrickleDown);
+        root.RegisterCallback<FocusOutEvent>(_ => Stop(), TrickleDown.TrickleDown);
+    }
+
+    static void Start(VisualElement focused)
+    {
+        Stop();
+        var text = focused as TextElement ?? focused?.Q<TextElement>();
+        if (text == null || !text.selection.isSelectable) return;
+        current = text;
+        text.selection.cursorColor = White;
+        bool on = true;
+        blinking = text.schedule.Execute(() =>
+        {
+            on = !on;
+            text.selection.cursorColor = on ? White : Color.clear;
+        }).Every(530);
+    }
+
+    static void Stop()
+    {
+        blinking?.Pause();
+        blinking = null;
+        if (current != null) current.selection.cursorColor = White;
+        current = null;
     }
 }

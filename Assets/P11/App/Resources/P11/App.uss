@@ -39,10 +39,22 @@
 .field-label { color: var(--muted); font-size: 13px; margin-top: 12px; margin-bottom: 4px; }
 TextField { margin: 0; }
 TextField > .unity-text-field__input, .unity-base-text-field__input { background-color: var(--ink); border-color: var(--line); border-width: 1px; color: var(--off-white); padding: 8px 10px; font-size: 15px; }
-.button { margin-top: 20px; height: 40px; background-color: var(--lavender); color: var(--ink); border-width: 0; font-size: 15px; -unity-font-style: bold; }
+/* every button one size, as the web's filled and outlined buttons: only the fill differs (kam: "default buttons can
+   have the same size as other buttons only the bgcolor can differ") */
+.button, .button-outline { height: 40px; min-width: 64px; margin: 0; padding: 0 20px; font-size: 14px; -unity-font-style: normal; border-width: 1px; -unity-text-align: middle-center; }
+.button { background-color: var(--lavender); border-color: var(--lavender); color: var(--ink); }
+.signin-card .button { margin-top: 20px; }
 .button:hover { background-color: #D3B6FB; }
 .button:disabled { opacity: 0.6; }
-.button-outline { height: 32px; background-color: transparent; color: var(--lavender); border-width: 1px; border-color: var(--lavender); padding: 0 12px; }
+.button-outline { background-color: transparent; border-color: var(--lavender); color: var(--lavender); }
+.button-outline:hover { background-color: rgba(196, 157, 249, 0.12); }
+.button-outline:disabled { opacity: 0.5; }
+/* a field and its button on one line, level at the bottom */
+.field-row { flex-direction: row; align-items: flex-end; margin-bottom: 16px; }
+.field-row > .form-field { margin: 0 8px 0 0; flex-grow: 1; }
+.field-row > Button { margin: 0; }
+/* the text boxes as high as the buttons */
+.form-field > .unity-base-text-field__input, .form-field > TextInput, .unity-base-popup-field__input { min-height: 40px; }
 .error { color: var(--danger); margin-top: 10px; white-space: normal; }
 
 .search { margin-bottom: 10px; }
@@ -266,3 +278,6 @@ TextField > .unity-text-field__input, .unity-base-text-field__input { background
 .commands { position: absolute; top: 120px; right: 12px; width: 340px; padding: 12px 14px; background-color: rgba(30, 30, 44, 0.95); border-width: 1px; border-color: var(--line); }
 .commands-title { color: var(--off-white); -unity-font-style: bold; font-size: 16px; margin-bottom: 8px; }
 .commands .row > Button { margin: 0 6px 8px 0; }
+
+/* the text caret white (kam); it blinks by Caret in Kit.cs */
+.unity-base-text-field__input { --unity-cursor-color: #F5F7FC; }

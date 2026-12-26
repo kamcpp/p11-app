@@ -76,8 +76,9 @@ public sealed class WalletPage : VisualElement
         var pr = d.prices;
         var ladder = string.Join(", ", (pr?.BonusLadder ?? new List<BonusTier>()).Select(t => $"{t.BonusPercent}% from {t.FromEur} euros"));
         page.Add(Kit.Text($"{pr?.TokensPerEur} Tokens a euro, {pr?.MinPurchaseEur} to {pr?.MaxPurchaseEur} euros; bonus {ladder} (at most {Fmt.Tokens(pr?.BonusCapTokensMonth ?? 0)} a month).", "wrap"));
-        amount.style.width = 120;
-        page.Add(Kit.Row(amount, Kit.Busy("Invest", Invest)));
+        var invest = Kit.FieldRow(amount, Kit.Busy("Invest", Invest));
+        invest.style.maxWidth = 320;
+        page.Add(invest);
         page.Add(Kit.Text(d.w?.Plan == null ? "No monthly investment." : $"Monthly: {d.w.Plan.AmountEur} euros ({d.w.Plan.Status})"));
         page.Add(Kit.Row(
             Kit.Busy("Set as monthly", async () =>

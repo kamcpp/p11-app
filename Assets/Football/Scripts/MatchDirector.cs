@@ -25,6 +25,12 @@ public sealed class MatchDirector : MonoBehaviour
         partClock.Restart();
     }
 
+    /// <summary>The lab's developer keys (reset, HUD, stamina, looks, sound, pause, live): off in the p11-app, where a
+    /// key typed in a text box must never change the stadium (kam: "why is the camera sutied here?").</summary>
+    public static bool LabKeys;
+
+    static bool Key(KeyCode key) => LabKeys && Input.GetKeyDown(key);
+
     // the bodies' build, spread over frames: its state between them
     const int BuiltAFrame = 1;
     int built;
@@ -220,12 +226,12 @@ public sealed class MatchDirector : MonoBehaviour
     void Update()
     {
         if (ManualPlayback || !Ready) return;
-        if (Input.GetKeyDown(KeyCode.R))
+        if (Key(KeyCode.R))
         {
             feed.DisconnectLive();
             ResetPlayback();
         }
-        if (Input.GetKeyDown(KeyCode.H)) showHud = !showHud;
+        if (Key(KeyCode.H)) showHud = !showHud;
         // (the wheel zooms the camera's framing, the middle button back to it: kam, 2026-12-09)
         // (the pointer on the app's controls is theirs, never the stadium's: kam)
         bool free = ViewerContext.PointerFree;
@@ -242,9 +248,9 @@ public sealed class MatchDirector : MonoBehaviour
             lastClickAt = at;
         }
         // (the stamina bars on and off: kam, "make stamina bar an option")
-        if (Input.GetKeyDown(KeyCode.S)) showStamina = !showStamina;
+        if (Key(KeyCode.S)) showStamina = !showStamina;
         // (the ball's height for the eye on and off: UP28, "Bounded, with a switch")
-        if (Input.GetKeyDown(KeyCode.B)) feed.BallHeightOn = !feed.BallHeightOn;
+        if (Key(KeyCode.B)) feed.BallHeightOn = !feed.BallHeightOn;
         if (Input.GetMouseButtonDown(0))
         {
             lastMouse = Input.mousePosition;
@@ -257,13 +263,13 @@ public sealed class MatchDirector : MonoBehaviour
             lastMouse = now;
         }
         // (vexus-player f32a357: the looks, blue hour on V and its realistic daylight on G)
-        if (Input.GetKeyDown(KeyCode.V)) SetLook(presentation.BlueHour ? MatchLook.Original : MatchLook.BlueHour);
-        if (Input.GetKeyDown(KeyCode.G)) SetLook(presentation.Look == MatchLook.RealisticDaylight ?
+        if (Key(KeyCode.V)) SetLook(presentation.BlueHour ? MatchLook.Original : MatchLook.BlueHour);
+        if (Key(KeyCode.G)) SetLook(presentation.Look == MatchLook.RealisticDaylight ?
             MatchLook.Original : MatchLook.RealisticDaylight);
-        if (Input.GetKeyDown(KeyCode.M)) pitchAudio.Toggle();
-        if (Input.GetKeyDown(KeyCode.Space) && feed.CanSeek) feed.PauseReplay(!feed.ReplayPaused);
-        else if (Input.GetKeyDown(KeyCode.Space) && !feed.IsLive) replayPaused = !replayPaused;
-        if (Input.GetKeyDown(KeyCode.L))
+        if (Key(KeyCode.M)) pitchAudio.Toggle();
+        if (Key(KeyCode.Space) && feed.CanSeek) feed.PauseReplay(!feed.ReplayPaused);
+        else if (Key(KeyCode.Space) && !feed.IsLive) replayPaused = !replayPaused;
+        if (Key(KeyCode.L))
         {
             if (feed.ScenarioLabel != null) ReturnToMatch();
             if (feed.LiveRequested) feed.DisconnectLive();

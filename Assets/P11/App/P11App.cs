@@ -78,6 +78,9 @@ public sealed class P11App : MonoBehaviour
         stadium = director != null ? director.gameObject : null;
         feed = director != null ? director.GetComponent<MatchFeed>() : null;
         ShowStadium(false);
+        // the lab's developer keys off (its camera keys 1 to 5 and C moved the camera while a box was typed in)
+        MatchDirector.LabKeys = false;
+        if (director != null && director.GetComponent<MatchPresentation>() is MatchPresentation look) look.KeyboardControls = false;
         var panel = ScriptableObject.CreateInstance<PanelSettings>();
         panel.themeStyleSheet = Resources.Load<ThemeStyleSheet>("P11/P11Theme");
         panel.scaleMode = PanelScaleMode.ScaleWithScreenSize;
@@ -89,6 +92,8 @@ public sealed class P11App : MonoBehaviour
         root = doc.rootVisualElement;
         // the root and the full-screen layers let the pointer through; the controls on them do not
         root.pickingMode = PickingMode.Ignore;
+        // every text box's caret white and blinking (kam)
+        Caret.Watch(root);
         ViewerContext.OverApp = screen =>
         {
             if (root.panel == null) return false;
@@ -467,6 +472,8 @@ public sealed class P11App : MonoBehaviour
     {
         if (feed == null) return;
         Show(viewerBar);
+        // every Match opened on the broadcast camera
+        if (stadium.GetComponent<MatchPresentation>() is MatchPresentation camera) camera.SetView(0);
         CommandsFor(m);
         MatchWatcher.Watching = m.MatchId;
         // P11's scoreboard in place of the lab's; the settings kept for the account
