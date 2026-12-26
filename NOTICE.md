@@ -70,3 +70,15 @@ the maps baked from them, and the made faces and their maps, were made with an i
 
 **Unity**: the project uses Unity's own modules only (`Packages/manifest.json`), under Unity's
 terms.
+
+## Taken into the p11-app later (P11, 2026-12-26)
+
+- **"VU short pass - shoulders and arms"** (`Assets/Football/Showcase/PlayerMotion/`), one of the clips "left out"
+  above, came in with the rig builder's sources (P11 todo 1.5.39); kam: "Keep it, add the notice". It adapts the
+  shoulder, arm and palm poses of **SkillCorner Open Data** (released by SkillCorner with PySport; Brisbane Roar v
+  Perth Glory, 21 December 2024, match 1925299, pass event 8_460) onto the VU PP03 trial 16 retarget (Erik Wilmes,
+  Vrije Universiteit Amsterdam, CC BY 4.0). The SkillCorner data is under the MIT License, © 2020 SkillCorner; its
+  notice and both credits are in `Assets/Football/Showcase/PlayerMotion/Full-body pass credits.txt`, beside the clip.
+  The other SkillCorner clips and scenes stay out.
+- The rest of the rig builder's sources (P11 todo 1.5.39, listed in `IMPORT-MANIFEST.md`) and the editor tools'
+  guide `PlayerStudio.md` (P11 ADR-0347).

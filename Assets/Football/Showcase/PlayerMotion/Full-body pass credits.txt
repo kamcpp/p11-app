@@ -1,0 +1,35 @@
+Full-body pass comparison — motion credits
+
+Right lane
+SkillCorner Open Data, released by SkillCorner with PySport. Brisbane Roar v Perth Glory (21 December 2024), match 1925299, player 51694, successful pass event 8_460, 8.89 metres. Adapted from 25 Hz full-body pose estimates derived from the match broadcast. Both lanes use the assembled Number 8 character. The match retarget filters and resamples the joint estimates, adapts limb lengths and planted feet, estimates contact from the right forefoot and fits a ground-level ball path. Individual finger curl is authored.
+Dataset: https://huggingface.co/datasets/SkillCorner/opendata-bodypose
+Event source: https://github.com/SkillCorner/opendata/tree/master/data/matches/1925299
+License: MIT. The publisher's notice is reproduced below.
+
+Left lane
+Erik Wilmes (2020), Inertial Sensor-Based Motion Tracking in Football with Movement Intensity Quantification – Data. Vrije Universiteit Amsterdam. PP03 Vicon trial 16. Adaptation of the pelvis and leg markers to Number 8 with fitted upper body, boot orientation and ball motion.
+Dataset: https://doi.org/10.5281/zenodo.3732988
+License: Creative Commons Attribution 4.0 International, https://creativecommons.org/licenses/by/4.0/
+The source credits and licenses above concern the respective motion data.
+
+The MIT License
+
+Copyright (c) 2020 SkillCorner. https://skillcorner.com
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.

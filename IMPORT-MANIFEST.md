@@ -402,3 +402,8 @@ repo's `unity/FootballPrompt`). Their `.anim`, `.asset` and `.prefab` are in LFS
 
 The earlier lab's `PlayerStudio.md`, the guide to the imported editor tools, copied as is to `PlayerStudio.md`
 (kam: "Copy it in (Recommended)").
+
+## The pass clip's credits (2026-12-26)
+
+The lab's `Full-body pass credits.txt` (the SkillCorner MIT notice, the VU CC BY 4.0 credit) beside the VU short
+pass clip, with its `.meta`; NOTICE.md says the clip came in (kam: "Keep it, add the notice").

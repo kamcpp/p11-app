@@ -73,7 +73,7 @@ public sealed class PlayerStudioWindow : EditorWindow
             using(new EditorGUILayout.VerticalScope(GUILayout.Width(360)))
             {
                 GUILayout.Space(10);
-                int selected=EditorGUILayout.Popup("Atlas FC  /  03",identity,new[]{"Ivo Serrano","Amadou Diallo"});
+                int selected=EditorGUILayout.Popup("Atlas FC  /  03",identity,new[]{"Ivo Serrano","Malick Doruva"});
                 if(selected!=identity)
                 {
                     identity=selected;
