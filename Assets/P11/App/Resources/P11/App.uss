@@ -166,7 +166,7 @@ TextField > .unity-text-field__input, .unity-base-text-field__input { background
 .bell { margin-right: 16px; }
 .bell > .icon { color: var(--off-white); }
 .bell-unread { position: absolute; right: -6px; top: -4px; padding: 1px 4px; background-color: #E53935; color: #FFFFFF; font-size: 10px; -unity-font-style: bold; }
-.bell-menu { position: absolute; top: 34px; right: -120px; width: 380px; background-color: var(--surface); border-width: 1px; border-color: var(--line); padding: 8px 0; }
+.bell-menu { position: absolute; width: 380px; background-color: var(--surface); border-width: 1px; border-color: var(--line); padding: 8px 0; }
 .bell-item { padding: 8px 16px; }
 .bell-item:hover { background-color: var(--surface2); }
 .bell-text { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

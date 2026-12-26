@@ -17,6 +17,14 @@ public sealed class MatchDirector : MonoBehaviour
     static readonly bool PreviewLegacyReplaySquads = System.Array.IndexOf(
         System.Environment.GetCommandLineArgs(), "-footballReviewSquads") >= 0;
 
+    // (a part of a moment over 50 ms logged: where the app's thread goes)
+    static readonly System.Diagnostics.Stopwatch partClock = new System.Diagnostics.Stopwatch();
+    static void Part(string what)
+    {
+        if (partClock.ElapsedMilliseconds > 50) Debug.Log($"[p11] {what}: {partClock.ElapsedMilliseconds} ms");
+        partClock.Restart();
+    }
+
     // the bodies' build, spread over frames: its state between them
     const int BuiltAFrame = 1;
     int built;
@@ -355,12 +363,15 @@ public sealed class MatchDirector : MonoBehaviour
     {
         // (a P11 Match loading: the lab's bundled clip neither sampled nor built nor labelled meanwhile)
         if (feed.Source != null && !feed.Source.HasFrames) return;
+        partClock.Restart();
         // Restore the exact rig used by the contact and stride solvers.
         SetDaylightPosture(false);
         var raw = feed.Sample(seconds);
         frame = finish.Present(raw, feed.IsLive ? 2 : 0);
+        Part("the moment's sample");
         // (the pitch-side ads at the match's own time: kam, "the movements and change must be realistic")
         PerimeterAds.Show(frame.matchSeconds);
+        Part("the ad boards");
         scoreboard.Show(frame.homeName, frame.awayName, frame.homeScore, frame.awayScore, frame.clockSeconds);
         // A feed change can replace the lineup during a seek. Keep the requested clock.
         if (players != null && RosterChanged(frame.players)) RemovePlayers();
@@ -380,6 +391,7 @@ public sealed class MatchDirector : MonoBehaviour
         {
             builtLook = look;
             ApplyLook(frame);
+            Part("the look");
             usingMatchdaySquads = UseMatchdaySquads;
             building = new FootballerVisual[frame.players.Length];
             appearanceKeys=new (int,int,int)[building.Length];
@@ -422,6 +434,7 @@ public sealed class MatchDirector : MonoBehaviour
                 away = new SquadRecipe(22073);
             }
             touchline.SetSquads(home,away,frame.players,presentation.Look == MatchLook.RealisticDaylight);
+            Part("the squads and the touchline");
             generated=squad==null && home==null && away==null ? null : ScriptableObject.CreateInstance<PlayerStudio>();
             sprintSource = null;
             built = 0;
@@ -431,6 +444,7 @@ public sealed class MatchDirector : MonoBehaviour
             for (int n = 0; n < BuiltAFrame && built < building.Length; n++, built++)
             {
                 int i = built;
+                partClock.Restart();
                     var p = frame.players[i];
                     appearanceKeys[i]=(p.team,p.number,p.squadV4);
                     var actor = new GameObject((p.team == 0 ? "Home " : "Away ") + p.number);
@@ -463,6 +477,7 @@ public sealed class MatchDirector : MonoBehaviour
                         }
                     }
             }
+            Part($"the body {built}");
             if (built < building.Length) return;
             players = building;
             building = null;

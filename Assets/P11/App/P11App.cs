@@ -156,6 +156,9 @@ public sealed class P11App : MonoBehaviour
     {
         // (behind "Loading P11…": the stadium's first frame, so a Match opens without a freeze)
         Debug.Log($"[p11] start at {Time.realtimeSinceStartup:0.0} s");
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+        TraceShaders();
+#endif
         await WarmStadium();
         Debug.Log($"[p11] the stadium warmed at {Time.realtimeSinceStartup:0.0} s");
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
@@ -253,8 +256,7 @@ public sealed class P11App : MonoBehaviour
     {
         bool onSettingsButton = target is Button b && b.text == "Settings";
         if (!overlay.InSettings(target) && !onSettingsButton) overlay.CloseSettings();
-        for (var e = target; e != null; e = e.parent) if (e is Bell) return;
-        root.Query<Bell>().ForEach(bell => bell.Close());
+        root.Query<Bell>().ForEach(bell => { if (!bell.Holds(target)) bell.Close(); });
     }
 
     void Update()
@@ -274,9 +276,45 @@ public sealed class P11App : MonoBehaviour
     /// <summary>The stadium drawn once behind the loading page, muted: its first frame compiles its shaders and uploads
     /// its textures (a second of the app's thread, which Unity cannot move off it), so opening a Match later does not
     /// freeze (kam: "NOTHING IN THE APP MUST BLOCK THE UI THREAD").</summary>
+    /// <summary>The stadium's shader states, recorded by a development run (<c>-p11TracePso</c>) and shipped:
+    /// compiled as a job on worker threads, never the app's (its first frame on the GPU held it 5.7 s, measured).</summary>
+    const string StatesFile = "P11/stadium.graphicsstate";
+
+    static async System.Threading.Tasks.Task WarmShaders()
+    {
+        var path = Path.Combine(Application.streamingAssetsPath, StatesFile);
+        if (!File.Exists(path)) return;
+        var states = new UnityEngine.Rendering.GraphicsStateCollection();
+        if (!states.LoadFromFile(path)) return;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var job = states.WarmUp(default);
+        while (!job.IsCompleted) await Awaitable.NextFrameAsync();
+        job.Complete();
+        Debug.Log($"[p11] {states.totalGraphicsStateCount} shader states warmed in {clock.ElapsedMilliseconds} ms");
+    }
+
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+    /// <summary>The shader states a run uses, recorded to ship (the development arguments, <c>-p11TracePso</c> a file):
+    /// saved when the run quits.</summary>
+    static UnityEngine.Rendering.GraphicsStateCollection tracing;
+
+    static void TraceShaders()
+    {
+        if (Arg("-p11TracePso") is not string file) return;
+        tracing = new UnityEngine.Rendering.GraphicsStateCollection();
+        Debug.Log($"[p11] tracing the shader states: {tracing.BeginTrace()}");
+        Application.quitting += () =>
+        {
+            tracing.EndTrace();
+            Debug.Log($"[p11] {tracing.totalGraphicsStateCount} shader states traced, saved: {tracing.SaveToFile(file)}");
+        };
+    }
+#endif
+
     async System.Threading.Tasks.Task WarmStadium()
     {
         if (stadium == null) return;
+        await WarmShaders();
         // the stadium built a step a frame behind "Loading P11…" first
         var director = stadium.GetComponent<MatchDirector>();
         while (director != null && !director.Ready) await Awaitable.NextFrameAsync();

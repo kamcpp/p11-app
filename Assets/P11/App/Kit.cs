@@ -403,7 +403,10 @@ public sealed class Bell : VisualElement
         menu = new VisualElement();
         menu.AddToClassList("bell-menu");
         menu.style.display = DisplayStyle.None;
-        Add(menu);
+        // (in the app's top layer, over every page, not under the bar's later siblings: kam, "the notif section is
+        // openend behind all other ocmponents, it must be on top")
+        RegisterCallback<AttachToPanelEvent>(_ => (FormDialog.Host ?? this).Add(menu));
+        RegisterCallback<DetachFromPanelEvent>(_ => menu.RemoveFromHierarchy());
         icon.RegisterCallback<ClickEvent>(_ => Toggle());
         Notices.Changed += Refresh;
         RegisterCallback<DetachFromPanelEvent>(_ => Notices.Changed -= Refresh);
@@ -413,9 +416,23 @@ public sealed class Bell : VisualElement
     /// <summary>The list closed, on a click outside the bell and its list (as the settings menu).</summary>
     public void Close() => menu.style.display = DisplayStyle.None;
 
+    /// <summary>Whether a picked element is the bell or its list.</summary>
+    public bool Holds(VisualElement e)
+    {
+        for (; e != null; e = e.parent) if (e == this || e == menu) return true;
+        return false;
+    }
+
     void Toggle()
     {
         bool opening = menu.style.display == DisplayStyle.None;
+        if (opening && menu.parent != null)
+        {
+            // under the bell, its right edge near the bell's
+            var at = menu.parent.WorldToLocal(new Vector2(worldBound.xMax, worldBound.yMax));
+            menu.style.top = at.y + 8;
+            menu.style.left = Mathf.Max(8, at.x - 380 + 140);
+        }
         menu.style.display = opening ? DisplayStyle.Flex : DisplayStyle.None;
         if (opening)
         {

@@ -190,6 +190,8 @@ public sealed class TouchlineCast : MonoBehaviour
         }
         System.Array.Clear(daylightCrew,0,daylightCrew.Length);
         reserves.Clear();
+        if(benchBuild!=null) { StopCoroutine(benchBuild); benchBuild=null; }
+        benchGeneration++;
         squads[0]=home;
         squads[1]=away;
         for(int team=0;team<2;team++)
@@ -226,34 +228,47 @@ public sealed class TouchlineCast : MonoBehaviour
         }
         daylightBench=enabled && squads[0]!=null && squads[1]!=null;
         foreach(var crew in seatedCrew) crew.gameObject.SetActive(!daylightBench);
-        if(daylightBench && reserves.Count==0)
-        {
-            var recipe=ScriptableObject.CreateInstance<PlayerStudio>();
-            for(int team=0;team<2;team++)
-            {
-                var crew=seatedCrew[team];
-                var group=daylightCrew[team]=Child(crew.parent,"Daylight substitutes",crew.localPosition);
-                var bench=new FootballerVisual[7];
-                int slot=0;
-                for(int seat=0;seat<9;seat++)
-                {
-                    if(EmptySeat(team,seat)) continue;
-                    int number=reserveNumbers[team,slot++];
-                    squads[team].Fill(recipe,number,true);
-                    recipe.awayKit=team==1;
-                    var root=Child(group,"Reserve "+number,V((seat-4)*.74f,0,-2.55f));
-                    var actor=root.gameObject.AddComponent<FootballerVisual>();
-                    actor.InitializeGenerated(50+reserves.Count,recipe,seated:true);
-                    actor.SitOnBench(reserves.Count,team==0 ? seat==3 || seat==4 || seat==6 : seat==3);
-                    bench[slot-1]=actor;
-                    reserves.Add(actor);
-                }
-                group.gameObject.AddComponent<BootContactShadows>().InitializeSeated(bench);
-            }
-            Destroy(recipe);
-        }
+        if(daylightBench && reserves.Count==0 && benchBuild==null)
+            benchBuild=StartCoroutine(BuildBench(++benchGeneration));
         foreach(var group in daylightCrew) if(group) group.gameObject.SetActive(daylightBench);
         WatchPlay(lastBall,lastSeconds);
+    }
+
+    // the substitutes built one a frame, not all fourteen in one (a frame of 1.7 s held the app, measured; kam:
+    // "NOTHING IN THE APP MUST BLOCK THE UI THREAD")
+    Coroutine benchBuild;
+    int benchGeneration;
+
+    System.Collections.IEnumerator BuildBench(int generation)
+    {
+        var recipe=ScriptableObject.CreateInstance<PlayerStudio>();
+        for(int team=0;team<2;team++)
+        {
+            var crew=seatedCrew[team];
+            var group=daylightCrew[team]=Child(crew.parent,"Daylight substitutes",crew.localPosition);
+            group.gameObject.SetActive(daylightBench);
+            var bench=new FootballerVisual[7];
+            int slot=0;
+            for(int seat=0;seat<9;seat++)
+            {
+                if(EmptySeat(team,seat)) continue;
+                yield return null;
+                // (the squads changed meanwhile: this bench is not theirs any more)
+                if(generation!=benchGeneration || squads[team]==null || !group) { Destroy(recipe); benchBuild=null; yield break; }
+                int number=reserveNumbers[team,slot++];
+                squads[team].Fill(recipe,number,true);
+                recipe.awayKit=team==1;
+                var root=Child(group,"Reserve "+number,V((seat-4)*.74f,0,-2.55f));
+                var actor=root.gameObject.AddComponent<FootballerVisual>();
+                actor.InitializeGenerated(50+reserves.Count,recipe,seated:true);
+                actor.SitOnBench(reserves.Count,team==0 ? seat==3 || seat==4 || seat==6 : seat==3);
+                bench[slot-1]=actor;
+                reserves.Add(actor);
+            }
+            group.gameObject.AddComponent<BootContactShadows>().InitializeSeated(System.Array.FindAll(bench,b=>b!=null));
+        }
+        Destroy(recipe);
+        benchBuild=null;
     }
 
     public void Present(MatchFeed.Frame frame, float dt, bool cut)

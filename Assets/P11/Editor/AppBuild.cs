@@ -33,7 +33,8 @@ public static class AppBuild
         EditorApplication.Exit(report.summary.result == BuildResult.Succeeded ? 0 : 1);
     }
 
-    /// <summary>The app's icon on every platform: P11's logo over its name on the site's ink, square (kam: "use the p11 logo
+    /// <summary>The app's icon on every platform: P11's logo alone on the site's ink, square (kam: "the icon must have only the
+    /// logo, no text"; before: "use the p11 logo
     /// for the icon", "i meant the app icon in macos and other platrfomrs. use the p11 logo. must show the name and the logo").</summary>
     static void Icon()
     {
