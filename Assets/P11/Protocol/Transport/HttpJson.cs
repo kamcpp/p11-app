@@ -9,7 +9,11 @@ namespace P11.Protocol.Transport
 {
     public static class HttpJson
     {
-        public static async Task<JToken> Send(HttpClient http, HttpMethod method, string url, string token, JToken body = null)
+        /// <summary>A call wholly on a worker thread: connecting (a TLS handshake included) never holds the caller's.</summary>
+        public static Task<JToken> Send(HttpClient http, HttpMethod method, string url, string token, JToken body = null) =>
+            Task.Run(() => SendHere(http, method, url, token, body));
+
+        static async Task<JToken> SendHere(HttpClient http, HttpMethod method, string url, string token, JToken body)
         {
             var req = new HttpRequestMessage(method, url);
             if (body != null) req.Content = new StringContent(body.ToString(Newtonsoft.Json.Formatting.None), Encoding.UTF8, "application/json");

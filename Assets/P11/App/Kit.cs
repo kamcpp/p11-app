@@ -410,6 +410,9 @@ public sealed class Bell : VisualElement
         Refresh();
     }
 
+    /// <summary>The list closed, on a click outside the bell and its list (as the settings menu).</summary>
+    public void Close() => menu.style.display = DisplayStyle.None;
+
     void Toggle()
     {
         bool opening = menu.style.display == DisplayStyle.None;

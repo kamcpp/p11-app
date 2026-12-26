@@ -153,6 +153,16 @@ public sealed class ViewerOverlay : VisualElement
     }
 
     /// <summary>The settings menu, its three switches bound to the viewer and kept for the account.</summary>
+    /// <summary>The settings menu closed (kam: "when anywhere outside the settings menu is clicked, it must be closed").</summary>
+    public void CloseSettings() => settings.style.display = DisplayStyle.None;
+
+    /// <summary>Whether a picked element is the settings menu or within it.</summary>
+    public bool InSettings(VisualElement e)
+    {
+        for (; e != null; e = e.parent) if (e == settings) return true;
+        return false;
+    }
+
     public void ToggleSettings(string account)
     {
         if (settings.style.display == DisplayStyle.Flex)

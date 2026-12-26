@@ -129,6 +129,11 @@ public sealed class P11App : MonoBehaviour
         root.Add(dialogs);
         FormDialog.Host = dialogs;
         root.Add(new NoticeCards(Open));
+        // a click anywhere outside an open menu (the settings, the bell's list) closes it; on the stadium too (Update)
+        root.RegisterCallback<PointerDownEvent>(e => CloseMenus(e.target as VisualElement), TrickleDown.TrickleDown);
+        // the User's live Matches told while not watched (step 1.6.6d)
+        watcher = new MatchWatcher(this);
+        root.Add(watcher);
         // the app starting: P11's loading page at once, after the splash (kam)
         ShowLoading("Loading P11…");
     }
@@ -150,7 +155,9 @@ public sealed class P11App : MonoBehaviour
     async void Start()
     {
         // (behind "Loading P11…": the stadium's first frame, so a Match opens without a freeze)
+        Debug.Log($"[p11] start at {Time.realtimeSinceStartup:0.0} s");
         await WarmStadium();
+        Debug.Log($"[p11] the stadium warmed at {Time.realtimeSinceStartup:0.0} s");
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
         // the development arguments, never in a release build (kam): signed in and the Match opened at once
         // (a local stack's test account), screenshots
@@ -232,19 +239,37 @@ public sealed class P11App : MonoBehaviour
     public async void SignOut()
     {
         CloseMatch();
+        watcher?.Forget();
         if (Session != null) await Session.SignOut();
         ShowSignIn(Session?.Server ?? DefaultServer);
     }
 
-#if DEVELOPMENT_BUILD || UNITY_EDITOR
-    /// <summary>A frame far over its time, logged with what was shown: the app's thread held (kam: "NOTHING IN THE APP
-    /// MUST BLOCK THE UI THREAD").</summary>
+    /// <summary>The open menus closed but the one clicked in (kam: "when anywhere outside the settings menu is clicked,
+    /// it must be closed"); the Settings button toggles its menu itself.</summary>
+    /// <summary>What is on screen, for the slow-frame log: the viewer, or the page's section.</summary>
+    string Where() => viewerBar.style.display == DisplayStyle.Flex ? "the viewer" : pages.Q<Label>(className: "title")?.text ?? "the pages";
+
+    void CloseMenus(VisualElement target)
+    {
+        bool onSettingsButton = target is Button b && b.text == "Settings";
+        if (!overlay.InSettings(target) && !onSettingsButton) overlay.CloseSettings();
+        for (var e = target; e != null; e = e.parent) if (e is Bell) return;
+        root.Query<Bell>().ForEach(bell => bell.Close());
+    }
+
     void Update()
     {
-        if (Time.frameCount > 2 && Time.unscaledDeltaTime > .1f)
-            Debug.Log($"[p11] a frame of {Time.unscaledDeltaTime * 1000:0} ms on {(viewerBar.style.display == DisplayStyle.Flex ? "the viewer" : "the pages")}");
+        // the lab's labels (drawn over everything) only once the Match's first frame is here: never over "Loading the
+        // Match…" (kam's screenshot)
+        if (stadiumShown && stadiumScripts.Length > 3 && stadiumScripts[3] != null)
+            stadiumScripts[3].enabled = feed != null && feed.Source != null && feed.Source.HasFrames;
+        // a click on the stadium itself (no control under it) closes the menus too
+        if (Input.GetMouseButtonDown(0) && !(ViewerContext.OverApp?.Invoke(Input.mousePosition) ?? false)) CloseMenus(null);
+        // a frame far over its time, logged in every build with what was shown (the Player.log): the app's thread held
+        // (kam: "NOTHING IN THE APP MUST BLOCK THE UI THREAD")
+        if (Time.unscaledDeltaTime > .1f)
+            Debug.Log($"[p11] a frame of {Time.unscaledDeltaTime * 1000:0} ms on {Where()} (frame {Time.frameCount}, {Time.realtimeSinceStartup:0.0} s)");
     }
-#endif
 
     /// <summary>The stadium drawn once behind the loading page, muted: its first frame compiles its shaders and uploads
     /// its textures (a second of the app's thread, which Unity cannot move off it), so opening a Match later does not
@@ -375,6 +400,7 @@ public sealed class P11App : MonoBehaviour
     /// <summary>A Match chosen on Watch: the stadium uncovered, live or replayed.</summary>
     Button commandsButton;
     CommandsPanel commands;
+    MatchWatcher watcher;
 
     void ToggleCommands()
     {
@@ -400,6 +426,7 @@ public sealed class P11App : MonoBehaviour
         if (feed == null) return;
         Show(viewerBar);
         CommandsFor(m);
+        MatchWatcher.Watching = m.MatchId;
         // P11's scoreboard in place of the lab's; the settings kept for the account
         ViewerContext.Scoreboard = false;
         await ViewerSettings.LoadAsync(Session?.Me?.Id);
@@ -503,6 +530,7 @@ public sealed class P11App : MonoBehaviour
 
     public void CloseMatch()
     {
+        MatchWatcher.Watching = null;
         if (feed != null) feed.DisconnectLive();
         if (viewerBar.style.display == DisplayStyle.Flex) Show(pages);
     }

@@ -2192,9 +2192,10 @@ namespace P11.Protocol.Rest
         /// access token renewed once.</summary>
         public async Task<RestAnswer> Send(string method, string path, IDictionary<string, object> query = null, JToken body = null)
         {
-            var a = await Once(method, path, query, body).ConfigureAwait(false);
+            // (the whole call on a worker thread: connecting, a TLS handshake included, never holds the app's)
+            var a = await Task.Run(() => Once(method, path, query, body)).ConfigureAwait(false);
             if (a.Status == (int)HttpStatusCode.Unauthorized && auth != null && await auth.Refresh().ConfigureAwait(false))
-                a = await Once(method, path, query, body).ConfigureAwait(false);
+                a = await Task.Run(() => Once(method, path, query, body)).ConfigureAwait(false);
             if (a.Status < 200 || a.Status > 299)
             {
                 var e = a.Body is JObject o ? o["error"] as JObject : null;

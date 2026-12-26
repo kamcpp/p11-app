@@ -28,7 +28,11 @@ namespace P11.Protocol.Transport
         }
 
         /// <summary>A unary call: the request sent, the answer's one message returned; a gRPC error thrown.</summary>
-        public static async Task<byte[]> Unary(HttpClient http, string url, string token, byte[] request)
+        /// <summary>A unary call wholly on a worker thread (connecting never holds the caller's).</summary>
+        public static Task<byte[]> Unary(HttpClient http, string url, string token, byte[] request) =>
+            Task.Run(() => UnaryHere(http, url, token, request));
+
+        static async Task<byte[]> UnaryHere(HttpClient http, string url, string token, byte[] request)
         {
             var req = new HttpRequestMessage(HttpMethod.Post, url) { Content = new ByteArrayContent(Frame(request)) };
             req.Content.Headers.ContentType = new MediaTypeHeaderValue(ContentType);
