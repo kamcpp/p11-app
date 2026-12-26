@@ -5,6 +5,7 @@
 using System.IO;
 using System.Threading.Tasks;
 using P11.Protocol;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -66,6 +67,10 @@ public sealed class P11App : MonoBehaviour
 
     void Awake()
     {
+        // the pages opened by an id, as the web's addresses (step 1.6.5b)
+        Pages["clubs"] = id => new ClubPage(this, id);
+        Pages["teams"] = id => new TeamPage(this, id);
+        Pages["players"] = id => new PlayerPage(this, id);
         Tokens = KeychainTokenStore.ForPlatform();
         // the viewer's settings in the secure store too, a set per account (kam)
         ViewerSettings.Store = KeychainTokenStore.ForPlatform("P11 app settings");
@@ -112,6 +117,12 @@ public sealed class P11App : MonoBehaviour
         overlay.style.display = DisplayStyle.None;
         root.Add(overlay);
         root.Add(viewerBar);
+        // the dialogs and the notification cards over everything (step 1.6.5b1)
+        var dialogs = new VisualElement { pickingMode = PickingMode.Ignore };
+        dialogs.AddToClassList("dialog-host");
+        root.Add(dialogs);
+        FormDialog.Host = dialogs;
+        root.Add(new NoticeCards(Open));
         // the app starting: P11's loading page at once, after the splash (kam)
         ShowLoading("Loading P11…");
     }
@@ -147,6 +158,7 @@ public sealed class P11App : MonoBehaviour
             if (refused == null)
             {
                 if (Arg("-p11Match") is string match) await OpenMatchById(match);
+                else if (Arg("-p11Tour") is string tour && Arg("-p11Screenshots") is string folder) await Tour(folder, tour);
                 return;
             }
             // refused: the sign-in page, as without the arguments
@@ -187,6 +199,8 @@ public sealed class P11App : MonoBehaviour
         try
         {
             await Session.SignIn(login, password);
+            Notices.Use();
+            Countries.Forget();
             PlayerPrefs.SetString(ServerKey, Session.Server);
             PlayerPrefs.Save();
             ShowWatch();
@@ -284,6 +298,34 @@ public sealed class P11App : MonoBehaviour
 
     void ShowWatch() => ShowTab(0);
 
+    /// <summary>An address within the app, as the web's (a notification's link): a home tab, a Club, a Team, a
+    /// Player, a Match's viewer.</summary>
+    public void Open(string link)
+    {
+        var s = (link ?? "").Split('?')[0].Trim('/').Split('/');
+        int tab = System.Array.FindIndex(Tabs, t => t == s[0]);
+        if (s.Length == 1 && tab >= 0) ShowTab(tab);
+        else if (s.Length == 3 && s[0] == "matches" && s[2] == "live") _ = OpenMatchById(s[1]);
+        else if (s.Length == 2 && Pages.TryGetValue(s[0], out var page)) ShowPage(TabOf(s[0]), page(s[1]));
+    }
+
+    /// <summary>The web's home addresses, in the menu's order.</summary>
+    static readonly string[] Tabs = { "watch", "clubs", "wallet", "leagues", "market", "account" };
+
+    /// <summary>The pages opened by an id (a Club, a Team, a Player), each lighting its home tab.</summary>
+    public readonly System.Collections.Generic.Dictionary<string, System.Func<string, VisualElement>> Pages =
+        new System.Collections.Generic.Dictionary<string, System.Func<string, VisualElement>>();
+
+    static int TabOf(string kind) => kind == "clubs" || kind == "teams" || kind == "players" ? 1 : 0;
+
+    /// <summary>A page in the app's frame, its home tab lit.</summary>
+    public void ShowPage(int tab, VisualElement page)
+    {
+        pages.Clear();
+        pages.Add(new AppFrame(this, tab, page));
+        Show(pages);
+    }
+
     /// <summary>A destination of the left menu, its page in the app's frame.</summary>
     public void ShowTab(int tab)
     {
@@ -291,21 +333,15 @@ public sealed class P11App : MonoBehaviour
         VisualElement page = tab switch
         {
             0 => new WatchPage(this),
-            _ => Coming(AppFrame.Destinations[tab].name),
+            1 => new ClubsPage(this),
+            2 => new WalletPage(this),
+            3 => new LeaguesPage(this),
+            4 => new MarketPage(this),
+            _ => new AccountPage(this),
         };
-        pages.Add(new AppFrame(this, tab, page));
-        Show(pages);
+        ShowPage(tab, page);
     }
 
-    /// <summary>A page not brought over yet (step 1.6.5b: one at a time, each reviewed).</summary>
-    static VisualElement Coming(string name)
-    {
-        var page = new VisualElement { style = { flexGrow = 1 } };
-        var l = new Label($"{name}: coming in the next steps (1.6.5b).");
-        l.AddToClassList("loading-text");
-        page.Add(l);
-        return page;
-    }
 
     void Show(VisualElement layer)
     {
@@ -352,16 +388,21 @@ public sealed class P11App : MonoBehaviour
         catch (System.Exception e) { Debug.Log($"[p11] the Match's sides not read: {e.Message}"); }
     }
 
-#if DEVELOPMENT_BUILD || UNITY_EDITOR
-    /// <summary>A Match by its id (the development arguments): found on the Watch list, opened.</summary>
+    /// <summary>A Match by its id (a notification's link, the development arguments): found on the Watch list,
+    /// opened; told when it is not there.</summary>
     async Task OpenMatchById(string id)
     {
-        var list = await Watch.List(null, null, false);
-        var m = System.Linq.Enumerable.FirstOrDefault(System.Linq.Enumerable.Concat(list.Live, list.Past), x => x.MatchId == id);
-        if (m != null) OpenMatch(m);
-        else Debug.Log("[p11] no such Match on the Watch list: " + id);
+        try
+        {
+            var list = await Watch.List(null, null, false);
+            var m = System.Linq.Enumerable.FirstOrDefault(System.Linq.Enumerable.Concat(list.Live, list.Past), x => x.MatchId == id);
+            if (m != null) OpenMatch(m);
+            else Notices.Add("That Match is not on the Watch list.", error: true);
+        }
+        catch (System.Exception e) { Notices.Add(e.Message, error: true); }
     }
 
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
     /// <summary>Screenshots the app takes of itself (the development arguments), then quits if asked.</summary>
     void DevelopmentShots()
     {
@@ -381,6 +422,34 @@ public sealed class P11App : MonoBehaviour
         yield return new WaitForEndOfFrame();
         ScreenCapture.CaptureScreenshot(path);
         Debug.Log("[p11] screenshot " + path);
+    }
+
+    /// <summary>The pages toured after signing in (the development arguments, <c>-p11Tour</c>): each address opened,
+    /// a screenshot of it 6 s later; <c>@club</c>, <c>@team</c>, <c>@player</c> the account's first ones.</summary>
+    async System.Threading.Tasks.Task Tour(string folder, string tour)
+    {
+        var api = Session.Api;
+        string club = null, team = null, player = null;
+        try
+        {
+            var clubs = await api.MyClubs();
+            club = clubs?.FirstOrDefault()?.Id;
+            team = clubs?.FirstOrDefault()?.Teams?.FirstOrDefault()?.Id;
+            if (team != null) player = (await api.TeamPlayers(team))?.FirstOrDefault()?.Id;
+        }
+        catch (System.Exception e) { Debug.Log("[p11] the tour's ids not read: " + e.Message); }
+        int i = 0;
+        foreach (var stop in tour.Split(','))
+        {
+            var link = stop == "@club" ? $"/clubs/{club}" : stop == "@team" ? $"/teams/{team}" : stop == "@player" ? $"/players/{player}" : stop;
+            Open(link);
+            await System.Threading.Tasks.Task.Delay(6000);
+            var path = Path.Combine(folder, $"tour-{i++}-{stop.Trim('/', '@').Replace('/', '-')}.png");
+            ScreenCapture.CaptureScreenshot(path);
+            Debug.Log("[p11] screenshot " + path);
+            await System.Threading.Tasks.Task.Delay(500);
+        }
+        Application.Quit();
     }
 
     static System.Collections.IEnumerator QuitAt(float seconds)
@@ -405,13 +474,18 @@ public static class P11Icons
     public const char Watch = '\ue387', Clubs = '\ue596', Wallet = '\ue041', Leagues = '\ue22c', Market = '\ue625',
         Account = '\ue491', Bell = '\ue451', Close = '\ue16a', Error = '\ue238';
 
+    /// <summary>More of the web's icons, by Flutter's codepoints (some past the 16-bit range).</summary>
+    public const int Warning = 0xf02a0, Refresh = 0xe514, Add = 0xe047, Youth = 0xe559, Groups = 0xe2ee, PersonAdd = 0xe492;
+
     static Font font;
 
     /// <summary>An icon as a label, its size in points.</summary>
-    public static Label Of(char glyph, int size = 24)
+    public static Label Of(char glyph, int size = 24) => Of((int)glyph, size);
+
+    public static Label Of(int codepoint, int size = 24)
     {
         font ??= Resources.Load<Font>("P11/Fonts/MaterialIcons-Regular");
-        var l = new Label(glyph.ToString());
+        var l = new Label(char.ConvertFromUtf32(codepoint));
         l.AddToClassList("icon");
         l.style.unityFontDefinition = FontDefinition.FromFont(font);
         l.style.fontSize = size;
@@ -443,13 +517,11 @@ public sealed class AppFrame : VisualElement
         var title = new Label(Destinations[tab].name);
         title.AddToClassList("title");
         top.Add(title);
+        // the notifications (kam: "Impl the notifs section (bell sign)")
+        top.Add(new Bell(app.Open));
         var user = new Label(app.Session?.Me?.Username ?? "");
         user.AddToClassList("user");
         top.Add(user);
-        var signOut = new Button(app.SignOut) { text = "Sign out" };
-        signOut.AddToClassList("button-outline");
-        signOut.style.marginLeft = 16;
-        top.Add(signOut);
         Add(top);
         var body = new VisualElement();
         body.AddToClassList("body");
