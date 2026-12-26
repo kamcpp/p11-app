@@ -397,3 +397,8 @@ repo's `unity/FootballPrompt`). Their `.anim`, `.asset` and `.prefab` are in LFS
 - `Assets/Football/Showcase/PlayerMotion/Shoot.anim`
 - `Assets/Football/Showcase/PlayerMotion/VU short pass - shoulders and arms.anim`
 - `Assets/Football/Showcase/PlayerMotion/Walk.anim`
+
+## The editor tools guide (2026-12-26, P11 ADR-0347)
+
+The earlier lab's `PlayerStudio.md`, the guide to the imported editor tools, copied as is to `PlayerStudio.md`
+(kam: "Copy it in (Recommended)").
