@@ -7,7 +7,8 @@ public static class AppBuild
 {
     const string Scene = "Assets/Football/Scenes/Matchday.unity";
 
-    /// <summary>The macOS app, Builds/P11.app: a release build; a development build with <c>-p11Development</c>
+    /// <summary>The macOS app, Builds/Release/P11.app; a development build with <c>-p11Development</c>, Builds/Debug/P11.app
+    /// (kam: "create Debug and Release dirs and in each have only P11.app")
     /// (its development arguments, signing in and screenshots, only in it, kam).</summary>
     public static void MacOS()
     {
@@ -25,7 +26,7 @@ public static class AppBuild
         {
             scenes = new[] { Scene },
             target = BuildTarget.StandaloneOSX,
-            locationPathName = development ? "Builds/P11 Development.app" : "Builds/P11.app",
+            locationPathName = development ? "Builds/Debug/P11.app" : "Builds/Release/P11.app",
             options = development ? BuildOptions.Development : BuildOptions.None,
         });
         Debug.Log($"[p11] the macOS build: {report.summary.result}, {report.summary.totalSize / (1024 * 1024)} MB, {report.summary.totalErrors} errors");

@@ -277,6 +277,9 @@ public sealed class P11App : MonoBehaviour
     async System.Threading.Tasks.Task WarmStadium()
     {
         if (stadium == null) return;
+        // the stadium built a step a frame behind "Loading P11…" first
+        var director = stadium.GetComponent<MatchDirector>();
+        while (director != null && !director.Ready) await Awaitable.NextFrameAsync();
         foreach (var c in cameras) c.enabled = true;
         await Awaitable.NextFrameAsync();
         await Awaitable.NextFrameAsync();
@@ -294,9 +297,10 @@ public sealed class P11App : MonoBehaviour
     void ShowStadium(bool shown)
     {
         if (stadium == null || shown == stadiumShown) return;
-        if (cameras.Length == 0)
+        // (its cameras gathered each time: the stadium's build adds some after the start)
+        cameras = stadium.GetComponentsInChildren<Camera>(true);
+        if (stadiumScripts.Length == 0)
         {
-            cameras = stadium.GetComponentsInChildren<Camera>(true);
             stadiumScripts = new Behaviour[]
             {
                 stadium.GetComponent<MatchDirector>(), stadium.GetComponent<MatchPresentation>(),

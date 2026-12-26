@@ -128,9 +128,13 @@ public sealed class MatchDirector : MonoBehaviour
 
     void Awake()
     {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        Debug.Log($"[p11] the stadium's Awake begins at {Time.realtimeSinceStartup:0.0} s");
+        void Step(string what) { Debug.Log($"[p11] {what}: {clock.ElapsedMilliseconds} ms"); clock.Restart(); }
         Application.targetFrameRate = 60;
         feed = gameObject.AddComponent<MatchFeed>();
         feed.Initialize();
+        Step("the clip read");
         // (the list a clip ends on: kam, "Stop, then the list", "In-app list, as the Match Viewer")
         // (the replay's slider: UP13, "Live and replay, with a slider for the replay")
         // (the replay's controls are the app's, over the stadium: the lab's own bar is gone)
@@ -158,27 +162,56 @@ public sealed class MatchDirector : MonoBehaviour
         }
         presentation = gameObject.AddComponent<MatchPresentation>();
         presentation.Initialize(Length, Width);
+        Step("the presentation");
         hudLens = presentation.MatchCamera.GetComponent<PresentationLens>();
         hudLens.DrawHud = RenderHud;
         pitchAudio = gameObject.AddComponent<PitchAudio>();
         pitchAudio.Begin(presentation.MatchCamera,System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-footballSilent") >= 0);
         SetLook(StartupLook(args));
+        // the rest a step a frame, after the app's "Loading P11…" shows: built in one frame it held the app 5.9 s
+        // before anything was drawn (measured; kam: "ALSO THE INTI BLOCKS UI, ALL SUCHTASKS MUST BE HANDLED ASYNC")
+        StartCoroutine(Build(args));
+    }
+
+    /// <summary>The stadium built: its pitch, touchline, ball and first moment, one a frame.</summary>
+    public bool Ready { get; private set; }
+
+    System.Collections.IEnumerator Build(string[] args)
+    {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        void Step(string what) { Debug.Log($"[p11] {what}: {clock.ElapsedMilliseconds} ms"); clock.Restart(); }
+        yield return null;
+        clock.Restart();
         MatchPitch.Build(transform, Length, Width);
+        Step("the pitch");
+        yield return null;
+        clock.Restart();
         cuttings = gameObject.AddComponent<TurfClippings>();
         cuttings.Initialize(transform);
         touchline = gameObject.AddComponent<TouchlineCast>();
         touchline.Build(Length, Width);
+        Step("the touchline");
+        yield return null;
+        clock.Restart();
         finish = new GoalFinish(transform, Length);
         ball = MatchPitch.CreateBall(transform);
+        Step("the ball and finish");
+        yield return null;
+        clock.Restart();
         if (System.Array.IndexOf(args, "-footballAtlasPassage") >= 0)
             PlayAtlasMidfieldPassage();
         else ShowMoment(0, 1f / 60);
+        Step("the first moment");
+        yield return null;
+        clock.Restart();
         presentation.CaptureGroundReflection();
+        Step("the ground reflection");
+        Ready = true;
     }
 
     void Update()
     {
-        if (ManualPlayback) return;
+        if (ManualPlayback || !Ready) return;
         if (Input.GetKeyDown(KeyCode.R))
         {
             feed.DisconnectLive();
@@ -338,6 +371,11 @@ public sealed class MatchDirector : MonoBehaviour
         if (look != builtLook && players != null) ResetPlayback(rebuildPlayers: true);
         // (the 22 bodies built a few a frame, not all in one: a frame of a second held the app, kam: "NOTHING IN THE APP
         // MUST BLOCK THE UI THREAD"; the rest of the moment waits until they are all there)
+        if (building != null && (look != builtLook || building.Length != frame.players.Length))
+        {
+            foreach (var b in building) if (b != null) Destroy(b.gameObject);
+            building = null;
+        }
         if (players == null && building == null)
         {
             builtLook = look;
@@ -674,7 +712,7 @@ public sealed class MatchDirector : MonoBehaviour
     /// the stream"); the `M` key the same; the page's `sound` switch sets it.</summary>
     void OnGUI()
     {
-        if (ManualPlayback) return;
+        if (ManualPlayback || !Ready) return;
         if (ViewerContext.Sound.HasValue && soundFromPage != ViewerContext.Sound)
             pitchAudio.SetMuted(!(soundFromPage = ViewerContext.Sound).Value);
         if (!ViewerContext.SoundButton) return;
@@ -715,6 +753,7 @@ public sealed class MatchDirector : MonoBehaviour
 
     void RenderHud(RenderTexture target)
     {
+        if (!Ready || frame == null) return;
         // (the page hosting the web build may hide it: its own score strip is shown instead)
         if (ViewerContext.Hud.HasValue && hudFromPage != ViewerContext.Hud)
             showHud = (hudFromPage = ViewerContext.Hud).Value;
