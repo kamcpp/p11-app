@@ -43,56 +43,57 @@ namespace P11.Live.V1 {
             "bWUYASABKA0SDAoEYXdheRgCIAEoDSInCgRWZWMzEgkKAXgYASABKAISCQoB",
             "eRgCIAEoAhIJCgF6GAMgASgCIlAKBEJhbGwSIwoIcG9zaXRpb24YASABKAsy",
             "ES5wMTEubGl2ZS52MS5WZWMzEiMKCHZlbG9jaXR5GAIgASgLMhEucDExLmxp",
-            "dmUudjEuVmVjMyLXAQoLUGxheWVyU3RhdGUSEQoJcGxheWVyX2lkGAEgASgJ",
+            "dmUudjEuVmVjMyLqAQoLUGxheWVyU3RhdGUSEQoJcGxheWVyX2lkGAEgASgJ",
             "Eh8KBHNpZGUYAiABKA4yES5wMTEubGl2ZS52MS5TaWRlEhQKDHNoaXJ0X251",
             "bWJlchgDIAEoDRIjCghwb3NpdGlvbhgEIAEoCzIRLnAxMS5saXZlLnYxLlZl",
             "YzMSDwoHaGVhZGluZxgFIAEoAhIPCgdzdGFtaW5hGAYgASgCEhAKCGhhc19i",
             "YWxsGAcgASgIEhEKCWNhdXRpb25lZBgIIAEoCBISCgpnb2Fsa2VlcGVyGAkg",
-            "ASgIIp8CCgpNYXRjaEV2ZW50EgwKBHRpY2sYASABKA0SHwoEc2lkZRgCIAEo",
-            "DjIRLnAxMS5saXZlLnYxLlNpZGUSIQoEZ29hbBgDIAEoCzIRLnAxMS5saXZl",
-            "LnYxLkdvYWxIABIhCgRjYXJkGAQgASgLMhEucDExLmxpdmUudjEuQ2FyZEgA",
-            "EjEKDHN1YnN0aXR1dGlvbhgFIAEoCzIZLnAxMS5saXZlLnYxLlN1YnN0aXR1",
-            "dGlvbkgAEi8KD3RhY3RpY3NfY2hhbmdlZBgGIAEoCzIULnAxMS5saXZlLnYx",
-            "LlRhY3RpY3NIABIwCg1waGFzZV9jaGFuZ2VkGAcgASgOMhcucDExLmxpdmUu",
-            "djEuTWF0Y2hQaGFzZUgAQgYKBGtpbmQiOgoER29hbBIYChBzY29yZXJfcGxh",
-            "eWVyX2lkGAEgASgJEhgKEGFzc2lzdF9wbGF5ZXJfaWQYAiABKAkiQAoEQ2Fy",
-            "ZBIRCglwbGF5ZXJfaWQYASABKAkSJQoFY29sb3IYAiABKA4yFi5wMTEubGl2",
-            "ZS52MS5DYXJkQ29sb3IiOwoMU3Vic3RpdHV0aW9uEhUKDXBsYXllcl9vZmZf",
-            "aWQYASABKAkSFAoMcGxheWVyX29uX2lkGAIgASgJIvkBCgdUYWN0aWNzEhQK",
-            "DGZvcm1hdGlvbl9pZBgBIAEoCRIUCgxtZW50YWxpdHlfaWQYAiABKAkSEwoL",
-            "cHJlc3NpbmdfaWQYAyABKAkSGQoRZGVmZW5zaXZlX2xpbmVfaWQYBCABKAkS",
-            "EAoId2lkdGhfaWQYBSABKAkSEAoIdGVtcG9faWQYBiABKAkSEgoKcGFzc2lu",
-            "Z19pZBgHIAEoCRIuCgdwbGF5ZXJzGAggAygLMh0ucDExLmxpdmUudjEuUGxh",
-            "eWVyQXNzaWdubWVudBIqCgpzZXRfcGllY2VzGAkgASgLMhYucDExLmxpdmUu",
-            "djEuU2V0UGllY2VzInQKEFBsYXllckFzc2lnbm1lbnQSEQoJcGxheWVyX2lk",
-            "GAEgASgJEgwKBHNsb3QYAiABKA0SDwoHcm9sZV9pZBgDIAEoCRIWCg5pbnN0",
-            "cnVjdGlvbl9pZBgEIAEoCRIWCg5tYXJrX3BsYXllcl9pZBgFIAEoCSJuCglT",
-            "ZXRQaWVjZXMSGAoQcGVuYWx0eV90YWtlcl9pZBgBIAEoCRIaChJmcmVlX2tp",
-            "Y2tfdGFrZXJfaWQYAiABKAkSFwoPY29ybmVyX3Rha2VyX2lkGAMgASgJEhIK",
-            "CmNhcHRhaW5faWQYBCABKAkitAEKElNlbmRDb21tYW5kUmVxdWVzdBIQCght",
-            "YXRjaF9pZBgBIAEoCRIPCgd0ZWFtX2lkGAIgASgJEhIKCmNvbW1hbmRfaWQY",
-            "AyABKAkSKwoLc2V0X3RhY3RpY3MYBCABKAsyFC5wMTEubGl2ZS52MS5UYWN0",
-            "aWNzSAASLwoKc3Vic3RpdHV0ZRgFIAEoCzIZLnAxMS5saXZlLnYxLlN1YnN0",
-            "aXR1dGlvbkgAQgkKB2NvbW1hbmQiagoTU2VuZENvbW1hbmRSZXNwb25zZRIq",
-            "CgZzdGF0dXMYASABKA4yGi5wMTEubGl2ZS52MS5Db21tYW5kU3RhdHVzEhcK",
-            "D2FwcGxpZXNfYXRfdGljaxgCIAEoDRIOCgZyZWFzb24YAyABKAkqsgEKCk1h",
-            "dGNoUGhhc2USGwoXTUFUQ0hfUEhBU0VfVU5TUEVDSUZJRUQQABIZChVNQVRD",
-            "SF9QSEFTRV9QUkVfTUFUQ0gQARIaChZNQVRDSF9QSEFTRV9GSVJTVF9IQUxG",
-            "EAISGQoVTUFUQ0hfUEhBU0VfSEFMRl9USU1FEAMSGwoXTUFUQ0hfUEhBU0Vf",
-            "U0VDT05EX0hBTEYQBBIYChRNQVRDSF9QSEFTRV9GSU5JU0hFRBAFKjoKBFNp",
-            "ZGUSFAoQU0lERV9VTlNQRUNJRklFRBAAEg0KCVNJREVfSE9NRRABEg0KCVNJ",
-            "REVfQVdBWRACKlIKCUNhcmRDb2xvchIaChZDQVJEX0NPTE9SX1VOU1BFQ0lG",
-            "SUVEEAASFQoRQ0FSRF9DT0xPUl9ZRUxMT1cQARISCg5DQVJEX0NPTE9SX1JF",
-            "RBACKmkKDUNvbW1hbmRTdGF0dXMSHgoaQ09NTUFORF9TVEFUVVNfVU5TUEVD",
-            "SUZJRUQQABIbChdDT01NQU5EX1NUQVRVU19BQ0NFUFRFRBABEhsKF0NPTU1B",
-            "TkRfU1RBVFVTX1JFSkVDVEVEEAIywgIKEExpdmVNYXRjaFNlcnZpY2USQAoF",
-            "V2F0Y2gSGS5wMTEubGl2ZS52MS5XYXRjaFJlcXVlc3QaGi5wMTEubGl2ZS52",
-            "MS5XYXRjaFJlc3BvbnNlMAESVQoMV2F0Y2hEZWxheWVkEiAucDExLmxpdmUu",
-            "djEuV2F0Y2hEZWxheWVkUmVxdWVzdBohLnAxMS5saXZlLnYxLldhdGNoRGVs",
-            "YXllZFJlc3BvbnNlMAESUAoLU2VuZENvbW1hbmQSHy5wMTEubGl2ZS52MS5T",
-            "ZW5kQ29tbWFuZFJlcXVlc3QaIC5wMTEubGl2ZS52MS5TZW5kQ29tbWFuZFJl",
-            "c3BvbnNlEkMKBlJlcGxheRIaLnAxMS5saXZlLnYxLlJlcGxheVJlcXVlc3Qa",
-            "Gy5wMTEubGl2ZS52MS5SZXBsYXlSZXNwb25zZTABYgZwcm90bzM="));
+            "ASgIEhEKCWNvbmRpdGlvbhgKIAEoAiKfAgoKTWF0Y2hFdmVudBIMCgR0aWNr",
+            "GAEgASgNEh8KBHNpZGUYAiABKA4yES5wMTEubGl2ZS52MS5TaWRlEiEKBGdv",
+            "YWwYAyABKAsyES5wMTEubGl2ZS52MS5Hb2FsSAASIQoEY2FyZBgEIAEoCzIR",
+            "LnAxMS5saXZlLnYxLkNhcmRIABIxCgxzdWJzdGl0dXRpb24YBSABKAsyGS5w",
+            "MTEubGl2ZS52MS5TdWJzdGl0dXRpb25IABIvCg90YWN0aWNzX2NoYW5nZWQY",
+            "BiABKAsyFC5wMTEubGl2ZS52MS5UYWN0aWNzSAASMAoNcGhhc2VfY2hhbmdl",
+            "ZBgHIAEoDjIXLnAxMS5saXZlLnYxLk1hdGNoUGhhc2VIAEIGCgRraW5kIjoK",
+            "BEdvYWwSGAoQc2NvcmVyX3BsYXllcl9pZBgBIAEoCRIYChBhc3Npc3RfcGxh",
+            "eWVyX2lkGAIgASgJIkAKBENhcmQSEQoJcGxheWVyX2lkGAEgASgJEiUKBWNv",
+            "bG9yGAIgASgOMhYucDExLmxpdmUudjEuQ2FyZENvbG9yIjsKDFN1YnN0aXR1",
+            "dGlvbhIVCg1wbGF5ZXJfb2ZmX2lkGAEgASgJEhQKDHBsYXllcl9vbl9pZBgC",
+            "IAEoCSL5AQoHVGFjdGljcxIUCgxmb3JtYXRpb25faWQYASABKAkSFAoMbWVu",
+            "dGFsaXR5X2lkGAIgASgJEhMKC3ByZXNzaW5nX2lkGAMgASgJEhkKEWRlZmVu",
+            "c2l2ZV9saW5lX2lkGAQgASgJEhAKCHdpZHRoX2lkGAUgASgJEhAKCHRlbXBv",
+            "X2lkGAYgASgJEhIKCnBhc3NpbmdfaWQYByABKAkSLgoHcGxheWVycxgIIAMo",
+            "CzIdLnAxMS5saXZlLnYxLlBsYXllckFzc2lnbm1lbnQSKgoKc2V0X3BpZWNl",
+            "cxgJIAEoCzIWLnAxMS5saXZlLnYxLlNldFBpZWNlcyJ0ChBQbGF5ZXJBc3Np",
+            "Z25tZW50EhEKCXBsYXllcl9pZBgBIAEoCRIMCgRzbG90GAIgASgNEg8KB3Jv",
+            "bGVfaWQYAyABKAkSFgoOaW5zdHJ1Y3Rpb25faWQYBCABKAkSFgoObWFya19w",
+            "bGF5ZXJfaWQYBSABKAkibgoJU2V0UGllY2VzEhgKEHBlbmFsdHlfdGFrZXJf",
+            "aWQYASABKAkSGgoSZnJlZV9raWNrX3Rha2VyX2lkGAIgASgJEhcKD2Nvcm5l",
+            "cl90YWtlcl9pZBgDIAEoCRISCgpjYXB0YWluX2lkGAQgASgJIrQBChJTZW5k",
+            "Q29tbWFuZFJlcXVlc3QSEAoIbWF0Y2hfaWQYASABKAkSDwoHdGVhbV9pZBgC",
+            "IAEoCRISCgpjb21tYW5kX2lkGAMgASgJEisKC3NldF90YWN0aWNzGAQgASgL",
+            "MhQucDExLmxpdmUudjEuVGFjdGljc0gAEi8KCnN1YnN0aXR1dGUYBSABKAsy",
+            "GS5wMTEubGl2ZS52MS5TdWJzdGl0dXRpb25IAEIJCgdjb21tYW5kImoKE1Nl",
+            "bmRDb21tYW5kUmVzcG9uc2USKgoGc3RhdHVzGAEgASgOMhoucDExLmxpdmUu",
+            "djEuQ29tbWFuZFN0YXR1cxIXCg9hcHBsaWVzX2F0X3RpY2sYAiABKA0SDgoG",
+            "cmVhc29uGAMgASgJKrIBCgpNYXRjaFBoYXNlEhsKF01BVENIX1BIQVNFX1VO",
+            "U1BFQ0lGSUVEEAASGQoVTUFUQ0hfUEhBU0VfUFJFX01BVENIEAESGgoWTUFU",
+            "Q0hfUEhBU0VfRklSU1RfSEFMRhACEhkKFU1BVENIX1BIQVNFX0hBTEZfVElN",
+            "RRADEhsKF01BVENIX1BIQVNFX1NFQ09ORF9IQUxGEAQSGAoUTUFUQ0hfUEhB",
+            "U0VfRklOSVNIRUQQBSo6CgRTaWRlEhQKEFNJREVfVU5TUEVDSUZJRUQQABIN",
+            "CglTSURFX0hPTUUQARINCglTSURFX0FXQVkQAipSCglDYXJkQ29sb3ISGgoW",
+            "Q0FSRF9DT0xPUl9VTlNQRUNJRklFRBAAEhUKEUNBUkRfQ09MT1JfWUVMTE9X",
+            "EAESEgoOQ0FSRF9DT0xPUl9SRUQQAippCg1Db21tYW5kU3RhdHVzEh4KGkNP",
+            "TU1BTkRfU1RBVFVTX1VOU1BFQ0lGSUVEEAASGwoXQ09NTUFORF9TVEFUVVNf",
+            "QUNDRVBURUQQARIbChdDT01NQU5EX1NUQVRVU19SRUpFQ1RFRBACMsICChBM",
+            "aXZlTWF0Y2hTZXJ2aWNlEkAKBVdhdGNoEhkucDExLmxpdmUudjEuV2F0Y2hS",
+            "ZXF1ZXN0GhoucDExLmxpdmUudjEuV2F0Y2hSZXNwb25zZTABElUKDFdhdGNo",
+            "RGVsYXllZBIgLnAxMS5saXZlLnYxLldhdGNoRGVsYXllZFJlcXVlc3QaIS5w",
+            "MTEubGl2ZS52MS5XYXRjaERlbGF5ZWRSZXNwb25zZTABElAKC1NlbmRDb21t",
+            "YW5kEh8ucDExLmxpdmUudjEuU2VuZENvbW1hbmRSZXF1ZXN0GiAucDExLmxp",
+            "dmUudjEuU2VuZENvbW1hbmRSZXNwb25zZRJDCgZSZXBsYXkSGi5wMTEubGl2",
+            "ZS52MS5SZXBsYXlSZXF1ZXN0GhsucDExLmxpdmUudjEuUmVwbGF5UmVzcG9u",
+            "c2UwAWIGcHJvdG8z"));
       descriptor = pbr::FileDescriptor.FromGeneratedCode(descriptorData,
           new pbr::FileDescriptor[] { },
           new pbr::GeneratedClrTypeInfo(new[] {typeof(global::P11.Live.V1.MatchPhase), typeof(global::P11.Live.V1.Side), typeof(global::P11.Live.V1.CardColor), typeof(global::P11.Live.V1.CommandStatus), }, null, new pbr::GeneratedClrTypeInfo[] {
@@ -106,7 +107,7 @@ namespace P11.Live.V1 {
             new pbr::GeneratedClrTypeInfo(typeof(global::P11.Live.V1.Score), global::P11.Live.V1.Score.Parser, new[]{ "Home", "Away" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::P11.Live.V1.Vec3), global::P11.Live.V1.Vec3.Parser, new[]{ "X", "Y", "Z" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::P11.Live.V1.Ball), global::P11.Live.V1.Ball.Parser, new[]{ "Position", "Velocity" }, null, null, null, null),
-            new pbr::GeneratedClrTypeInfo(typeof(global::P11.Live.V1.PlayerState), global::P11.Live.V1.PlayerState.Parser, new[]{ "PlayerId", "Side", "ShirtNumber", "Position", "Heading", "Stamina", "HasBall", "Cautioned", "Goalkeeper" }, null, null, null, null),
+            new pbr::GeneratedClrTypeInfo(typeof(global::P11.Live.V1.PlayerState), global::P11.Live.V1.PlayerState.Parser, new[]{ "PlayerId", "Side", "ShirtNumber", "Position", "Heading", "Stamina", "HasBall", "Cautioned", "Goalkeeper", "Condition" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::P11.Live.V1.MatchEvent), global::P11.Live.V1.MatchEvent.Parser, new[]{ "Tick", "Side", "Goal", "Card", "Substitution", "TacticsChanged", "PhaseChanged" }, new[]{ "Kind" }, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::P11.Live.V1.Goal), global::P11.Live.V1.Goal.Parser, new[]{ "ScorerPlayerId", "AssistPlayerId" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::P11.Live.V1.Card), global::P11.Live.V1.Card.Parser, new[]{ "PlayerId", "Color" }, null, null, null, null),
@@ -2955,6 +2956,7 @@ namespace P11.Live.V1 {
       hasBall_ = other.hasBall_;
       cautioned_ = other.cautioned_;
       goalkeeper_ = other.goalkeeper_;
+      condition_ = other.condition_;
       _unknownFields = pb::UnknownFieldSet.Clone(other._unknownFields);
     }
 
@@ -3099,6 +3101,22 @@ namespace P11.Live.V1 {
       }
     }
 
+    /// <summary>Field number for the "condition" field.</summary>
+    public const int ConditionFieldNumber = 10;
+    private float condition_;
+    /// <summary>
+    /// Its Condition now, 0 to 1: what it started the Match with less what its Stamina spent has cost (ADR-0316); the
+    /// last frame's is what the Match leaves it.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public float Condition {
+      get { return condition_; }
+      set {
+        condition_ = value;
+      }
+    }
+
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public override bool Equals(object other) {
@@ -3123,6 +3141,7 @@ namespace P11.Live.V1 {
       if (HasBall != other.HasBall) return false;
       if (Cautioned != other.Cautioned) return false;
       if (Goalkeeper != other.Goalkeeper) return false;
+      if (!pbc::ProtobufEqualityComparers.BitwiseSingleEqualityComparer.Equals(Condition, other.Condition)) return false;
       return Equals(_unknownFields, other._unknownFields);
     }
 
@@ -3139,6 +3158,7 @@ namespace P11.Live.V1 {
       if (HasBall != false) hash ^= HasBall.GetHashCode();
       if (Cautioned != false) hash ^= Cautioned.GetHashCode();
       if (Goalkeeper != false) hash ^= Goalkeeper.GetHashCode();
+      if (Condition != 0F) hash ^= pbc::ProtobufEqualityComparers.BitwiseSingleEqualityComparer.GetHashCode(Condition);
       if (_unknownFields != null) {
         hash ^= _unknownFields.GetHashCode();
       }
@@ -3193,6 +3213,10 @@ namespace P11.Live.V1 {
         output.WriteRawTag(72);
         output.WriteBool(Goalkeeper);
       }
+      if (Condition != 0F) {
+        output.WriteRawTag(85);
+        output.WriteFloat(Condition);
+      }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(output);
       }
@@ -3239,6 +3263,10 @@ namespace P11.Live.V1 {
         output.WriteRawTag(72);
         output.WriteBool(Goalkeeper);
       }
+      if (Condition != 0F) {
+        output.WriteRawTag(85);
+        output.WriteFloat(Condition);
+      }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(ref output);
       }
@@ -3275,6 +3303,9 @@ namespace P11.Live.V1 {
       }
       if (Goalkeeper != false) {
         size += 1 + 1;
+      }
+      if (Condition != 0F) {
+        size += 1 + 4;
       }
       if (_unknownFields != null) {
         size += _unknownFields.CalculateSize();
@@ -3317,6 +3348,9 @@ namespace P11.Live.V1 {
       }
       if (other.Goalkeeper != false) {
         Goalkeeper = other.Goalkeeper;
+      }
+      if (other.Condition != 0F) {
+        Condition = other.Condition;
       }
       _unknownFields = pb::UnknownFieldSet.MergeFrom(_unknownFields, other._unknownFields);
     }
@@ -3376,6 +3410,10 @@ namespace P11.Live.V1 {
             Goalkeeper = input.ReadBool();
             break;
           }
+          case 85: {
+            Condition = input.ReadFloat();
+            break;
+          }
         }
       }
     #endif
@@ -3432,6 +3470,10 @@ namespace P11.Live.V1 {
           }
           case 72: {
             Goalkeeper = input.ReadBool();
+            break;
+          }
+          case 85: {
+            Condition = input.ReadFloat();
             break;
           }
         }
