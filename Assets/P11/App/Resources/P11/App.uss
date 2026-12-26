@@ -120,6 +120,9 @@ TextField > .unity-text-field__input, .unity-base-text-field__input { background
 .settings-menu { position: absolute; top: 52px; right: 12px; width: 220px; padding: 10px 14px; background-color: var(--surface); border-width: 1px; border-color: var(--line); }
 .settings-toggle { color: var(--off-white); margin: 4px 0; }
 .settings-toggle Label { color: var(--off-white); }
+.settings-choice { color: var(--off-white); margin: 4px 0; }
+.settings-choice Label { color: var(--off-white); min-width: 70px; }
+.settings-choice > .unity-base-popup-field__input { background-color: var(--ink); border-color: var(--line); border-width: 1px; color: var(--off-white); }
 
 .server-choice { margin: 0; }
 .server-choice > .unity-base-popup-field__input { background-color: var(--ink); border-color: var(--line); border-width: 1px; color: var(--off-white); padding: 8px 10px; font-size: 15px; }

@@ -50,7 +50,18 @@ public class AppPageTests
         overlay.Open(new P11.Protocol.MatchInfo { HomeName = "Kam FC", AwayName = "Bot", HomeCountry = "NL" }, true);
         overlay.ToggleSettings(account);
         var toggles = overlay.Query<Toggle>().ToList();
-        Assert.AreEqual(8, toggles.Count, "Stamina bars, Condition bars, calls, shirt numbers, names, the scoreboard, see-through, sound");
+        Assert.AreEqual(9, toggles.Count, "Stamina bars, Condition bars, calls, shirt numbers, names, the scoreboard, see-through, sound, the Director");
+        // the camera and the look, each a choice among several (P11 ADR-0341)
+        var choices = overlay.Query<DropdownField>().ToList();
+        Assert.AreEqual(2, choices.Count, "the camera, the look");
+        Assert.AreEqual((0, false, "daylight"), (ViewerContext.CameraView, ViewerContext.Director, ViewerContext.Look),
+            "by default the broadcast camera, no Director, daylight as the stadium starts");
+        ViewerSettings.Set(account, "camera", "3");
+        ViewerSettings.Set(account, "look", "night");
+        ViewerContext.CameraView = 0;
+        ViewerContext.Look = "daylight";
+        ViewerSettings.Load(account);
+        Assert.AreEqual((3, "night"), (ViewerContext.CameraView, ViewerContext.Look), "the choices kept for the account");
         ViewerSettings.Set(account, "names", true);
         Assert.IsTrue(ViewerContext.Names, "shown at once");
         ViewerContext.Names = false;

@@ -94,6 +94,8 @@ public sealed class P11App : MonoBehaviour
         root.pickingMode = PickingMode.Ignore;
         // every text box's caret white and blinking (kam)
         Caret.Watch(root);
+        // a text box with the keyboard keeps the viewer's keys (P11 ADR-0341)
+        ViewerContext.Typing = () => root.panel?.focusController?.focusedElement is TextField;
         ViewerContext.OverApp = screen =>
         {
             if (root.panel == null) return false;
@@ -472,13 +474,13 @@ public sealed class P11App : MonoBehaviour
     {
         if (feed == null) return;
         Show(viewerBar);
-        // every Match opened on the broadcast camera
-        if (stadium.GetComponent<MatchPresentation>() is MatchPresentation camera) camera.SetView(0);
         CommandsFor(m);
         MatchWatcher.Watching = m.MatchId;
         // P11's scoreboard in place of the lab's; the settings kept for the account
         ViewerContext.Scoreboard = false;
         await ViewerSettings.LoadAsync(Session?.Me?.Id);
+        // the account's camera, Director and look on the Match opened (P11 ADR-0341)
+        stadium.GetComponent<MatchDirector>()?.ReapplyViewerChoices();
         feed.OpenInstance(m.MatchId, !m.Live, m.HomeName, m.AwayName);
         viewerTitle.text = $"{m.HomeName}  –  {m.AwayName}{(m.Live ? "" : "    replay")}";
         overlay.Open(new MatchInfo

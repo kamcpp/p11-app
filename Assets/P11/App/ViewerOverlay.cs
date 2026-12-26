@@ -186,6 +186,20 @@ public sealed class ViewerOverlay : VisualElement
         Switch("Scoreboard", "board", ViewerContext.BoardShown);
         Switch("Transparent scoreboard", "board-clear", ViewerContext.BoardClear);
         Switch("Sound", "sound", ViewerContext.Sound ?? true);
+        // the camera, the Director and the look (P11 ADR-0341; also on the keys 1 to 5, C, D, N, V, G)
+        void Choice(string label, string key, string[] names, string[] values, string now)
+        {
+            int at = System.Array.IndexOf(values, now);
+            var d = new DropdownField(label, new System.Collections.Generic.List<string>(names), at < 0 ? 0 : at);
+            d.AddToClassList("settings-choice");
+            d.RegisterValueChangedCallback(e => ViewerSettings.Set(account, key, values[d.index]));
+            settings.Add(d);
+        }
+        Choice("Camera", "camera", new[] { "Broadcast", "Pitch-side", "High corner", "Goal line", "A Player's lens" },
+            new[] { "0", "1", "2", "3", "4" }, ViewerContext.CameraView.ToString());
+        Switch("Director", "director", ViewerContext.Director);
+        Choice("Look", "look", new[] { "Daylight", "Original", "Blue hour", "Night" },
+            new[] { "daylight", "original", "blue-hour", "night" }, ViewerContext.Look);
         settings.style.display = DisplayStyle.Flex;
     }
 
@@ -267,25 +281,36 @@ public static class ViewerSettings
     static readonly (string name, bool fallback)[] Options =
     {
         ("stamina", true), ("condition", true), ("calls", true), ("numbers", true), ("names", false), ("board", true),
-        ("board-clear", true), ("sound", true),
+        ("board-clear", true), ("sound", true), ("director", false),
     };
+
+    /// <summary>The settings with a value among several: the camera (0 to 4) and the look (P11 ADR-0341).</summary>
+    static readonly (string name, string fallback)[] Choices = { ("camera", "0"), ("look", "daylight") };
 
     static string Key(string account) => $"viewer settings {account ?? "nobody"}";
 
-    /// <summary>The account's kept set, each option to its value (the defaults where none is kept).</summary>
-    static System.Collections.Generic.Dictionary<string, bool> Kept(string account)
+    /// <summary>The account's kept set, each option and choice to its value as kept ("1" or "0" for an option; the
+    /// defaults where none is kept).</summary>
+    static System.Collections.Generic.Dictionary<string, string> Kept(string account)
     {
         var kept = (Store.Load(Key(account)) ?? "").Split(';')
             .Select(kv => kv.Split('='))
             .Where(kv => kv.Length == 2)
-            .ToDictionary(kv => kv[0], kv => kv[1] == "1");
-        return Options.ToDictionary(o => o.name, o => kept.TryGetValue(o.name, out var on) ? on : o.fallback);
+            .GroupBy(kv => kv[0])
+            .ToDictionary(g => g.Key, g => g.Last()[1]);
+        var all = Options.ToDictionary(o => o.name, o => kept.TryGetValue(o.name, out var v) ? v : o.fallback ? "1" : "0");
+        foreach (var c in Choices) all[c.name] = kept.TryGetValue(c.name, out var v) ? v : c.fallback;
+        return all;
     }
 
-    static void Apply(string name, bool on)
+    static void Apply(string name, string value)
     {
+        bool on = value == "1";
         switch (name)
         {
+            case "camera": ViewerContext.CameraView = int.TryParse(value, out var view) ? Mathf.Clamp(view, 0, 4) : 0; break;
+            case "look": ViewerContext.Look = value is "original" or "blue-hour" or "night" ? value : "daylight"; break;
+            case "director": ViewerContext.Director = on; break;
             case "stamina": ViewerContext.Stamina = on; break;
             case "condition": ViewerContext.Condition = on; break;
             // the calls are the viewer's text clouds (P11 ADR-0312)
@@ -303,16 +328,19 @@ public static class ViewerSettings
     static System.Threading.Tasks.Task pending = System.Threading.Tasks.Task.CompletedTask;
 
     /// <summary>A setting changed: the viewer shows it at once, and the account's set is kept (off the app's thread).</summary>
-    public static void Set(string account, string name, bool on)
+    public static void Set(string account, string name, bool on) => Set(account, name, on ? "1" : "0");
+
+    /// <summary>A choice changed (the camera, the look), or an option by its kept value.</summary>
+    public static void Set(string account, string name, string value)
     {
-        Apply(name, on);
+        Apply(name, value);
         lock (Options)
             pending = pending.ContinueWith(_ =>
             {
                 // only this account's set changes, whoever's was shown before
                 var kept = Kept(account);
-                kept[name] = on;
-                Store.Save(Key(account), string.Join(";", kept.Select(kv => $"{kv.Key}={(kv.Value ? 1 : 0)}")));
+                kept[name] = value;
+                Store.Save(Key(account), string.Join(";", kept.Select(kv => $"{kv.Key}={kv.Value}")));
             }, System.Threading.Tasks.TaskScheduler.Default);
     }
 

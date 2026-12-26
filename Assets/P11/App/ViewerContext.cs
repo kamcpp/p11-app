@@ -43,6 +43,20 @@ public static class ViewerContext
     public static long? Shown;
     public static bool PointerInside = true;
 
+    /// <summary>The camera chosen (0 broadcast, 1 pitch-side, 2 high corner, 3 goal line, 4 a Player's lens), the
+    /// Director cutting between them, and the look ("daylight", as the stadium starts, "original", "blue-hour",
+    /// "night"): P11 ADR-0341.</summary>
+    public static int CameraView;
+    public static bool Director;
+    public static string Look = "daylight";
+
+    /// <summary>Whether a text box of the app has the keyboard (set by the app): then the viewer's keys are its.</summary>
+    public static System.Func<bool> Typing;
+
+    /// <summary>The viewer's keys free: no text box of the app has the keyboard (the lab's camera keys once moved the
+    /// camera while a box was typed in).</summary>
+    public static bool KeysFree => !(Typing?.Invoke() ?? false);
+
     /// <summary>Whether one of the app's controls (a button, the settings, the scoreboard, the viewer's bar) is
     /// under a screen point; set by the app.</summary>
     public static System.Func<UnityEngine.Vector2, bool> OverApp;

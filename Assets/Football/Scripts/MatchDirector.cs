@@ -232,6 +232,8 @@ public sealed class MatchDirector : MonoBehaviour
             ResetPlayback();
         }
         if (Key(KeyCode.H)) showHud = !showHud;
+        ViewerKeys();
+        ApplyViewerChoices();
         // (the wheel zooms the camera's framing, the middle button back to it: kam, 2026-12-09)
         // (the pointer on the app's controls is theirs, never the stadium's: kam)
         bool free = ViewerContext.PointerFree;
@@ -299,6 +301,64 @@ public sealed class MatchDirector : MonoBehaviour
             if (feed.ScenarioLabel != null) clock = Mathf.Min(clock, feed.Duration);
         }
         ShowMoment(clock, dt);
+    }
+
+    /// <summary>The camera, Director and look last applied from the app's choices (P11 ADR-0341).</summary>
+    int appliedView = -1;
+    bool? appliedDirector;
+    string appliedLook;
+
+    /// <summary>The app's choices applied again (a Match opened).</summary>
+    public void ReapplyViewerChoices()
+    {
+        appliedView = -1;
+        appliedDirector = null;
+        appliedLook = null;
+    }
+
+    /// <summary>The app's camera, Director and look applied when they change (P11 ADR-0341; kam: "Option 1 + Option 2",
+    /// the menu and the lab's keys).</summary>
+    void ApplyViewerChoices()
+    {
+        if (ViewerContext.CameraView != appliedView)
+        {
+            appliedView = ViewerContext.CameraView;
+            presentation.ChooseCamera(appliedView);
+            appliedDirector = false;
+        }
+        if (ViewerContext.Director != appliedDirector)
+        {
+            appliedDirector = ViewerContext.Director;
+            presentation.SetDirector(ViewerContext.Director);
+        }
+        if (ViewerContext.Look != appliedLook)
+        {
+            appliedLook = ViewerContext.Look;
+            switch (appliedLook)
+            {
+                case "daylight": SetLook(MatchLook.RealisticDaylight); break;
+                case "blue-hour": SetLook(MatchLook.BlueHour); break;
+                default:
+                    SetLook(MatchLook.Original);
+                    presentation.SetNight(appliedLook == "night");
+                    break;
+            }
+        }
+    }
+
+    /// <summary>The lab's camera and look keys, while no text box has the keyboard: 1 to 5 a camera, C the next, D the
+    /// Director, N night, V blue hour, G daylight, each a second time back to the original look (P11 ADR-0341).</summary>
+    void ViewerKeys()
+    {
+        if (!ViewerContext.KeysFree) return;
+        for (int i = 0; i < 5; i++)
+            if (Input.GetKeyDown(KeyCode.Alpha1 + i)) { ViewerContext.CameraView = i; ViewerContext.Director = false; }
+        if (Input.GetKeyDown(KeyCode.C)) { ViewerContext.CameraView = (ViewerContext.CameraView + 1) % 5; ViewerContext.Director = false; }
+        if (Input.GetKeyDown(KeyCode.D)) ViewerContext.Director = !ViewerContext.Director;
+        string Toggle(string look) => ViewerContext.Look == look ? "original" : look;
+        if (Input.GetKeyDown(KeyCode.N)) ViewerContext.Look = Toggle("night");
+        if (Input.GetKeyDown(KeyCode.V)) ViewerContext.Look = Toggle("blue-hour");
+        if (Input.GetKeyDown(KeyCode.G)) ViewerContext.Look = Toggle("daylight");
     }
 
     public void SetBlueHour(bool enabled) => SetLook(enabled ? MatchLook.BlueHour : MatchLook.Original);

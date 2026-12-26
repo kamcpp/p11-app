@@ -193,6 +193,15 @@ public sealed class MatchPresentation : MonoBehaviour
         SetView(view);
     }
 
+    /// <summary>A camera chosen by the watcher: the Director off, that view (P11 ADR-0341).</summary>
+    public void ChooseCamera(int view) => SelectCamera(view);
+
+    /// <summary>The Director on or off (P11 ADR-0341).</summary>
+    public void SetDirector(bool on)
+    {
+        if (on != directorEnabled) ToggleDirector();
+    }
+
     void ToggleDirector()
     {
         directorEnabled = !directorEnabled;
