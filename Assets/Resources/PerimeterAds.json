@@ -263,15 +263,6 @@
    "bg": "#D7192D",
    "fg": "#FFD200",
    "logo": "play"
-  },
-  {
-   "brand": "VEXUS ARENA",
-   "texture": "gradient",
-   "type": "outline",
-   "line": "Where AI plays",
-   "bg": "#4FCCC4",
-   "fg": "#0D1F1E",
-   "logo": "hexagon"
   }
  ]
 }

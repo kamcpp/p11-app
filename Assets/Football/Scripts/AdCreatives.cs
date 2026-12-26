@@ -44,23 +44,45 @@ public sealed class AdCreatives : MonoBehaviour
 
     void Start()
     {
-        // (beside the web build on its own origin; the plane's from the macOS viewer's `-vexusUrl`)
-        var origin = ViewerContext.ApiUrl;
-        if (string.IsNullOrEmpty(origin)) { failed = true; return; }
-        baseUrl = origin.TrimEnd('/') + "/stadium/ads/";
         var shader = Resources.Load<Shader>("AdSlot");
         if (!shader || !shader.isSupported) { failed = true; return; }
         slot = new Material(shader) { name = "Ad spot" };
-        StartCoroutine(LoadCatalogue());
+        StartCoroutine(FollowServer());
+    }
+
+    /// <summary>The signed-in P11's ad-service (ADR-0291), read once it is known and again when the app signs in to
+    /// another: before signing in there is none, and the painted boards show meanwhile.</summary>
+    IEnumerator FollowServer()
+    {
+        string server = null;
+        while (true)
+        {
+            var origin = ViewerContext.ApiUrl;
+            if (!string.IsNullOrEmpty(origin) && origin != server)
+            {
+                server = origin;
+                baseUrl = origin.TrimEnd('/') + "/stadium/ads/";
+                failed = false;
+                catalogue = null;
+                yield return LoadCatalogue();
+            }
+            yield return new WaitForSecondsRealtime(2f);
+        }
     }
 
     IEnumerator LoadCatalogue()
     {
         using var request = UnityWebRequest.Get(baseUrl + "catalogue.json");
         yield return request.SendWebRequest();
-        if (request.result != UnityWebRequest.Result.Success) { failed = true; yield break; }
+        if (request.result != UnityWebRequest.Result.Success)
+        {
+            Debug.Log($"[p11] no ads' catalogue at {baseUrl}: {request.error}");
+            failed = true;
+            yield break;
+        }
         catalogue = AdCatalogue.Parse(request.downloadHandler.text);
         if (catalogue == null) { failed = true; yield break; }
+        Debug.Log($"[p11] the ads' catalogue read from {baseUrl}");
         // (each entry's adjacent spots, as its creative names them: kam, 2026-12-20)
         var spans = new int[PerimeterAds.EntryCount];
         for (int e = 0; e < spans.Length; e++)
