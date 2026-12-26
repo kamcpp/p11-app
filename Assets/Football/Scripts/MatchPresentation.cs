@@ -15,15 +15,40 @@ public sealed class MatchPresentation : MonoBehaviour
     float userZoom = 1f, userZoomVelocity;
     public const float ZoomNearest = .35f, ZoomFarthest = 1.5f;
 
-    /// <summary>One turn of the wheel's notches: up nearer, down farther.</summary>
+    /// <summary>One turn of the wheel's notches: up farther, down nearer (kam: "the mouse wheel zoom in and zoom out
+    /// must be reversed").</summary>
     public void Zoom(float notches)
     {
         if (Mathf.Abs(notches) < 1e-3f) return;
-        ZoomTarget = Mathf.Clamp(ZoomTarget * Mathf.Pow(.88f, notches), ZoomNearest, ZoomFarthest);
+        ZoomTarget = Mathf.Clamp(ZoomTarget * Mathf.Pow(.88f, -notches), ZoomNearest, ZoomFarthest);
     }
 
-    /// <summary>Back to the camera's own framing and angle.</summary>
-    public void ResetZoom() { ZoomTarget = 1f; orbitYaw = orbitPitch = 0f; }
+    /// <summary>Back to the camera's own framing, angle and place.</summary>
+    public void ResetZoom() { ZoomTarget = 1f; orbitYaw = orbitPitch = 0f; userPan = Vector3.zero; }
+
+    /// <summary>How far above the seats' treads under it the watcher's camera stays at least, metres.</summary>
+    public const float SeatClearance = 1.6f;
+
+    /// <summary>The watcher's own move of the camera along the ground, metres, kept on the camera's framing.</summary>
+    Vector3 userPan;
+
+    /// <summary>A drag with the right button (pixels): the camera moves the way the pointer goes (kam: "holding the
+    /// right click (drag) must drag the camera to the side user drags, to left to left, to right to right"), across the
+    /// screen sideways, up the screen ahead along the ground, as far as the pitch and 10 m around it.</summary>
+    public void Pan(Vector2 drag)
+    {
+        if (MatchCamera == null || drag.sqrMagnitude < 1e-4f) return;
+        var t = MatchCamera.transform;
+        var right = Vector3.ProjectOnPlane(t.right, Vector3.up).normalized;
+        var ahead = Vector3.ProjectOnPlane(t.forward, Vector3.up).normalized;
+        // (a pixel's width on the ground where the camera looks, so the pitch keeps pace with the pointer)
+        float distance = Mathf.Max(1f, Vector3.Distance(t.position, sightLine));
+        float perPixel = 2f * distance * Mathf.Tan(MatchCamera.fieldOfView * .5f * Mathf.Deg2Rad) / Mathf.Max(1, Screen.height);
+        userPan += (right * drag.x + ahead * drag.y) * perPixel;
+        userPan.x = Mathf.Clamp(userPan.x, -(.5f * pitchLength + 10f), .5f * pitchLength + 10f);
+        userPan.y = 0f;
+        userPan.z = Mathf.Clamp(userPan.z, -(.5f * pitchWidth + 10f), .5f * pitchWidth + 10f);
+    }
 
     /// <summary>How far back the main camera stands, as a share of its own distance (1 as built);
     /// the launch's `-vexusCameraBack f`, 1 to 2.</summary>
@@ -405,6 +430,13 @@ public sealed class MatchPresentation : MonoBehaviour
             eye = aim + swung;
             eye.y = Mathf.Max(eye.y, 2f);
         }
+        // (the watcher's own move along the ground, the right button's drag: kam)
+        eye += userPan;
+        aim += userPan;
+        // (moved by the watcher, the camera never below the seats under it, a seated head and more above their
+        // treads: kam, "do not let the camera go below the supporter seats")
+        if (userPan.sqrMagnitude > 1e-4f || Mathf.Abs(orbitYaw) > .01f || Mathf.Abs(orbitPitch) > .01f)
+            eye.y = Mathf.Max(eye.y, StadiumBowl.SeatHeight(pitchLength, pitchWidth, BlueHour, eye.x, eye.z) + SeatClearance);
         // Compose from the width of the action in metres, keeping a comparable horizontal
         // composition on ultrawide and portrait displays while avoiding very long lenses.
         float aspect = Mathf.Clamp(MatchCamera.aspect, .72f, 1.95f);

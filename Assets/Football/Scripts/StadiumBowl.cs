@@ -5,6 +5,28 @@ using UnityEngine;
 // generated here in metres, around the TypeScript controller's pitch.
 public static class StadiumBowl
 {
+    /// <summary>The height of the seating under a point of the ground (x along the pitch, z across, from its centre),
+    /// metres: 0 on the pitch's side of the stands' front wall; a lower-tier row's tread, its walkway, an upper-tier
+    /// row's, the stand's top behind its last row (P11: the watcher's camera never below the seats, kam: "do not let
+    /// the camera go below the supporter seats").</summary>
+    public static float SeatHeight(float length, float width, bool blueHour, float x, float z)
+    {
+        var l = new Layout(length, width, blueHour);
+        // (the front wall: straight along each side, a quarter circle of the layout's radius at each corner)
+        float qx = Mathf.Abs(x) - l.cx, qz = Mathf.Abs(z) - l.cz;
+        float depth = qx > 0f && qz > 0f ? Mathf.Sqrt(qx * qx + qz * qz) - l.radius : Mathf.Max(qx, qz) - l.radius;
+        if (depth <= 0f) return 0f;
+        if (depth < l.RowDepth(l.lowerRows))
+        {
+            int row = 0;
+            while (row + 1 < l.lowerRows && l.RowDepth(row + 1) <= depth) row++;
+            return l.RowHeight(row);
+        }
+        if (depth < l.upperDepth) return l.RowHeight(l.lowerRows);
+        if (depth < l.rear) return l.upperY + Mathf.Floor((depth - l.upperDepth) / .92f) * .55f;
+        return l.rearY;
+    }
+
     public static StadiumScoreboard Build(Transform parent, float length, float width, bool blueHour = false)
     {
         var root = new GameObject(blueHour ? "Blue Hour ground" : "North stand ground");

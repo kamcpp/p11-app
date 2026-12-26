@@ -262,6 +262,19 @@ public sealed class MatchDirector : MonoBehaviour
             presentation.Orbit(now - lastMouse);
             lastMouse = now;
         }
+        // (dragging with the right button moves the camera the way the pointer goes: kam, "holding the right click
+        // (drag) must drag the camera to the side user drags")
+        if (Input.GetMouseButtonDown(1))
+        {
+            lastPan = Input.mousePosition;
+            panning = free;
+        }
+        else if (panning && Input.GetMouseButton(1))
+        {
+            Vector2 now = Input.mousePosition;
+            presentation.Pan(now - lastPan);
+            lastPan = now;
+        }
         // (vexus-player f32a357: the looks, blue hour on V and its realistic daylight on G)
         if (Key(KeyCode.V)) SetLook(presentation.BlueHour ? MatchLook.Original : MatchLook.BlueHour);
         if (Key(KeyCode.G)) SetLook(presentation.Look == MatchLook.RealisticDaylight ?
@@ -650,7 +663,8 @@ public sealed class MatchDirector : MonoBehaviour
     bool? hudFromPage;
     Vector2 lastMouse, lastClickAt;
     /// <summary>A left-button drag begun on the stadium (one begun on the app's controls never swings the camera).</summary>
-    bool dragging;
+    bool dragging, panning;
+    Vector2 lastPan;
     float lastClick = -1f;
     bool showStamina = true;
     bool crestsAsked;
