@@ -696,13 +696,17 @@ public sealed class MatchDirector : MonoBehaviour
         }
     }
 
-    readonly System.Collections.Generic.List<Vector4> staminaBars = new System.Collections.Generic.List<Vector4>();
+    readonly System.Collections.Generic.List<BarMark> staminaBars = new System.Collections.Generic.List<BarMark>();
+
+    /// <summary>How large a Player's bars draw at this distance from the camera: as drawn at 40 m, larger nearer, from 0.7
+    /// to 3 times (kam: "the bars must also get bigger when zooming").</summary>
+    static float BarSize(Camera cam, Vector3 at) =>
+        Mathf.Clamp(40f / Mathf.Max(1f, Vector3.Distance(cam.transform.position, at)), .7f, 3f);
 
     /// <summary>Each player's stamina bar's place on the screen, over its head (0 to 1 from the
     /// top left) and its stamina; those behind the camera or off the screen left out.</summary>
-    /// <summary>Each Player's bars over its head as the camera sees it: x and y its place (0 to 1 from the top left), z its
-    /// Stamina, w its Condition (P11 ADR-0318), each -1 when not shown.</summary>
-    System.Collections.Generic.List<Vector4> StaminaBars(bool stamina, bool condition)
+    /// <summary>Each Player's bars over its head as the camera sees it (P11 ADR-0318).</summary>
+    System.Collections.Generic.List<BarMark> StaminaBars(bool stamina, bool condition)
     {
         staminaBars.Clear();
         var cam = presentation.MatchCamera;
@@ -715,7 +719,7 @@ public sealed class MatchDirector : MonoBehaviour
             var head = players[i].transform.position + Vector3.up * 2.12f * players[i].transform.localScale.y;
             var v = cam.WorldToViewportPoint(head);
             if (v.z <= 0f || v.x < 0f || v.x > 1f || v.y < 0f || v.y > 1f) continue;
-            staminaBars.Add(new Vector4(v.x, 1f - v.y, st, co));
+            staminaBars.Add(new BarMark { at = new Vector2(v.x, 1f - v.y), stamina = st, condition = co, size = BarSize(cam, head) });
         }
         // the officials and coaches too (kam: "also show stamina for referee and others")
         if (frame.figures != null)
@@ -724,7 +728,9 @@ public sealed class MatchDirector : MonoBehaviour
                 if (!stamina || f.stamina < 0f) continue;
                 var v = cam.WorldToViewportPoint(f.position + Vector3.up * 2.05f);
                 if (v.z <= 0f || v.x < 0f || v.x > 1f || v.y < 0f || v.y > 1f) continue;
-                staminaBars.Add(new Vector4(v.x, 1f - v.y, f.stamina, -1f));
+                staminaBars.Add(new BarMark {
+                    at = new Vector2(v.x, 1f - v.y), stamina = f.stamina, condition = -1f, size = BarSize(cam, f.position),
+                });
             }
         return staminaBars;
     }

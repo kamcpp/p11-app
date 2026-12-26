@@ -1,6 +1,15 @@
 using UnityEngine;
 
 /// <summary>Broadcast score, period summary, and pitch radar shared by playback and capture.</summary>
+/// <summary>A Player's bars over its head: its place on the screen (0 to 1 from the top left), its Stamina and Condition
+/// (each -1 when not shown, P11 ADR-0318) and how large to draw them, larger the nearer the camera (kam: "the bars must
+/// also get bigger when zooming so we can read the values").</summary>
+public struct BarMark
+{
+    public Vector2 at;
+    public float stamina, condition, size;
+}
+
 internal sealed class MatchHud
 {
     static readonly Color Panel = new Color(.025f, .052f, .080f, .95f);
@@ -18,7 +27,7 @@ internal sealed class MatchHud
 
     public void Show(RenderTexture target, MatchFeed.Frame frame, string state, float pitchLength, float pitchWidth,
         bool showRadar, bool showScore = true, bool showDecisions = true,
-        System.Collections.Generic.List<Vector4> staminaBars = null)
+        System.Collections.Generic.List<BarMark> staminaBars = null)
     {
         int width = target != null ? target.width : Screen.width;
         int height = target != null ? target.height : Screen.height;
@@ -37,9 +46,11 @@ internal sealed class MatchHud
             if (staminaBars != null && !isFinal && !isBreak)
                 foreach (var b in staminaBars)
                 {
-                    if (b.z >= 0f) StaminaBar(b.x * width, b.y * height, b.z, scale);
-                    // its Condition, a blue bar under the Stamina bar (P11 ADR-0318)
-                    if (b.w >= 0f) ConditionBar(b.x * width, b.y * height, b.w, scale);
+                    // larger the nearer the camera, so a zoomed-in Player's values can be read (kam)
+                    float s = scale * b.size;
+                    if (b.stamina >= 0f) StaminaBar(b.at.x * width, b.at.y * height, b.stamina, s);
+                    // its Condition, a purple bar under the Stamina bar (P11 ADR-0318)
+                    if (b.condition >= 0f) ConditionBar(b.at.x * width, b.at.y * height, b.condition, s);
                 }
             if (isFinal || isBreak)
             {
@@ -87,14 +98,19 @@ internal sealed class MatchHud
         paint.Text(new Rect(bar.xMax + scale, bar.y, 21f * scale, bar.height), text, bar.height, Color.white, TextAnchor.MiddleLeft);
     }
 
-    /// <summary>A Player's Condition bar (P11 ADR-0318; kam: "another bar shown under the stamina bar, it is a blue bar"):
+    /// <summary>A Condition bar's colour (kam: "show it in purple, and when it is drained it becomes redder"): purple full,
+    /// red empty.</summary>
+    static Color ConditionColour(float condition) =>
+        Color.Lerp(new Color(.86f, .12f, .14f, .95f), new Color(.62f, .25f, .95f, .95f), Mathf.Clamp01(condition));
+
+    /// <summary>A Player's Condition bar (P11 ADR-0318; kam: "another bar shown under the stamina bar", purple):
     /// the Stamina bar's size, just under it.</summary>
     void ConditionBar(float cx, float top, float condition, float scale)
     {
         float w = 24f * scale, h = 5f * scale, below = h + 3f * scale;
         var frame = new Rect(cx - w / 2f - scale, top - h - scale + below, w + 2f * scale, h + 2f * scale);
         paint.Fill(frame, new Color(0f, 0f, 0f, .62f));
-        paint.Fill(new Rect(cx - w / 2f, top - h + below, w * Mathf.Clamp01(condition), h), new Color(.18f, .55f, 1f, .95f));
+        paint.Fill(new Rect(cx - w / 2f, top - h + below, w * Mathf.Clamp01(condition), h), ConditionColour(condition));
         Percent(frame, condition, scale);
     }
 
