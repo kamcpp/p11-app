@@ -36,7 +36,8 @@ public static class ViewerContext
     /// <summary>The app's scoreboard shown, and see-through (kam: "make the scorboard transparent, and also hide it").</summary>
     public static bool BoardShown = true;
     public static bool BoardClear = true;
-    public static bool Circles;
+    /// <summary>A circle on the grass under each Player in its side's color (P11 ADR-0342), shown by default.</summary>
+    public static bool Circles = true;
     /// <summary>The Player ringed, by its id, or null.</summary>
     public static string Ringed;
     /// <summary>A tick held to show (none in the app: the replay's own controls move it).</summary>

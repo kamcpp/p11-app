@@ -50,7 +50,11 @@ public class AppPageTests
         overlay.Open(new P11.Protocol.MatchInfo { HomeName = "Kam FC", AwayName = "Bot", HomeCountry = "NL" }, true);
         overlay.ToggleSettings(account);
         var toggles = overlay.Query<Toggle>().ToList();
-        Assert.AreEqual(9, toggles.Count, "Stamina bars, Condition bars, calls, shirt numbers, names, the scoreboard, see-through, sound, the Director");
+        Assert.AreEqual(14, toggles.Count, "Stamina bars, Condition bars, calls, shirt numbers, names, the scoreboard, " +
+            "see-through, sound, circles, mini pitch, decisions, ball height, labels, the Director");
+        Assert.AreEqual((true, true, true, true, false),
+            (ViewerContext.Circles, ViewerContext.Radar, ViewerContext.Decisions, ViewerContext.BallHeight, ViewerContext.Labels),
+            "the circles on by default, the rest as they were (P11 ADR-0342)");
         // the camera and the look, each a choice among several (P11 ADR-0341)
         var choices = overlay.Query<DropdownField>().ToList();
         Assert.AreEqual(2, choices.Count, "the camera, the look");

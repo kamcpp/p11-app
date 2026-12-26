@@ -186,6 +186,13 @@ public sealed class ViewerOverlay : VisualElement
         Switch("Scoreboard", "board", ViewerContext.BoardShown);
         Switch("Transparent scoreboard", "board-clear", ViewerContext.BoardClear);
         Switch("Sound", "sound", ViewerContext.Sound ?? true);
+        // (P11 ADR-0342: the circles in each side's color in the Match, the mini pitch, the referee's decisions, the
+        // ball's height, the A7 / B3 labels)
+        Switch("Circles", "circles", ViewerContext.Circles);
+        Switch("Mini pitch", "radar", ViewerContext.Radar);
+        Switch("Referee's decisions", "decisions", ViewerContext.Decisions);
+        Switch("Ball height", "ball-height", ViewerContext.BallHeight);
+        Switch("A7 / B3 labels", "labels", ViewerContext.Labels);
         // the camera, the Director and the look (P11 ADR-0341; also on the keys 1 to 5, C, D, N, V, G)
         void Choice(string label, string key, string[] names, string[] values, string now)
         {
@@ -282,6 +289,8 @@ public static class ViewerSettings
     {
         ("stamina", true), ("condition", true), ("calls", true), ("numbers", true), ("names", false), ("board", true),
         ("board-clear", true), ("sound", true), ("director", false),
+        // the switches the lab had with no menu (P11 ADR-0342): the circles on by default, the rest as they were
+        ("circles", true), ("radar", true), ("decisions", true), ("ball-height", true), ("labels", false),
     };
 
     /// <summary>The settings with a value among several: the camera (0 to 4) and the look (P11 ADR-0341).</summary>
@@ -311,6 +320,11 @@ public static class ViewerSettings
             case "camera": ViewerContext.CameraView = int.TryParse(value, out var view) ? Mathf.Clamp(view, 0, 4) : 0; break;
             case "look": ViewerContext.Look = value is "original" or "blue-hour" or "night" ? value : "daylight"; break;
             case "director": ViewerContext.Director = on; break;
+            case "circles": ViewerContext.Circles = on; break;
+            case "radar": ViewerContext.Radar = on; break;
+            case "decisions": ViewerContext.Decisions = on; break;
+            case "ball-height": ViewerContext.BallHeight = on; break;
+            case "labels": ViewerContext.Labels = on; break;
             case "stamina": ViewerContext.Stamina = on; break;
             case "condition": ViewerContext.Condition = on; break;
             // the calls are the viewer's text clouds (P11 ADR-0312)
