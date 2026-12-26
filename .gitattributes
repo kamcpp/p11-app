@@ -25,3 +25,8 @@
 "Assets/Football/Scenes/Midfield Staging/Stadium and players.asset" filter=lfs diff=lfs merge=lfs -text
 "Assets/Football/Resources/Atlas/Atlas match skin.asset" filter=lfs diff=lfs merge=lfs -text
 "Assets/Football/Scenes/Nova 8 cross and 10 finish.playable" filter=lfs diff=lfs merge=lfs -text
+# The rig tool's sources (AtlasMatchRigBuilder; the earlier lab's showcase, 1.5.39): its motion clips, meshes and
+# prefab are Unity text, up to 75 MB a file, in LFS (kam: "Import via LFS").
+Assets/Football/Showcase/**/*.anim   filter=lfs diff=lfs merge=lfs -text
+Assets/Football/Showcase/**/*.asset  filter=lfs diff=lfs merge=lfs -text
+Assets/Football/Showcase/**/*.prefab filter=lfs diff=lfs merge=lfs -text

@@ -332,3 +332,68 @@ The earlier lab's three Unity copies of the Stadium Viewer compared file by file
 | `Assets/VexusViewer/Plugins/WebGL/PageCredential.jslib` | the WebGL build | vexus, vexus-unity |
 | `Assets/VexusViewer/World/RecordingReader.cs` | the recorded-match reader | vexus, vexus-unity |
 | `Assets/WebGLTemplates/Vexus/index.html` | the WebGL build | vexus, vexus-unity |
+
+## The rig tool's sources (2026-12-26, P11 todo 1.5.39)
+
+kam: "copy NOTICE.md into the p11-app and fix the rig tool". `Football/Editor/AtlasMatchRigBuilder.cs` loads its
+sources from `Assets/Football/Showcase/`, left out of the first import; these files, each with its `.meta` (the same
+GUIDs), came from the earlier lab's Unity project, the VU short pass clip from its other copy (the web viewer
+repo's `unity/FootballPrompt`). Their `.anim`, `.asset` and `.prefab` are in LFS (`.gitattributes`). The lab's
+`NOTICE.md` is copied as is to `NOTICE.md`.
+
+- `Assets/Football/Showcase/FullPlayerStudy/02  Bald head.asset`
+- `Assets/Football/Showcase/FullPlayerStudy/03  Hair and fade.asset`
+- `Assets/Football/Showcase/FullPlayerStudy/07  Boots.asset`
+- `Assets/Football/Showcase/FullPlayerStudy/Boot lining • brushed black.001.mat`
+- `Assets/Football/Showcase/FullPlayerStudy/Boot trim • charcoal leather.001.mat`
+- `Assets/Football/Showcase/FullPlayerStudy/Boot • dark full-grain leather.mat`
+- `Assets/Football/Showcase/FullPlayerStudy/Brows • dark brown fibres.mat`
+- `Assets/Football/Showcase/FullPlayerStudy/Collar and binding • ecru.mat`
+- `Assets/Football/Showcase/FullPlayerStudy/Hair • clipped undercoat.mat`
+- `Assets/Football/Showcase/FullPlayerStudy/Hair • dark umber.mat`
+- `Assets/Football/Showcase/FullPlayerStudy/Hair • espresso.mat`
+- `Assets/Football/Showcase/FullPlayerStudy/Hair • reflected brown.mat`
+- `Assets/Football/Showcase/FullPlayerStudy/Hair • warm black.mat`
+- `Assets/Football/Showcase/FullPlayerStudy/Iris • radial hazel brown.mat`
+- `Assets/Football/Showcase/FullPlayerStudy/Laces • woven graphite.001.mat`
+- `Assets/Football/Showcase/FullPlayerStudy/Lacrimal tissue.mat`
+- `Assets/Football/Showcase/FullPlayerStudy/Lashes • espresso.mat`
+- `Assets/Football/Showcase/FullPlayerStudy/Lids • registered periorbital skin.mat`
+- `Assets/Football/Showcase/FullPlayerStudy/Lids • tear margin.mat`
+- `Assets/Football/Showcase/FullPlayerStudy/Mouth • vermilion and stubble.mat`
+- `Assets/Football/Showcase/FullPlayerStudy/Pinna • original ear.mat`
+- `Assets/Football/Showcase/FullPlayerStudy/Pupil • deep umber.mat`
+- `Assets/Football/Showcase/FullPlayerStudy/Reference surface • head.mat`
+- `Assets/Football/Showcase/FullPlayerStudy/Reference surface • jersey.mat`
+- `Assets/Football/Showcase/FullPlayerStudy/Sclera • warm ivory.mat`
+- `Assets/Football/Showcase/FullPlayerStudy/Skin/Arm and leg skin.mat`
+- `Assets/Football/Showcase/FullPlayerStudy/Skin/AthleteSkin.shader`
+- `Assets/Football/Showcase/FullPlayerStudy/Skin/Limb normals.png`
+- `Assets/Football/Showcase/FullPlayerStudy/Skin/Limb roughness.png`
+- `Assets/Football/Showcase/FullPlayerStudy/Skin/Limb tone.png`
+- `Assets/Football/Showcase/FullPlayerStudy/Skin/Nail plate • natural keratin.mat`
+- `Assets/Football/Showcase/FullPlayerStudy/Skin/Nail • free margin.mat`
+- `Assets/Football/Showcase/FullPlayerStudy/Stitch • dark waxed thread.001.mat`
+- `Assets/Football/Showcase/FullPlayerStudy/Stud tips.001.mat`
+- `Assets/Football/Showcase/FullPlayerStudy/Undercoat • Black.mat`
+- `Assets/Football/Showcase/FullPlayerStudy/Undercoat • Sienna.mat`
+- `Assets/Football/Showcase/FullPlayerStudy/Undercoat • Umber.mat`
+- `Assets/Football/Showcase/PlayerMotion/Deforming surfaces.asset`
+- `Assets/Football/Showcase/PlayerMotion/Dribble.anim`
+- `Assets/Football/Showcase/PlayerMotion/Footballer.controller`
+- `Assets/Football/Showcase/PlayerMotion/Idle.anim`
+- `Assets/Football/Showcase/PlayerMotion/Jog into space.anim`
+- `Assets/Football/Showcase/PlayerMotion/Match ball.asset`
+- `Assets/Football/Showcase/PlayerMotion/Match library/Close alternating touches.anim`
+- `Assets/Football/Showcase/PlayerMotion/Match library/Defensive jockey.anim`
+- `Assets/Football/Showcase/PlayerMotion/Panel 1.mat`
+- `Assets/Football/Showcase/PlayerMotion/Panel 2.mat`
+- `Assets/Football/Showcase/PlayerMotion/Panel 3.mat`
+- `Assets/Football/Showcase/PlayerMotion/Panel 4.mat`
+- `Assets/Football/Showcase/PlayerMotion/Panel 5.mat`
+- `Assets/Football/Showcase/PlayerMotion/Pass.anim`
+- `Assets/Football/Showcase/PlayerMotion/Receive on the turn.anim`
+- `Assets/Football/Showcase/PlayerMotion/Rigged footballer.prefab`
+- `Assets/Football/Showcase/PlayerMotion/Shoot.anim`
+- `Assets/Football/Showcase/PlayerMotion/VU short pass - shoulders and arms.anim`
+- `Assets/Football/Showcase/PlayerMotion/Walk.anim`
