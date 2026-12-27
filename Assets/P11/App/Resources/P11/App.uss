@@ -279,6 +279,13 @@ TextField > .unity-text-field__input, .unity-base-text-field__input { background
 
 /* a side's commands over the stadium (step 1.6.6c) */
 .commands { position: absolute; top: 120px; right: 12px; width: 340px; padding: 12px 14px; background-color: rgba(30, 30, 44, 0.95); border-width: 1px; border-color: var(--line); }
+/* the events panel (P11 ADR-0344): see-through, the stadium showing behind it; square corners */
+.events-panel { position: absolute; top: 52px; left: 12px; width: 380px; max-height: 55%; padding: 8px 10px; background-color: rgba(16, 20, 24, 0.55); border-width: 1px; border-color: rgba(255, 255, 255, 0.18); }
+.events-head { flex-direction: row; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.events-title { color: var(--off-white); -unity-font-style: bold; font-size: 15px; }
+.events-close { background-color: rgba(0, 0, 0, 0); border-width: 0; color: var(--off-white); font-size: 18px; padding: 0 6px; margin: 0; }
+.events-list { flex-shrink: 1; }
+.events-row { color: var(--off-white); font-size: 12px; margin: 1px 0; white-space: normal; }
 .commands-title { color: var(--off-white); -unity-font-style: bold; font-size: 16px; margin-bottom: 8px; }
 .commands .row > Button { margin: 0 6px 8px 0; }
 

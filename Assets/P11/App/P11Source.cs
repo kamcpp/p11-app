@@ -56,6 +56,15 @@ public sealed class P11Source
 
     /// <summary>The goals seen, oldest first, for the scoreboard's scorers.</summary>
     public readonly List<MatchEvent> Goals = new List<MatchEvent>();
+    /// <summary>Every event seen so far, in order, for the events panel (P11 ADR-0344); the stream adds to it from its
+    /// own thread, so read it by <see cref="Events"/>.</summary>
+    readonly List<MatchEvent> seen = new List<MatchEvent>();
+
+    /// <summary>The events seen so far, in order (P11 ADR-0344).</summary>
+    public MatchEvent[] Events()
+    {
+        lock (seen) return seen.ToArray();
+    }
 
     /// <summary>The Players' names by id, for the labels over their heads.</summary>
     public Dictionary<string, string> Names => snapshots.Names;
@@ -130,12 +139,20 @@ public sealed class P11Source
     void Open(uint fromTick)
     {
         Close(stream);
+        // a replay moved: what comes after where it starts is seen again in its time
+        if (Replaying)
+            lock (seen) seen.RemoveAll(e => e.Tick >= fromTick);
         stream = Replaying ? live.Replay(matchId, fromTick, speed) : delayed ? live.WatchDelayed(matchId) : live.Watch(matchId);
         stream.Frame += f =>
         {
             Latest = f;
             foreach (var e in f.Events)
                 if (e.Kind == EventKind.Goal && !Goals.Exists(g => g.Tick == e.Tick && g.PlayerId == e.PlayerId)) Goals.Add(e);
+            lock (seen)
+                foreach (var e in f.Events)
+                    if (!seen.Exists(x => x.Tick == e.Tick && x.Kind == e.Kind && x.PlayerId == e.PlayerId && x.Target == e.Target &&
+                                          x.PlayerOn == e.PlayerOn && x.Restart == e.Restart))
+                        seen.Add(e);
             Add(snapshots.From(f));
         };
         stream.Ended += why =>

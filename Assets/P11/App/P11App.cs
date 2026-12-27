@@ -121,6 +121,11 @@ public sealed class P11App : MonoBehaviour
         commandsButton.style.marginRight = 8;
         commandsButton.style.display = DisplayStyle.None;
         viewerBar.Add(commandsButton);
+        // every event, live, in a see-through panel (P11 ADR-0344)
+        var eventsButton = new Button(() => overlay.ToggleEvents()) { text = "Events" };
+        eventsButton.AddToClassList("button-outline");
+        eventsButton.style.marginRight = 8;
+        viewerBar.Add(eventsButton);
         var settings = new Button(() => overlay.ToggleSettings(Session?.Me?.Id)) { text = "Settings" };
         settings.AddToClassList("button-outline");
         viewerBar.Add(settings);

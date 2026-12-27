@@ -66,7 +66,7 @@ namespace P11.Protocol
         public float Vx, Vy, Vz;
     }
 
-    public enum EventKind { Goal, Card, Substitution, PhaseChanged, TacticsChanged, Tackle, Exhausted }
+    public enum EventKind { Goal, Card, Substitution, PhaseChanged, TacticsChanged, Tackle, Exhausted, Foul, Offside, Infringement, Restart, Save }
 
     /// <summary>Something that happened in the Match, at a tick.</summary>
     public sealed class MatchEvent
@@ -86,6 +86,12 @@ namespace P11.Protocol
         /// whether a slide (P11 ADR-0368); an exhausted Player is the PlayerId.</summary>
         public string Target = "", Outcome = "";
         public bool Slide;
+        /// <summary>A foul's free kick or penalty, a restart given (`throw_in`, `corner_kick`, `goal_kick`, ...); an
+        /// infringement's offense (`keeper_handling`, `keeper_holding`, `second_touch`); a save caught, else parried
+        /// (P11 ADR-0344). A foul's offender, an offside Player, an offender and a save's keeper are the PlayerId; a
+        /// foul's victim and a save's shooter the Target.</summary>
+        public string Restart = "", Offense = "";
+        public bool Caught;
         /// <summary>The phase begun.</summary>
         public Phase Phase;
     }

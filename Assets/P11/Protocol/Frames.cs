@@ -97,6 +97,31 @@ namespace P11.Protocol
                         ev.Kind = EventKind.Exhausted;
                         ev.PlayerId = e.Exhausted.PlayerId;
                         break;
+                    case Pb.MatchEvent.KindOneofCase.Foul:
+                        ev.Kind = EventKind.Foul;
+                        ev.PlayerId = e.Foul.OffenderPlayerId;
+                        ev.Target = e.Foul.VictimPlayerId;
+                        ev.Restart = Name(e.Foul.Restart);
+                        break;
+                    case Pb.MatchEvent.KindOneofCase.Offside:
+                        ev.Kind = EventKind.Offside;
+                        ev.PlayerId = e.Offside.PlayerId;
+                        break;
+                    case Pb.MatchEvent.KindOneofCase.Infringement:
+                        ev.Kind = EventKind.Infringement;
+                        ev.PlayerId = e.Infringement.PlayerId;
+                        ev.Offense = Name(e.Infringement.Kind);
+                        break;
+                    case Pb.MatchEvent.KindOneofCase.Restart:
+                        ev.Kind = EventKind.Restart;
+                        ev.Restart = Name(e.Restart.Kind);
+                        break;
+                    case Pb.MatchEvent.KindOneofCase.Save:
+                        ev.Kind = EventKind.Save;
+                        ev.PlayerId = e.Save.KeeperPlayerId;
+                        ev.Target = e.Save.ShooterPlayerId;
+                        ev.Caught = e.Save.Caught;
+                        break;
                     default:
                         continue;
                 }

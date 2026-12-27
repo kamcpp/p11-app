@@ -11,7 +11,9 @@ using UnityEngine.UIElements;
 public sealed class ViewerOverlay : VisualElement
 {
     readonly Func<P11Source> source;
-    readonly VisualElement board, replayBar, settings;
+    readonly VisualElement board, replayBar, settings, eventsPanel;
+    readonly ScrollView eventsList;
+    int eventsShown = -1;
     readonly Label score, clock, how, homeName, awayName, homeScorers, awayScorers, homeCards, awayCards;
     readonly VisualElement homeFlag, awayFlag, scorersRow;
     readonly Label loading, buffering;
@@ -123,6 +125,23 @@ public sealed class ViewerOverlay : VisualElement
         settings.AddToClassList("settings-menu");
         settings.style.display = DisplayStyle.None;
         Add(settings);
+        // every event, live, in a see-through panel with a close button (P11 ADR-0344), the newest on top
+        eventsPanel = new VisualElement();
+        eventsPanel.AddToClassList("events-panel");
+        eventsPanel.style.display = DisplayStyle.None;
+        var eventsHead = new VisualElement();
+        eventsHead.AddToClassList("events-head");
+        var eventsTitle = new Label("Events");
+        eventsTitle.AddToClassList("events-title");
+        eventsHead.Add(eventsTitle);
+        var closeEvents = new Button(() => eventsPanel.style.display = DisplayStyle.None) { text = "×" };
+        closeEvents.AddToClassList("events-close");
+        eventsHead.Add(closeEvents);
+        eventsPanel.Add(eventsHead);
+        eventsList = new ScrollView();
+        eventsList.AddToClassList("events-list");
+        eventsPanel.Add(eventsList);
+        Add(eventsPanel);
         // until the Match's first frame: a loading state, never a still or empty stadium (kam: "the ui/ux sometimes
         // hangs and become not-responding, these must be replaced with loadings")
         loading = new Label("Loading the Match…");
@@ -179,6 +198,37 @@ public sealed class ViewerOverlay : VisualElement
         return false;
     }
 
+    /// <summary>The events panel opened, or closed again (P11 ADR-0344).</summary>
+    public void ToggleEvents()
+    {
+        bool open = eventsPanel.style.display != DisplayStyle.Flex;
+        eventsPanel.style.display = open ? DisplayStyle.Flex : DisplayStyle.None;
+        eventsShown = -1;
+        if (open) ShowEvents();
+    }
+
+    /// <summary>The events panel's list, the newest on top, redrawn when more have come.</summary>
+    void ShowEvents()
+    {
+        var s = source();
+        var f = s?.Latest;
+        if (eventsPanel.style.display != DisplayStyle.Flex || s == null || f == null) return;
+        var events = s.Events();
+        if (events.Length == eventsShown) return;
+        eventsShown = events.Length;
+        eventsList.Clear();
+        for (int i = events.Length - 1; i >= 0 && i >= events.Length - 200; i--)
+        {
+            var e = events[i];
+            string words = EventWords.Of(e, id => Name(s, id, f));
+            if (string.IsNullOrEmpty(words)) continue;
+            string side = e.Kind == EventKind.PhaseChanged ? "" : (e.Side == Side.Home ? info?.HomeName : info?.AwayName) ?? "";
+            var row = new Label($"{e.Tick / 600}:{e.Tick / 10 % 60:00}  {side}  {words}");
+            row.AddToClassList("events-row");
+            eventsList.Add(row);
+        }
+    }
+
     public void ToggleSettings(string account)
     {
         if (settings.style.display == DisplayStyle.Flex)
@@ -228,6 +278,7 @@ public sealed class ViewerOverlay : VisualElement
 
     void Refresh()
     {
+        ShowEvents();
         var s = source();
         var f = s?.Latest;
         loading.style.display = f == null ? DisplayStyle.Flex : DisplayStyle.None;

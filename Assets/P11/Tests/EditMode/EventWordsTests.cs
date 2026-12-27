@@ -1,0 +1,35 @@
+// The events panel's words (P11 ADR-0344).
+using System.Linq;
+using NUnit.Framework;
+using P11.Protocol;
+using Pb = global::P11.Live.V1;
+
+namespace P11.Tests
+{
+    public class EventWordsTests
+    {
+        static string Name(string id) => id switch { "p1" => "Ada Stone", "p2" => "Ben Cole", _ => "#" + id };
+
+        [Test]
+        public void TheFoulsOffsidesHandballsRestartsAndSavesAreReadAndWorded()
+        {
+            var wire = new Pb.WorldFrame { Tick = 9 };
+            wire.Events.Add(new Pb.MatchEvent { Tick = 1, Foul = new Pb.Foul { OffenderPlayerId = "p1", VictimPlayerId = "p2", Restart = Pb.RestartKind.Penalty } });
+            wire.Events.Add(new Pb.MatchEvent { Tick = 2, Offside = new Pb.Offside { PlayerId = "p2" } });
+            wire.Events.Add(new Pb.MatchEvent { Tick = 3, Infringement = new Pb.Infringement { PlayerId = "p1", Kind = Pb.StopCause.KeeperHandling } });
+            wire.Events.Add(new Pb.MatchEvent { Tick = 4, Restart = new Pb.RestartGiven { Kind = Pb.RestartKind.Corner } });
+            wire.Events.Add(new Pb.MatchEvent { Tick = 5, Save = new Pb.Save { KeeperPlayerId = "p1", ShooterPlayerId = "p2", Caught = true } });
+            wire.Events.Add(new Pb.MatchEvent { Tick = 6, Tackle = new Pb.Tackle { TacklerPlayerId = "p2", TargetPlayerId = "p1", Outcome = Pb.TackleOutcome.Won } });
+            var words = Frames.From(wire).Events.Select(e => EventWords.Of(e, Name)).ToArray();
+            Assert.AreEqual(new[]
+            {
+                "foul: Ada Stone on Ben Cole, penalty",
+                "offside: Ben Cole",
+                "handball, keeper: Ada Stone",
+                "corner",
+                "save: Ada Stone catches Ben Cole's shot",
+                "tackle: Ben Cole on Ada Stone, won the ball",
+            }, words);
+        }
+    }
+}
