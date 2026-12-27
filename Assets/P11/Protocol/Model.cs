@@ -56,11 +56,11 @@ namespace P11.Protocol
 
     /// <summary>A side's statistics so far (P11 todo 1.5.36): seconds in control, shots and those on target, passes
     /// intended, completed, intercepted and dead, tackles and those won, fouls, cards, corners, offsides, saves,
-    /// violations, meters run and the ball's net progress while in control.</summary>
+    /// violations, meters run and the ball's net progress while in control; usable chances (P11 ADR-0375).</summary>
     public sealed class SideStats
     {
         public float ControlSeconds, DistanceMeters, ProgressMeters;
-        public int Shots, OnTarget, Passes, PassesCompleted, PassesIntercepted, PassesDead, Tackles, TacklesWon,
+        public int Shots, OnTarget, UsableChances, Passes, PassesCompleted, PassesIntercepted, PassesDead, Tackles, TacklesWon,
             Fouls, YellowCards, RedCards, Corners, Offsides, Saves, Violations;
     }
 

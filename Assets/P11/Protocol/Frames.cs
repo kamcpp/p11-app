@@ -145,6 +145,7 @@ namespace P11.Protocol
             ProgressMeters = s.ProgressMeters,
             Shots = (int)s.Shots,
             OnTarget = (int)s.OnTarget,
+            UsableChances = (int)s.UsableChances,
             Passes = (int)s.Passes,
             PassesCompleted = (int)s.PassesCompleted,
             PassesIntercepted = (int)s.PassesIntercepted,

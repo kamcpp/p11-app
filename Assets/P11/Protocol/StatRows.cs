@@ -22,6 +22,7 @@ namespace P11.Protocol
                 ("Possession", Percent(possession), Percent(1 - possession), possession),
                 Count("Shots", h.Shots, a.Shots),
                 Count("On target", h.OnTarget, a.OnTarget),
+                Count("Usable chances", h.UsableChances, a.UsableChances),
                 ("Passes completed", Passes(h), Passes(a), Share(h.PassesCompleted, a.PassesCompleted)),
                 Count("Passes intercepted", h.PassesIntercepted, a.PassesIntercepted),
                 Count("Passes dead", h.PassesDead, a.PassesDead),
