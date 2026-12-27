@@ -32,7 +32,7 @@ namespace P11.Live.V1 {
             "KAkiQwoNUmVwbGF5UmVxdWVzdBIQCghtYXRjaF9pZBgBIAEoCRIRCglmcm9t",
             "X3RpY2sYAiABKA0SDQoFc3BlZWQYAyABKA0iPgoUV2F0Y2hEZWxheWVkUmVz",
             "cG9uc2USJgoFZnJhbWUYASABKAsyFy5wMTEubGl2ZS52MS5Xb3JsZEZyYW1l",
-            "Iv0CCgpXb3JsZEZyYW1lEhAKCG1hdGNoX2lkGAEgASgJEgwKBHRpY2sYAiAB",
+            "IqUDCgpXb3JsZEZyYW1lEhAKCG1hdGNoX2lkGAEgASgJEgwKBHRpY2sYAiAB",
             "KA0SEAoIY2xvY2tfbXMYAyABKA0SJgoFcGhhc2UYBCABKA4yFy5wMTEubGl2",
             "ZS52MS5NYXRjaFBoYXNlEiEKBXNjb3JlGAUgASgLMhIucDExLmxpdmUudjEu",
             "U2NvcmUSHwoEYmFsbBgGIAEoCzIRLnAxMS5saXZlLnYxLkJhbGwSKQoHcGxh",
@@ -40,109 +40,121 @@ namespace P11.Live.V1 {
             "cxgIIAMoCzIXLnAxMS5saXZlLnYxLk1hdGNoRXZlbnQSKgoMaG9tZV90YWN0",
             "aWNzGAkgASgLMhQucDExLmxpdmUudjEuVGFjdGljcxIqCgxhd2F5X3RhY3Rp",
             "Y3MYCiABKAsyFC5wMTEubGl2ZS52MS5UYWN0aWNzEiUKB3Jlc3RhcnQYCyAB",
-            "KAsyFC5wMTEubGl2ZS52MS5SZXN0YXJ0IiMKBVNjb3JlEgwKBGhvbWUYASAB",
-            "KA0SDAoEYXdheRgCIAEoDSInCgRWZWMzEgkKAXgYASABKAISCQoBeRgCIAEo",
-            "AhIJCgF6GAMgASgCIlAKBEJhbGwSIwoIcG9zaXRpb24YASABKAsyES5wMTEu",
-            "bGl2ZS52MS5WZWMzEiMKCHZlbG9jaXR5GAIgASgLMhEucDExLmxpdmUudjEu",
-            "VmVjMyLrAwoLUGxheWVyU3RhdGUSEQoJcGxheWVyX2lkGAEgASgJEh8KBHNp",
-            "ZGUYAiABKA4yES5wMTEubGl2ZS52MS5TaWRlEhQKDHNoaXJ0X251bWJlchgD",
-            "IAEoDRIjCghwb3NpdGlvbhgEIAEoCzIRLnAxMS5saXZlLnYxLlZlYzMSDwoH",
-            "aGVhZGluZxgFIAEoAhIPCgdzdGFtaW5hGAYgASgCEhAKCGhhc19iYWxsGAcg",
-            "ASgIEhEKCWNhdXRpb25lZBgIIAEoCBISCgpnb2Fsa2VlcGVyGAkgASgIEhEK",
-            "CWNvbmRpdGlvbhgKIAEoAhIMCgRjYWxsGAsgASgJEhoKEnN0YW1pbmFfYmls",
-            "bGlvbnRocxgMIAEoCRIcChRjb25kaXRpb25fYmlsbGlvbnRocxgNIAEoCRIp",
-            "CgZhY3Rpb24YDiABKA4yGS5wMTEubGl2ZS52MS5QbGF5ZXJBY3Rpb24SEwoL",
-            "YWN0aW9uX3RpY2sYDyABKA0SGAoQYWN0aW9uX2RpcmVjdGlvbhgQIAEoAhIU",
-            "CgxhY3Rpb25fc3BlZWQYESABKAISDQoFaG9sZHMYEiABKAgSEQoEbG9vaxgT",
-            "IAEoAkgAiAEBEgsKA3RhZxgUIAEoCRIPCgdzaXR0aW5nGBUgASgIQgcKBV9s",
-            "b29rIrABCgdSZXN0YXJ0EiYKBGtpbmQYASABKA4yGC5wMTEubGl2ZS52MS5S",
-            "ZXN0YXJ0S2luZBIfCgRzaWRlGAIgASgOMhEucDExLmxpdmUudjEuU2lkZRIf",
-            "CgRzcG90GAMgASgLMhEucDExLmxpdmUudjEuVmVjMxIlCgVjYXVzZRgEIAEo",
-            "DjIWLnAxMS5saXZlLnYxLlN0b3BDYXVzZRIUCgxzdG9wcGVkX3RpY2sYBSAB",
-            "KA0iwwQKCk1hdGNoRXZlbnQSDAoEdGljaxgBIAEoDRIfCgRzaWRlGAIgASgO",
-            "MhEucDExLmxpdmUudjEuU2lkZRIhCgRnb2FsGAMgASgLMhEucDExLmxpdmUu",
-            "djEuR29hbEgAEiEKBGNhcmQYBCABKAsyES5wMTEubGl2ZS52MS5DYXJkSAAS",
-            "MQoMc3Vic3RpdHV0aW9uGAUgASgLMhkucDExLmxpdmUudjEuU3Vic3RpdHV0",
-            "aW9uSAASLwoPdGFjdGljc19jaGFuZ2VkGAYgASgLMhQucDExLmxpdmUudjEu",
-            "VGFjdGljc0gAEjAKDXBoYXNlX2NoYW5nZWQYByABKA4yFy5wMTEubGl2ZS52",
-            "MS5NYXRjaFBoYXNlSAASJQoGdGFja2xlGAggASgLMhMucDExLmxpdmUudjEu",
-            "VGFja2xlSAASKwoJZXhoYXVzdGVkGAkgASgLMhYucDExLmxpdmUudjEuRXho",
-            "YXVzdGVkSAASIQoEZm91bBgKIAEoCzIRLnAxMS5saXZlLnYxLkZvdWxIABIn",
-            "CgdvZmZzaWRlGAsgASgLMhQucDExLmxpdmUudjEuT2Zmc2lkZUgAEjEKDGlu",
-            "ZnJpbmdlbWVudBgMIAEoCzIZLnAxMS5saXZlLnYxLkluZnJpbmdlbWVudEgA",
-            "EiwKB3Jlc3RhcnQYDSABKAsyGS5wMTEubGl2ZS52MS5SZXN0YXJ0R2l2ZW5I",
-            "ABIhCgRzYXZlGA4gASgLMhEucDExLmxpdmUudjEuU2F2ZUgAQgYKBGtpbmQi",
-            "ZwoERm91bBIaChJvZmZlbmRlcl9wbGF5ZXJfaWQYASABKAkSGAoQdmljdGlt",
-            "X3BsYXllcl9pZBgCIAEoCRIpCgdyZXN0YXJ0GAMgASgOMhgucDExLmxpdmUu",
-            "djEuUmVzdGFydEtpbmQiHAoHT2Zmc2lkZRIRCglwbGF5ZXJfaWQYASABKAki",
-            "RwoMSW5mcmluZ2VtZW50EhEKCXBsYXllcl9pZBgBIAEoCRIkCgRraW5kGAIg",
-            "ASgOMhYucDExLmxpdmUudjEuU3RvcENhdXNlIjYKDFJlc3RhcnRHaXZlbhIm",
-            "CgRraW5kGAEgASgOMhgucDExLmxpdmUudjEuUmVzdGFydEtpbmQiSwoEU2F2",
-            "ZRIYChBrZWVwZXJfcGxheWVyX2lkGAEgASgJEhkKEXNob290ZXJfcGxheWVy",
-            "X2lkGAIgASgJEg4KBmNhdWdodBgDIAEoCCJ5CgZUYWNrbGUSGQoRdGFja2xl",
-            "cl9wbGF5ZXJfaWQYASABKAkSGAoQdGFyZ2V0X3BsYXllcl9pZBgCIAEoCRIr",
-            "CgdvdXRjb21lGAMgASgOMhoucDExLmxpdmUudjEuVGFja2xlT3V0Y29tZRIN",
-            "CgVzbGlkZRgEIAEoCCJMCgRHb2FsEhgKEHNjb3Jlcl9wbGF5ZXJfaWQYASAB",
-            "KAkSGAoQYXNzaXN0X3BsYXllcl9pZBgCIAEoCRIQCghvd25fZ29hbBgDIAEo",
-            "CCJACgRDYXJkEhEKCXBsYXllcl9pZBgBIAEoCRIlCgVjb2xvchgCIAEoDjIW",
-            "LnAxMS5saXZlLnYxLkNhcmRDb2xvciI7CgxTdWJzdGl0dXRpb24SFQoNcGxh",
-            "eWVyX29mZl9pZBgBIAEoCRIUCgxwbGF5ZXJfb25faWQYAiABKAkiHgoJRXho",
-            "YXVzdGVkEhEKCXBsYXllcl9pZBgBIAEoCSL5AQoHVGFjdGljcxIUCgxmb3Jt",
-            "YXRpb25faWQYASABKAkSFAoMbWVudGFsaXR5X2lkGAIgASgJEhMKC3ByZXNz",
-            "aW5nX2lkGAMgASgJEhkKEWRlZmVuc2l2ZV9saW5lX2lkGAQgASgJEhAKCHdp",
-            "ZHRoX2lkGAUgASgJEhAKCHRlbXBvX2lkGAYgASgJEhIKCnBhc3NpbmdfaWQY",
-            "ByABKAkSLgoHcGxheWVycxgIIAMoCzIdLnAxMS5saXZlLnYxLlBsYXllckFz",
-            "c2lnbm1lbnQSKgoKc2V0X3BpZWNlcxgJIAEoCzIWLnAxMS5saXZlLnYxLlNl",
-            "dFBpZWNlcyJ0ChBQbGF5ZXJBc3NpZ25tZW50EhEKCXBsYXllcl9pZBgBIAEo",
-            "CRIMCgRzbG90GAIgASgNEg8KB3JvbGVfaWQYAyABKAkSFgoOaW5zdHJ1Y3Rp",
-            "b25faWQYBCABKAkSFgoObWFya19wbGF5ZXJfaWQYBSABKAkibgoJU2V0UGll",
-            "Y2VzEhgKEHBlbmFsdHlfdGFrZXJfaWQYASABKAkSGgoSZnJlZV9raWNrX3Rh",
-            "a2VyX2lkGAIgASgJEhcKD2Nvcm5lcl90YWtlcl9pZBgDIAEoCRISCgpjYXB0",
-            "YWluX2lkGAQgASgJIrQBChJTZW5kQ29tbWFuZFJlcXVlc3QSEAoIbWF0Y2hf",
-            "aWQYASABKAkSDwoHdGVhbV9pZBgCIAEoCRISCgpjb21tYW5kX2lkGAMgASgJ",
-            "EisKC3NldF90YWN0aWNzGAQgASgLMhQucDExLmxpdmUudjEuVGFjdGljc0gA",
-            "Ei8KCnN1YnN0aXR1dGUYBSABKAsyGS5wMTEubGl2ZS52MS5TdWJzdGl0dXRp",
-            "b25IAEIJCgdjb21tYW5kImoKE1NlbmRDb21tYW5kUmVzcG9uc2USKgoGc3Rh",
-            "dHVzGAEgASgOMhoucDExLmxpdmUudjEuQ29tbWFuZFN0YXR1cxIXCg9hcHBs",
-            "aWVzX2F0X3RpY2sYAiABKA0SDgoGcmVhc29uGAMgASgJKrIBCgpNYXRjaFBo",
-            "YXNlEhsKF01BVENIX1BIQVNFX1VOU1BFQ0lGSUVEEAASGQoVTUFUQ0hfUEhB",
-            "U0VfUFJFX01BVENIEAESGgoWTUFUQ0hfUEhBU0VfRklSU1RfSEFMRhACEhkK",
-            "FU1BVENIX1BIQVNFX0hBTEZfVElNRRADEhsKF01BVENIX1BIQVNFX1NFQ09O",
-            "RF9IQUxGEAQSGAoUTUFUQ0hfUEhBU0VfRklOSVNIRUQQBSo6CgRTaWRlEhQK",
-            "EFNJREVfVU5TUEVDSUZJRUQQABINCglTSURFX0hPTUUQARINCglTSURFX0FX",
-            "QVkQAirEAgoMUGxheWVyQWN0aW9uEh0KGVBMQVlFUl9BQ1RJT05fVU5TUEVD",
-            "SUZJRUQQABIWChJQTEFZRVJfQUNUSU9OX1BBU1MQARIWChJQTEFZRVJfQUNU",
-            "SU9OX1NIT1QQAhIZChVQTEFZRVJfQUNUSU9OX0RSSUJCTEUQAxIYChRQTEFZ",
-            "RVJfQUNUSU9OX0hFQURFUhAEEhgKFFBMQVlFUl9BQ1RJT05fVEFDS0xFEAUS",
-            "FwoTUExBWUVSX0FDVElPTl9TTElERRAGEhcKE1BMQVlFUl9BQ1RJT05fUEFS",
-            "UlkQBxIXChNQTEFZRVJfQUNUSU9OX0NBVENIEAgSFwoTUExBWUVSX0FDVElP",
-            "Tl9USFJPVxAJEhYKElBMQVlFUl9BQ1RJT05fUFVOVBAKEhoKFlBMQVlFUl9B",
-            "Q1RJT05fVEhST1dfSU4QCyr4AQoLUmVzdGFydEtpbmQSHAoYUkVTVEFSVF9L",
-            "SU5EX1VOU1BFQ0lGSUVEEAASGQoVUkVTVEFSVF9LSU5EX0tJQ0tfT0ZGEAES",
-            "GQoVUkVTVEFSVF9LSU5EX1RIUk9XX0lOEAISGgoWUkVTVEFSVF9LSU5EX0dP",
-            "QUxfS0lDSxADEhcKE1JFU1RBUlRfS0lORF9DT1JORVIQBBIjCh9SRVNUQVJU",
-            "X0tJTkRfSU5ESVJFQ1RfRlJFRV9LSUNLEAUSIQodUkVTVEFSVF9LSU5EX0RJ",
-            "UkVDVF9GUkVFX0tJQ0sQBhIYChRSRVNUQVJUX0tJTkRfUEVOQUxUWRAHKvMB",
-            "CglTdG9wQ2F1c2USGgoWU1RPUF9DQVVTRV9VTlNQRUNJRklFRBAAEhMKD1NU",
-            "T1BfQ0FVU0VfSEFMRhABEhMKD1NUT1BfQ0FVU0VfR09BTBACEhcKE1NUT1Bf",
-            "Q0FVU0VfQkFMTF9PVVQQAxITCg9TVE9QX0NBVVNFX0ZPVUwQBBIWChJTVE9Q",
-            "X0NBVVNFX09GRlNJREUQBRIbChdTVE9QX0NBVVNFX1NFQ09ORF9UT1VDSBAG",
-            "Eh4KGlNUT1BfQ0FVU0VfS0VFUEVSX0hBTkRMSU5HEAcSHQoZU1RPUF9DQVVT",
-            "RV9LRUVQRVJfSE9MRElORxAIKoEBCg1UYWNrbGVPdXRjb21lEh4KGlRBQ0tM",
-            "RV9PVVRDT01FX1VOU1BFQ0lGSUVEEAASFgoSVEFDS0xFX09VVENPTUVfV09O",
-            "EAESHwobVEFDS0xFX09VVENPTUVfS05PQ0tFRF9BV0FZEAISFwoTVEFDS0xF",
-            "X09VVENPTUVfRk9VTBADKlIKCUNhcmRDb2xvchIaChZDQVJEX0NPTE9SX1VO",
-            "U1BFQ0lGSUVEEAASFQoRQ0FSRF9DT0xPUl9ZRUxMT1cQARISCg5DQVJEX0NP",
-            "TE9SX1JFRBACKmkKDUNvbW1hbmRTdGF0dXMSHgoaQ09NTUFORF9TVEFUVVNf",
-            "VU5TUEVDSUZJRUQQABIbChdDT01NQU5EX1NUQVRVU19BQ0NFUFRFRBABEhsK",
-            "F0NPTU1BTkRfU1RBVFVTX1JFSkVDVEVEEAIywgIKEExpdmVNYXRjaFNlcnZp",
-            "Y2USQAoFV2F0Y2gSGS5wMTEubGl2ZS52MS5XYXRjaFJlcXVlc3QaGi5wMTEu",
-            "bGl2ZS52MS5XYXRjaFJlc3BvbnNlMAESVQoMV2F0Y2hEZWxheWVkEiAucDEx",
-            "LmxpdmUudjEuV2F0Y2hEZWxheWVkUmVxdWVzdBohLnAxMS5saXZlLnYxLldh",
-            "dGNoRGVsYXllZFJlc3BvbnNlMAESUAoLU2VuZENvbW1hbmQSHy5wMTEubGl2",
-            "ZS52MS5TZW5kQ29tbWFuZFJlcXVlc3QaIC5wMTEubGl2ZS52MS5TZW5kQ29t",
-            "bWFuZFJlc3BvbnNlEkMKBlJlcGxheRIaLnAxMS5saXZlLnYxLlJlcGxheVJl",
-            "cXVlc3QaGy5wMTEubGl2ZS52MS5SZXBsYXlSZXNwb25zZTABYgZwcm90bzM="));
+            "KAsyFC5wMTEubGl2ZS52MS5SZXN0YXJ0EiYKBXN0YXRzGAwgASgLMhcucDEx",
+            "LmxpdmUudjEuTWF0Y2hTdGF0cyIjCgVTY29yZRIMCgRob21lGAEgASgNEgwK",
+            "BGF3YXkYAiABKA0iJwoEVmVjMxIJCgF4GAEgASgCEgkKAXkYAiABKAISCQoB",
+            "ehgDIAEoAiJQCgRCYWxsEiMKCHBvc2l0aW9uGAEgASgLMhEucDExLmxpdmUu",
+            "djEuVmVjMxIjCgh2ZWxvY2l0eRgCIAEoCzIRLnAxMS5saXZlLnYxLlZlYzMi",
+            "6wMKC1BsYXllclN0YXRlEhEKCXBsYXllcl9pZBgBIAEoCRIfCgRzaWRlGAIg",
+            "ASgOMhEucDExLmxpdmUudjEuU2lkZRIUCgxzaGlydF9udW1iZXIYAyABKA0S",
+            "IwoIcG9zaXRpb24YBCABKAsyES5wMTEubGl2ZS52MS5WZWMzEg8KB2hlYWRp",
+            "bmcYBSABKAISDwoHc3RhbWluYRgGIAEoAhIQCghoYXNfYmFsbBgHIAEoCBIR",
+            "CgljYXV0aW9uZWQYCCABKAgSEgoKZ29hbGtlZXBlchgJIAEoCBIRCgljb25k",
+            "aXRpb24YCiABKAISDAoEY2FsbBgLIAEoCRIaChJzdGFtaW5hX2JpbGxpb250",
+            "aHMYDCABKAkSHAoUY29uZGl0aW9uX2JpbGxpb250aHMYDSABKAkSKQoGYWN0",
+            "aW9uGA4gASgOMhkucDExLmxpdmUudjEuUGxheWVyQWN0aW9uEhMKC2FjdGlv",
+            "bl90aWNrGA8gASgNEhgKEGFjdGlvbl9kaXJlY3Rpb24YECABKAISFAoMYWN0",
+            "aW9uX3NwZWVkGBEgASgCEg0KBWhvbGRzGBIgASgIEhEKBGxvb2sYEyABKAJI",
+            "AIgBARILCgN0YWcYFCABKAkSDwoHc2l0dGluZxgVIAEoCEIHCgVfbG9vayJY",
+            "CgpNYXRjaFN0YXRzEiQKBGhvbWUYASABKAsyFi5wMTEubGl2ZS52MS5TaWRl",
+            "U3RhdHMSJAoEYXdheRgCIAEoCzIWLnAxMS5saXZlLnYxLlNpZGVTdGF0cyL3",
+            "AgoJU2lkZVN0YXRzEhcKD2NvbnRyb2xfc2Vjb25kcxgBIAEoAhINCgVzaG90",
+            "cxgCIAEoDRIRCglvbl90YXJnZXQYAyABKA0SDgoGcGFzc2VzGAQgASgNEhgK",
+            "EHBhc3Nlc19jb21wbGV0ZWQYBSABKA0SGgoScGFzc2VzX2ludGVyY2VwdGVk",
+            "GAYgASgNEhMKC3Bhc3Nlc19kZWFkGAcgASgNEg8KB3RhY2tsZXMYCCABKA0S",
+            "EwoLdGFja2xlc193b24YCSABKA0SDQoFZm91bHMYCiABKA0SFAoMeWVsbG93",
+            "X2NhcmRzGAsgASgNEhEKCXJlZF9jYXJkcxgMIAEoDRIPCgdjb3JuZXJzGA0g",
+            "ASgNEhAKCG9mZnNpZGVzGA4gASgNEg0KBXNhdmVzGA8gASgNEhIKCnZpb2xh",
+            "dGlvbnMYECABKA0SFwoPZGlzdGFuY2VfbWV0ZXJzGBEgASgCEhcKD3Byb2dy",
+            "ZXNzX21ldGVycxgSIAEoAiKwAQoHUmVzdGFydBImCgRraW5kGAEgASgOMhgu",
+            "cDExLmxpdmUudjEuUmVzdGFydEtpbmQSHwoEc2lkZRgCIAEoDjIRLnAxMS5s",
+            "aXZlLnYxLlNpZGUSHwoEc3BvdBgDIAEoCzIRLnAxMS5saXZlLnYxLlZlYzMS",
+            "JQoFY2F1c2UYBCABKA4yFi5wMTEubGl2ZS52MS5TdG9wQ2F1c2USFAoMc3Rv",
+            "cHBlZF90aWNrGAUgASgNIsMECgpNYXRjaEV2ZW50EgwKBHRpY2sYASABKA0S",
+            "HwoEc2lkZRgCIAEoDjIRLnAxMS5saXZlLnYxLlNpZGUSIQoEZ29hbBgDIAEo",
+            "CzIRLnAxMS5saXZlLnYxLkdvYWxIABIhCgRjYXJkGAQgASgLMhEucDExLmxp",
+            "dmUudjEuQ2FyZEgAEjEKDHN1YnN0aXR1dGlvbhgFIAEoCzIZLnAxMS5saXZl",
+            "LnYxLlN1YnN0aXR1dGlvbkgAEi8KD3RhY3RpY3NfY2hhbmdlZBgGIAEoCzIU",
+            "LnAxMS5saXZlLnYxLlRhY3RpY3NIABIwCg1waGFzZV9jaGFuZ2VkGAcgASgO",
+            "MhcucDExLmxpdmUudjEuTWF0Y2hQaGFzZUgAEiUKBnRhY2tsZRgIIAEoCzIT",
+            "LnAxMS5saXZlLnYxLlRhY2tsZUgAEisKCWV4aGF1c3RlZBgJIAEoCzIWLnAx",
+            "MS5saXZlLnYxLkV4aGF1c3RlZEgAEiEKBGZvdWwYCiABKAsyES5wMTEubGl2",
+            "ZS52MS5Gb3VsSAASJwoHb2Zmc2lkZRgLIAEoCzIULnAxMS5saXZlLnYxLk9m",
+            "ZnNpZGVIABIxCgxpbmZyaW5nZW1lbnQYDCABKAsyGS5wMTEubGl2ZS52MS5J",
+            "bmZyaW5nZW1lbnRIABIsCgdyZXN0YXJ0GA0gASgLMhkucDExLmxpdmUudjEu",
+            "UmVzdGFydEdpdmVuSAASIQoEc2F2ZRgOIAEoCzIRLnAxMS5saXZlLnYxLlNh",
+            "dmVIAEIGCgRraW5kImcKBEZvdWwSGgoSb2ZmZW5kZXJfcGxheWVyX2lkGAEg",
+            "ASgJEhgKEHZpY3RpbV9wbGF5ZXJfaWQYAiABKAkSKQoHcmVzdGFydBgDIAEo",
+            "DjIYLnAxMS5saXZlLnYxLlJlc3RhcnRLaW5kIhwKB09mZnNpZGUSEQoJcGxh",
+            "eWVyX2lkGAEgASgJIkcKDEluZnJpbmdlbWVudBIRCglwbGF5ZXJfaWQYASAB",
+            "KAkSJAoEa2luZBgCIAEoDjIWLnAxMS5saXZlLnYxLlN0b3BDYXVzZSI2CgxS",
+            "ZXN0YXJ0R2l2ZW4SJgoEa2luZBgBIAEoDjIYLnAxMS5saXZlLnYxLlJlc3Rh",
+            "cnRLaW5kIksKBFNhdmUSGAoQa2VlcGVyX3BsYXllcl9pZBgBIAEoCRIZChFz",
+            "aG9vdGVyX3BsYXllcl9pZBgCIAEoCRIOCgZjYXVnaHQYAyABKAgieQoGVGFj",
+            "a2xlEhkKEXRhY2tsZXJfcGxheWVyX2lkGAEgASgJEhgKEHRhcmdldF9wbGF5",
+            "ZXJfaWQYAiABKAkSKwoHb3V0Y29tZRgDIAEoDjIaLnAxMS5saXZlLnYxLlRh",
+            "Y2tsZU91dGNvbWUSDQoFc2xpZGUYBCABKAgiTAoER29hbBIYChBzY29yZXJf",
+            "cGxheWVyX2lkGAEgASgJEhgKEGFzc2lzdF9wbGF5ZXJfaWQYAiABKAkSEAoI",
+            "b3duX2dvYWwYAyABKAgiQAoEQ2FyZBIRCglwbGF5ZXJfaWQYASABKAkSJQoF",
+            "Y29sb3IYAiABKA4yFi5wMTEubGl2ZS52MS5DYXJkQ29sb3IiOwoMU3Vic3Rp",
+            "dHV0aW9uEhUKDXBsYXllcl9vZmZfaWQYASABKAkSFAoMcGxheWVyX29uX2lk",
+            "GAIgASgJIh4KCUV4aGF1c3RlZBIRCglwbGF5ZXJfaWQYASABKAki+QEKB1Rh",
+            "Y3RpY3MSFAoMZm9ybWF0aW9uX2lkGAEgASgJEhQKDG1lbnRhbGl0eV9pZBgC",
+            "IAEoCRITCgtwcmVzc2luZ19pZBgDIAEoCRIZChFkZWZlbnNpdmVfbGluZV9p",
+            "ZBgEIAEoCRIQCgh3aWR0aF9pZBgFIAEoCRIQCgh0ZW1wb19pZBgGIAEoCRIS",
+            "CgpwYXNzaW5nX2lkGAcgASgJEi4KB3BsYXllcnMYCCADKAsyHS5wMTEubGl2",
+            "ZS52MS5QbGF5ZXJBc3NpZ25tZW50EioKCnNldF9waWVjZXMYCSABKAsyFi5w",
+            "MTEubGl2ZS52MS5TZXRQaWVjZXMidAoQUGxheWVyQXNzaWdubWVudBIRCglw",
+            "bGF5ZXJfaWQYASABKAkSDAoEc2xvdBgCIAEoDRIPCgdyb2xlX2lkGAMgASgJ",
+            "EhYKDmluc3RydWN0aW9uX2lkGAQgASgJEhYKDm1hcmtfcGxheWVyX2lkGAUg",
+            "ASgJIm4KCVNldFBpZWNlcxIYChBwZW5hbHR5X3Rha2VyX2lkGAEgASgJEhoK",
+            "EmZyZWVfa2lja190YWtlcl9pZBgCIAEoCRIXCg9jb3JuZXJfdGFrZXJfaWQY",
+            "AyABKAkSEgoKY2FwdGFpbl9pZBgEIAEoCSK0AQoSU2VuZENvbW1hbmRSZXF1",
+            "ZXN0EhAKCG1hdGNoX2lkGAEgASgJEg8KB3RlYW1faWQYAiABKAkSEgoKY29t",
+            "bWFuZF9pZBgDIAEoCRIrCgtzZXRfdGFjdGljcxgEIAEoCzIULnAxMS5saXZl",
+            "LnYxLlRhY3RpY3NIABIvCgpzdWJzdGl0dXRlGAUgASgLMhkucDExLmxpdmUu",
+            "djEuU3Vic3RpdHV0aW9uSABCCQoHY29tbWFuZCJqChNTZW5kQ29tbWFuZFJl",
+            "c3BvbnNlEioKBnN0YXR1cxgBIAEoDjIaLnAxMS5saXZlLnYxLkNvbW1hbmRT",
+            "dGF0dXMSFwoPYXBwbGllc19hdF90aWNrGAIgASgNEg4KBnJlYXNvbhgDIAEo",
+            "CSqyAQoKTWF0Y2hQaGFzZRIbChdNQVRDSF9QSEFTRV9VTlNQRUNJRklFRBAA",
+            "EhkKFU1BVENIX1BIQVNFX1BSRV9NQVRDSBABEhoKFk1BVENIX1BIQVNFX0ZJ",
+            "UlNUX0hBTEYQAhIZChVNQVRDSF9QSEFTRV9IQUxGX1RJTUUQAxIbChdNQVRD",
+            "SF9QSEFTRV9TRUNPTkRfSEFMRhAEEhgKFE1BVENIX1BIQVNFX0ZJTklTSEVE",
+            "EAUqOgoEU2lkZRIUChBTSURFX1VOU1BFQ0lGSUVEEAASDQoJU0lERV9IT01F",
+            "EAESDQoJU0lERV9BV0FZEAIqxAIKDFBsYXllckFjdGlvbhIdChlQTEFZRVJf",
+            "QUNUSU9OX1VOU1BFQ0lGSUVEEAASFgoSUExBWUVSX0FDVElPTl9QQVNTEAES",
+            "FgoSUExBWUVSX0FDVElPTl9TSE9UEAISGQoVUExBWUVSX0FDVElPTl9EUklC",
+            "QkxFEAMSGAoUUExBWUVSX0FDVElPTl9IRUFERVIQBBIYChRQTEFZRVJfQUNU",
+            "SU9OX1RBQ0tMRRAFEhcKE1BMQVlFUl9BQ1RJT05fU0xJREUQBhIXChNQTEFZ",
+            "RVJfQUNUSU9OX1BBUlJZEAcSFwoTUExBWUVSX0FDVElPTl9DQVRDSBAIEhcK",
+            "E1BMQVlFUl9BQ1RJT05fVEhST1cQCRIWChJQTEFZRVJfQUNUSU9OX1BVTlQQ",
+            "ChIaChZQTEFZRVJfQUNUSU9OX1RIUk9XX0lOEAsq+AEKC1Jlc3RhcnRLaW5k",
+            "EhwKGFJFU1RBUlRfS0lORF9VTlNQRUNJRklFRBAAEhkKFVJFU1RBUlRfS0lO",
+            "RF9LSUNLX09GRhABEhkKFVJFU1RBUlRfS0lORF9USFJPV19JThACEhoKFlJF",
+            "U1RBUlRfS0lORF9HT0FMX0tJQ0sQAxIXChNSRVNUQVJUX0tJTkRfQ09STkVS",
+            "EAQSIwofUkVTVEFSVF9LSU5EX0lORElSRUNUX0ZSRUVfS0lDSxAFEiEKHVJF",
+            "U1RBUlRfS0lORF9ESVJFQ1RfRlJFRV9LSUNLEAYSGAoUUkVTVEFSVF9LSU5E",
+            "X1BFTkFMVFkQByrzAQoJU3RvcENhdXNlEhoKFlNUT1BfQ0FVU0VfVU5TUEVD",
+            "SUZJRUQQABITCg9TVE9QX0NBVVNFX0hBTEYQARITCg9TVE9QX0NBVVNFX0dP",
+            "QUwQAhIXChNTVE9QX0NBVVNFX0JBTExfT1VUEAMSEwoPU1RPUF9DQVVTRV9G",
+            "T1VMEAQSFgoSU1RPUF9DQVVTRV9PRkZTSURFEAUSGwoXU1RPUF9DQVVTRV9T",
+            "RUNPTkRfVE9VQ0gQBhIeChpTVE9QX0NBVVNFX0tFRVBFUl9IQU5ETElORxAH",
+            "Eh0KGVNUT1BfQ0FVU0VfS0VFUEVSX0hPTERJTkcQCCqBAQoNVGFja2xlT3V0",
+            "Y29tZRIeChpUQUNLTEVfT1VUQ09NRV9VTlNQRUNJRklFRBAAEhYKElRBQ0tM",
+            "RV9PVVRDT01FX1dPThABEh8KG1RBQ0tMRV9PVVRDT01FX0tOT0NLRURfQVdB",
+            "WRACEhcKE1RBQ0tMRV9PVVRDT01FX0ZPVUwQAypSCglDYXJkQ29sb3ISGgoW",
+            "Q0FSRF9DT0xPUl9VTlNQRUNJRklFRBAAEhUKEUNBUkRfQ09MT1JfWUVMTE9X",
+            "EAESEgoOQ0FSRF9DT0xPUl9SRUQQAippCg1Db21tYW5kU3RhdHVzEh4KGkNP",
+            "TU1BTkRfU1RBVFVTX1VOU1BFQ0lGSUVEEAASGwoXQ09NTUFORF9TVEFUVVNf",
+            "QUNDRVBURUQQARIbChdDT01NQU5EX1NUQVRVU19SRUpFQ1RFRBACMsICChBM",
+            "aXZlTWF0Y2hTZXJ2aWNlEkAKBVdhdGNoEhkucDExLmxpdmUudjEuV2F0Y2hS",
+            "ZXF1ZXN0GhoucDExLmxpdmUudjEuV2F0Y2hSZXNwb25zZTABElUKDFdhdGNo",
+            "RGVsYXllZBIgLnAxMS5saXZlLnYxLldhdGNoRGVsYXllZFJlcXVlc3QaIS5w",
+            "MTEubGl2ZS52MS5XYXRjaERlbGF5ZWRSZXNwb25zZTABElAKC1NlbmRDb21t",
+            "YW5kEh8ucDExLmxpdmUudjEuU2VuZENvbW1hbmRSZXF1ZXN0GiAucDExLmxp",
+            "dmUudjEuU2VuZENvbW1hbmRSZXNwb25zZRJDCgZSZXBsYXkSGi5wMTEubGl2",
+            "ZS52MS5SZXBsYXlSZXF1ZXN0GhsucDExLmxpdmUudjEuUmVwbGF5UmVzcG9u",
+            "c2UwAWIGcHJvdG8z"));
       descriptor = pbr::FileDescriptor.FromGeneratedCode(descriptorData,
           new pbr::FileDescriptor[] { },
           new pbr::GeneratedClrTypeInfo(new[] {typeof(global::P11.Live.V1.MatchPhase), typeof(global::P11.Live.V1.Side), typeof(global::P11.Live.V1.PlayerAction), typeof(global::P11.Live.V1.RestartKind), typeof(global::P11.Live.V1.StopCause), typeof(global::P11.Live.V1.TackleOutcome), typeof(global::P11.Live.V1.CardColor), typeof(global::P11.Live.V1.CommandStatus), }, null, new pbr::GeneratedClrTypeInfo[] {
@@ -152,11 +164,13 @@ namespace P11.Live.V1 {
             new pbr::GeneratedClrTypeInfo(typeof(global::P11.Live.V1.WatchDelayedRequest), global::P11.Live.V1.WatchDelayedRequest.Parser, new[]{ "MatchId" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::P11.Live.V1.ReplayRequest), global::P11.Live.V1.ReplayRequest.Parser, new[]{ "MatchId", "FromTick", "Speed" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::P11.Live.V1.WatchDelayedResponse), global::P11.Live.V1.WatchDelayedResponse.Parser, new[]{ "Frame" }, null, null, null, null),
-            new pbr::GeneratedClrTypeInfo(typeof(global::P11.Live.V1.WorldFrame), global::P11.Live.V1.WorldFrame.Parser, new[]{ "MatchId", "Tick", "ClockMs", "Phase", "Score", "Ball", "Players", "Events", "HomeTactics", "AwayTactics", "Restart" }, null, null, null, null),
+            new pbr::GeneratedClrTypeInfo(typeof(global::P11.Live.V1.WorldFrame), global::P11.Live.V1.WorldFrame.Parser, new[]{ "MatchId", "Tick", "ClockMs", "Phase", "Score", "Ball", "Players", "Events", "HomeTactics", "AwayTactics", "Restart", "Stats" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::P11.Live.V1.Score), global::P11.Live.V1.Score.Parser, new[]{ "Home", "Away" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::P11.Live.V1.Vec3), global::P11.Live.V1.Vec3.Parser, new[]{ "X", "Y", "Z" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::P11.Live.V1.Ball), global::P11.Live.V1.Ball.Parser, new[]{ "Position", "Velocity" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::P11.Live.V1.PlayerState), global::P11.Live.V1.PlayerState.Parser, new[]{ "PlayerId", "Side", "ShirtNumber", "Position", "Heading", "Stamina", "HasBall", "Cautioned", "Goalkeeper", "Condition", "Call", "StaminaBillionths", "ConditionBillionths", "Action", "ActionTick", "ActionDirection", "ActionSpeed", "Holds", "Look", "Tag", "Sitting" }, new[]{ "Look" }, null, null, null),
+            new pbr::GeneratedClrTypeInfo(typeof(global::P11.Live.V1.MatchStats), global::P11.Live.V1.MatchStats.Parser, new[]{ "Home", "Away" }, null, null, null, null),
+            new pbr::GeneratedClrTypeInfo(typeof(global::P11.Live.V1.SideStats), global::P11.Live.V1.SideStats.Parser, new[]{ "ControlSeconds", "Shots", "OnTarget", "Passes", "PassesCompleted", "PassesIntercepted", "PassesDead", "Tackles", "TacklesWon", "Fouls", "YellowCards", "RedCards", "Corners", "Offsides", "Saves", "Violations", "DistanceMeters", "ProgressMeters" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::P11.Live.V1.Restart), global::P11.Live.V1.Restart.Parser, new[]{ "Kind", "Side", "Spot", "Cause", "StoppedTick" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::P11.Live.V1.MatchEvent), global::P11.Live.V1.MatchEvent.Parser, new[]{ "Tick", "Side", "Goal", "Card", "Substitution", "TacticsChanged", "PhaseChanged", "Tackle", "Exhausted", "Foul", "Offside", "Infringement", "Restart", "Save" }, new[]{ "Kind" }, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::P11.Live.V1.Foul), global::P11.Live.V1.Foul.Parser, new[]{ "OffenderPlayerId", "VictimPlayerId", "Restart" }, null, null, null, null),
@@ -1803,6 +1817,7 @@ namespace P11.Live.V1 {
       homeTactics_ = other.homeTactics_ != null ? other.homeTactics_.Clone() : null;
       awayTactics_ = other.awayTactics_ != null ? other.awayTactics_.Clone() : null;
       restart_ = other.restart_ != null ? other.restart_.Clone() : null;
+      stats_ = other.stats_ != null ? other.stats_.Clone() : null;
       _unknownFields = pb::UnknownFieldSet.Clone(other._unknownFields);
     }
 
@@ -1975,6 +1990,21 @@ namespace P11.Live.V1 {
       }
     }
 
+    /// <summary>Field number for the "stats" field.</summary>
+    public const int StatsFieldNumber = 12;
+    private global::P11.Live.V1.MatchStats stats_;
+    /// <summary>
+    /// The Match's statistics so far (todo 1.5.36, ADR-0349).
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public global::P11.Live.V1.MatchStats Stats {
+      get { return stats_; }
+      set {
+        stats_ = value;
+      }
+    }
+
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public override bool Equals(object other) {
@@ -2001,6 +2031,7 @@ namespace P11.Live.V1 {
       if (!object.Equals(HomeTactics, other.HomeTactics)) return false;
       if (!object.Equals(AwayTactics, other.AwayTactics)) return false;
       if (!object.Equals(Restart, other.Restart)) return false;
+      if (!object.Equals(Stats, other.Stats)) return false;
       return Equals(_unknownFields, other._unknownFields);
     }
 
@@ -2019,6 +2050,7 @@ namespace P11.Live.V1 {
       if (homeTactics_ != null) hash ^= HomeTactics.GetHashCode();
       if (awayTactics_ != null) hash ^= AwayTactics.GetHashCode();
       if (restart_ != null) hash ^= Restart.GetHashCode();
+      if (stats_ != null) hash ^= Stats.GetHashCode();
       if (_unknownFields != null) {
         hash ^= _unknownFields.GetHashCode();
       }
@@ -2075,6 +2107,10 @@ namespace P11.Live.V1 {
         output.WriteRawTag(90);
         output.WriteMessage(Restart);
       }
+      if (stats_ != null) {
+        output.WriteRawTag(98);
+        output.WriteMessage(Stats);
+      }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(output);
       }
@@ -2123,6 +2159,10 @@ namespace P11.Live.V1 {
         output.WriteRawTag(90);
         output.WriteMessage(Restart);
       }
+      if (stats_ != null) {
+        output.WriteRawTag(98);
+        output.WriteMessage(Stats);
+      }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(ref output);
       }
@@ -2161,6 +2201,9 @@ namespace P11.Live.V1 {
       }
       if (restart_ != null) {
         size += 1 + pb::CodedOutputStream.ComputeMessageSize(Restart);
+      }
+      if (stats_ != null) {
+        size += 1 + pb::CodedOutputStream.ComputeMessageSize(Stats);
       }
       if (_unknownFields != null) {
         size += _unknownFields.CalculateSize();
@@ -2217,6 +2260,12 @@ namespace P11.Live.V1 {
           Restart = new global::P11.Live.V1.Restart();
         }
         Restart.MergeFrom(other.Restart);
+      }
+      if (other.stats_ != null) {
+        if (stats_ == null) {
+          Stats = new global::P11.Live.V1.MatchStats();
+        }
+        Stats.MergeFrom(other.Stats);
       }
       _unknownFields = pb::UnknownFieldSet.MergeFrom(_unknownFields, other._unknownFields);
     }
@@ -2296,6 +2345,13 @@ namespace P11.Live.V1 {
             input.ReadMessage(Restart);
             break;
           }
+          case 98: {
+            if (stats_ == null) {
+              Stats = new global::P11.Live.V1.MatchStats();
+            }
+            input.ReadMessage(Stats);
+            break;
+          }
         }
       }
     #endif
@@ -2372,6 +2428,13 @@ namespace P11.Live.V1 {
               Restart = new global::P11.Live.V1.Restart();
             }
             input.ReadMessage(Restart);
+            break;
+          }
+          case 98: {
+            if (stats_ == null) {
+              Stats = new global::P11.Live.V1.MatchStats();
+            }
+            input.ReadMessage(Stats);
             break;
           }
         }
@@ -4205,6 +4268,1153 @@ namespace P11.Live.V1 {
   }
 
   /// <summary>
+  /// The Match's statistics so far, each side's (todo 1.5.36), counted by the earlier lab's rules and ADR-0349's.
+  /// </summary>
+  [global::System.Diagnostics.DebuggerDisplayAttribute("{ToString(),nq}")]
+  public sealed partial class MatchStats : pb::IMessage<MatchStats>
+  #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      , pb::IBufferMessage
+  #endif
+  {
+    private static readonly pb::MessageParser<MatchStats> _parser = new pb::MessageParser<MatchStats>(() => new MatchStats());
+    private pb::UnknownFieldSet _unknownFields;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public static pb::MessageParser<MatchStats> Parser { get { return _parser; } }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public static pbr::MessageDescriptor Descriptor {
+      get { return global::P11.Live.V1.LiveReflection.Descriptor.MessageTypes[11]; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    pbr::MessageDescriptor pb::IMessage.Descriptor {
+      get { return Descriptor; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public MatchStats() {
+      OnConstruction();
+    }
+
+    partial void OnConstruction();
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public MatchStats(MatchStats other) : this() {
+      home_ = other.home_ != null ? other.home_.Clone() : null;
+      away_ = other.away_ != null ? other.away_.Clone() : null;
+      _unknownFields = pb::UnknownFieldSet.Clone(other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public MatchStats Clone() {
+      return new MatchStats(this);
+    }
+
+    /// <summary>Field number for the "home" field.</summary>
+    public const int HomeFieldNumber = 1;
+    private global::P11.Live.V1.SideStats home_;
+    /// <summary>
+    /// The home side's.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public global::P11.Live.V1.SideStats Home {
+      get { return home_; }
+      set {
+        home_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "away" field.</summary>
+    public const int AwayFieldNumber = 2;
+    private global::P11.Live.V1.SideStats away_;
+    /// <summary>
+    /// The away side's.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public global::P11.Live.V1.SideStats Away {
+      get { return away_; }
+      set {
+        away_ = value;
+      }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override bool Equals(object other) {
+      return Equals(other as MatchStats);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public bool Equals(MatchStats other) {
+      if (ReferenceEquals(other, null)) {
+        return false;
+      }
+      if (ReferenceEquals(other, this)) {
+        return true;
+      }
+      if (!object.Equals(Home, other.Home)) return false;
+      if (!object.Equals(Away, other.Away)) return false;
+      return Equals(_unknownFields, other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override int GetHashCode() {
+      int hash = 1;
+      if (home_ != null) hash ^= Home.GetHashCode();
+      if (away_ != null) hash ^= Away.GetHashCode();
+      if (_unknownFields != null) {
+        hash ^= _unknownFields.GetHashCode();
+      }
+      return hash;
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override string ToString() {
+      return pb::JsonFormatter.ToDiagnosticString(this);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void WriteTo(pb::CodedOutputStream output) {
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      output.WriteRawMessage(this);
+    #else
+      if (home_ != null) {
+        output.WriteRawTag(10);
+        output.WriteMessage(Home);
+      }
+      if (away_ != null) {
+        output.WriteRawTag(18);
+        output.WriteMessage(Away);
+      }
+      if (_unknownFields != null) {
+        _unknownFields.WriteTo(output);
+      }
+    #endif
+    }
+
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    void pb::IBufferMessage.InternalWriteTo(ref pb::WriteContext output) {
+      if (home_ != null) {
+        output.WriteRawTag(10);
+        output.WriteMessage(Home);
+      }
+      if (away_ != null) {
+        output.WriteRawTag(18);
+        output.WriteMessage(Away);
+      }
+      if (_unknownFields != null) {
+        _unknownFields.WriteTo(ref output);
+      }
+    }
+    #endif
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public int CalculateSize() {
+      int size = 0;
+      if (home_ != null) {
+        size += 1 + pb::CodedOutputStream.ComputeMessageSize(Home);
+      }
+      if (away_ != null) {
+        size += 1 + pb::CodedOutputStream.ComputeMessageSize(Away);
+      }
+      if (_unknownFields != null) {
+        size += _unknownFields.CalculateSize();
+      }
+      return size;
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void MergeFrom(MatchStats other) {
+      if (other == null) {
+        return;
+      }
+      if (other.home_ != null) {
+        if (home_ == null) {
+          Home = new global::P11.Live.V1.SideStats();
+        }
+        Home.MergeFrom(other.Home);
+      }
+      if (other.away_ != null) {
+        if (away_ == null) {
+          Away = new global::P11.Live.V1.SideStats();
+        }
+        Away.MergeFrom(other.Away);
+      }
+      _unknownFields = pb::UnknownFieldSet.MergeFrom(_unknownFields, other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void MergeFrom(pb::CodedInputStream input) {
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      input.ReadRawMessage(this);
+    #else
+      uint tag;
+      while ((tag = input.ReadTag()) != 0) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
+          default:
+            _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, input);
+            break;
+          case 10: {
+            if (home_ == null) {
+              Home = new global::P11.Live.V1.SideStats();
+            }
+            input.ReadMessage(Home);
+            break;
+          }
+          case 18: {
+            if (away_ == null) {
+              Away = new global::P11.Live.V1.SideStats();
+            }
+            input.ReadMessage(Away);
+            break;
+          }
+        }
+      }
+    #endif
+    }
+
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    void pb::IBufferMessage.InternalMergeFrom(ref pb::ParseContext input) {
+      uint tag;
+      while ((tag = input.ReadTag()) != 0) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
+          default:
+            _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, ref input);
+            break;
+          case 10: {
+            if (home_ == null) {
+              Home = new global::P11.Live.V1.SideStats();
+            }
+            input.ReadMessage(Home);
+            break;
+          }
+          case 18: {
+            if (away_ == null) {
+              Away = new global::P11.Live.V1.SideStats();
+            }
+            input.ReadMessage(Away);
+            break;
+          }
+        }
+      }
+    }
+    #endif
+
+  }
+
+  /// <summary>
+  /// A side's statistics.
+  /// </summary>
+  [global::System.Diagnostics.DebuggerDisplayAttribute("{ToString(),nq}")]
+  public sealed partial class SideStats : pb::IMessage<SideStats>
+  #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      , pb::IBufferMessage
+  #endif
+  {
+    private static readonly pb::MessageParser<SideStats> _parser = new pb::MessageParser<SideStats>(() => new SideStats());
+    private pb::UnknownFieldSet _unknownFields;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public static pb::MessageParser<SideStats> Parser { get { return _parser; } }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public static pbr::MessageDescriptor Descriptor {
+      get { return global::P11.Live.V1.LiveReflection.Descriptor.MessageTypes[12]; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    pbr::MessageDescriptor pb::IMessage.Descriptor {
+      get { return Descriptor; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public SideStats() {
+      OnConstruction();
+    }
+
+    partial void OnConstruction();
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public SideStats(SideStats other) : this() {
+      controlSeconds_ = other.controlSeconds_;
+      shots_ = other.shots_;
+      onTarget_ = other.onTarget_;
+      passes_ = other.passes_;
+      passesCompleted_ = other.passesCompleted_;
+      passesIntercepted_ = other.passesIntercepted_;
+      passesDead_ = other.passesDead_;
+      tackles_ = other.tackles_;
+      tacklesWon_ = other.tacklesWon_;
+      fouls_ = other.fouls_;
+      yellowCards_ = other.yellowCards_;
+      redCards_ = other.redCards_;
+      corners_ = other.corners_;
+      offsides_ = other.offsides_;
+      saves_ = other.saves_;
+      violations_ = other.violations_;
+      distanceMeters_ = other.distanceMeters_;
+      progressMeters_ = other.progressMeters_;
+      _unknownFields = pb::UnknownFieldSet.Clone(other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public SideStats Clone() {
+      return new SideStats(this);
+    }
+
+    /// <summary>Field number for the "control_seconds" field.</summary>
+    public const int ControlSecondsFieldNumber = 1;
+    private float controlSeconds_;
+    /// <summary>
+    /// Seconds in control of the ball: a controller near it and moving with it, nearer than any opponent, or a keeper
+    /// holding it; possession is each side's share of these.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public float ControlSeconds {
+      get { return controlSeconds_; }
+      set {
+        controlSeconds_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "shots" field.</summary>
+    public const int ShotsFieldNumber = 2;
+    private uint shots_;
+    /// <summary>
+    /// Shots, a header aimed between the posts among them.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public uint Shots {
+      get { return shots_; }
+      set {
+        shots_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "on_target" field.</summary>
+    public const int OnTargetFieldNumber = 3;
+    private uint onTarget_;
+    /// <summary>
+    /// Shots on target: a goal from a shot, or a shot the keeper saved that was going in.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public uint OnTarget {
+      get { return onTarget_; }
+      set {
+        onTarget_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "passes" field.</summary>
+    public const int PassesFieldNumber = 4;
+    private uint passes_;
+    /// <summary>
+    /// Passes intended: passes, a keeper's throws and kicks from its hands, headed passes (a throw-in none).
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public uint Passes {
+      get { return passes_; }
+      set {
+        passes_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "passes_completed" field.</summary>
+    public const int PassesCompletedFieldNumber = 5;
+    private uint passesCompleted_;
+    /// <summary>
+    /// Of them, those whose next controller was a teammate.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public uint PassesCompleted {
+      get { return passesCompleted_; }
+      set {
+        passesCompleted_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "passes_intercepted" field.</summary>
+    public const int PassesInterceptedFieldNumber = 6;
+    private uint passesIntercepted_;
+    /// <summary>
+    /// Of them, those an opponent controlled next.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public uint PassesIntercepted {
+      get { return passesIntercepted_; }
+      set {
+        passesIntercepted_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "passes_dead" field.</summary>
+    public const int PassesDeadFieldNumber = 7;
+    private uint passesDead_;
+    /// <summary>
+    /// Of them, those play stopped on before anyone controlled the ball.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public uint PassesDead {
+      get { return passesDead_; }
+      set {
+        passesDead_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "tackles" field.</summary>
+    public const int TacklesFieldNumber = 8;
+    private uint tackles_;
+    /// <summary>
+    /// Tackles made.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public uint Tackles {
+      get { return tackles_; }
+      set {
+        tackles_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "tackles_won" field.</summary>
+    public const int TacklesWonFieldNumber = 9;
+    private uint tacklesWon_;
+    /// <summary>
+    /// Of them, those that won the ball.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public uint TacklesWon {
+      get { return tacklesWon_; }
+      set {
+        tacklesWon_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "fouls" field.</summary>
+    public const int FoulsFieldNumber = 10;
+    private uint fouls_;
+    /// <summary>
+    /// Fouls given against it.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public uint Fouls {
+      get { return fouls_; }
+      set {
+        fouls_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "yellow_cards" field.</summary>
+    public const int YellowCardsFieldNumber = 11;
+    private uint yellowCards_;
+    /// <summary>
+    /// Yellow cards.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public uint YellowCards {
+      get { return yellowCards_; }
+      set {
+        yellowCards_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "red_cards" field.</summary>
+    public const int RedCardsFieldNumber = 12;
+    private uint redCards_;
+    /// <summary>
+    /// Red cards.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public uint RedCards {
+      get { return redCards_; }
+      set {
+        redCards_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "corners" field.</summary>
+    public const int CornersFieldNumber = 13;
+    private uint corners_;
+    /// <summary>
+    /// Corners given to it.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public uint Corners {
+      get { return corners_; }
+      set {
+        corners_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "offsides" field.</summary>
+    public const int OffsidesFieldNumber = 14;
+    private uint offsides_;
+    /// <summary>
+    /// Times offside.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public uint Offsides {
+      get { return offsides_; }
+      set {
+        offsides_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "saves" field.</summary>
+    public const int SavesFieldNumber = 15;
+    private uint saves_;
+    /// <summary>
+    /// Its keepers' saves.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public uint Saves {
+      get { return saves_; }
+      set {
+        saves_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "violations" field.</summary>
+    public const int ViolationsFieldNumber = 16;
+    private uint violations_;
+    /// <summary>
+    /// Offenses against the keeper's and the restarts' laws (a keeper's handling or holding, a double touch).
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public uint Violations {
+      get { return violations_; }
+      set {
+        violations_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "distance_meters" field.</summary>
+    public const int DistanceMetersFieldNumber = 17;
+    private float distanceMeters_;
+    /// <summary>
+    /// Meters its Players ran.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public float DistanceMeters {
+      get { return distanceMeters_; }
+      set {
+        distanceMeters_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "progress_meters" field.</summary>
+    public const int ProgressMetersFieldNumber = 18;
+    private float progressMeters_;
+    /// <summary>
+    /// Meters the ball went toward the opponents' goal while it controlled it, net.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public float ProgressMeters {
+      get { return progressMeters_; }
+      set {
+        progressMeters_ = value;
+      }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override bool Equals(object other) {
+      return Equals(other as SideStats);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public bool Equals(SideStats other) {
+      if (ReferenceEquals(other, null)) {
+        return false;
+      }
+      if (ReferenceEquals(other, this)) {
+        return true;
+      }
+      if (!pbc::ProtobufEqualityComparers.BitwiseSingleEqualityComparer.Equals(ControlSeconds, other.ControlSeconds)) return false;
+      if (Shots != other.Shots) return false;
+      if (OnTarget != other.OnTarget) return false;
+      if (Passes != other.Passes) return false;
+      if (PassesCompleted != other.PassesCompleted) return false;
+      if (PassesIntercepted != other.PassesIntercepted) return false;
+      if (PassesDead != other.PassesDead) return false;
+      if (Tackles != other.Tackles) return false;
+      if (TacklesWon != other.TacklesWon) return false;
+      if (Fouls != other.Fouls) return false;
+      if (YellowCards != other.YellowCards) return false;
+      if (RedCards != other.RedCards) return false;
+      if (Corners != other.Corners) return false;
+      if (Offsides != other.Offsides) return false;
+      if (Saves != other.Saves) return false;
+      if (Violations != other.Violations) return false;
+      if (!pbc::ProtobufEqualityComparers.BitwiseSingleEqualityComparer.Equals(DistanceMeters, other.DistanceMeters)) return false;
+      if (!pbc::ProtobufEqualityComparers.BitwiseSingleEqualityComparer.Equals(ProgressMeters, other.ProgressMeters)) return false;
+      return Equals(_unknownFields, other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override int GetHashCode() {
+      int hash = 1;
+      if (ControlSeconds != 0F) hash ^= pbc::ProtobufEqualityComparers.BitwiseSingleEqualityComparer.GetHashCode(ControlSeconds);
+      if (Shots != 0) hash ^= Shots.GetHashCode();
+      if (OnTarget != 0) hash ^= OnTarget.GetHashCode();
+      if (Passes != 0) hash ^= Passes.GetHashCode();
+      if (PassesCompleted != 0) hash ^= PassesCompleted.GetHashCode();
+      if (PassesIntercepted != 0) hash ^= PassesIntercepted.GetHashCode();
+      if (PassesDead != 0) hash ^= PassesDead.GetHashCode();
+      if (Tackles != 0) hash ^= Tackles.GetHashCode();
+      if (TacklesWon != 0) hash ^= TacklesWon.GetHashCode();
+      if (Fouls != 0) hash ^= Fouls.GetHashCode();
+      if (YellowCards != 0) hash ^= YellowCards.GetHashCode();
+      if (RedCards != 0) hash ^= RedCards.GetHashCode();
+      if (Corners != 0) hash ^= Corners.GetHashCode();
+      if (Offsides != 0) hash ^= Offsides.GetHashCode();
+      if (Saves != 0) hash ^= Saves.GetHashCode();
+      if (Violations != 0) hash ^= Violations.GetHashCode();
+      if (DistanceMeters != 0F) hash ^= pbc::ProtobufEqualityComparers.BitwiseSingleEqualityComparer.GetHashCode(DistanceMeters);
+      if (ProgressMeters != 0F) hash ^= pbc::ProtobufEqualityComparers.BitwiseSingleEqualityComparer.GetHashCode(ProgressMeters);
+      if (_unknownFields != null) {
+        hash ^= _unknownFields.GetHashCode();
+      }
+      return hash;
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override string ToString() {
+      return pb::JsonFormatter.ToDiagnosticString(this);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void WriteTo(pb::CodedOutputStream output) {
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      output.WriteRawMessage(this);
+    #else
+      if (ControlSeconds != 0F) {
+        output.WriteRawTag(13);
+        output.WriteFloat(ControlSeconds);
+      }
+      if (Shots != 0) {
+        output.WriteRawTag(16);
+        output.WriteUInt32(Shots);
+      }
+      if (OnTarget != 0) {
+        output.WriteRawTag(24);
+        output.WriteUInt32(OnTarget);
+      }
+      if (Passes != 0) {
+        output.WriteRawTag(32);
+        output.WriteUInt32(Passes);
+      }
+      if (PassesCompleted != 0) {
+        output.WriteRawTag(40);
+        output.WriteUInt32(PassesCompleted);
+      }
+      if (PassesIntercepted != 0) {
+        output.WriteRawTag(48);
+        output.WriteUInt32(PassesIntercepted);
+      }
+      if (PassesDead != 0) {
+        output.WriteRawTag(56);
+        output.WriteUInt32(PassesDead);
+      }
+      if (Tackles != 0) {
+        output.WriteRawTag(64);
+        output.WriteUInt32(Tackles);
+      }
+      if (TacklesWon != 0) {
+        output.WriteRawTag(72);
+        output.WriteUInt32(TacklesWon);
+      }
+      if (Fouls != 0) {
+        output.WriteRawTag(80);
+        output.WriteUInt32(Fouls);
+      }
+      if (YellowCards != 0) {
+        output.WriteRawTag(88);
+        output.WriteUInt32(YellowCards);
+      }
+      if (RedCards != 0) {
+        output.WriteRawTag(96);
+        output.WriteUInt32(RedCards);
+      }
+      if (Corners != 0) {
+        output.WriteRawTag(104);
+        output.WriteUInt32(Corners);
+      }
+      if (Offsides != 0) {
+        output.WriteRawTag(112);
+        output.WriteUInt32(Offsides);
+      }
+      if (Saves != 0) {
+        output.WriteRawTag(120);
+        output.WriteUInt32(Saves);
+      }
+      if (Violations != 0) {
+        output.WriteRawTag(128, 1);
+        output.WriteUInt32(Violations);
+      }
+      if (DistanceMeters != 0F) {
+        output.WriteRawTag(141, 1);
+        output.WriteFloat(DistanceMeters);
+      }
+      if (ProgressMeters != 0F) {
+        output.WriteRawTag(149, 1);
+        output.WriteFloat(ProgressMeters);
+      }
+      if (_unknownFields != null) {
+        _unknownFields.WriteTo(output);
+      }
+    #endif
+    }
+
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    void pb::IBufferMessage.InternalWriteTo(ref pb::WriteContext output) {
+      if (ControlSeconds != 0F) {
+        output.WriteRawTag(13);
+        output.WriteFloat(ControlSeconds);
+      }
+      if (Shots != 0) {
+        output.WriteRawTag(16);
+        output.WriteUInt32(Shots);
+      }
+      if (OnTarget != 0) {
+        output.WriteRawTag(24);
+        output.WriteUInt32(OnTarget);
+      }
+      if (Passes != 0) {
+        output.WriteRawTag(32);
+        output.WriteUInt32(Passes);
+      }
+      if (PassesCompleted != 0) {
+        output.WriteRawTag(40);
+        output.WriteUInt32(PassesCompleted);
+      }
+      if (PassesIntercepted != 0) {
+        output.WriteRawTag(48);
+        output.WriteUInt32(PassesIntercepted);
+      }
+      if (PassesDead != 0) {
+        output.WriteRawTag(56);
+        output.WriteUInt32(PassesDead);
+      }
+      if (Tackles != 0) {
+        output.WriteRawTag(64);
+        output.WriteUInt32(Tackles);
+      }
+      if (TacklesWon != 0) {
+        output.WriteRawTag(72);
+        output.WriteUInt32(TacklesWon);
+      }
+      if (Fouls != 0) {
+        output.WriteRawTag(80);
+        output.WriteUInt32(Fouls);
+      }
+      if (YellowCards != 0) {
+        output.WriteRawTag(88);
+        output.WriteUInt32(YellowCards);
+      }
+      if (RedCards != 0) {
+        output.WriteRawTag(96);
+        output.WriteUInt32(RedCards);
+      }
+      if (Corners != 0) {
+        output.WriteRawTag(104);
+        output.WriteUInt32(Corners);
+      }
+      if (Offsides != 0) {
+        output.WriteRawTag(112);
+        output.WriteUInt32(Offsides);
+      }
+      if (Saves != 0) {
+        output.WriteRawTag(120);
+        output.WriteUInt32(Saves);
+      }
+      if (Violations != 0) {
+        output.WriteRawTag(128, 1);
+        output.WriteUInt32(Violations);
+      }
+      if (DistanceMeters != 0F) {
+        output.WriteRawTag(141, 1);
+        output.WriteFloat(DistanceMeters);
+      }
+      if (ProgressMeters != 0F) {
+        output.WriteRawTag(149, 1);
+        output.WriteFloat(ProgressMeters);
+      }
+      if (_unknownFields != null) {
+        _unknownFields.WriteTo(ref output);
+      }
+    }
+    #endif
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public int CalculateSize() {
+      int size = 0;
+      if (ControlSeconds != 0F) {
+        size += 1 + 4;
+      }
+      if (Shots != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeUInt32Size(Shots);
+      }
+      if (OnTarget != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeUInt32Size(OnTarget);
+      }
+      if (Passes != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeUInt32Size(Passes);
+      }
+      if (PassesCompleted != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeUInt32Size(PassesCompleted);
+      }
+      if (PassesIntercepted != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeUInt32Size(PassesIntercepted);
+      }
+      if (PassesDead != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeUInt32Size(PassesDead);
+      }
+      if (Tackles != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeUInt32Size(Tackles);
+      }
+      if (TacklesWon != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeUInt32Size(TacklesWon);
+      }
+      if (Fouls != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeUInt32Size(Fouls);
+      }
+      if (YellowCards != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeUInt32Size(YellowCards);
+      }
+      if (RedCards != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeUInt32Size(RedCards);
+      }
+      if (Corners != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeUInt32Size(Corners);
+      }
+      if (Offsides != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeUInt32Size(Offsides);
+      }
+      if (Saves != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeUInt32Size(Saves);
+      }
+      if (Violations != 0) {
+        size += 2 + pb::CodedOutputStream.ComputeUInt32Size(Violations);
+      }
+      if (DistanceMeters != 0F) {
+        size += 2 + 4;
+      }
+      if (ProgressMeters != 0F) {
+        size += 2 + 4;
+      }
+      if (_unknownFields != null) {
+        size += _unknownFields.CalculateSize();
+      }
+      return size;
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void MergeFrom(SideStats other) {
+      if (other == null) {
+        return;
+      }
+      if (other.ControlSeconds != 0F) {
+        ControlSeconds = other.ControlSeconds;
+      }
+      if (other.Shots != 0) {
+        Shots = other.Shots;
+      }
+      if (other.OnTarget != 0) {
+        OnTarget = other.OnTarget;
+      }
+      if (other.Passes != 0) {
+        Passes = other.Passes;
+      }
+      if (other.PassesCompleted != 0) {
+        PassesCompleted = other.PassesCompleted;
+      }
+      if (other.PassesIntercepted != 0) {
+        PassesIntercepted = other.PassesIntercepted;
+      }
+      if (other.PassesDead != 0) {
+        PassesDead = other.PassesDead;
+      }
+      if (other.Tackles != 0) {
+        Tackles = other.Tackles;
+      }
+      if (other.TacklesWon != 0) {
+        TacklesWon = other.TacklesWon;
+      }
+      if (other.Fouls != 0) {
+        Fouls = other.Fouls;
+      }
+      if (other.YellowCards != 0) {
+        YellowCards = other.YellowCards;
+      }
+      if (other.RedCards != 0) {
+        RedCards = other.RedCards;
+      }
+      if (other.Corners != 0) {
+        Corners = other.Corners;
+      }
+      if (other.Offsides != 0) {
+        Offsides = other.Offsides;
+      }
+      if (other.Saves != 0) {
+        Saves = other.Saves;
+      }
+      if (other.Violations != 0) {
+        Violations = other.Violations;
+      }
+      if (other.DistanceMeters != 0F) {
+        DistanceMeters = other.DistanceMeters;
+      }
+      if (other.ProgressMeters != 0F) {
+        ProgressMeters = other.ProgressMeters;
+      }
+      _unknownFields = pb::UnknownFieldSet.MergeFrom(_unknownFields, other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void MergeFrom(pb::CodedInputStream input) {
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      input.ReadRawMessage(this);
+    #else
+      uint tag;
+      while ((tag = input.ReadTag()) != 0) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
+          default:
+            _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, input);
+            break;
+          case 13: {
+            ControlSeconds = input.ReadFloat();
+            break;
+          }
+          case 16: {
+            Shots = input.ReadUInt32();
+            break;
+          }
+          case 24: {
+            OnTarget = input.ReadUInt32();
+            break;
+          }
+          case 32: {
+            Passes = input.ReadUInt32();
+            break;
+          }
+          case 40: {
+            PassesCompleted = input.ReadUInt32();
+            break;
+          }
+          case 48: {
+            PassesIntercepted = input.ReadUInt32();
+            break;
+          }
+          case 56: {
+            PassesDead = input.ReadUInt32();
+            break;
+          }
+          case 64: {
+            Tackles = input.ReadUInt32();
+            break;
+          }
+          case 72: {
+            TacklesWon = input.ReadUInt32();
+            break;
+          }
+          case 80: {
+            Fouls = input.ReadUInt32();
+            break;
+          }
+          case 88: {
+            YellowCards = input.ReadUInt32();
+            break;
+          }
+          case 96: {
+            RedCards = input.ReadUInt32();
+            break;
+          }
+          case 104: {
+            Corners = input.ReadUInt32();
+            break;
+          }
+          case 112: {
+            Offsides = input.ReadUInt32();
+            break;
+          }
+          case 120: {
+            Saves = input.ReadUInt32();
+            break;
+          }
+          case 128: {
+            Violations = input.ReadUInt32();
+            break;
+          }
+          case 141: {
+            DistanceMeters = input.ReadFloat();
+            break;
+          }
+          case 149: {
+            ProgressMeters = input.ReadFloat();
+            break;
+          }
+        }
+      }
+    #endif
+    }
+
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    void pb::IBufferMessage.InternalMergeFrom(ref pb::ParseContext input) {
+      uint tag;
+      while ((tag = input.ReadTag()) != 0) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
+          default:
+            _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, ref input);
+            break;
+          case 13: {
+            ControlSeconds = input.ReadFloat();
+            break;
+          }
+          case 16: {
+            Shots = input.ReadUInt32();
+            break;
+          }
+          case 24: {
+            OnTarget = input.ReadUInt32();
+            break;
+          }
+          case 32: {
+            Passes = input.ReadUInt32();
+            break;
+          }
+          case 40: {
+            PassesCompleted = input.ReadUInt32();
+            break;
+          }
+          case 48: {
+            PassesIntercepted = input.ReadUInt32();
+            break;
+          }
+          case 56: {
+            PassesDead = input.ReadUInt32();
+            break;
+          }
+          case 64: {
+            Tackles = input.ReadUInt32();
+            break;
+          }
+          case 72: {
+            TacklesWon = input.ReadUInt32();
+            break;
+          }
+          case 80: {
+            Fouls = input.ReadUInt32();
+            break;
+          }
+          case 88: {
+            YellowCards = input.ReadUInt32();
+            break;
+          }
+          case 96: {
+            RedCards = input.ReadUInt32();
+            break;
+          }
+          case 104: {
+            Corners = input.ReadUInt32();
+            break;
+          }
+          case 112: {
+            Offsides = input.ReadUInt32();
+            break;
+          }
+          case 120: {
+            Saves = input.ReadUInt32();
+            break;
+          }
+          case 128: {
+            Violations = input.ReadUInt32();
+            break;
+          }
+          case 141: {
+            DistanceMeters = input.ReadFloat();
+            break;
+          }
+          case 149: {
+            ProgressMeters = input.ReadFloat();
+            break;
+          }
+        }
+      }
+    }
+    #endif
+
+  }
+
+  /// <summary>
   /// A restart under way (ADR-0368): its kind, the side taking it, where, and what stopped play.
   /// </summary>
   [global::System.Diagnostics.DebuggerDisplayAttribute("{ToString(),nq}")]
@@ -4222,7 +5432,7 @@ namespace P11.Live.V1 {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::P11.Live.V1.LiveReflection.Descriptor.MessageTypes[11]; }
+      get { return global::P11.Live.V1.LiveReflection.Descriptor.MessageTypes[13]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -4595,7 +5805,7 @@ namespace P11.Live.V1 {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::P11.Live.V1.LiveReflection.Descriptor.MessageTypes[12]; }
+      get { return global::P11.Live.V1.LiveReflection.Descriptor.MessageTypes[14]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -5541,7 +6751,7 @@ namespace P11.Live.V1 {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::P11.Live.V1.LiveReflection.Descriptor.MessageTypes[13]; }
+      get { return global::P11.Live.V1.LiveReflection.Descriptor.MessageTypes[15]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -5825,7 +7035,7 @@ namespace P11.Live.V1 {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::P11.Live.V1.LiveReflection.Descriptor.MessageTypes[14]; }
+      get { return global::P11.Live.V1.LiveReflection.Descriptor.MessageTypes[16]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -6030,7 +7240,7 @@ namespace P11.Live.V1 {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::P11.Live.V1.LiveReflection.Descriptor.MessageTypes[15]; }
+      get { return global::P11.Live.V1.LiveReflection.Descriptor.MessageTypes[17]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -6274,7 +7484,7 @@ namespace P11.Live.V1 {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::P11.Live.V1.LiveReflection.Descriptor.MessageTypes[16]; }
+      get { return global::P11.Live.V1.LiveReflection.Descriptor.MessageTypes[18]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -6478,7 +7688,7 @@ namespace P11.Live.V1 {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::P11.Live.V1.LiveReflection.Descriptor.MessageTypes[17]; }
+      get { return global::P11.Live.V1.LiveReflection.Descriptor.MessageTypes[19]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -6762,7 +7972,7 @@ namespace P11.Live.V1 {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::P11.Live.V1.LiveReflection.Descriptor.MessageTypes[18]; }
+      get { return global::P11.Live.V1.LiveReflection.Descriptor.MessageTypes[20]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -7086,7 +8296,7 @@ namespace P11.Live.V1 {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::P11.Live.V1.LiveReflection.Descriptor.MessageTypes[19]; }
+      get { return global::P11.Live.V1.LiveReflection.Descriptor.MessageTypes[21]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -7370,7 +8580,7 @@ namespace P11.Live.V1 {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::P11.Live.V1.LiveReflection.Descriptor.MessageTypes[20]; }
+      get { return global::P11.Live.V1.LiveReflection.Descriptor.MessageTypes[22]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -7614,7 +8824,7 @@ namespace P11.Live.V1 {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::P11.Live.V1.LiveReflection.Descriptor.MessageTypes[21]; }
+      get { return global::P11.Live.V1.LiveReflection.Descriptor.MessageTypes[23]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -7859,7 +9069,7 @@ namespace P11.Live.V1 {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::P11.Live.V1.LiveReflection.Descriptor.MessageTypes[22]; }
+      get { return global::P11.Live.V1.LiveReflection.Descriptor.MessageTypes[24]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -8065,7 +9275,7 @@ namespace P11.Live.V1 {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::P11.Live.V1.LiveReflection.Descriptor.MessageTypes[23]; }
+      get { return global::P11.Live.V1.LiveReflection.Descriptor.MessageTypes[25]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -8587,7 +9797,7 @@ namespace P11.Live.V1 {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::P11.Live.V1.LiveReflection.Descriptor.MessageTypes[24]; }
+      get { return global::P11.Live.V1.LiveReflection.Descriptor.MessageTypes[26]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -8951,7 +10161,7 @@ namespace P11.Live.V1 {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::P11.Live.V1.LiveReflection.Descriptor.MessageTypes[25]; }
+      get { return global::P11.Live.V1.LiveReflection.Descriptor.MessageTypes[27]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -9275,7 +10485,7 @@ namespace P11.Live.V1 {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::P11.Live.V1.LiveReflection.Descriptor.MessageTypes[26]; }
+      get { return global::P11.Live.V1.LiveReflection.Descriptor.MessageTypes[28]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -9698,7 +10908,7 @@ namespace P11.Live.V1 {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::P11.Live.V1.LiveReflection.Descriptor.MessageTypes[27]; }
+      get { return global::P11.Live.V1.LiveReflection.Descriptor.MessageTypes[29]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]

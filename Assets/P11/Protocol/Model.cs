@@ -47,6 +47,16 @@ namespace P11.Protocol
         public bool Sitting;
     }
 
+    /// <summary>A side's statistics so far (P11 todo 1.5.36): seconds in control, shots and those on target, passes
+    /// intended, completed, intercepted and dead, tackles and those won, fouls, cards, corners, offsides, saves,
+    /// violations, meters run and the ball's net progress while in control.</summary>
+    public sealed class SideStats
+    {
+        public float ControlSeconds, DistanceMeters, ProgressMeters;
+        public int Shots, OnTarget, Passes, PassesCompleted, PassesIntercepted, PassesDead, Tackles, TacklesWon,
+            Fouls, YellowCards, RedCards, Corners, Offsides, Saves, Violations;
+    }
+
     /// <summary>A restart under way (P11 ADR-0368): its kind (`kick_off`, `throw_in`, `goal_kick`, `corner_kick`,
     /// `indirect_free_kick`, `direct_free_kick`, `penalty_kick`), the side taking it, its spot, what stopped play
     /// (`half`, `goal`, `ball_out`, `foul`, `offside`, `second_touch`, `keeper_handling`, `keeper_holding`) and
@@ -109,6 +119,8 @@ namespace P11.Protocol
         public BallFrame Ball = new BallFrame();
         /// <summary>The restart under way, while play is stopped; else null (P11 ADR-0368).</summary>
         public RestartFrame Restart;
+        /// <summary>The Match's statistics so far, each side's (P11 todo 1.5.36); null when the frame carries none.</summary>
+        public SideStats HomeStats, AwayStats;
         public List<MatchEvent> Events = new List<MatchEvent>();
     }
 

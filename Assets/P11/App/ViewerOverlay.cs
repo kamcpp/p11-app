@@ -11,7 +11,10 @@ using UnityEngine.UIElements;
 public sealed class ViewerOverlay : VisualElement
 {
     readonly Func<P11Source> source;
-    readonly VisualElement board, replayBar, settings, eventsPanel;
+    readonly VisualElement board, replayBar, settings, eventsPanel, statsPanel, statsRows;
+    readonly Label statsHome, statsAway;
+    bool statsShownAtFullTime;
+    double statsBuilt;
     readonly ScrollView eventsList;
     long eventsShown = -1;
     readonly Label score, clock, how, homeName, awayName, homeScorers, awayScorers, homeCards, awayCards;
@@ -121,6 +124,35 @@ public sealed class ViewerOverlay : VisualElement
         replayBar.Add(scrubber);
         Add(replayBar);
 
+        // the Match Statistics (P11 todo 1.5.36): see-through, a close button; opened by the Statistics button at any
+        // time, by itself at full time, hidden until then; under the settings menu where they meet
+        statsPanel = new VisualElement();
+        statsPanel.AddToClassList("stats-panel");
+        statsPanel.style.display = DisplayStyle.None;
+        var statsHead = new VisualElement();
+        statsHead.AddToClassList("events-head");
+        var statsTitle = new Label("Match Statistics");
+        statsTitle.AddToClassList("events-title");
+        statsHead.Add(statsTitle);
+        var closeStats = new Button(() => statsPanel.style.display = DisplayStyle.None) { text = "×" };
+        closeStats.AddToClassList("events-close");
+        statsHead.Add(closeStats);
+        statsPanel.Add(statsHead);
+        var statsNames = new VisualElement();
+        statsNames.AddToClassList("stats-names");
+        statsHome = new Label();
+        statsHome.AddToClassList("stats-name");
+        statsAway = new Label();
+        statsAway.AddToClassList("stats-name");
+        statsAway.AddToClassList("stats-name-away");
+        statsNames.Add(statsHome);
+        statsNames.Add(statsAway);
+        statsPanel.Add(statsNames);
+        statsRows = new ScrollView();
+        statsRows.AddToClassList("stats-rows");
+        statsPanel.Add(statsRows);
+        Add(statsPanel);
+
         settings = new VisualElement();
         settings.AddToClassList("settings-menu");
         settings.style.display = DisplayStyle.None;
@@ -180,8 +212,11 @@ public sealed class ViewerOverlay : VisualElement
         awayFlag.Add(TeamFlag.Of(m.AwayCountry, m.AwayFlag, m.AwayTeamId == null));
         replayBar.style.display = isReplay ? DisplayStyle.Flex : DisplayStyle.None;
         seekAt = -1;
-        // (a Match opened: its events listed afresh, a replay's key moments links)
+        // (a Match opened: its events listed afresh, a replay's key moments links; its statistics hidden until its full
+        // time)
         eventsShown = -1;
+        statsShownAtFullTime = false;
+        statsPanel.style.display = DisplayStyle.None;
     }
 
     /// <summary>The settings menu, its three switches bound to the viewer and kept for the account.</summary>
@@ -198,6 +233,65 @@ public sealed class ViewerOverlay : VisualElement
         for (; e != null; e = e.parent)
             if (e == panel || e.ClassListContains("unity-base-dropdown")) return true;
         return false;
+    }
+
+    /// <summary>The Match Statistics opened, or closed again (P11 todo 1.5.36).</summary>
+    public void ToggleStatistics()
+    {
+        bool open = statsPanel.style.display != DisplayStyle.Flex;
+        statsPanel.style.display = open ? DisplayStyle.Flex : DisplayStyle.None;
+        statsBuilt = 0;
+        if (open) ShowStatistics();
+    }
+
+    /// <summary>The statistics' rows, redrawn every second while shown; at full time shown by themselves, once.</summary>
+    void ShowStatistics()
+    {
+        var f = source()?.Latest;
+        if (f?.HomeStats == null || f.AwayStats == null) return;
+        if (f.Phase == Phase.Finished && !statsShownAtFullTime)
+        {
+            statsShownAtFullTime = true;
+            statsPanel.style.display = DisplayStyle.Flex;
+            statsBuilt = 0;
+        }
+        double now = Time.realtimeSinceStartupAsDouble;
+        if (statsPanel.style.display != DisplayStyle.Flex || now - statsBuilt < 1) return;
+        statsBuilt = now;
+        statsHome.text = info?.HomeName ?? "Home";
+        statsAway.text = info?.AwayName ?? "Away";
+        Color Side(string hex, string fallback) =>
+            ColorUtility.TryParseHtmlString(string.IsNullOrEmpty(hex) ? fallback : hex, out var c) ? c : Color.white;
+        var home = Side(info?.HomeShirt, "#1E63D6");
+        var away = Side(info?.AwayShirt, "#E0262B");
+        statsRows.Clear();
+        foreach (var (label, h, a, share) in StatRows.Of(f.HomeStats, f.AwayStats))
+        {
+            var row = new VisualElement();
+            row.AddToClassList("stats-row");
+            var figures = new VisualElement();
+            figures.AddToClassList("stats-figures");
+            Label Cell(string text, string cls)
+            {
+                var l = new Label(text);
+                l.AddToClassList(cls);
+                figures.Add(l);
+                return l;
+            }
+            Cell(h, "stats-home");
+            Cell(label, "stats-label");
+            Cell(a, "stats-away");
+            row.Add(figures);
+            // each side's share, home from the left in its shirt's color, away from the right in its
+            var bar = new VisualElement();
+            bar.AddToClassList("stats-bar");
+            var left = new VisualElement { style = { flexGrow = share, backgroundColor = home } };
+            var right = new VisualElement { style = { flexGrow = 1 - share, backgroundColor = away } };
+            bar.Add(left);
+            bar.Add(right);
+            row.Add(bar);
+            statsRows.Add(row);
+        }
     }
 
     /// <summary>The events panel opened, or closed again (P11 ADR-0344).</summary>
@@ -294,6 +388,7 @@ public sealed class ViewerOverlay : VisualElement
     void Refresh()
     {
         ShowEvents();
+        ShowStatistics();
         var s = source();
         var f = s?.Latest;
         loading.style.display = f == null ? DisplayStyle.Flex : DisplayStyle.None;

@@ -288,6 +288,18 @@ TextField > .unity-text-field__input, .unity-base-text-field__input { background
 .events-row { color: var(--off-white); font-size: 12px; margin: 1px 0; white-space: normal; }
 .events-moment { color: #8AB4F8; }
 .events-moment:hover { color: #FFFFFF; }
+/* the Match Statistics panel (P11 todo 1.5.36): see-through, square corners */
+.stats-panel { position: absolute; top: 52px; right: 12px; width: 340px; max-height: 80%; padding: 8px 10px; background-color: rgba(16, 20, 24, 0.55); border-width: 1px; border-color: rgba(255, 255, 255, 0.18); }
+.stats-names { flex-direction: row; justify-content: space-between; margin-bottom: 4px; }
+.stats-name { color: var(--off-white); -unity-font-style: bold; font-size: 13px; }
+.stats-name-away { -unity-text-align: middle-right; }
+.stats-rows { flex-shrink: 1; }
+.stats-row { margin: 2px 0; }
+.stats-figures { flex-direction: row; }
+.stats-home { color: var(--off-white); font-size: 12px; width: 80px; }
+.stats-label { color: var(--off-white); font-size: 12px; flex-grow: 1; -unity-text-align: middle-center; }
+.stats-away { color: var(--off-white); font-size: 12px; width: 80px; -unity-text-align: middle-right; }
+.stats-bar { flex-direction: row; height: 3px; margin-top: 1px; }
 .commands-title { color: var(--off-white); -unity-font-style: bold; font-size: 16px; margin-bottom: 8px; }
 .commands .row > Button { margin: 0 6px 8px 0; }
 

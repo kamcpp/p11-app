@@ -24,6 +24,8 @@ namespace P11.Protocol
                 HomeGoals = (int)(f.Score?.Home ?? 0),
                 AwayGoals = (int)(f.Score?.Away ?? 0),
                 Restart = RestartOf(f.Restart),
+                HomeStats = StatsOf(f.Stats?.Home),
+                AwayStats = StatsOf(f.Stats?.Away),
                 Ball = new BallFrame
                 {
                     X = f.Ball?.Position?.X ?? 0,
@@ -129,6 +131,29 @@ namespace P11.Protocol
             }
             return m;
         }
+
+        /// <summary>A side's statistics, if carried (P11 todo 1.5.36).</summary>
+        static SideStats StatsOf(Pb.SideStats s) => s == null ? null : new SideStats
+        {
+            ControlSeconds = s.ControlSeconds,
+            DistanceMeters = s.DistanceMeters,
+            ProgressMeters = s.ProgressMeters,
+            Shots = (int)s.Shots,
+            OnTarget = (int)s.OnTarget,
+            Passes = (int)s.Passes,
+            PassesCompleted = (int)s.PassesCompleted,
+            PassesIntercepted = (int)s.PassesIntercepted,
+            PassesDead = (int)s.PassesDead,
+            Tackles = (int)s.Tackles,
+            TacklesWon = (int)s.TacklesWon,
+            Fouls = (int)s.Fouls,
+            YellowCards = (int)s.YellowCards,
+            RedCards = (int)s.RedCards,
+            Corners = (int)s.Corners,
+            Offsides = (int)s.Offsides,
+            Saves = (int)s.Saves,
+            Violations = (int)s.Violations,
+        };
 
         /// <summary>The restart under way, if any (P11 ADR-0368).</summary>
         static RestartFrame RestartOf(Pb.Restart r) => r == null ? null : new RestartFrame

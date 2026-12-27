@@ -126,6 +126,11 @@ public sealed class P11App : MonoBehaviour
         eventsButton.AddToClassList("button-outline");
         eventsButton.style.marginRight = 8;
         viewerBar.Add(eventsButton);
+        // the Match Statistics, at any time (P11 todo 1.5.36)
+        var statsButton = new Button(() => overlay.ToggleStatistics()) { text = "Statistics" };
+        statsButton.AddToClassList("button-outline");
+        statsButton.style.marginRight = 8;
+        viewerBar.Add(statsButton);
         var settings = new Button(() => overlay.ToggleSettings(Session?.Me?.Id)) { text = "Settings" };
         settings.AddToClassList("button-outline");
         viewerBar.Add(settings);
