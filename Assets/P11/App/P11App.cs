@@ -487,12 +487,14 @@ public sealed class P11App : MonoBehaviour
         await ViewerSettings.LoadAsync(Session?.Me?.Id);
         // the account's camera, Director and look on the Match opened (P11 ADR-0341)
         stadium.GetComponent<MatchDirector>()?.ReapplyViewerChoices();
-        feed.OpenInstance(m.MatchId, !m.Live, m.HomeName, m.AwayName);
+        // in the kits the sides wear (P11 ADR-0340)
+        feed.OpenInstance(m.MatchId, !m.Live, m.HomeName, m.AwayName, new[] { m.HomeShirt, m.HomeTrim, m.AwayShirt, m.AwayTrim });
         viewerTitle.text = $"{m.HomeName}  –  {m.AwayName}{(m.Live ? "" : "    replay")}";
         overlay.Open(new MatchInfo
         {
             MatchId = m.MatchId, HomeName = m.HomeName, AwayName = m.AwayName, HomeCountry = m.HomeCountry, AwayCountry = m.AwayCountry,
             HomeFlag = m.HomeFlag, AwayFlag = m.AwayFlag, HomeTeamId = m.HomeBot ? null : "", AwayTeamId = m.AwayBot ? null : "", StartedAt = m.KickoffAt,
+            HomeShirt = m.HomeShirt, HomeTrim = m.HomeTrim, AwayShirt = m.AwayShirt, AwayTrim = m.AwayTrim,
         }, !m.Live);
         Show(viewerBar);
         // the sides' Teams and their Players' names, for the labels and the scorers

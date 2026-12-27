@@ -78,7 +78,7 @@ public sealed class P11Source
         }
     }
 
-    P11Source(ILiveApi live, string matchId, bool replay, bool delayed, string home, string away)
+    P11Source(ILiveApi live, string matchId, bool replay, bool delayed, string home, string away, string[] kits = null)
     {
         this.live = live;
         this.matchId = matchId;
@@ -88,12 +88,21 @@ public sealed class P11Source
         Replaying = replay;
         snapshots.HomeName = home ?? "Home";
         snapshots.AwayName = away ?? "Away";
+        // the kits the sides wear, shirt and trim (P11 ADR-0340); none known, blue and red with white
+        if (kits != null && kits.Length == 4)
+        {
+            snapshots.HomeColor = kits[0] ?? snapshots.HomeColor;
+            snapshots.HomeTrim = kits[1] ?? snapshots.HomeTrim;
+            snapshots.AwayColor = kits[2] ?? snapshots.AwayColor;
+            snapshots.AwayTrim = kits[3] ?? snapshots.AwayTrim;
+        }
     }
 
     /// <summary>A Match the app opens: live (as played, or 30 seconds behind for a viewer) or replayed.</summary>
-    public static P11Source For(string matchId, bool replay, bool delayed = false, string home = null, string away = null) =>
+    public static P11Source For(string matchId, bool replay, bool delayed = false, string home = null, string away = null,
+        string[] kits = null) =>
         ViewerContext.Live != null && !string.IsNullOrEmpty(matchId)
-            ? new P11Source(ViewerContext.Live, matchId, replay, delayed, home, away)
+            ? new P11Source(ViewerContext.Live, matchId, replay, delayed, home, away, kits)
             : null;
 
     /// <summary>Reads the Match until it ends or is stopped.</summary>

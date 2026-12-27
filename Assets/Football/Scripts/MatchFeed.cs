@@ -324,9 +324,9 @@ public sealed class MatchFeed : MonoBehaviour
 
     /// <summary>An Instance picked from the list a clip ends on, or named by the web build's page:
     /// read live, or as a replay once it has ended.</summary>
-    public void OpenInstance(string instance, bool replay, string home = null, string away = null)
+    public void OpenInstance(string instance, bool replay, string home = null, string away = null, string[] kits = null)
     {
-        var next = P11Source.For(instance, replay, false, home, away);
+        var next = P11Source.For(instance, replay, false, home, away, kits);
         if (next == null) return;
         DisconnectLive();
         ScenarioLabel = null;

@@ -84,6 +84,8 @@ namespace P11.Protocol
         public string HomeCountry, AwayCountry;
         /// <summary>Each side's Club's own flag (its design as JSON), if its user set one.</summary>
         public string HomeFlag, AwayFlag;
+        /// <summary>The kits the sides wear, shirt and trim, the away side's second on a clash (P11 ADR-0340).</summary>
+        public string HomeShirt, HomeTrim, AwayShirt, AwayTrim;
         public bool HomeBot, AwayBot;
         public int? HomeGoals, AwayGoals;
         public DateTime KickoffAt;
@@ -113,6 +115,8 @@ namespace P11.Protocol
         public string HomeCountry, AwayCountry;
         /// <summary>Each side's Club's own flag (its design as JSON), if set.</summary>
         public string HomeFlag, AwayFlag;
+        /// <summary>The kits the sides wear, shirt and trim (P11 ADR-0340).</summary>
+        public string HomeShirt, HomeTrim, AwayShirt, AwayTrim;
         public DateTime StartedAt;
         /// <summary><c>live</c>, <c>finished</c> or <c>settled</c>.</summary>
         public string State = "";

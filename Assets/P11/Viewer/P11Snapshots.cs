@@ -23,6 +23,8 @@ namespace P11.Viewer
         /// <summary>The sides' names and colors, as the Watch list gives them (the web viewer's blue and red).</summary>
         public string HomeName = "Home", AwayName = "Away";
         public string HomeColor = "#1E63D6", AwayColor = "#E0262B";
+        /// <summary>The sides' trims (their kits' second colors, P11 ADR-0340).</summary>
+        public string HomeTrim = "#FFFFFF", AwayTrim = "#FFFFFF";
 
         /// <summary>Whether the stream carries no Stamina nor Condition (a viewer 30 seconds behind): then no bars; else
         /// a 0 is an empty bar, shown (kam: "dont do it, show it empty").</summary>
@@ -70,8 +72,8 @@ namespace P11.Viewer
                 NameB = AwayName,
                 PrimaryA = HomeColor,
                 PrimaryB = AwayColor,
-                SecondaryA = "#FFFFFF",
-                SecondaryB = "#FFFFFF",
+                SecondaryA = HomeTrim,
+                SecondaryB = AwayTrim,
             };
             var kicker = Kicker(f);
             if (kicker != null)

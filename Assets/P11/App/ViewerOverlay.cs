@@ -55,10 +55,10 @@ public sealed class ViewerOverlay : VisualElement
         awayCards = Text("sb-cards");
         score = Text("sb-score");
         score.text = "0 – 0";
-        var homeStripe = new VisualElement();
+        homeStripe = new VisualElement();
         homeStripe.AddToClassList("sb-stripe");
         homeStripe.AddToClassList("sb-stripe-home");
-        var awayStripe = new VisualElement();
+        awayStripe = new VisualElement();
         awayStripe.AddToClassList("sb-stripe");
         awayStripe.AddToClassList("sb-stripe-away");
         top.Add(homeFlag);
@@ -137,6 +137,14 @@ public sealed class ViewerOverlay : VisualElement
     }
 
     /// <summary>A Match opened: its sides, and whether it is a replay.</summary>
+    VisualElement homeStripe, awayStripe;
+
+    /// <summary>A side's stripe in its shirt's color (`#rrggbb`); none known, the stylesheet's.</summary>
+    static void Stripe(VisualElement stripe, string hex)
+    {
+        if (stripe != null && ColorUtility.TryParseHtmlString(hex ?? "", out var c)) stripe.style.backgroundColor = c;
+    }
+
     public void Open(MatchInfo m, bool isReplay)
     {
         if (info?.MatchId != m.MatchId) loading.style.display = DisplayStyle.Flex;
@@ -144,6 +152,9 @@ public sealed class ViewerOverlay : VisualElement
         replay = isReplay;
         homeName.text = m.HomeName;
         awayName.text = m.AwayName;
+        // each side's stripe its shirt's color (kam: "The bars showin the score board ust follow these colors")
+        Stripe(homeStripe, m.HomeShirt);
+        Stripe(awayStripe, m.AwayShirt);
         homeFlag.Clear();
         homeFlag.Add(TeamFlag.Of(m.HomeCountry, m.HomeFlag, m.HomeTeamId == null));
         awayFlag.Clear();

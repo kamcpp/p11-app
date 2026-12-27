@@ -905,6 +905,7 @@ namespace P11.Protocol.Rest
         /// The away side's Club's own flag.
         /// </summary>
         public JToken AwayFlag;
+        public Worn AwayKit;
         public string AwayName;
         /// <summary>
         /// The away side's Team; none for a Bot.
@@ -922,6 +923,10 @@ namespace P11.Protocol.Rest
         /// The home side's Club's own flag, if its user set one (ADR-0286).
         /// </summary>
         public JToken HomeFlag;
+        /// <summary>
+        /// The kits the sides wear, the away side's second on a clash (ADR-0340).
+        /// </summary>
+        public Worn HomeKit;
         public string HomeName;
         /// <summary>
         /// The home side's Team, its Players' names to show; none for a Bot.
@@ -942,11 +947,13 @@ namespace P11.Protocol.Rest
             {
                 AwayCountry = (string)j["away_country"],
                 AwayFlag = j["away_flag"],
+                AwayKit = global::P11.Protocol.Rest.Worn.FromJson(j["away_kit"]),
                 AwayName = (string)j["away_name"],
                 AwayTeamId = (string)j["away_team_id"],
                 GrpcWebService = (string)j["grpc_web_service"],
                 HomeCountry = (string)j["home_country"],
                 HomeFlag = j["home_flag"],
+                HomeKit = global::P11.Protocol.Rest.Worn.FromJson(j["home_kit"]),
                 HomeName = (string)j["home_name"],
                 HomeTeamId = (string)j["home_team_id"],
                 MatchId = (string)j["match_id"],
@@ -961,11 +968,13 @@ namespace P11.Protocol.Rest
             var o = new JObject();
             if (AwayCountry != null) o["away_country"] = AwayCountry;
             if (AwayFlag != null) o["away_flag"] = AwayFlag;
+            if (AwayKit != null) o["away_kit"] = AwayKit?.ToJson();
             if (AwayName != null) o["away_name"] = AwayName;
             if (AwayTeamId != null) o["away_team_id"] = AwayTeamId;
             if (GrpcWebService != null) o["grpc_web_service"] = GrpcWebService;
             if (HomeCountry != null) o["home_country"] = HomeCountry;
             if (HomeFlag != null) o["home_flag"] = HomeFlag;
+            if (HomeKit != null) o["home_kit"] = HomeKit?.ToJson();
             if (HomeName != null) o["home_name"] = HomeName;
             if (HomeTeamId != null) o["home_team_id"] = HomeTeamId;
             if (MatchId != null) o["match_id"] = MatchId;
@@ -2048,6 +2057,7 @@ namespace P11.Protocol.Rest
         /// </summary>
         public JToken AwayFlag;
         public long? AwayGoals;
+        public Worn AwayKit;
         public string AwayName;
         public string FinishedAt;
         /// <summary>
@@ -2064,6 +2074,10 @@ namespace P11.Protocol.Rest
         /// </summary>
         public JToken HomeFlag;
         public long? HomeGoals;
+        /// <summary>
+        /// The kits the sides wear, the away side's second on a clash (ADR-0340).
+        /// </summary>
+        public Worn HomeKit;
         public string HomeName;
         public string KickoffAt;
         /// <summary>
@@ -2097,12 +2111,14 @@ namespace P11.Protocol.Rest
                 AwayCountry = (string)j["away_country"],
                 AwayFlag = j["away_flag"],
                 AwayGoals = (long?)j["away_goals"],
+                AwayKit = global::P11.Protocol.Rest.Worn.FromJson(j["away_kit"]),
                 AwayName = (string)j["away_name"],
                 FinishedAt = (string)j["finished_at"],
                 HomeBot = (bool?)j["home_bot"],
                 HomeCountry = (string)j["home_country"],
                 HomeFlag = j["home_flag"],
                 HomeGoals = (long?)j["home_goals"],
+                HomeKit = global::P11.Protocol.Rest.Worn.FromJson(j["home_kit"]),
                 HomeName = (string)j["home_name"],
                 KickoffAt = (string)j["kickoff_at"],
                 Kind = (string)j["kind"],
@@ -2121,12 +2137,14 @@ namespace P11.Protocol.Rest
             if (AwayCountry != null) o["away_country"] = AwayCountry;
             if (AwayFlag != null) o["away_flag"] = AwayFlag;
             if (AwayGoals != null) o["away_goals"] = AwayGoals.Value;
+            if (AwayKit != null) o["away_kit"] = AwayKit?.ToJson();
             if (AwayName != null) o["away_name"] = AwayName;
             if (FinishedAt != null) o["finished_at"] = FinishedAt;
             if (HomeBot != null) o["home_bot"] = HomeBot.Value;
             if (HomeCountry != null) o["home_country"] = HomeCountry;
             if (HomeFlag != null) o["home_flag"] = HomeFlag;
             if (HomeGoals != null) o["home_goals"] = HomeGoals.Value;
+            if (HomeKit != null) o["home_kit"] = HomeKit?.ToJson();
             if (HomeName != null) o["home_name"] = HomeName;
             if (KickoffAt != null) o["kickoff_at"] = KickoffAt;
             if (Kind != null) o["kind"] = Kind;
@@ -2162,6 +2180,39 @@ namespace P11.Protocol.Rest
             var o = new JObject();
             if (Live != null) o["live"] = Rest.Array(Live, e => e?.ToJson());
             if (Past != null) o["past"] = Rest.Array(Past, e => e?.ToJson());
+            return o;
+        }
+    }
+
+    /// <summary>
+    /// What a side wears in a Match: its shirt's color and its trim's (ADR-0340).
+    /// </summary>
+    public sealed class Worn
+    {
+        /// <summary>
+        /// The shirt, `#rrggbb`.
+        /// </summary>
+        public string Shirt;
+        /// <summary>
+        /// The trim and shorts, `#rrggbb`.
+        /// </summary>
+        public string Trim;
+
+        public static Worn FromJson(JToken j)
+        {
+            if (Rest.Of(j) == null) return null;
+            return new Worn
+            {
+                Shirt = (string)j["shirt"],
+                Trim = (string)j["trim"],
+            };
+        }
+
+        public JObject ToJson()
+        {
+            var o = new JObject();
+            if (Shirt != null) o["shirt"] = Shirt;
+            if (Trim != null) o["trim"] = Trim;
             return o;
         }
     }

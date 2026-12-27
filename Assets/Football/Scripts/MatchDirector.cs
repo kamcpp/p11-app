@@ -744,8 +744,10 @@ public sealed class MatchDirector : MonoBehaviour
             return (p.Value, TeamLook.ColorOf(secondary) ?? Color.white);
         }
         bool platform = f.figures != null;
-        var homeKit = platform ? Kit(f.homePrimary, f.homeSecondary) : null;
-        var awayKit = platform ? Kit(f.awayPrimary, f.awaySecondary) : null;
+        // the sides' kits where the frame names their colors: the platform's, and P11's (P11 ADR-0340)
+        bool kitted = platform || !string.IsNullOrEmpty(f.homePrimary);
+        var homeKit = kitted ? Kit(f.homePrimary, f.homeSecondary) : null;
+        var awayKit = kitted ? Kit(f.awayPrimary, f.awaySecondary) : null;
         // (the away side in its second color when its main one is too close to the home side's: kam, 2026-12-20)
         if (homeKit.HasValue && awayKit.HasValue)
         {
