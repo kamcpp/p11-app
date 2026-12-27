@@ -130,6 +130,7 @@ namespace P11.Tests
             f.Players[1].Tag = "won";
             f.Players[1].Look = 2f;
             f.Players[1].Holds = true;
+            f.Players[1].Sitting = true;
             f.Restart = new RestartFrame { Kind = "corner_kick", Cause = "ball_out", Side = Side.Away, X = 105, Y = 0, StoppedTick = 18 };
             var s = snapshots.From(f);
             var p9 = s.Players.Single(p => p.Id == "p9");
@@ -137,6 +138,7 @@ namespace P11.Tests
             var k1 = s.Players.Single(p => p.Id == "k1");
             Assert.AreEqual(((long?)2000, true, "won", (float?)2f, true), (k1.TackledAtMs, k1.Slid, k1.Tag, k1.Look, k1.Holds));
             Assert.AreEqual("k1", s.BallHolder);
+            Assert.AreEqual((false, true), (p9.Sitting, k1.Sitting), "after the final whistle the tired sit (P11 ADR-0370)");
             Assert.AreEqual(("corner_kick", "B", "ball_out", (long?)1800, "corner_kick"),
                 (s.RestartMode, s.RestartTeam, s.RestartCause, s.RestartStoppedMs, s.PlayMode));
             Assert.AreEqual("slide", Vexus.Viewer.World.StadiumWorld.ContactOf(k1, 2100).kind == null ? null : "slide",
@@ -165,6 +167,7 @@ namespace P11.Tests
                 Action = global::P11.Live.V1.PlayerAction.ThrowIn,
                 ActionTick = 3,
                 Tag = "exhausted",
+                Sitting = true,
             });
             wire.Events.Add(new global::P11.Live.V1.MatchEvent
             {
@@ -179,7 +182,8 @@ namespace P11.Tests
             var m = Frames.From(wire);
             Assert.AreEqual(("indirect_free_kick", "keeper_holding", Side.Away, 10f, (uint)4),
                 (m.Restart.Kind, m.Restart.Cause, m.Restart.Side, m.Restart.X, m.Restart.StoppedTick));
-            Assert.AreEqual(("throw_in", (uint)3, "exhausted", (float?)null), (m.Players[0].Action, m.Players[0].ActionTick, m.Players[0].Tag, m.Players[0].Look));
+            Assert.AreEqual(("throw_in", (uint)3, "exhausted", (float?)null, true),
+                (m.Players[0].Action, m.Players[0].ActionTick, m.Players[0].Tag, m.Players[0].Look, m.Players[0].Sitting));
             var e = m.Events.Single();
             Assert.AreEqual((EventKind.Tackle, "p1", "p2", "knocked_away"), (e.Kind, e.PlayerId, e.Target, e.Outcome));
             Assert.IsNull(Frames.From(new global::P11.Live.V1.WorldFrame()).Restart, "the ball in play: no restart");

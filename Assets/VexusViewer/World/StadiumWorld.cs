@@ -56,6 +56,8 @@ namespace Vexus.Viewer.World
         /// "exhausted"); null or empty for none.</summary>
         public long? ParriedAtMs;
         public bool Slid;
+        /// <summary>It sits on the grass (after the final whistle, P11 ADR-0370).</summary>
+        public bool Sitting;
         public float? Look;
         public string Tag;
         /// <summary>Its next kick as a later buffered version shows it (`WithKicksAhead`).</summary>

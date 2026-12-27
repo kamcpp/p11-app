@@ -607,6 +607,8 @@ public sealed class MatchDirector : MonoBehaviour
             players[i].SetBallContext(frame.ball, p.contactKind, p.contactPoint, p.contactAge, (cut && !keepStride) || p.placed);
             finish.SetKeeperReaction(i, players[i]);
             players[i].Pose(position, p.facing, strideVelocity, p.contact, p.possession, p.shot, animDt);
+            // after the final whistle, the tired sitting down on the grass (P11 ADR-0370)
+            players[i].Sit(p.sitting, animDt);
             finish.PoseReaction(i, players[i]);
             if (p.contactKind == MatchFeed.ContactKind.ThrowSetup ||
                 (p.contactKind == MatchFeed.ContactKind.HandHold && p.possession))

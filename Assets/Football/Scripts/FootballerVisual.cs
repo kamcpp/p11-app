@@ -414,6 +414,42 @@ public sealed partial class FootballerVisual : MonoBehaviour
         saveTime=0;
     }
 
+    /// <summary>How far it has sat down on the grass, 0 to 1 (P11 ADR-0370).</summary>
+    float sitWeight;
+
+    /// <summary>Sits it down on the grass over the pose just made, or stands it up again (P11 ADR-0370): its hips on
+    /// the grass, its knees up and its feet flat in front, leaning back on its hands; about a second to sit.</summary>
+    public void Sit(bool sitting,float dt)
+    {
+        sitWeight=Mathf.MoveTowards(sitWeight,sitting?1f:0f,Mathf.Clamp(dt,0f,.1f)/.9f);
+        if(!hips || sitWeight<=0f) return;
+        float w=Mathf.SmoothStep(0f,1f,sitWeight);
+        hips.localPosition=Vector3.Lerp(hips.localPosition,new Vector3(0f,-.80f,-.06f),w);
+        chest.localRotation=Quaternion.Slerp(chest.localRotation,Quaternion.Euler(-16f,0f,0f),w);
+        for(int i=0;i<2;i++)
+        {
+            int side=i*2-1;
+            var leg=legs[i];
+            Vector3 hip=transform.InverseTransformPoint(leg.upper.position);
+            Vector3 ankle=new Vector3(hip.x+side*.05f,.09f,hip.z+.58f);
+            Vector3 aim=ankle-hip;
+            float d=Mathf.Clamp(aim.magnitude,.12f,femur+tibia-.01f);
+            Vector3 axis=aim.normalized;
+            Vector3 up=Vector3.ProjectOnPlane(new Vector3(side*.12f,1f,.2f),axis).normalized;
+            float along=(femur*femur-tibia*tibia+d*d)/(2*d);
+            float across=Mathf.Sqrt(Mathf.Max(0f,femur*femur-along*along));
+            Vector3 knee=hip+axis*along+up*across;
+            Vector3 foot=hip+axis*d;
+            leg.upper.rotation=Quaternion.Slerp(leg.upper.rotation,
+                transform.rotation*Quaternion.FromToRotation(Vector3.down,(knee-hip).normalized),w);
+            leg.lower.rotation=Quaternion.Slerp(leg.lower.rotation,
+                transform.rotation*Quaternion.FromToRotation(Vector3.down,(foot-knee).normalized),w);
+            leg.end.rotation=Quaternion.Slerp(leg.end.rotation,transform.rotation*Quaternion.Euler(-18f,side*8f,0f),w);
+            // its hands on the grass behind it
+            ReachWithArm(i,new Vector3(side*.30f,.05f,hip.z-.30f),new Vector3(side,0f,-.4f),Vector3.down,w);
+        }
+    }
+
     public void Pose(Vector3 groundPosition,Vector3 facingWorld,Vector3 velocityWorld,float contact,bool inPossession,float shot,float dt)
     {
         if(!hips) return;

@@ -130,6 +130,7 @@ namespace P11.Viewer
                 if (p.Holds) s.BallHolder = p.PlayerId;
                 b.Look = p.Look;
                 b.Tag = p.Tag;
+                b.Sitting = p.Sitting;
                 if (p.HasBall) s.LastTouchActor = p.PlayerId;
                 s.Players.Add(b);
             }

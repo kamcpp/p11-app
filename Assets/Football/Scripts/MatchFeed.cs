@@ -80,6 +80,8 @@ public sealed class MatchFeed : MonoBehaviour
         /// <summary>It looks away from the ball (P11 ADR-0302), its head turned that way (P11 ADR-0368).</summary>
         public bool looking;
         public Vector3 lookDirection;
+        /// <summary>It sits on the grass, after the final whistle (P11 ADR-0370).</summary>
+        public bool sitting;
         public int team, number, squadV4;
         internal bool radarControl;
         public bool keeper, possession, wallMember;
@@ -475,10 +477,13 @@ public sealed class MatchFeed : MonoBehaviour
         sampled.clockSeconds = s.PlayingMs / 1000f;
         sampled.stats = StatsOf(s);
         sampled.periodEnd = default;
+        // (each period's end its own tick, the clock's where it stopped: half-time and full time each whistled once,
+        // P11 todo 1.5.33)
+        int stoppedAt = (int)(s.PlayingMs / 100);
         if (s.PlayMode == "half_time" || s.PlayMode == "period_end")
-            sampled.periodEnd = new PeriodEnd { kind = PeriodEndKind.HalfTime };
+            sampled.periodEnd = new PeriodEnd { kind = PeriodEndKind.HalfTime, tick = stoppedAt };
         else if (s.PlayMode == "time_up" || s.PlayMode == "full_time")
-            sampled.periodEnd = new PeriodEnd { kind = PeriodEndKind.FullTime };
+            sampled.periodEnd = new PeriodEnd { kind = PeriodEndKind.FullTime, tick = stoppedAt };
         sampled.restart = default;
         var kind = RestartOf(s.RestartMode);
         if (kind != RestartKind.None)
@@ -488,6 +493,8 @@ public sealed class MatchFeed : MonoBehaviour
                 // what stopped play and how long ago, as P11's frames carry them (P11 ADR-0368)
                 cause = CauseOf(s.RestartCause),
                 age = s.RestartStoppedMs is long stopped ? Mathf.Max(0f, (s.SimMs - stopped) / 1000f) : 0f,
+                // the tick play stopped at, each restart's own: each whistled once (P11 todo 1.5.33)
+                tick = s.RestartStoppedMs is long at ? (int)(at / 100) : 0,
             };
         sampled.homeScore = s.ScoreA;
         sampled.awayScore = s.ScoreB;
@@ -530,6 +537,7 @@ public sealed class MatchFeed : MonoBehaviour
                 saying = p.Id != null && s.Sayings.TryGetValue(p.Id, out var words) ? words : null,
                 tag = string.IsNullOrEmpty(p.Tag) ? null : p.Tag,
                 looking = p.Look.HasValue,
+                sitting = p.Sitting,
                 lookDirection = p.Look is float look ? new Vector3(Mathf.Cos(look), 0f, Mathf.Sin(look)) : Vector3.zero,
             };
             ref var pose = ref sampled.players[i];

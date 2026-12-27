@@ -43,6 +43,8 @@ namespace P11.Protocol
         public float? Look;
         /// <summary>A short word over it a moment: how its tackle ended, "exhausted" (P11 ADR-0368); empty for none.</summary>
         public string Tag = "";
+        /// <summary>It sits on the grass: after the final whistle, its Stamina under a third (P11 ADR-0370).</summary>
+        public bool Sitting;
     }
 
     /// <summary>A restart under way (P11 ADR-0368): its kind (`kick_off`, `throw_in`, `goal_kick`, `corner_kick`,

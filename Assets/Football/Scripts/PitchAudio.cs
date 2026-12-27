@@ -271,8 +271,11 @@ internal sealed class PitchAudio : MonoBehaviour
         var point = referee ?? restart.point;
         // Score once as the ball crosses, and signal separately when play can resume.
         float decisionAge = restart.age - .085f;
+        // (every decision of the referee's whistled, the ball out too: kam, "in all events when the referee decides, it
+        // must whistles", P11 todo 1.5.33)
         if (decisionAge >= 0f && decisionAge <= .13f && restart.tick != lastWhistle &&
-            (restart.cause == MatchFeed.RestartCause.Goal || MatchStoppage.RequiresWhistle(restart.cause)))
+            (restart.cause == MatchFeed.RestartCause.Goal || restart.cause == MatchFeed.RestartCause.BallOut ||
+             MatchStoppage.RequiresWhistle(restart.cause)))
         {
             lastWhistle = restart.tick;
             Add(Sound.Whistle,point,.66f,decisionAge,frame.matchSeconds);

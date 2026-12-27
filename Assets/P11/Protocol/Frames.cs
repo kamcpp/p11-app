@@ -56,6 +56,7 @@ namespace P11.Protocol
                 Holds = p.Holds,
                 Look = p.HasLook ? p.Look : (float?)null,
                 Tag = p.Tag ?? "",
+                Sitting = p.Sitting,
             }));
             foreach (var e in f.Events)
             {
