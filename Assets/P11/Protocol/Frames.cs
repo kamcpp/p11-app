@@ -6,6 +6,13 @@ namespace P11.Protocol
 {
     public static class Frames
     {
+        /// <summary>A share, 0 to 1, from a string of billionths ("823000000" is 0.823); none carried, `old`.</summary>
+        public static float Share(string billionths, float old) =>
+            !string.IsNullOrEmpty(billionths) && long.TryParse(billionths, System.Globalization.NumberStyles.Integer,
+                System.Globalization.CultureInfo.InvariantCulture, out var n)
+                ? (float)(n / 1e9)
+                : old;
+
         public static MatchFrame From(Pb.WorldFrame f)
         {
             var m = new MatchFrame
@@ -34,8 +41,9 @@ namespace P11.Protocol
                 X = p.Position?.X ?? 0,
                 Y = p.Position?.Y ?? 0,
                 Heading = p.Heading,
-                Stamina = p.Stamina,
-                Condition = p.Condition,
+                // carried as strings of billionths (P11 ADR-0367); a frame stored before them, its floats
+                Stamina = Share(p.StaminaBillionths, p.Stamina),
+                Condition = Share(p.ConditionBillionths, p.Condition),
                 Call = p.Call ?? "",
                 HasBall = p.HasBall,
                 Cautioned = p.Cautioned,

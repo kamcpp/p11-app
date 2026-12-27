@@ -230,5 +230,14 @@ namespace P11.Tests
             Assert.AreEqual(("James De Jong", "p9"), (people.Names["p9"], people.CaptainId));
             StringAssert.Contains("4-4-2", people.TacticsJson);
         }
+    
+        [Test]
+        public void StaminaAndConditionAreReadFromStringsOfBillionths()
+        {
+            // (P11 ADR-0367): a frame carries them as strings of billionths; one stored before, as floats
+            Assert.AreEqual(0.823f, Frames.Share("823000000", 0f), 1e-6f);
+            Assert.AreEqual(1f, Frames.Share("1000000000", 0f), 1e-6f);
+            Assert.AreEqual(0.6f, Frames.Share("", 0.6f), 1e-6f, "none carried: the old float");
+        }
     }
 }
