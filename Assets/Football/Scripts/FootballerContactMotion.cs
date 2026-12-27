@@ -179,7 +179,7 @@ public sealed partial class FootballerVisual
             if(!inPossession && contactLocal.y<.6f && relative.sqrMagnitude>2f && arrival>0 && arrival<.38f)
             {
                 // Step toward the point where the ball first becomes playable.
-                // Waiting for it to reach the body's centre makes the foot snap
+                // Waiting for it to reach the body's center makes the foot snap
                 // down out of an unrelated running step at the pickup tick.
                 const float reach=.89f;
                 float speedSquared=relative.sqrMagnitude;
@@ -207,7 +207,7 @@ public sealed partial class FootballerVisual
         if(!AtlasFootwork && !keeper && !official)
         {
             // A carrier can turn away from the ball for part of a stride.
-            // Ease the glance through centre as the ball moves behind them.
+            // Ease the glance through center as the ball moves behind them.
             float room=Ease(2.8f,5.1f,distance);
             if(inPossession) room=!preparing && passWeight<.02f && shotWeight<.02f ? 1f : 0f;
             glance=Mathf.Lerp(glance,ShoulderGlance(ballAngle,42f),room);
@@ -843,7 +843,7 @@ public sealed partial class FootballerVisual
         if(!receivingSoon && Mathf.Abs(predicted.x)>.13f) return predicted.x<0?0:1;
 
         // On a centred ball, prefer the foot already in swing. A long reach
-        // can favour the other instep even when both feet have time to arrive.
+        // can favor the other instep even when both feet have time to arrive.
         Vector3 leftHip=new Vector3(-.054f,.873f,.018f);
         Vector3 rightHip=new Vector3(.054f,.873f,.018f);
         float left=(PassAnkle(predicted,direction,PassBootYaw(direction,-1),-1,leftHip)+

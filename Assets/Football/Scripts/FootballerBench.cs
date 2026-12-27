@@ -2,7 +2,7 @@ using UnityEngine;
 
 public sealed partial class FootballerVisual
 {
-    // Keep the seat and soles fixed in metres even for different player heights.
+    // Keep the seat and soles fixed in meters even for different player heights.
     // Only the upper body needs solving again as the player follows the ball.
     internal void SitOnBench(int index,bool bib)
     {

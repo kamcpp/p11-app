@@ -17,7 +17,7 @@ namespace Vexus.Viewer.Tests
             {""brand"": ""FAR"", ""image"": ""https://elsewhere.example/x.png""}
         ]}";
 
-        // the rotation's entries find their creatives by name; a file only beside the catalogue
+        // the rotation's entries find their creatives by name; a file only beside the catalog
         [Test]
         public void each_ad_of_the_rotation_finds_its_creative_beside_the_catalogue()
         {

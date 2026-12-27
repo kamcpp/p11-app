@@ -117,7 +117,7 @@ internal sealed partial class SerranoMesh
                 height[i]=row.x;
                 rings[i]=new Vector4(level,row.y,row.z,row.w);
             }
-            // Eye centre spacing, globe depth, fissure width and openness.
+            // Eye center spacing, globe depth, fissure width and openness.
             socket=Combine(mix.eyes,new(63,169,.96f,.92f),new(73,175,1.04f,.88f),
                 new(70,180,1.04f,1.11f),new(65,168,.98f,1.06f));
             // Outer corner slope, brow relief, peak height and lower lid roll.

@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-/// <summary>Short blades over the metre-scale pitch surface for low cameras.</summary>
+/// <summary>Short blades over the meter-scale pitch surface for low cameras.</summary>
 public sealed class TurfDetail : MonoBehaviour
 {
     const int TileCount = 7;

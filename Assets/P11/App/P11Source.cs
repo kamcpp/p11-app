@@ -15,7 +15,7 @@ public sealed class P11Source
     /// <summary>How far behind the newest frame the Match plays, in real seconds (in a replay, times its speed in
     /// Match time): frames that come in bursts (proxies on the way buffer a stream) are played evenly, and a kick is
     /// known a second ahead for its wind-up (StadiumWorld.AheadSeconds). Without it a replay froze while the ball
-    /// travelled and then jumped (kam: "you should see how replay skips frams when ball is in transition").</summary>
+    /// traveled and then jumped (kam: "you should see how replay skips frams when ball is in transition").</summary>
     public double LeadSeconds = 1.5;
 
     /// <summary>Waiting for the lead to fill again after the frames ran dry: the picture holds once, then plays
@@ -107,7 +107,7 @@ public sealed class P11Source
         }
     }
 
-    /// <summary>A stream closed off the app's thread: cancelling its HTTP read may wait on the connection (kam:
+    /// <summary>A stream closed off the app's thread: canceling its HTTP read may wait on the connection (kam:
     /// "changing the speed now blocks UI").</summary>
     static void Close(IMatchStream s)
     {

@@ -103,7 +103,7 @@ public sealed partial class FootballerVisual
 
         // Each player covers half the remaining shoulder clearance. Rotation is
         // applied around the planted pelvis, so the silhouette accepts contact
-        // while both simulation centres and boot marks stay where they were.
+        // while both simulation centers and boot marks stay where they were.
         float sleeves = .067f * (a.scale + b.scale);
         float reach = Mathf.Atan2(shoulderSpan - sleeves, .42f * (a.scale + b.scale)) * Mathf.Rad2Deg;
         float unweight = Ease(.30f, 1.75f, -closingSpeed);

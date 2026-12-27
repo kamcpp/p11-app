@@ -165,8 +165,8 @@ internal sealed class KeeperCollection
                 ball.y = after < 0f ? releaseHeight + releaseLift * age - 4.905f * age * age :
                     .11f + .045f * Mathf.Sin(Mathf.PI * hop);
                 // The wire projection moves the last held ball in front of
-                // the torso and resumes free integration at the body centre.
-                // Align those first centimetres with the actual pass lane.
+                // the torso and resumes free integration at the body center.
+                // Align those first centimeters with the actual pass lane.
                 var flat = Planar(ball-releasePoint);
                 var offset = delivery * flat.magnitude - flat;
                 ball += offset * (1f - Range(.055f,.25f,age));

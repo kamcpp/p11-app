@@ -35,7 +35,7 @@ public static class PerimeterAds
 
     static Catalogue catalogue;
     static List<(bool house, int index)> entries;
-    /// <summary>Each entry's adjacent spots, from the served catalogue once it arrives (`AdCreatives`), 3 until
+    /// <summary>Each entry's adjacent spots, from the served catalog once it arrives (`AdCreatives`), 3 until
     /// then (kam, 2026-12-20: "one add to N spot, N is set per ad entry. by default it is 3").</summary>
     public static int[] Spans;
     static readonly Dictionary<int, Color32[]> panels = new Dictionary<int, Color32[]>();
@@ -275,7 +275,7 @@ public static class PerimeterAds
         return d < .35f + .55f * Mathf.Pow(k, 3f);
     }
 
-    // text in the boards' bitmap font, centred on `centre`, its foot at `y0`, never past the panel
+    // text in the boards' bitmap font, centred on `center`, its foot at `y0`, never past the panel
     static void Text(Color32[] px, string text, int centre, int y0, int sx, int sy, Color32 ink)
     {
         int x0 = centre - (text.Length * 6 - 1) * sx / 2;

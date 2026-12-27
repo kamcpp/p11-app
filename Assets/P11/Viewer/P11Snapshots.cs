@@ -1,5 +1,5 @@
 // P11's frames as the Stadium Viewer draws them (step 1.6.4): each MatchFrame of the protocol layer a
-// StadiumSnapshot, the lab viewer's own picture. P11's Pitch runs 0 to 105 by 0 to 68 metres; the viewer's is
+// StadiumSnapshot, the lab viewer's own picture. P11's Pitch runs 0 to 105 by 0 to 68 meters; the viewer's is
 // centred, its goals at ±52.5. P11's frames carry no kicks: a kick is seen where the ball leaps away from a
 // Player, so the footballers still swing at it.
 using System;
@@ -11,16 +11,16 @@ namespace P11.Viewer
 {
     public sealed class P11Snapshots
     {
-        /// <summary>The Pitch's half length and half width, metres.</summary>
+        /// <summary>The Pitch's half length and half width, meters.</summary>
         public const float HalfLength = 52.5f, HalfWidth = 34f;
 
         /// <summary>A kick seen: the ball faster by this much (m/s) from one frame to the next, by a Player.</summary>
         const float KickLeap = 4f;
 
-        /// <summary>How near the ball a Player must be to have kicked it, metres.</summary>
+        /// <summary>How near the ball a Player must be to have kicked it, meters.</summary>
         const float KickReach = 1.6f;
 
-        /// <summary>The sides' names and colours, as the Watch list gives them (the web viewer's blue and red).</summary>
+        /// <summary>The sides' names and colors, as the Watch list gives them (the web viewer's blue and red).</summary>
         public string HomeName = "Home", AwayName = "Away";
         public string HomeColour = "#1E63D6", AwayColour = "#E0262B";
 

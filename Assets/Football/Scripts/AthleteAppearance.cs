@@ -24,7 +24,7 @@ internal sealed class AthleteAppearance
             : novaCrest ??= Resources.Load<Texture2D>("MatchMaterials/NovaCrest"));
 
     /// <summary>v6 Phase 4 (UP12, kam: "Team's colours, stand-in faces (Recommended)"): a match of
-    /// this platform's look, set before its bodies are built: each side's kit colours (primary,
+    /// this platform's look, set before its bodies are built: each side's kit colors (primary,
     /// secondary; null for a clip's own kits) and crest, and its players' faces handed out by
     /// shirt number from the 22 made faces, the same face for the same number in every match.</summary>
     internal static readonly (Color primary, Color secondary)?[] SideKits = new (Color, Color)?[2];
@@ -101,7 +101,7 @@ internal sealed class AthleteAppearance
                 shorts=Hex(0x202c43); sock=Hex(0xb62636);
             }
         }
-        // (a Team of this platform's colours: the shirt its primary, the trim and the shorts its
+        // (a Team of this platform's colors: the shirt its primary, the trim and the shorts its
         // secondary; a goalkeeper keeps its own kit, set apart from both sides)
         var side=SideKits[home ? 0 : 1];
         if (side.HasValue && !keeper && !official && !atlasKit)
@@ -1087,7 +1087,7 @@ internal sealed class AthleteAppearance
     void Shorts(Transform thigh,int side)
     {
         // Each leg opens into exactly half of the waistband. The two shells share
-        // the same centre seam and follow the pelvis continuously above the crotch.
+        // the same center seam and follow the pelvis continuously above the crotch.
         const int sides=40, rows=16;
         var fit = official ? null : PlayerFit.Shorts;
         mesh.Finish=Finish.Fabric;

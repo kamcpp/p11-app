@@ -56,7 +56,7 @@ The earlier lab's three Unity copies of the Stadium Viewer compared file by file
 | `Assets/Football/Showcase/FullPlayerStudy/socks.png` | vexus | the same in vexus, vexus-unity, vexus-player; a Showcase asset the viewer uses |
 | `Assets/Football/Showcase/PlayerMotion/Sprint.anim` | vexus | the same in vexus, vexus-unity, vexus-player; a Showcase asset the viewer uses |
 | `Assets/Resources/PerimeterAds.json` | vexus | the same in vexus, vexus-unity only |
-| `Assets/VexusViewer.Tests/EditMode/AdCatalogueTests.cs` | vexus | the same in vexus, vexus-unity only |
+| `Assets/VexusViewer.Tests/EditMode/AdCatalogTests.cs` | vexus | the same in vexus, vexus-unity only |
 | `Assets/VexusViewer.Tests/EditMode/AdLinksTests.cs` | vexus | the same in vexus, vexus-unity only |
 | `Assets/VexusViewer.Tests/EditMode/AdRotationTests.cs` | vexus | the same in vexus, vexus-unity only |
 | `Assets/VexusViewer.Tests/EditMode/BallHeightTests.cs` | vexus | the same in vexus, vexus-unity only |
@@ -72,7 +72,7 @@ The earlier lab's three Unity copies of the Stadium Viewer compared file by file
 | `Assets/VexusViewer/Protobuf/Messages.cs` | vexus | the same in vexus, vexus-unity only |
 | `Assets/VexusViewer/Protobuf/Wire.cs` | vexus | the same in vexus, vexus-unity only |
 | `Assets/VexusViewer/VexusViewer.asmdef` | vexus | the same in vexus, vexus-unity only |
-| `Assets/VexusViewer/World/AdCatalogue.cs` | vexus | the same in vexus, vexus-unity only |
+| `Assets/VexusViewer/World/AdCatalog.cs` | vexus | the same in vexus, vexus-unity only |
 | `Assets/VexusViewer/World/AdLinks.cs` | vexus | the same in vexus, vexus-unity only |
 | `Assets/VexusViewer/World/AdRotation.cs` | vexus | the same in vexus, vexus-unity only |
 | `Assets/VexusViewer/World/StadiumWorld.cs` | vexus | the same in vexus, vexus-unity only |
@@ -107,7 +107,7 @@ The earlier lab's three Unity copies of the Stadium Viewer compared file by file
 | `Assets/Football/Showcase/FullPlayerStudy/Boot trim • charcoal leather.001.mat` | the Showcase study (unused by the viewer) | vexus |
 | `Assets/Football/Showcase/FullPlayerStudy/Boot • dark full-grain leather.mat` | the Showcase study (unused by the viewer) | vexus |
 | `Assets/Football/Showcase/FullPlayerStudy/BootContact.shader` | the Showcase study (unused by the viewer) | vexus |
-| `Assets/Football/Showcase/FullPlayerStudy/Brows • dark brown fibres.mat` | the Showcase study (unused by the viewer) | vexus |
+| `Assets/Football/Showcase/FullPlayerStudy/Brows • dark brown fibers.mat` | the Showcase study (unused by the viewer) | vexus |
 | `Assets/Football/Showcase/FullPlayerStudy/Collar and binding • ecru.mat` | the Showcase study (unused by the viewer) | vexus |
 | `Assets/Football/Showcase/FullPlayerStudy/Contact.mat` | the Showcase study (unused by the viewer) | vexus |
 | `Assets/Football/Showcase/FullPlayerStudy/Hair • clipped undercoat.mat` | the Showcase study (unused by the viewer) | vexus |
@@ -160,7 +160,7 @@ The earlier lab's three Unity copies of the Stadium Viewer compared file by file
 | `Assets/Football/Showcase/Materials/13 Ball seams.mat` | the Showcase study (unused by the viewer) | vexus |
 | `Assets/Football/Showcase/Materials/14 Hair roots.mat` | the Showcase study (unused by the viewer) | vexus |
 | `Assets/Football/Showcase/Materials/15 Curl bundles.mat` | the Showcase study (unused by the viewer) | vexus |
-| `Assets/Football/Showcase/Materials/16 Curled fibres.mat` | the Showcase study (unused by the viewer) | vexus |
+| `Assets/Football/Showcase/Materials/16 Curled fibers.mat` | the Showcase study (unused by the viewer) | vexus |
 | `Assets/Football/Showcase/Materials/17 Curl accents.mat` | the Showcase study (unused by the viewer) | vexus |
 | `Assets/Football/Showcase/Materials/18 Dark brown irises.mat` | the Showcase study (unused by the viewer) | vexus |
 | `Assets/Football/Showcase/Materials/19 Teal sock knit.mat` | the Showcase study (unused by the viewer) | vexus |
@@ -347,7 +347,7 @@ repo's `unity/FootballPrompt`). Their `.anim`, `.asset` and `.prefab` are in LFS
 - `Assets/Football/Showcase/FullPlayerStudy/Boot lining • brushed black.001.mat`
 - `Assets/Football/Showcase/FullPlayerStudy/Boot trim • charcoal leather.001.mat`
 - `Assets/Football/Showcase/FullPlayerStudy/Boot • dark full-grain leather.mat`
-- `Assets/Football/Showcase/FullPlayerStudy/Brows • dark brown fibres.mat`
+- `Assets/Football/Showcase/FullPlayerStudy/Brows • dark brown fibers.mat`
 - `Assets/Football/Showcase/FullPlayerStudy/Collar and binding • ecru.mat`
 - `Assets/Football/Showcase/FullPlayerStudy/Hair • clipped undercoat.mat`
 - `Assets/Football/Showcase/FullPlayerStudy/Hair • dark umber.mat`

@@ -3,7 +3,7 @@ using System;
 // to 6): the ball, each player's place, facing and speed, the score, the period, the playing time,
 // the play mode and the restart, and the sides' names. Read from the World only (UP10: the ball's
 // place and every Actor's place, facing and acts come from the World), and interpolated between
-// two versions (UP9: "Interpolate, measure first"). Metres on the engine's pitch: x along its
+// two versions (UP9: "Interpolate, measure first"). Meters on the engine's pitch: x along its
 // length (the goals at ±half the length), y across it.
 using System.Collections.Generic;
 using Newtonsoft.Json.Linq;
@@ -61,7 +61,7 @@ namespace Vexus.Viewer.World
     {
         public long Version, SimMs;
         public float BallX, BallY, BallVx, BallVy;
-        /// <summary>The ball's height (its centre's), when the World has one (a World of three dimensions, 3D
+        /// <summary>The ball's height (its center's), when the World has one (a World of three dimensions, 3D
         /// football: kam, 2026-12-18, 3DF37, "Option 2"); then it is drawn there, with no made-up arc.</summary>
         public float BallZ;
         public bool BallHeightKnown;
@@ -89,7 +89,7 @@ namespace Vexus.Viewer.World
         public long? LastCallAtMs;
         public string NameA = "A", NameB = "B";
         /// <summary>v6 Phase 4 (UP12, kam: "Team's colours, stand-in faces (Recommended)"): each
-        /// side's Team (its id, to read its crest) and its colours (`#RRGGBB`), as the World's
+        /// side's Team (its id, to read its crest) and its colors (`#RRGGBB`), as the World's
         /// group carries them; null when it carries none.</summary>
         public string TeamIdA, TeamIdB, PrimaryA, SecondaryA, PrimaryB, SecondaryB;
         /// <summary>The arena field the match is played on (`field.arena_field_id`), its ground's
@@ -411,7 +411,7 @@ namespace Vexus.Viewer.World
             return pace < FastBallMs ? 0f : Math.Min(FlightTime(pace), elapsed + TimeToObstruction(s, by));
         }
 
-        /// <summary>How long (s) until the ball, at its place in `s` and the pace the World gave it, comes within a metre
+        /// <summary>How long (s) until the ball, at its place in `s` and the pace the World gave it, comes within a meter
         /// of a body other than `except` on its line ahead, or crosses a goal line; infinity when
         /// neither: the arc lands before it (UP28: "Down on the ground before the ball reaches any
         /// body on its line or the goal line").</summary>

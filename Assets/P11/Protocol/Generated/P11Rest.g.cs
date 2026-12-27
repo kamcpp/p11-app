@@ -1004,7 +1004,7 @@ namespace P11.Protocol.Rest
         public string Kind;
         public long? Round;
         /// <summary>
-        /// `invited`, `scheduled`, `live`, `finished`, `cancelled` or `declined`.
+        /// `invited`, `scheduled`, `live`, `finished`, `canceled` or `declined`.
         /// </summary>
         public string Status;
 
@@ -1260,7 +1260,7 @@ namespace P11.Protocol.Rest
         /// </summary>
         public string CheckoutUrl;
         /// <summary>
-        /// `pending` until the first payment, then `active`; `cancelled`.
+        /// `pending` until the first payment, then `active`; `canceled`.
         /// </summary>
         public string Status;
 
@@ -2665,7 +2665,7 @@ namespace P11.Protocol.Rest
         }
 
         /// <summary>
-        /// Asks for deletion: it takes effect after 30 days unless cancelled (ADR-0205).
+        /// Asks for deletion: it takes effect after 30 days unless canceled (ADR-0205).
         /// DELETE /api/v1/me (identity-service).
         /// </summary>
         public async Task<Deletion> RequestDeletion()
@@ -2886,7 +2886,7 @@ namespace P11.Protocol.Rest
         /// - `checkout.session.completed`: a paid one-off purchase is credited; a subscription's plan becomes
         ///   active with its subscription id;
         /// - `invoice.paid`: a month of the plan, credited as a purchase;
-        /// - `customer.subscription.deleted`: the plan cancelled;
+        /// - `customer.subscription.deleted`: the plan canceled;
         /// - `charge.refunded` and `charge.dispute.created`: the purchase's bought Tokens reversed, as far as
         ///   they are unspent.
         /// POST /api/v1/webhooks/stripe (finance-service).

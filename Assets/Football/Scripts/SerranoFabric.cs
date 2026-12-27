@@ -170,7 +170,7 @@ internal sealed partial class SerranoMesh
                     int b=v>0?i-PanelWidth:i,t=v<PanelRows-1?i+PanelWidth:i;
                     Vector3 across=pos[r]-pos[l],up=pos[t]-pos[b];
                     // Cross products at the folded edge can measure less than
-                    // Unity's normalization threshold when expressed in metres.
+                    // Unity's normalization threshold when expressed in meters.
                     Vector3 before=Vector3.Cross(across*1000,up).normalized;
                     Vector3 after=Vector3.Cross((across+delta[r]-delta[l])*1000,up+delta[t]-delta[b]).normalized;
                     normals[i]=(leg*2-1)*(after-before);

@@ -28,7 +28,7 @@ internal static class BowlGraphics
         Set(pixels, 108, new[] {
             0x797770,0x6d6e67,0x62625e,0x686870,0x8d8880,0x525650,0x64665f,0x3e4340,
             0x353b3b,0x222a2a,0x424844,0x727672 });
-        // Tunnel floor swatches retain the original apron colours outside daylight.
+        // Tunnel floor swatches retain the original apron colors outside daylight.
         pixels[120]=pixels[20]; pixels[121]=pixels[15]; pixels[122]=pixels[100];
         for (int i=128; i<192; i++) pixels[i]=pixels[64+(i-128)%8];
         var tex = new Texture2D(16, 16, TextureFormat.RGBA32, false) { name = "Grandstand swatches", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
@@ -115,7 +115,7 @@ internal static class BowlGraphics
     static int Hex(char c) => c <= '9' ? c - '0' : c - 'A' + 10;
 
     // Four custom woven emblems. Tile coordinates are inset on the cloth mesh
-    // so filtered texels from adjacent colours never bleed into a flag edge.
+    // so filtered texels from adjacent colors never bleed into a flag edge.
     // the cloths drawn, redrawn for a match of this platform's teams (v6 Phase 4; kam, 2026-12-09:
     // "The two teams playing (Recommended)")
     static readonly List<Texture2D> cloths = new List<Texture2D>();

@@ -8,7 +8,7 @@ namespace Vexus.Viewer.World
     /// <summary>The words the screen shows of what it plays (v6 Phase 3).</summary>
     public static class ViewerLabels
     {
-        /// <summary>A stamina bar's colour (kam, 2026-12-09: "with similar colors rangin from green
+        /// <summary>A stamina bar's color (kam, 2026-12-09: "with similar colors rangin from green
         /// to red, very similar to PES or FIFA"): green fresh, yellow half spent, red spent.</summary>
         public static (float r, float g, float b) StaminaColour(float stamina)
         {

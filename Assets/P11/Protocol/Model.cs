@@ -18,7 +18,7 @@ namespace P11.Protocol
         public Side Side;
         /// <summary>Its shirt number; 0 for none.</summary>
         public int ShirtNumber;
-        /// <summary>Its place on the Pitch, metres (x along its 105, y across its 68).</summary>
+        /// <summary>Its place on the Pitch, meters (x along its 105, y across its 68).</summary>
         public float X, Y;
         /// <summary>Which way it faces, radians from the Pitch's x towards its y.</summary>
         public float Heading;
@@ -33,7 +33,7 @@ namespace P11.Protocol
         public bool Goalkeeper;
     }
 
-    /// <summary>The ball: its place and its velocity, metres and metres per second (z up).</summary>
+    /// <summary>The ball: its place and its velocity, meters and meters per second (z up).</summary>
     public sealed class BallFrame
     {
         public float X, Y, Z;

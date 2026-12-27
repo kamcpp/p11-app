@@ -41,7 +41,7 @@ internal sealed class MatchBallSpin
         Vector3 lane = travel;
         lane.y = 0f;
         Vector3 rolling = Vector3.Cross(Vector3.up,lane) / (Radius*dt);
-        // Packet heights are rounded to centimetres. Enter a flight only when the
+        // Packet heights are rounded to centimeters. Enter a flight only when the
         // ball has visibly lifted, but keep its spin until the shell reaches turf.
         bool offTurf = height > Radius + (airborne ? .009f : .023f);
         if (offTurf)

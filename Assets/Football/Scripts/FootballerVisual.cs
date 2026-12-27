@@ -480,7 +480,7 @@ public sealed partial class FootballerVisual : MonoBehaviour
         cadence=RunningCadence(cadence,reset,dt);
         if(AtlasFootwork) cadence=AtlasCadence(cadence,reset,dt);
         if(keeper) cadence+=.49f*KeeperShuffle;
-        // Short adjustment steps keep a stationary turn from swivelling both boots.
+        // Short adjustment steps keep a stationary turn from swiveling both boots.
         float turnStep=Mathf.Clamp01(pivot)*(1-blend);
         // At walking speed take shorter steps at a steady cadence. Reducing
         // both stride length and cadence leaves planted feet behind the root.

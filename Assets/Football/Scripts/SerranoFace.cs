@@ -369,7 +369,7 @@ internal sealed partial class SerranoMesh
         }
     }
 
-    // Each guide creates a group of bent ribbons. Neighbouring groups share
+    // Each guide creates a group of bent ribbons. Neighboring groups share
     // comb direction, with individual twists and different tapered tips.
     void Groom()
     {

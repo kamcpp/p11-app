@@ -4,7 +4,7 @@ using static UnityEngine.Mathf;
 internal sealed partial class SerranoMesh
 {
     // Rest pose in wrist space. The surface and the joint pivots must use
-    // the same curved centreline, including the thumb's opposed direction.
+    // the same curved centerline, including the thumb's opposed direction.
     internal static Vector3 FingerCentre(int side,int f,float t)
     {
         if(f==4) return new Vector3(side*(-.006f-.034f*t),

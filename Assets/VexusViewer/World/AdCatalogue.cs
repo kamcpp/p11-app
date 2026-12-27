@@ -4,7 +4,7 @@ using Newtonsoft.Json.Linq;
 
 namespace Vexus.Viewer.World
 {
-    /// <summary>One ad's creative as the plane serves it: its image (a file beside the catalogue),
+    /// <summary>One ad's creative as the plane serves it: its image (a file beside the catalog),
     /// a video too for some, the line of the platform's it is (`House`), the arena whose name it
     /// shows (`Arena`).</summary>
     public sealed class AdCreative
@@ -19,7 +19,7 @@ namespace Vexus.Viewer.World
     /// <summary>The ad spots' creatives served by the plane (v6 Phase 5; kam, 2026-12-10: "consider
     /// each ad spot a full fledged LED display, use real images and videos even"; "Served by the
     /// plane (Recommended)", "1536×256 per ad (Recommended)", "A few at once (Recommended)"):
-    /// `/stadium/ads/catalogue.json`, made by scripts/ad-creatives.swift; each of the rotation's
+    /// `/stadium/ads/catalog.json`, made by scripts/ad-creatives.swift; each of the rotation's
     /// entries (a brand of `PerimeterAds.json`, a line of the platform's) matched to its creative
     /// by name.</summary>
     public sealed class AdCatalogue
@@ -32,7 +32,7 @@ namespace Vexus.Viewer.World
         public int RotateMs = 10000, FadeMs = 1000;
         public readonly List<AdCreative> List = new List<AdCreative>();
 
-        /// <summary>The catalogue's document, or null when it is none.</summary>
+        /// <summary>The catalog's document, or null when it is none.</summary>
         public static AdCatalogue Parse(string json)
         {
             JObject d;
@@ -60,7 +60,7 @@ namespace Vexus.Viewer.World
             return c.List.Count == 0 ? null : c;
         }
 
-        // (a file beside the catalogue: no path, no scheme, no way up)
+        // (a file beside the catalog: no path, no scheme, no way up)
         static bool Plain(string file) =>
             file.IndexOf('/') < 0 && file.IndexOf('\\') < 0 && file.IndexOf(':') < 0 && !file.StartsWith(".");
 

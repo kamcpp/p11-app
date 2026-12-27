@@ -26,10 +26,10 @@ public sealed class MatchPresentation : MonoBehaviour
     /// <summary>Back to the camera's own framing, angle and place.</summary>
     public void ResetZoom() { ZoomTarget = 1f; orbitYaw = orbitPitch = 0f; userPan = Vector3.zero; }
 
-    /// <summary>How far above the seats' treads under it the watcher's camera stays at least, metres.</summary>
+    /// <summary>How far above the seats' treads under it the watcher's camera stays at least, meters.</summary>
     public const float SeatClearance = 1.6f;
 
-    /// <summary>The watcher's own move of the camera (and what it looks at), metres, kept on the camera's framing.</summary>
+    /// <summary>The watcher's own move of the camera (and what it looks at), meters, kept on the camera's framing.</summary>
     Vector3 userPan;
 
     /// <summary>A drag with the right button (pixels): the camera moves in the screen's plane the way the pointer goes
@@ -449,7 +449,7 @@ public sealed class MatchPresentation : MonoBehaviour
             aim += shift;
             if (userPan.sqrMagnitude > 1e-4f) userPan += shift;
         }
-        // Compose from the width of the action in metres, keeping a comparable horizontal
+        // Compose from the width of the action in meters, keeping a comparable horizontal
         // composition on ultrawide and portrait displays while avoiding very long lenses.
         float aspect = Mathf.Clamp(MatchCamera.aspect, .72f, 1.95f);
         verticalSpan *= Mathf.Max(1f, 1.70f / aspect);
@@ -701,7 +701,7 @@ public sealed class MatchPresentation : MonoBehaviour
         float fromLine = Mathf.Abs(line - play.x);
         float box = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(8f, 30f, fromLine));
         var ballAim = play + Vector3.up * (.65f + .35f * ball.y);
-        // Compose the two sightlines in angle space. The keeper is several metres
+        // Compose the two sightlines in angle space. The keeper is several meters
         // closer than the far corner of the net, even when they overlap on the pitch map.
         var netAim = Vector3.Lerp(ballAim, mouth, .18f*box);
         Vector3 actionRay = Vector3.Slerp((netAim-eye).normalized, (keeper-eye).normalized, .40f*box);

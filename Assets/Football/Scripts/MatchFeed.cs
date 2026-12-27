@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using UnityEngine;
 using Vexus.Viewer.World;
 
-/// <summary>Samples a match in world metres: a P11 Match through `P11Source` (the p11-app; v6
+/// <summary>Samples a match in world meters: a P11 Match through `P11Source` (the p11-app; v6
 /// Phase 3), else a bundled clip (UP7). Sample() reuses its output.</summary>
 public sealed class MatchFeed : MonoBehaviour
 {
@@ -142,7 +142,7 @@ public sealed class MatchFeed : MonoBehaviour
         /// <summary>The officials and coaches a match of this platform has; null for a clip, whose
         /// touchline the viewer still draws by itself.</summary>
         public FigurePose[] figures;
-        /// <summary>A match of this platform's Teams (UP12): each side's Team id and kit colours,
+        /// <summary>A match of this platform's Teams (UP12): each side's Team id and kit colors,
         /// `#RRGGBB`; null for a clip, whose kits are its own.</summary>
         public string homeTeamId, awayTeamId, homePrimary, homeSecondary, awayPrimary, awaySecondary;
         /// <summary>The arena field it is played on; null for a clip.</summary>
@@ -445,7 +445,7 @@ public sealed class MatchFeed : MonoBehaviour
     }
 
     /// <summary>A snapshot of this engine's World as the player's frame (v6 Phase 3): the engine's
-    /// pitch x along the length, its y as Unity's z; the ball on the ground (2D football), its centre
+    /// pitch x along the length, its y as Unity's z; the ball on the ground (2D football), its center
     /// one radius up; side A the home side.</summary>
     private Frame FromVexus(StadiumSnapshot s)
     {
@@ -458,7 +458,7 @@ public sealed class MatchFeed : MonoBehaviour
         sampled.goalCrossing = default;
         sampled.goalScorer = -1;
         sampled.goalLeadSeconds = 0f;
-        // (a World with the ball's height gives it, its centre's; else the made-up arc over the ground: 3DF37)
+        // (a World with the ball's height gives it, its center's; else the made-up arc over the ground: 3DF37)
         sampled.ball = s.BallHeightKnown
             ? new Vector3(s.BallX, Mathf.Max(BallRadius, s.BallZ), s.BallY)
             : new Vector3(s.BallX, BallRadius + BallLift(s), s.BallY);
@@ -823,7 +823,7 @@ public sealed class MatchFeed : MonoBehaviour
             source.cues[cue + 4] <= 38 && source.vertical >= 300;
     }
 
-    // A keeper's display carry is offset from the controller's planar centre.
+    // A keeper's display carry is offset from the controller's planar center.
     // Use the base position to recover the actual heading of an underarm pass.
     private static Vector3 HandDelivery(PackedFrame packet, int player, Vector3 fallback)
     {
@@ -1195,7 +1195,7 @@ public sealed class MatchFeed : MonoBehaviour
         // A ball reset during the same stoppage must not freeze the fall
         // for a sample, then advance two frames in one go.
         float motionTick = Mathf.Lerp(a.tick, b.tick, t);
-        // A foul is signalled in place. Preserve the final approach across
+        // A foul is signaled in place. Preserve the final approach across
         // the whistle, but still cut when the ball is put on its mark.
         bool whistle = b.restart?.Length >= 10 && b.restart[1] == (int)RestartCause.ContactFoul &&
             a.tick < b.restart[3] && b.tick < b.restart[4];

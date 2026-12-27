@@ -133,7 +133,7 @@ internal sealed class MatchHud
         paint.Text(new Rect(bar.xMax + scale, bar.y, 21f * scale, bar.height), text, bar.height, Color.white, TextAnchor.MiddleLeft);
     }
 
-    /// <summary>A Condition bar's colour (kam: "show it in purple, and when it is drained it becomes redder"): purple full,
+    /// <summary>A Condition bar's color (kam: "show it in purple, and when it is drained it becomes redder"): purple full,
     /// red empty.</summary>
     static Color ConditionColour(float condition) =>
         Color.Lerp(new Color(.86f, .12f, .14f, .95f), new Color(.62f, .25f, .95f, .95f), Mathf.Clamp01(condition));
@@ -146,7 +146,7 @@ internal sealed class MatchHud
     string lastOwner;
 
     /// <summary>Whoever had the ball last (`possession`, the World's `rules.ball_owner`), kept while
-    /// the ball is loose: number, name, club colour and stamina.</summary>
+    /// the ball is loose: number, name, club color and stamina.</summary>
     /// <summary>The card of the ball's last owner, its bottom right corner at (right, bottom).</summary>
     void OwnerCard(MatchFeed.Frame frame, float right, float bottom, float scale)
     {
@@ -168,7 +168,7 @@ internal sealed class MatchHud
         paint.Text(number, o.number > 0 ? o.number.ToString() : "", 22f * scale, Gold);
         paint.Text(new Rect(x + 58f * scale, y + 6f * scale, w - 66f * scale, 24f * scale), name, 16f * scale, Ivory, TextAnchor.MiddleLeft);
         paint.Text(new Rect(x + 58f * scale, y + 29f * scale, w - 130f * scale, 20f * scale), club, 12f * scale, Muted, TextAnchor.MiddleLeft);
-        // its stamina, the bars' colours
+        // its stamina, the bars' colors
         float bw = 56f * scale, bh = 5f * scale, bx = card.xMax - bw - 12f * scale, by = y + 37f * scale;
         paint.Fill(new Rect(bx - scale, by - scale, bw + 2f * scale, bh + 2f * scale), new Color(0f, 0f, 0f, .62f));
         var (r, g, b) = Vexus.Viewer.World.ViewerLabels.StaminaColour(o.stamina);

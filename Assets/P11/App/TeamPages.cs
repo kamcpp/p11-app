@@ -452,7 +452,7 @@ public sealed class PlayerPage : VisualElement
 
     static VisualElement Detail(string name, string value) => Kit.Row(Kit.Text(name, "detail-name"), Kit.Text(value));
 
-    /// <summary>A labelled value with a bar, 0 to 100.</summary>
+    /// <summary>A labeled value with a bar, 0 to 100.</summary>
     static VisualElement Bar(string name, int value, Color? color)
     {
         var track = new VisualElement();
@@ -578,7 +578,7 @@ public sealed class FacePortrait : VisualElement
 }
 
 /// <summary>The Abilities as a polygon chart, as football games draw them (kam, 2026-12-23): one axis per Ability,
-/// grouped and coloured by category, rings at every 20.</summary>
+/// grouped and colored by category, rings at every 20.</summary>
 public sealed class AbilityRadar : VisualElement
 {
     readonly List<(string label, int value, Color color)> axes;

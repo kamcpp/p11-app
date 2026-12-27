@@ -138,7 +138,7 @@ public sealed class PlayerStudio : ScriptableObject
     static float Ramp(float a,float b,float x) => Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,x));
     static float Falloff(float d,float r) { float t=d/r; return Mathf.Exp(-t*t); }
 
-    // Sculpt in head-local metres. Deform lids, eyeballs and the closed pose
+    // Sculpt in head-local meters. Deform lids, eyeballs and the closed pose
     // through the same field, keeping the texture fixed to the rest surface.
     internal Vector3 Sculpt(Vector3 p, bool groom, float density=1f)
     {

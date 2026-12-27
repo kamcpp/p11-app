@@ -440,7 +440,7 @@ public sealed class MatchDirector : MonoBehaviour
 
     public void ShowMoment(float seconds, float delta)
     {
-        // (a P11 Match loading: the lab's bundled clip neither sampled nor built nor labelled meanwhile)
+        // (a P11 Match loading: the lab's bundled clip neither sampled nor built nor labeled meanwhile)
         if (feed.Source != null && !feed.Source.HasFrames) return;
         partClock.Restart();
         // Restore the exact rig used by the contact and stride solvers.
@@ -455,7 +455,7 @@ public sealed class MatchDirector : MonoBehaviour
         // A feed change can replace the lineup during a seek. Keep the requested clock.
         if (players != null && RosterChanged(frame.players)) RemovePlayers();
         // (UP12, kam: "Team's colours, stand-in faces (Recommended)": a match of this platform's
-        // Teams dressed in their colours and crests, its players' faces by shirt number; the bodies
+        // Teams dressed in their colors and crests, its players' faces by shirt number; the bodies
         // built again when the look changes, a crest arriving included)
         string look = Look(frame);
         if (look != builtLook && players != null) ResetPlayback(rebuildPlayers: true);

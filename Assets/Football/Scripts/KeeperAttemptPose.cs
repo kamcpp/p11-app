@@ -957,7 +957,7 @@ public sealed partial class FootballerVisual
     float BootSoleHeight(Quaternion shoe)
     {
         // A rolled boot rests on the outside stud or the edge of the toe plate.
-        // The two centre markers alone would leave the outer studs below turf.
+        // The two center markers alone would leave the outer studs below turf.
         Vector3 up = Quaternion.Inverse(shoe)*Vector3.up;
         float lateral = Mathf.Abs(up.x);
         float depth = up.z > 0f ? HeelStud.z : ForefootStud.z;

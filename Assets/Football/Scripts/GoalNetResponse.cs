@@ -1,6 +1,6 @@
 using UnityEngine;
 
-/// <summary>Localised displacement of the receiving net, measured from its actual cloth contact.</summary>
+/// <summary>Localized displacement of the receiving net, measured from its actual cloth contact.</summary>
 [RequireComponent(typeof(MeshRenderer))]
 public sealed class GoalNetResponse : MonoBehaviour
 {

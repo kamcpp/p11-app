@@ -438,7 +438,7 @@ public sealed class TouchlineCast : MonoBehaviour
         bool signalling = (whistle || goal) && restart.age < 1.48f;
         var subject = signalling ? restart.point : frame.ball;
         subject.y = 0f;
-        // Keep the referee on a diagonal several metres away from the likely
+        // Keep the referee on a diagonal several meters away from the likely
         // next contact, with a clear line of sight to the ball and its marker.
         var target = new Vector3(subject.x * .84f, 0f, subject.z * .86f - 5.4f);
         bool seek = refereeTime < 0f || frame.matchSeconds < refereeTime || frame.matchSeconds - refereeTime > .40f;

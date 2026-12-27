@@ -172,7 +172,7 @@ namespace P11.Live.V1 {
   }
 
   /// <summary>
-  /// A card's colour.
+  /// A card's color.
   /// </summary>
   public enum CardColor {
     /// <summary>
@@ -2364,7 +2364,7 @@ namespace P11.Live.V1 {
   }
 
   /// <summary>
-  /// Metres on the Pitch: x along its length, y across, z up.
+  /// Meters on the Pitch: x along its length, y across, z up.
   /// </summary>
   [global::System.Diagnostics.DebuggerDisplayAttribute("{ToString(),nq}")]
   public sealed partial class Vec3 : pb::IMessage<Vec3>
@@ -2700,7 +2700,7 @@ namespace P11.Live.V1 {
     public const int PositionFieldNumber = 1;
     private global::P11.Live.V1.Vec3 position_;
     /// <summary>
-    /// Its centre, in metres.
+    /// Its center, in meters.
     /// </summary>
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
@@ -2715,7 +2715,7 @@ namespace P11.Live.V1 {
     public const int VelocityFieldNumber = 2;
     private global::P11.Live.V1.Vec3 velocity_;
     /// <summary>
-    /// In metres per second.
+    /// In meters per second.
     /// </summary>
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
@@ -3016,7 +3016,7 @@ namespace P11.Live.V1 {
     public const int PositionFieldNumber = 4;
     private global::P11.Live.V1.Vec3 position_;
     /// <summary>
-    /// Where it stands, in metres.
+    /// Where it stands, in meters.
     /// </summary>
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
@@ -3091,7 +3091,7 @@ namespace P11.Live.V1 {
     public const int GoalkeeperFieldNumber = 9;
     private bool goalkeeper_;
     /// <summary>
-    /// Whether it is its side's goalkeeper (the viewer colours it apart).
+    /// Whether it is its side's goalkeeper (the viewer colors it apart).
     /// </summary>
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]

@@ -8,9 +8,9 @@ using Vexus.Viewer.World;
 /// <summary>The ad spots as LED displays (v6 Phase 5; kam, 2026-12-10: "why are the advertisements
 /// pixelated. consider each ad spot a full fledged LED display, use real images and videos even.
 /// no need to keep them old fashioaned"): the creatives the plane serves at `/stadium/ads/`
-/// (`AdCatalogue`), each ad 1536x256, drawn on the GPU into the boards' own texture, a fade or a
+/// (`AdCatalog`), each ad 1536x256, drawn on the GPU into the boards' own texture, a fade or a
 /// slide as the rotation changes them; a clip on a few boards at once, one clip feeding every board
-/// that shows it. Until the plane's catalogue and the ads on show have arrived (or where it serves
+/// that shows it. Until the plane's catalog and the ads on show have arrived (or where it serves
 /// none: the local stack) the boards stay as `PerimeterAds` paints them.</summary>
 public sealed class AdCreatives : MonoBehaviour
 {
@@ -32,7 +32,7 @@ public sealed class AdCreatives : MonoBehaviour
     AdRotation.Slot[] lastDrawn;
     readonly bool[] stripDrawn = new bool[Rows];
 
-    /// <summary>The creatives, started once: the plane's catalogue asked for.</summary>
+    /// <summary>The creatives, started once: the plane's catalog asked for.</summary>
     public static AdCreatives Ensure()
     {
         if (instance) return instance;
@@ -90,14 +90,14 @@ public sealed class AdCreatives : MonoBehaviour
         PerimeterAds.Spans = spans;
     }
 
-    /// <summary>The catalogue's creative of a rotation's entry, or null.</summary>
+    /// <summary>The catalog's creative of a rotation's entry, or null.</summary>
     AdCreative CreativeOf((bool house, int index) entry) =>
         catalogue == null ? null :
         entry.house ? catalogue.House(PerimeterAds.HouseLine(entry.index), PerimeterAds.Arena)
                     : catalogue.Brand(PerimeterAds.BrandOf(entry.index));
 
     /// <summary>The boards at a moment, drawn from the creatives: false while they cannot be (the
-    /// catalogue not arrived, none on the plane), the painted boards then.</summary>
+    /// catalog not arrived, none on the plane), the painted boards then.</summary>
     public bool Draw(AdRotation.Slot[] shown, AdRotation.Slot[] soon, List<(bool house, int index)> entries,
         IReadOnlyList<Texture2D> ribbons)
     {
@@ -254,7 +254,7 @@ public sealed class AdCreatives : MonoBehaviour
         foreach (var k in drop) { Destroy(images[k]); images.Remove(k); }
     }
 
-    // the clips of the spots on show played, at most `AdCatalogue.VideosAtOnce`; the others stopped
+    // the clips of the spots on show played, at most `AdCatalog.VideosAtOnce`; the others stopped
     void Play(AdCreative[] onShow, bool[] video)
     {
         var wanted = new HashSet<string>();

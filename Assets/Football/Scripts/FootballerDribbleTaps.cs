@@ -83,7 +83,7 @@ public sealed partial class FootballerVisual
             }
         }
         int foot=left<right?0:1;
-        // Avoid replaying every centre-line tap with the same extended
+        // Avoid replaying every center-line tap with the same extended
         // foot. Keep the near instep for wide balls and late pickups.
         var last=retry?recoveringTap:dribbleTap;
         int spacing=preview.tick-last.tick;
@@ -128,7 +128,7 @@ public sealed partial class FootballerVisual
         };
     }
 
-    // Repeated taps down the centre form one continuous running cycle.
+    // Repeated taps down the center form one continuous running cycle.
     // Time the leg exchange from the two actual ball marks, so the support
     // phase, heel recovery and arm swing all agree at different frame rates.
     float dribbleRun, dribblePhase, dribbleTurn, carryCut, carryBank;

@@ -34,7 +34,7 @@ public sealed partial class FootballerVisual
                 direction.y = 0;
                 tackleReach = direction.magnitude/scale;
                 Vector3 local = transform.InverseTransformDirection(direction);
-                // Near the centre, continue the foot already making the short
+                // Near the center, continue the foot already making the short
                 // step. To either side, crossing the standing leg is avoided.
                 if (Mathf.Abs(local.x) > .12f)
                     tackleFoot = local.x < 0 ? 0 : 1;

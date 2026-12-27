@@ -5,7 +5,7 @@ using Newtonsoft.Json.Linq;
 using UnityEngine;
 
 /// <summary>How a Team of this platform looks (v6 Phase 4, UP12; kam, 2026-12-08: "Team's colours,
-/// stand-in faces (Recommended)"): its kit's colours as the World carries them, and its crest from
+/// stand-in faces (Recommended)"): its kit's colors as the World carries them, and its crest from
 /// the Team's metadata (`logos.crest_128`, else `crest_64`, PNG data), read once with the viewer's
 /// credential; known by its id and by the name the screen shows it with. A clip's Teams (Atlas FC,
 /// Nova United) keep their own.</summary>
@@ -26,7 +26,7 @@ public static class TeamLook
     public static Texture2D CrestOf(string teamId) =>
         teamId != null && crestsById.TryGetValue(teamId, out var c) ? c : null;
 
-    /// <summary>A `#RRGGBB` colour, or null.</summary>
+    /// <summary>A `#RRGGBB` color, or null.</summary>
     public static Color? Colour(string hex) =>
         hex != null && ColorUtility.TryParseHtmlString(hex.StartsWith("#") ? hex : "#" + hex, out var c) ? c : (Color?)null;
 

@@ -12,7 +12,7 @@ namespace Vexus.Viewer.World
     /// replay and a recording: the time is the World's.</summary>
     public static class AdRotation
     {
-        /// <summary>How many adjacent spots an ad takes when its catalogue entry names none (kam, 2026-12-20: "by
+        /// <summary>How many adjacent spots an ad takes when its catalog entry names none (kam, 2026-12-20: "by
         /// default it is 3").</summary>
         public const int DefaultSpots = 3;
 

@@ -253,7 +253,7 @@ internal sealed partial class SerranoMesh
             z+=front*(lip*((fit.lips.z+fit.detail.z)*upper+fit.lips.z*lower)
                 +(fit.detail.x+5*s.chinDepth)*G(ax,68)*G(h-613,36));
             // Wrap the corners around the dental arch while retaining
-            // the lip projection at the centre of the profile.
+            // the lip projection at the center of the profile.
             z-=front*11*G(ax-55,35)*G(v,46);
             z-=front*10*sn*sn*G(h-585,45);
             z+=front*(6*G(ax,61)*G(v,38)+lip*((7+cupid)*upper+7*lower-5*G(v,4))

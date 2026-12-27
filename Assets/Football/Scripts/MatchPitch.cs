@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-// All dimensions are real metres. This scene has no physics colliders or authority over play.
+// All dimensions are real meters. This scene has no physics colliders or authority over play.
 public static class MatchPitch
 {
     public static void Build(Transform parent, float length, float width)
@@ -94,7 +94,7 @@ public static class MatchPitch
         bool fullSize = width >= 4;
         float postRadius = fullSize ? .06f : .059f;
         // The outdoor dimensions describe the clear opening. Align the tube
-        // centres with the collision surfaces used by the match simulation.
+        // centers with the collision surfaces used by the match simulation.
         float half = width * .5f + (fullSize ? postRadius : .054f);
         float height = clearance + (fullSize ? postRadius : 0f);
         float back = fullSize ? 2.18f : 1.35f;

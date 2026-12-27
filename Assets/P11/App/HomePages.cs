@@ -347,7 +347,7 @@ public sealed class MarketPage : VisualElement
     }
 }
 
-/// <summary>The account: who, since when, signing out, deleting it (30 days to cancel) or cancelling that.</summary>
+/// <summary>The account: who, since when, signing out, deleting it (30 days to cancel) or canceling that.</summary>
 public sealed class AccountPage : VisualElement
 {
     readonly P11App app;

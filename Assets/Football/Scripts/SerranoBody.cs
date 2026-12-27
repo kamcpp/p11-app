@@ -131,7 +131,7 @@ internal sealed partial class SerranoMesh
             float a=Tau*i/48,y=Lerp(-572,-92,j/80f);
             var p=Ring(armRows,y,a);
             // Keep the source plate and skin weights in their authored
-            // coordinates, but pin the sculpt to the fitted joint centres.
+            // coordinates, but pin the sculpt to the fitted joint centers.
             p.y=y>=-312 ? -y/312f*elbowY : elbowY-(y+312)/260f*forearmY;
             // Taper only the covered upper arm, relative to the adjustable
             // cuff. This leaves clearance when the shoulder rotates backwards.
@@ -189,7 +189,7 @@ internal sealed partial class SerranoMesh
         if(longSleeve)
         {
             // Carry the actual cuff over the elbow, using the same joint
-            // centres and bending field as the arm inside the cloth.
+            // centers and bending field as the arm inside the cloth.
             DetailGrid(Around,47,Around,15,(i,j)=>{
                 float a=Tau*i/Around, sn=Sin(a), c=Cos(a), outer=side*sn;
                 float t=j/46f;
@@ -283,7 +283,7 @@ internal sealed partial class SerranoMesh
                 Vector3 v=Vector3.Cross(u,axis);
                 var p=Centre(t)+r*(u*Sin(a)+v*Cos(a));
                 // Bury each root inside the palm and fade into the webbing
-                // before the finger starts to bend away from its neighbours.
+                // before the finger starts to bend away from its neighbors.
                 float web=1-F(0,.27f,t);
                 p.y+=web*.005f;
                 p.z*=1-web*(thumb?.28f:.19f);
@@ -302,7 +302,7 @@ internal sealed partial class SerranoMesh
     readonly int[] shortsStart=new int[2];
 
     // Two leg openings become one waist above the inseam. Both halves
-    // have identical positions and pelvis weights along the centre seam.
+    // have identical positions and pelvis weights along the center seam.
     void Shorts(int side,Transform thigh)
     {
         shortsStart[side<0?0:1]=pos.Count;
@@ -386,7 +386,7 @@ internal sealed partial class SerranoMesh
             float panel=F(-.48f,.31f,forward?-uv.x:uv.x)*(1-F(.61f,.99f,Abs(uv.x)));
             float strength=F(5,19,row)*F(63,47,row)*panel;
             if(strength<=0) continue;
-            // Average symmetric neighbours to soften compression without
+            // Average symmetric neighbors to soften compression without
             // flattening the entire silhouette between the two anchors.
             int span=Min(25,Min(row-3,PanelRows-1-row));
             Vector3 correction=Vector3.zero;

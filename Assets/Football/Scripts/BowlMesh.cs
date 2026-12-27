@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-// Each stand shares a small colour atlas. Fans, seats, and the roof therefore
+// Each stand shares a small color atlas. Fans, seats, and the roof therefore
 // cost a handful of draw calls even from the full-pitch camera.
 internal sealed class BowlMesh
 {
@@ -46,7 +46,7 @@ internal sealed class BowlMesh
         elbow = joint;
         Vector3 arm = wrist-joint;
         forearm = arm / Mathf.Max(.001f,arm.sqrMagnitude);
-        // Each garment samples the centre of one point-filtered atlas texel.
+        // Each garment samples the center of one point-filtered atlas texel.
         // Its unused subtexel coordinates carry two signed hand offsets.
         handTravel = new Vector2(displacement.x,displacement.z) / 8f;
     }
@@ -107,7 +107,7 @@ internal sealed class BowlMesh
     }
 
     // Contiguous sections of clothing and skin use the same endpoint normals
-    // on neighbouring faces. Reuse the existing vertices and packed layout.
+    // on neighboring faces. Reuse the existing vertices and packed layout.
     public void RoundQuad(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Vector3 left,Vector3 right,int colour)
     {
         int start=positions.Count;

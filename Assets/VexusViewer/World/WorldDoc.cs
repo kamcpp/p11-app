@@ -263,7 +263,7 @@ namespace Vexus.Viewer.World
         }
 
         /// <summary>
-        /// The part of the World a pitch view shows (metres): 4 m beyond each goal line, and from just
+        /// The part of the World a pitch view shows (meters): 4 m beyond each goal line, and from just
         /// above the top row of boards to just below the coach areas, the same margin at both (kam,
         /// 2026-11-16).
         /// </summary>

@@ -110,7 +110,7 @@ public sealed class GoalFinish
         {
             if (approach == null || approach.Length != raw.players.Length)
                 approach = new MatchFeed.PlayerPose[raw.players.Length];
-            // Only the final few metres can seed a finish. No copying on midfield play.
+            // Only the final few meters can seed a finish. No copying on midfield play.
             if (Mathf.Abs(raw.ball.x) > goalLine - 7f)
             {
                 Array.Copy(raw.players, approach, approach.Length);
@@ -282,7 +282,7 @@ public sealed class GoalFinish
             incoming.x * defendingEnd < 6f || raw.matchSeconds - diveStart > .26f)
             return;
 
-        // The first recognised packet sometimes still lies on the pitch before
+        // The first recognized packet sometimes still lies on the pitch before
         // a rising shot is visible. Read later heights with the same goal-plane
         // projection. Only the gloves track this correction, never the push.
         float arrival = (diveOrigin.x - raw.ball.x) / incoming.x;
@@ -386,7 +386,7 @@ public sealed class GoalFinish
         celebrationLane = Vector3.zero;
         if (shotFrame.players == null || shotFrame.players.Length != approach.Length)
             shotFrame.players = new MatchFeed.PlayerPose[approach.Length];
-        // Keep the approach epoch until the return to centre. The director will
+        // Keep the approach epoch until the return to center. The director will
         // reset interpolation and planted feet once, on the actual camera cut.
         shotFrame.epoch = lastEpoch;
         return true;

@@ -93,7 +93,7 @@ namespace P11.Protocol
     /// <summary>The stadium's ads from ad-service (ADR-0290).</summary>
     public interface IAdsApi
     {
-        /// <summary>The ad catalogue (JSON).</summary>
+        /// <summary>The ad catalog (JSON).</summary>
         Task<string> Catalogue();
 
         /// <summary>The ad spots round the stadium (JSON).</summary>

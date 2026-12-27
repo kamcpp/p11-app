@@ -271,7 +271,7 @@ internal sealed partial class SerranoMesh
                         Hair,new Vector3(.21f+.15f*t+.16f*Sin(phi-spin),t,.25f));
                 });
             }
-            // Short fibres wind around each bundle and break free near the
+            // Short fibers wind around each bundle and break free near the
             // blunt end. Keep their random draws out of the guide stream.
             if(s.spectator) continue;
             var ends=new System.Random(k*173+311);

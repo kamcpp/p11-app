@@ -18,7 +18,7 @@ public sealed class PlayerTagsOverlay : MonoBehaviour
     /// <summary>How far from a body's line on the screen the pointer still picks it (pixels at
     /// the HUD's scale 1).</summary>
     const float PickRadius = 14f;
-    /// <summary>A body's height for its line on the screen, and where its label sits (metres
+    /// <summary>A body's height for its line on the screen, and where its label sits (meters
     /// above its feet: the stamina bar's place, the label just over it).</summary>
     const float BodyHeight = 1.85f, LabelHeight = 2.12f;
 
@@ -39,7 +39,7 @@ public sealed class PlayerTagsOverlay : MonoBehaviour
     /// <summary>A cloud's white, a little see-through so the play behind it shows (the 2D view's cloud), and
     /// its words' dark.</summary>
     static readonly Color CloudColour = new Color(1f, 1f, 1f, .82f), CloudWords = new Color(.08f, .09f, .12f, 1f);
-    /// <summary>The ring's radii on the grass (metres) and the 2D view's selection pink.</summary>
+    /// <summary>The ring's radii on the grass (meters) and the 2D view's selection pink.</summary>
     const float RingInner = .62f, RingOuter = .82f, RingLift = .035f;
     static readonly Color RingColour = new Color(1f, .31f, .85f, .95f);
     GameObject ring;

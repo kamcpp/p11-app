@@ -123,7 +123,7 @@ public sealed partial class FootballerVisual
         // A high header has a load, a ballistic flight and a bent-knee
         // landing. The contact frame stays at the apex for every height.
         // Forehead height varies with the generated squad member. The ball
-        // radius stays in world metres when the player is scaled.
+        // radius stays in world meters when the player is scaled.
         if (Mathf.Abs(headerAt-(matchSampleTime-time))>.04f)
         {
             // A running stride starts with the hips lower. Choose the arc

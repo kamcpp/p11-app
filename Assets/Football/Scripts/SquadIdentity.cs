@@ -19,7 +19,7 @@ public struct SquadIdentity
 public sealed partial class SquadRecipe
 {
     // One anchor per facial outline. Blend the anchors with independent
-    // measurements so the same outline never fixes the features or colouring.
+    // measurements so the same outline never fixes the features or coloring.
     // Width, lower face length, jaw flare, chin width.
     static readonly Vector4[] outlines={
         new(-.86f,.95f,-.41f,-.57f), new(.84f,-.64f,.95f,.89f),

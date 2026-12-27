@@ -370,7 +370,7 @@ internal sealed class AuthoredAtlasKit
             var point = points[sourceIndex];
             v[i] = Map(point.position,point.garment,point.sockBinding);
             // Transport the authored normal with the local fit, retaining the
-            // source folds, UV edges and independently modelled trim.
+            // source folds, UV edges and independently modeled trim.
             Vector3 tangent = Vector3.Cross(Mathf.Abs(point.normal.y)>.8f ? Vector3.right : Vector3.up,point.normal).normalized*.0004f;
             Vector3 binormal = Vector3.Cross(point.normal,tangent).normalized*.0004f;
             Vector3 a = Map(point.position+tangent,point.garment,point.sockBinding)-Map(point.position-tangent,point.garment,point.sockBinding);

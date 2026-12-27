@@ -2,17 +2,17 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // Parametric home ground. All architecture, people and stadium graphics are
-// generated here in metres, around the TypeScript controller's pitch.
+// generated here in meters, around the TypeScript controller's pitch.
 public static class StadiumBowl
 {
-    /// <summary>The height of the seating under a point of the ground (x along the pitch, z across, from its centre),
-    /// metres: 0 on the pitch's side of the stands' front wall; a lower-tier row's tread, its walkway, an upper-tier
+    /// <summary>The height of the seating under a point of the ground (x along the pitch, z across, from its center),
+    /// meters: 0 on the pitch's side of the stands' front wall; a lower-tier row's tread, its walkway, an upper-tier
     /// row's, the stand's top behind its last row (P11: the watcher's camera never below the seats, kam: "do not let
     /// the camera go below the supporter seats").</summary>
     public static float SeatHeight(float length, float width, bool blueHour, float x, float z) =>
         SeatHeight(new Layout(length, width, blueHour), Depth(new Layout(length, width, blueHour), x, z, out _));
 
-    /// <summary>How far a point of the ground lies beyond the stands' front wall, metres (below 0 on the pitch's side),
+    /// <summary>How far a point of the ground lies beyond the stands' front wall, meters (below 0 on the pitch's side),
     /// and the way out from the pitch there: the wall straight along each side, a quarter circle at each corner.</summary>
     static float Depth(Layout l, float x, float z, out Vector2 outward)
     {
@@ -26,7 +26,7 @@ public static class StadiumBowl
         return Mathf.Max(qx, qz) - l.radius;
     }
 
-    /// <summary>The lowest height of the bowl's roof (its crown at a gallery's ends), metres: the ceiling of the
+    /// <summary>The lowest height of the bowl's roof (its crown at a gallery's ends), meters: the ceiling of the
     /// watcher's camera.</summary>
     public static float Ceiling(float length, float width, bool blueHour) => new Layout(length, width, blueHour).rearY + 5.45f;
 
@@ -987,7 +987,7 @@ public static class StadiumBowl
             if (upper)
             {
                 // Fold the distant sections toward the pitch. The camera only
-                // resolves heads, sleeves and the silhouette between neighbours.
+                // resolves heads, sleeves and the silhouette between neighbors.
                 Loft(hip,sternum,side,facing,w*.72f,w,.098f,.111f,coat,3);
                 Loft(sternum,neck,side,facing,w,w*.59f,.111f,.065f,coat,3);
                 for (int k=-1;k<=1;k+=2)
@@ -1122,7 +1122,7 @@ public static class StadiumBowl
             if (!upper)
             {
                 // A brow, angled nose plane and varied hairline remain legible
-                // for the front rows near the travelling pitch-side camera.
+                // for the front rows near the traveling pitch-side camera.
                 var bridge=brow-up*.019f-back*.087f;
                 var tip=bridge-up*.039f-back*.024f;
                 var baseNose=tip-up*.009f+back*.011f;
@@ -1517,7 +1517,7 @@ public static class StadiumBowl
 
         float Crown(float u)
         {
-            // Higher at the centre lines of the galleries, lower around each end.
+            // Higher at the center lines of the galleries, lower around each end.
             return layout.rearY + 5.45f + (((section & 1) == 0) ? 1.25f*Mathf.Sin(u*Mathf.PI) : 0f);
         }
 
@@ -1622,7 +1622,7 @@ public static class StadiumBowl
             var column = At(a,back-.8f,layout.rearY-3.6f);
             roof.Beam(column,heel,.22f,5);
             roof.Beam(column,outside,.16f,6);
-            // A second, slender tie line creates a recognisable sawtooth roof silhouette.
+            // A second, slender tie line creates a recognizable sawtooth roof silhouette.
             var mast = At(a,back-.25f,crown+2.3f);
             roof.Beam(outside,mast,.115f,5);
             roof.Beam(mast,At(a,front+8f,crown-1.48f),.028f,6);

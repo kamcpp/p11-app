@@ -148,7 +148,7 @@ public static class SquadReview
             PlayerStudioReview.Release(actor);
         }
 
-        // A colour-only change cannot pass. All six base pairs must differ
+        // A color-only change cannot pass. All six base pairs must differ
         // in geometry, and the intermediate heads must progress from A to B.
         float Distance(int a,int b)=>Mathf.Sqrt(faces[a].Zip(faces[b],(x,y)=>(x-y).sqrMagnitude).Average());
         for(int a=0;a<4;a++)
@@ -261,7 +261,7 @@ public static class SquadReview
                 PlayerStudioReview.Release(actor);
             }
         }
-        // Remove all colour, groom and body cues. Only regional weights change.
+        // Remove all color, groom and body cues. Only regional weights change.
         for(int n=1;n<=22;n++)
         {
             squad.Fill(p,n);

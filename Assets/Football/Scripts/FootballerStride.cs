@@ -4,7 +4,7 @@ public sealed partial class FootballerVisual
 {
     // One phase for the captured upper body, the stance solver and match cues.
     // The capture covers a single speed. Adapt the footprint spacing and the
-    // duration of ground contact to the actual metres travelled per cycle.
+    // duration of ground contact to the actual meters traveled per cycle.
     float strideFit, jogMix, sprintMix;
 
     void PrepareStride(bool possession, bool reset, float dt)
@@ -72,7 +72,7 @@ public sealed partial class FootballerVisual
     void StrideHeight()
     {
         if(strideFit<=0) return;
-        // The centre of mass rises over straight support in walking, but
+        // The center of mass rises over straight support in walking, but
         // bottoms out over the loaded leg during running.
         float low=Pace(.025f,.146f,.108f);
         float displacement=-Mathf.Cos((phase-low)*4*Mathf.PI)*Pace(.020f,.030f,.033f);
@@ -198,7 +198,7 @@ public sealed partial class FootballerVisual
     }
 
     // When the feed replaces a defensive step with an interception attempt,
-    // a boot can be asked to cross more than a metre in a single frame.
+    // a boot can be asked to cross more than a meter in a single frame.
     // Carry the unloaded ankle through the intervening arc. Never filter a
     // scheduled strike, controlled touch, or the actual ball contact.
     readonly Vector3[] priorAnkle=new Vector3[2];

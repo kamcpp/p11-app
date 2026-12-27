@@ -103,7 +103,7 @@ public sealed class PresentationLens : MonoBehaviour
             }
             var picture = focused != null ? focused : source;
             Graphics.Blit(picture, a, film, 0);
-            // The five filter taps share texture samples between neighbours.
+            // The five filter taps share texture samples between neighbors.
             // One texel per step keeps the blur even around isolated highlights.
             film.SetVector(BlurAxis, new Vector4(1f / w, 0, 0, 0));
             Graphics.Blit(a, b, film, 1);

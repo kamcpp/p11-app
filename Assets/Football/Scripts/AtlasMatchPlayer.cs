@@ -426,7 +426,7 @@ public sealed class AtlasMatchPlayer : MonoBehaviour
         sprintCycle.Apply(runPhase,runWeight,sprintBones,underlyingPose,runningTouch?-1:guided,reach,carrying);
         if(carrying){
             float blend=runWeight*carryWeight;
-            // Lower the centre of mass slightly and keep the recovery heel closer
+            // Lower the center of mass slightly and keep the recovery heel closer
             // to the grass. The planted ankle stays at its original world height.
             joints[0].position-=Vector3.up*(.026f*blend);
             ShapeCarryLeg(12,blend);

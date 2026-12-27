@@ -158,7 +158,7 @@ namespace Vexus.Viewer.Tests
         }
 
         // v6 Phase 4 (UP12, kam: "Team's colours, stand-in faces (Recommended)"): each side's Team
-        // and its colours as the World's group carries them, kept between versions; a group with
+        // and its colors as the World's group carries them, kept between versions; a group with
         // none leaves them unset
         [Test]
         public void EachSidesTeamAndColoursComeFromTheWorldsGroups()

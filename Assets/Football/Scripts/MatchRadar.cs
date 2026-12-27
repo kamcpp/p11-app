@@ -11,7 +11,7 @@ internal static class MatchRadar
     static Color Home => Vexus.Viewer.World.TeamColors.Home;
     static Color Away => Vexus.Viewer.World.TeamColors.Away;
     static readonly Color Ink = new Color(.023f, .050f, .061f, .94f);
-    // Darker team colours keep contrast against the white ball.
+    // Darker team colors keep contrast against the white ball.
     static Color HomeRim => Color.Lerp(Home, Color.black, .55f);
     static Color AwayRim => Color.Lerp(Away, Color.black, .55f);
     static readonly Color Ball = new Color(1f, .98f, .86f);
