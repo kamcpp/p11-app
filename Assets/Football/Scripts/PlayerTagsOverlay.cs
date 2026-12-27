@@ -31,10 +31,13 @@ public sealed class PlayerTagsOverlay : MonoBehaviour
     GUIStyle labelStyle, tooltipStyle;
     readonly List<(float footX, float footY, float headX, float headY)> bodies =
         new List<(float footX, float footY, float headX, float headY)>();
-    /// <summary>Each tag: its label, hover, its head's mark, its saying, and where what stands over its bars begins
-    /// (pixels down the screen).</summary>
-    readonly List<(string label, string hover, Vector2 top, string saying, float over)> tags =
-        new List<(string label, string hover, Vector2 top, string saying, float over)>();
+    /// <summary>Each tag: its label, hover, its head's mark, its saying, where what stands over its bars begins
+    /// (pixels down the screen), and the short word over it a moment (P11 ADR-0368).</summary>
+    readonly List<(string label, string hover, Vector2 top, string saying, float over, string word)> tags =
+        new List<(string label, string hover, Vector2 top, string saying, float over, string word)>();
+    /// <summary>A short word's amber box (how a tackle ended, "exhausted") and its dark letters (P11 ADR-0368).</summary>
+    static readonly Color WordColor = new Color(.96f, .72f, .2f, .92f), WordLetters = new Color(.08f, .08f, .1f, 1f);
+    GUIStyle wordStyle;
     GUIStyle cloudStyle;
     /// <summary>A cloud's white, a little see-through so the play behind it shows (the 2D view's cloud), and
     /// its words' dark.</summary>
@@ -194,6 +197,29 @@ public sealed class PlayerTagsOverlay : MonoBehaviour
             Fill(new Rect(tag.top.x - 1.5f * scale, cloud.yMax + 4f * scale, 3f * scale, 3f * scale), CloudColor);
             GUI.Label(cloud, tag.saying, cloudStyle);
         }
+        // (a short word over a Player a moment, how its tackle ended or "exhausted", over its cloud where it has one;
+        // shown whether the clouds are or not: P11 ADR-0368)
+        wordStyle ??= new GUIStyle(GUI.skin.label)
+        {
+            fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, wordWrap = false,
+            normal = { textColor = WordLetters },
+        };
+        wordStyle.fontSize = Mathf.RoundToInt(11f * scale);
+        foreach (var tag in tags)
+        {
+            if (string.IsNullOrEmpty(tag.word)) continue;
+            var size = wordStyle.CalcSize(new GUIContent(tag.word));
+            float under = !string.IsNullOrEmpty(tag.label)
+                ? tag.over - 3f * scale - labelStyle.CalcSize(new GUIContent(tag.label)).y
+                : tag.over;
+            if (ViewerContext.Clouds && !string.IsNullOrEmpty(tag.saying))
+                under -= 16f * scale + cloudStyle.CalcSize(new GUIContent(tag.saying)).y;
+            var wordBox = new Rect(tag.top.x - size.x / 2f - 5f * scale, under - 4f * scale - size.y - 2f * scale,
+                size.x + 10f * scale, size.y + 2f * scale);
+            wordBox.x = Mathf.Clamp(wordBox.x, 2f, Mathf.Max(2f, Screen.width - wordBox.width - 2f));
+            Fill(wordBox, WordColor);
+            GUI.Label(wordBox, tag.word, wordStyle);
+        }
         {
             foreach (var tag in tags)
             {
@@ -239,7 +265,8 @@ public sealed class PlayerTagsOverlay : MonoBehaviour
             // name when the page shows names; nothing otherwise)
             string over = ViewerLabels.Marked(ViewerLabels.OverHead(label, p.displayName, ViewerContext.Labels || ViewerContext.Numbers,
                 ViewerContext.Names), p.captain, p.cautioned, p.bot);
-            Add(cam, feet, tall, over, ViewerLabels.HoverText(p.displayName, label, "player"), p.saying, bars?.Invoke(i, false) ?? 0);
+            Add(cam, feet, tall, over, ViewerLabels.HoverText(p.displayName, label, "player"), p.saying, bars?.Invoke(i, false) ?? 0,
+                p.tag);
         }
         if (f.figures != null)
             for (int i = 0; i < f.figures.Length; i++)
@@ -250,7 +277,7 @@ public sealed class PlayerTagsOverlay : MonoBehaviour
             }
     }
 
-    void Add(Camera cam, Vector3 feet, float tall, string label, string hover, string saying, int barsShown)
+    void Add(Camera cam, Vector3 feet, float tall, string label, string hover, string saying, int barsShown, string word = null)
     {
         var foot = cam.WorldToViewportPoint(feet);
         var head = cam.WorldToViewportPoint(feet + Vector3.up * BodyHeight * tall);
@@ -261,7 +288,7 @@ public sealed class PlayerTagsOverlay : MonoBehaviour
         bodies.Add((footAt.x, footAt.y, headAt.x, headAt.y));
         var mark = Gui(top);
         float s = BarStack.Final(BarStack.Scale(Screen.safeArea), BarStack.Size(cam, feet + Vector3.up * LabelHeight * tall));
-        tags.Add((label, hover, mark, saying, BarStack.Top(mark.y, barsShown, s)));
+        tags.Add((label, hover, mark, saying, BarStack.Top(mark.y, barsShown, s), word));
     }
 
     static void Fill(Rect r, Color color)

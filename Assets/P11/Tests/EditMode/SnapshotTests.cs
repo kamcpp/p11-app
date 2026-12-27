@@ -113,5 +113,76 @@ namespace P11.Tests
             Assert.AreEqual("A9 (C) <color=#FFD21F>▮</color>", Vexus.Viewer.World.ViewerLabels.Marked("A9", true, true, false));
             Assert.AreEqual("<color=#FF8FC8>B7</color>", Vexus.Viewer.World.ViewerLabels.Marked("B7", false, false, true));
         }
+
+        [Test]
+        public void TheCarriedActionsRestartsTagsAndLooksAreDrawn()
+        {
+            // P11 ADR-0368: a Player's carried action stamps the lab's contact (nothing guessed once actions come),
+            // the restart under way and what stopped play its restart, the tag and the look carried on
+            var snapshots = new P11Snapshots();
+            var f = Frame(20, 52.5f, 15f);
+            f.Players[0].Action = "pass";
+            f.Players[0].ActionTick = 19;
+            f.Players[0].ActionDirection = 1.2f;
+            f.Players[0].ActionSpeed = 15f;
+            f.Players[1].Action = "slide";
+            f.Players[1].ActionTick = 20;
+            f.Players[1].Tag = "won";
+            f.Players[1].Look = 2f;
+            f.Players[1].Holds = true;
+            f.Restart = new RestartFrame { Kind = "corner_kick", Cause = "ball_out", Side = Side.Away, X = 105, Y = 0, StoppedTick = 18 };
+            var s = snapshots.From(f);
+            var p9 = s.Players.Single(p => p.Id == "p9");
+            Assert.AreEqual(((long?)1900, 15f, 1.2f, "pass"), (p9.KickedAtMs, p9.KickPower, p9.KickDir, p9.KickKind));
+            var k1 = s.Players.Single(p => p.Id == "k1");
+            Assert.AreEqual(((long?)2000, true, "won", (float?)2f, true), (k1.TackledAtMs, k1.Slid, k1.Tag, k1.Look, k1.Holds));
+            Assert.AreEqual("k1", s.BallHolder);
+            Assert.AreEqual(("corner_kick", "B", "ball_out", (long?)1800, "corner_kick"),
+                (s.RestartMode, s.RestartTeam, s.RestartCause, s.RestartStoppedMs, s.PlayMode));
+            Assert.AreEqual("slide", Vexus.Viewer.World.StadiumWorld.ContactOf(k1, 2100).kind == null ? null : "slide",
+                "a fresh slide drawn");
+        }
+
+        [Test]
+        public void TheWiresActionsRestartsAndEventsBecomeTheAppsOwn()
+        {
+            // P11 ADR-0368: the live frame's new fields read into the app's model
+            var wire = new global::P11.Live.V1.WorldFrame
+            {
+                Tick = 5,
+                Restart = new global::P11.Live.V1.Restart
+                {
+                    Kind = global::P11.Live.V1.RestartKind.IndirectFreeKick,
+                    Cause = global::P11.Live.V1.StopCause.KeeperHolding,
+                    Side = global::P11.Live.V1.Side.Away,
+                    Spot = new global::P11.Live.V1.Vec3 { X = 10, Y = 30 },
+                    StoppedTick = 4,
+                },
+            };
+            wire.Players.Add(new global::P11.Live.V1.PlayerState
+            {
+                PlayerId = "p1",
+                Action = global::P11.Live.V1.PlayerAction.ThrowIn,
+                ActionTick = 3,
+                Tag = "exhausted",
+            });
+            wire.Events.Add(new global::P11.Live.V1.MatchEvent
+            {
+                Tick = 5,
+                Tackle = new global::P11.Live.V1.Tackle
+                {
+                    TacklerPlayerId = "p1",
+                    TargetPlayerId = "p2",
+                    Outcome = global::P11.Live.V1.TackleOutcome.KnockedAway,
+                },
+            });
+            var m = Frames.From(wire);
+            Assert.AreEqual(("indirect_free_kick", "keeper_holding", Side.Away, 10f, (uint)4),
+                (m.Restart.Kind, m.Restart.Cause, m.Restart.Side, m.Restart.X, m.Restart.StoppedTick));
+            Assert.AreEqual(("throw_in", (uint)3, "exhausted", (float?)null), (m.Players[0].Action, m.Players[0].ActionTick, m.Players[0].Tag, m.Players[0].Look));
+            var e = m.Events.Single();
+            Assert.AreEqual((EventKind.Tackle, "p1", "p2", "knocked_away"), (e.Kind, e.PlayerId, e.Target, e.Outcome));
+            Assert.IsNull(Frames.From(new global::P11.Live.V1.WorldFrame()).Restart, "the ball in play: no restart");
+        }
     }
 }

@@ -12,7 +12,8 @@ using Vexus.Viewer.World;
 public sealed class MatchFeed : MonoBehaviour
 {
     public enum RestartKind { None, Kickoff, KickIn, ThrowIn, GoalKick, Corner, Clearance, Direct, Indirect, Penalty, Accumulated }
-    public enum RestartCause { None, ContactFoul, Offside, DoubleTouch, KeeperHandling, Goal, BallOut, RestartTimeout }
+    // (KeeperHolding last, so a clip's numbered causes keep their meaning: P11 ADR-0321, ADR-0368)
+    public enum RestartCause { None, ContactFoul, Offside, DoubleTouch, KeeperHandling, Goal, BallOut, RestartTimeout, KeeperHolding }
     public enum PeriodEndKind { None, HalfTime, FullTime }
 
     public struct PeriodEnd
@@ -74,6 +75,11 @@ public sealed class MatchFeed : MonoBehaviour
         /// <summary>What it says now, for its cloud (kam, 2026-12-17: "show what they say as clouds in the
         /// 3d view"); or null.</summary>
         public string saying;
+        /// <summary>The short word over it a moment (how its tackle ended, "exhausted"; P11 ADR-0368); or null.</summary>
+        public string tag;
+        /// <summary>It looks away from the ball (P11 ADR-0302), its head turned that way (P11 ADR-0368).</summary>
+        public bool looking;
+        public Vector3 lookDirection;
         public int team, number, squadV4;
         internal bool radarControl;
         public bool keeper, possession, wallMember;
@@ -479,6 +485,9 @@ public sealed class MatchFeed : MonoBehaviour
             sampled.restart = new RestartState {
                 kind = kind, team = s.RestartTeam == "B" ? 1 : 0, setup = true,
                 point = new Vector3(s.BallX, 0f, s.BallY), offender = -1, victim = -1,
+                // what stopped play and how long ago, as P11's frames carry them (P11 ADR-0368)
+                cause = CauseOf(s.RestartCause),
+                age = s.RestartStoppedMs is long stopped ? Mathf.Max(0f, (s.SimMs - stopped) / 1000f) : 0f,
             };
         sampled.homeScore = s.ScoreA;
         sampled.awayScore = s.ScoreB;
@@ -519,6 +528,9 @@ public sealed class MatchFeed : MonoBehaviour
                 stamina = p.Stamina,
                 condition = p.Condition,
                 saying = p.Id != null && s.Sayings.TryGetValue(p.Id, out var words) ? words : null,
+                tag = string.IsNullOrEmpty(p.Tag) ? null : p.Tag,
+                looking = p.Look.HasValue,
+                lookDirection = p.Look is float look ? new Vector3(Mathf.Cos(look), 0f, Mathf.Sin(look)) : Vector3.zero,
             };
             ref var pose = ref sampled.players[i];
             // its contact as the viewers' layer stamps it (UP8): a tackle, a kick or a dribble's
@@ -529,7 +541,10 @@ public sealed class MatchFeed : MonoBehaviour
                 var line = new Vector3(Mathf.Cos(dir), 0f, Mathf.Sin(dir));
                 pose.contactKind = contact switch
                 {
-                    "tackle" => ContactKind.StandingTackle,
+                    // (a slide shows a standing tackle's lunge: the platform fills no slide's state yet)
+                    "tackle" or "slide" => ContactKind.StandingTackle,
+                    "parry" => ContactKind.HandParry,
+                    "header" => ContactKind.Header,
                     "tap" => ContactKind.DribbleTap,
                     "shot" => ContactKind.Shot,
                     "cushion" => ContactKind.Touch,
@@ -545,7 +560,7 @@ public sealed class MatchFeed : MonoBehaviour
                 pose.contactPoint = hands ? sampled.ball : pose.position + line * .35f;
                 if (hands) pose.handPoint = sampled.ball;
                 pose.kickDirection = line;
-                pose.possession = contact != "tackle" && contact != "deflection";
+                pose.possession = contact != "tackle" && contact != "slide" && contact != "deflection" && contact != "parry";
             }
             // the ball it lost to a tackle (UP27's `lost_at_ms`)
             float lost = StadiumWorld.LostAgo(p, s.SimMs);
@@ -573,6 +588,19 @@ public sealed class MatchFeed : MonoBehaviour
         }
         return sampled;
     }
+
+    /// <summary>What stopped play, as P11's frames name it (P11 ADR-0368), as the player's cause.</summary>
+    internal static RestartCause CauseOf(string cause) => cause switch
+    {
+        "foul" => RestartCause.ContactFoul,
+        "offside" => RestartCause.Offside,
+        "second_touch" => RestartCause.DoubleTouch,
+        "keeper_handling" => RestartCause.KeeperHandling,
+        "keeper_holding" => RestartCause.KeeperHolding,
+        "goal" => RestartCause.Goal,
+        "ball_out" => RestartCause.BallOut,
+        _ => RestartCause.None,
+    };
 
     /// <summary>The engine's restart (its `records.restart.mode`) as the player's kind.</summary>
     internal static RestartKind RestartOf(string mode) => mode switch

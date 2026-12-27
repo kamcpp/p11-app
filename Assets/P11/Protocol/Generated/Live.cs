@@ -32,88 +32,126 @@ namespace P11.Live.V1 {
             "KAkiQwoNUmVwbGF5UmVxdWVzdBIQCghtYXRjaF9pZBgBIAEoCRIRCglmcm9t",
             "X3RpY2sYAiABKA0SDQoFc3BlZWQYAyABKA0iPgoUV2F0Y2hEZWxheWVkUmVz",
             "cG9uc2USJgoFZnJhbWUYASABKAsyFy5wMTEubGl2ZS52MS5Xb3JsZEZyYW1l",
-            "ItYCCgpXb3JsZEZyYW1lEhAKCG1hdGNoX2lkGAEgASgJEgwKBHRpY2sYAiAB",
+            "Iv0CCgpXb3JsZEZyYW1lEhAKCG1hdGNoX2lkGAEgASgJEgwKBHRpY2sYAiAB",
             "KA0SEAoIY2xvY2tfbXMYAyABKA0SJgoFcGhhc2UYBCABKA4yFy5wMTEubGl2",
             "ZS52MS5NYXRjaFBoYXNlEiEKBXNjb3JlGAUgASgLMhIucDExLmxpdmUudjEu",
             "U2NvcmUSHwoEYmFsbBgGIAEoCzIRLnAxMS5saXZlLnYxLkJhbGwSKQoHcGxh",
             "eWVycxgHIAMoCzIYLnAxMS5saXZlLnYxLlBsYXllclN0YXRlEicKBmV2ZW50",
             "cxgIIAMoCzIXLnAxMS5saXZlLnYxLk1hdGNoRXZlbnQSKgoMaG9tZV90YWN0",
             "aWNzGAkgASgLMhQucDExLmxpdmUudjEuVGFjdGljcxIqCgxhd2F5X3RhY3Rp",
-            "Y3MYCiABKAsyFC5wMTEubGl2ZS52MS5UYWN0aWNzIiMKBVNjb3JlEgwKBGhv",
-            "bWUYASABKA0SDAoEYXdheRgCIAEoDSInCgRWZWMzEgkKAXgYASABKAISCQoB",
-            "eRgCIAEoAhIJCgF6GAMgASgCIlAKBEJhbGwSIwoIcG9zaXRpb24YASABKAsy",
-            "ES5wMTEubGl2ZS52MS5WZWMzEiMKCHZlbG9jaXR5GAIgASgLMhEucDExLmxp",
-            "dmUudjEuVmVjMyKyAgoLUGxheWVyU3RhdGUSEQoJcGxheWVyX2lkGAEgASgJ",
-            "Eh8KBHNpZGUYAiABKA4yES5wMTEubGl2ZS52MS5TaWRlEhQKDHNoaXJ0X251",
-            "bWJlchgDIAEoDRIjCghwb3NpdGlvbhgEIAEoCzIRLnAxMS5saXZlLnYxLlZl",
-            "YzMSDwoHaGVhZGluZxgFIAEoAhIPCgdzdGFtaW5hGAYgASgCEhAKCGhhc19i",
-            "YWxsGAcgASgIEhEKCWNhdXRpb25lZBgIIAEoCBISCgpnb2Fsa2VlcGVyGAkg",
-            "ASgIEhEKCWNvbmRpdGlvbhgKIAEoAhIMCgRjYWxsGAsgASgJEhoKEnN0YW1p",
-            "bmFfYmlsbGlvbnRocxgMIAEoCRIcChRjb25kaXRpb25fYmlsbGlvbnRocxgN",
-            "IAEoCSKfAgoKTWF0Y2hFdmVudBIMCgR0aWNrGAEgASgNEh8KBHNpZGUYAiAB",
-            "KA4yES5wMTEubGl2ZS52MS5TaWRlEiEKBGdvYWwYAyABKAsyES5wMTEubGl2",
-            "ZS52MS5Hb2FsSAASIQoEY2FyZBgEIAEoCzIRLnAxMS5saXZlLnYxLkNhcmRI",
-            "ABIxCgxzdWJzdGl0dXRpb24YBSABKAsyGS5wMTEubGl2ZS52MS5TdWJzdGl0",
-            "dXRpb25IABIvCg90YWN0aWNzX2NoYW5nZWQYBiABKAsyFC5wMTEubGl2ZS52",
-            "MS5UYWN0aWNzSAASMAoNcGhhc2VfY2hhbmdlZBgHIAEoDjIXLnAxMS5saXZl",
-            "LnYxLk1hdGNoUGhhc2VIAEIGCgRraW5kIkwKBEdvYWwSGAoQc2NvcmVyX3Bs",
-            "YXllcl9pZBgBIAEoCRIYChBhc3Npc3RfcGxheWVyX2lkGAIgASgJEhAKCG93",
-            "bl9nb2FsGAMgASgIIkAKBENhcmQSEQoJcGxheWVyX2lkGAEgASgJEiUKBWNv",
-            "bG9yGAIgASgOMhYucDExLmxpdmUudjEuQ2FyZENvbG9yIjsKDFN1YnN0aXR1",
-            "dGlvbhIVCg1wbGF5ZXJfb2ZmX2lkGAEgASgJEhQKDHBsYXllcl9vbl9pZBgC",
-            "IAEoCSL5AQoHVGFjdGljcxIUCgxmb3JtYXRpb25faWQYASABKAkSFAoMbWVu",
-            "dGFsaXR5X2lkGAIgASgJEhMKC3ByZXNzaW5nX2lkGAMgASgJEhkKEWRlZmVu",
-            "c2l2ZV9saW5lX2lkGAQgASgJEhAKCHdpZHRoX2lkGAUgASgJEhAKCHRlbXBv",
-            "X2lkGAYgASgJEhIKCnBhc3NpbmdfaWQYByABKAkSLgoHcGxheWVycxgIIAMo",
-            "CzIdLnAxMS5saXZlLnYxLlBsYXllckFzc2lnbm1lbnQSKgoKc2V0X3BpZWNl",
-            "cxgJIAEoCzIWLnAxMS5saXZlLnYxLlNldFBpZWNlcyJ0ChBQbGF5ZXJBc3Np",
-            "Z25tZW50EhEKCXBsYXllcl9pZBgBIAEoCRIMCgRzbG90GAIgASgNEg8KB3Jv",
-            "bGVfaWQYAyABKAkSFgoOaW5zdHJ1Y3Rpb25faWQYBCABKAkSFgoObWFya19w",
-            "bGF5ZXJfaWQYBSABKAkibgoJU2V0UGllY2VzEhgKEHBlbmFsdHlfdGFrZXJf",
-            "aWQYASABKAkSGgoSZnJlZV9raWNrX3Rha2VyX2lkGAIgASgJEhcKD2Nvcm5l",
-            "cl90YWtlcl9pZBgDIAEoCRISCgpjYXB0YWluX2lkGAQgASgJIrQBChJTZW5k",
-            "Q29tbWFuZFJlcXVlc3QSEAoIbWF0Y2hfaWQYASABKAkSDwoHdGVhbV9pZBgC",
-            "IAEoCRISCgpjb21tYW5kX2lkGAMgASgJEisKC3NldF90YWN0aWNzGAQgASgL",
-            "MhQucDExLmxpdmUudjEuVGFjdGljc0gAEi8KCnN1YnN0aXR1dGUYBSABKAsy",
-            "GS5wMTEubGl2ZS52MS5TdWJzdGl0dXRpb25IAEIJCgdjb21tYW5kImoKE1Nl",
-            "bmRDb21tYW5kUmVzcG9uc2USKgoGc3RhdHVzGAEgASgOMhoucDExLmxpdmUu",
-            "djEuQ29tbWFuZFN0YXR1cxIXCg9hcHBsaWVzX2F0X3RpY2sYAiABKA0SDgoG",
-            "cmVhc29uGAMgASgJKrIBCgpNYXRjaFBoYXNlEhsKF01BVENIX1BIQVNFX1VO",
-            "U1BFQ0lGSUVEEAASGQoVTUFUQ0hfUEhBU0VfUFJFX01BVENIEAESGgoWTUFU",
-            "Q0hfUEhBU0VfRklSU1RfSEFMRhACEhkKFU1BVENIX1BIQVNFX0hBTEZfVElN",
-            "RRADEhsKF01BVENIX1BIQVNFX1NFQ09ORF9IQUxGEAQSGAoUTUFUQ0hfUEhB",
-            "U0VfRklOSVNIRUQQBSo6CgRTaWRlEhQKEFNJREVfVU5TUEVDSUZJRUQQABIN",
-            "CglTSURFX0hPTUUQARINCglTSURFX0FXQVkQAipSCglDYXJkQ29sb3ISGgoW",
-            "Q0FSRF9DT0xPUl9VTlNQRUNJRklFRBAAEhUKEUNBUkRfQ09MT1JfWUVMTE9X",
-            "EAESEgoOQ0FSRF9DT0xPUl9SRUQQAippCg1Db21tYW5kU3RhdHVzEh4KGkNP",
-            "TU1BTkRfU1RBVFVTX1VOU1BFQ0lGSUVEEAASGwoXQ09NTUFORF9TVEFUVVNf",
-            "QUNDRVBURUQQARIbChdDT01NQU5EX1NUQVRVU19SRUpFQ1RFRBACMsICChBM",
-            "aXZlTWF0Y2hTZXJ2aWNlEkAKBVdhdGNoEhkucDExLmxpdmUudjEuV2F0Y2hS",
-            "ZXF1ZXN0GhoucDExLmxpdmUudjEuV2F0Y2hSZXNwb25zZTABElUKDFdhdGNo",
-            "RGVsYXllZBIgLnAxMS5saXZlLnYxLldhdGNoRGVsYXllZFJlcXVlc3QaIS5w",
-            "MTEubGl2ZS52MS5XYXRjaERlbGF5ZWRSZXNwb25zZTABElAKC1NlbmRDb21t",
-            "YW5kEh8ucDExLmxpdmUudjEuU2VuZENvbW1hbmRSZXF1ZXN0GiAucDExLmxp",
-            "dmUudjEuU2VuZENvbW1hbmRSZXNwb25zZRJDCgZSZXBsYXkSGi5wMTEubGl2",
-            "ZS52MS5SZXBsYXlSZXF1ZXN0GhsucDExLmxpdmUudjEuUmVwbGF5UmVzcG9u",
-            "c2UwAWIGcHJvdG8z"));
+            "Y3MYCiABKAsyFC5wMTEubGl2ZS52MS5UYWN0aWNzEiUKB3Jlc3RhcnQYCyAB",
+            "KAsyFC5wMTEubGl2ZS52MS5SZXN0YXJ0IiMKBVNjb3JlEgwKBGhvbWUYASAB",
+            "KA0SDAoEYXdheRgCIAEoDSInCgRWZWMzEgkKAXgYASABKAISCQoBeRgCIAEo",
+            "AhIJCgF6GAMgASgCIlAKBEJhbGwSIwoIcG9zaXRpb24YASABKAsyES5wMTEu",
+            "bGl2ZS52MS5WZWMzEiMKCHZlbG9jaXR5GAIgASgLMhEucDExLmxpdmUudjEu",
+            "VmVjMyLaAwoLUGxheWVyU3RhdGUSEQoJcGxheWVyX2lkGAEgASgJEh8KBHNp",
+            "ZGUYAiABKA4yES5wMTEubGl2ZS52MS5TaWRlEhQKDHNoaXJ0X251bWJlchgD",
+            "IAEoDRIjCghwb3NpdGlvbhgEIAEoCzIRLnAxMS5saXZlLnYxLlZlYzMSDwoH",
+            "aGVhZGluZxgFIAEoAhIPCgdzdGFtaW5hGAYgASgCEhAKCGhhc19iYWxsGAcg",
+            "ASgIEhEKCWNhdXRpb25lZBgIIAEoCBISCgpnb2Fsa2VlcGVyGAkgASgIEhEK",
+            "CWNvbmRpdGlvbhgKIAEoAhIMCgRjYWxsGAsgASgJEhoKEnN0YW1pbmFfYmls",
+            "bGlvbnRocxgMIAEoCRIcChRjb25kaXRpb25fYmlsbGlvbnRocxgNIAEoCRIp",
+            "CgZhY3Rpb24YDiABKA4yGS5wMTEubGl2ZS52MS5QbGF5ZXJBY3Rpb24SEwoL",
+            "YWN0aW9uX3RpY2sYDyABKA0SGAoQYWN0aW9uX2RpcmVjdGlvbhgQIAEoAhIU",
+            "CgxhY3Rpb25fc3BlZWQYESABKAISDQoFaG9sZHMYEiABKAgSEQoEbG9vaxgT",
+            "IAEoAkgAiAEBEgsKA3RhZxgUIAEoCUIHCgVfbG9vayKwAQoHUmVzdGFydBIm",
+            "CgRraW5kGAEgASgOMhgucDExLmxpdmUudjEuUmVzdGFydEtpbmQSHwoEc2lk",
+            "ZRgCIAEoDjIRLnAxMS5saXZlLnYxLlNpZGUSHwoEc3BvdBgDIAEoCzIRLnAx",
+            "MS5saXZlLnYxLlZlYzMSJQoFY2F1c2UYBCABKA4yFi5wMTEubGl2ZS52MS5T",
+            "dG9wQ2F1c2USFAoMc3RvcHBlZF90aWNrGAUgASgNIvMCCgpNYXRjaEV2ZW50",
+            "EgwKBHRpY2sYASABKA0SHwoEc2lkZRgCIAEoDjIRLnAxMS5saXZlLnYxLlNp",
+            "ZGUSIQoEZ29hbBgDIAEoCzIRLnAxMS5saXZlLnYxLkdvYWxIABIhCgRjYXJk",
+            "GAQgASgLMhEucDExLmxpdmUudjEuQ2FyZEgAEjEKDHN1YnN0aXR1dGlvbhgF",
+            "IAEoCzIZLnAxMS5saXZlLnYxLlN1YnN0aXR1dGlvbkgAEi8KD3RhY3RpY3Nf",
+            "Y2hhbmdlZBgGIAEoCzIULnAxMS5saXZlLnYxLlRhY3RpY3NIABIwCg1waGFz",
+            "ZV9jaGFuZ2VkGAcgASgOMhcucDExLmxpdmUudjEuTWF0Y2hQaGFzZUgAEiUK",
+            "BnRhY2tsZRgIIAEoCzITLnAxMS5saXZlLnYxLlRhY2tsZUgAEisKCWV4aGF1",
+            "c3RlZBgJIAEoCzIWLnAxMS5saXZlLnYxLkV4aGF1c3RlZEgAQgYKBGtpbmQi",
+            "eQoGVGFja2xlEhkKEXRhY2tsZXJfcGxheWVyX2lkGAEgASgJEhgKEHRhcmdl",
+            "dF9wbGF5ZXJfaWQYAiABKAkSKwoHb3V0Y29tZRgDIAEoDjIaLnAxMS5saXZl",
+            "LnYxLlRhY2tsZU91dGNvbWUSDQoFc2xpZGUYBCABKAgiTAoER29hbBIYChBz",
+            "Y29yZXJfcGxheWVyX2lkGAEgASgJEhgKEGFzc2lzdF9wbGF5ZXJfaWQYAiAB",
+            "KAkSEAoIb3duX2dvYWwYAyABKAgiQAoEQ2FyZBIRCglwbGF5ZXJfaWQYASAB",
+            "KAkSJQoFY29sb3IYAiABKA4yFi5wMTEubGl2ZS52MS5DYXJkQ29sb3IiOwoM",
+            "U3Vic3RpdHV0aW9uEhUKDXBsYXllcl9vZmZfaWQYASABKAkSFAoMcGxheWVy",
+            "X29uX2lkGAIgASgJIh4KCUV4aGF1c3RlZBIRCglwbGF5ZXJfaWQYASABKAki",
+            "+QEKB1RhY3RpY3MSFAoMZm9ybWF0aW9uX2lkGAEgASgJEhQKDG1lbnRhbGl0",
+            "eV9pZBgCIAEoCRITCgtwcmVzc2luZ19pZBgDIAEoCRIZChFkZWZlbnNpdmVf",
+            "bGluZV9pZBgEIAEoCRIQCgh3aWR0aF9pZBgFIAEoCRIQCgh0ZW1wb19pZBgG",
+            "IAEoCRISCgpwYXNzaW5nX2lkGAcgASgJEi4KB3BsYXllcnMYCCADKAsyHS5w",
+            "MTEubGl2ZS52MS5QbGF5ZXJBc3NpZ25tZW50EioKCnNldF9waWVjZXMYCSAB",
+            "KAsyFi5wMTEubGl2ZS52MS5TZXRQaWVjZXMidAoQUGxheWVyQXNzaWdubWVu",
+            "dBIRCglwbGF5ZXJfaWQYASABKAkSDAoEc2xvdBgCIAEoDRIPCgdyb2xlX2lk",
+            "GAMgASgJEhYKDmluc3RydWN0aW9uX2lkGAQgASgJEhYKDm1hcmtfcGxheWVy",
+            "X2lkGAUgASgJIm4KCVNldFBpZWNlcxIYChBwZW5hbHR5X3Rha2VyX2lkGAEg",
+            "ASgJEhoKEmZyZWVfa2lja190YWtlcl9pZBgCIAEoCRIXCg9jb3JuZXJfdGFr",
+            "ZXJfaWQYAyABKAkSEgoKY2FwdGFpbl9pZBgEIAEoCSK0AQoSU2VuZENvbW1h",
+            "bmRSZXF1ZXN0EhAKCG1hdGNoX2lkGAEgASgJEg8KB3RlYW1faWQYAiABKAkS",
+            "EgoKY29tbWFuZF9pZBgDIAEoCRIrCgtzZXRfdGFjdGljcxgEIAEoCzIULnAx",
+            "MS5saXZlLnYxLlRhY3RpY3NIABIvCgpzdWJzdGl0dXRlGAUgASgLMhkucDEx",
+            "LmxpdmUudjEuU3Vic3RpdHV0aW9uSABCCQoHY29tbWFuZCJqChNTZW5kQ29t",
+            "bWFuZFJlc3BvbnNlEioKBnN0YXR1cxgBIAEoDjIaLnAxMS5saXZlLnYxLkNv",
+            "bW1hbmRTdGF0dXMSFwoPYXBwbGllc19hdF90aWNrGAIgASgNEg4KBnJlYXNv",
+            "bhgDIAEoCSqyAQoKTWF0Y2hQaGFzZRIbChdNQVRDSF9QSEFTRV9VTlNQRUNJ",
+            "RklFRBAAEhkKFU1BVENIX1BIQVNFX1BSRV9NQVRDSBABEhoKFk1BVENIX1BI",
+            "QVNFX0ZJUlNUX0hBTEYQAhIZChVNQVRDSF9QSEFTRV9IQUxGX1RJTUUQAxIb",
+            "ChdNQVRDSF9QSEFTRV9TRUNPTkRfSEFMRhAEEhgKFE1BVENIX1BIQVNFX0ZJ",
+            "TklTSEVEEAUqOgoEU2lkZRIUChBTSURFX1VOU1BFQ0lGSUVEEAASDQoJU0lE",
+            "RV9IT01FEAESDQoJU0lERV9BV0FZEAIqxAIKDFBsYXllckFjdGlvbhIdChlQ",
+            "TEFZRVJfQUNUSU9OX1VOU1BFQ0lGSUVEEAASFgoSUExBWUVSX0FDVElPTl9Q",
+            "QVNTEAESFgoSUExBWUVSX0FDVElPTl9TSE9UEAISGQoVUExBWUVSX0FDVElP",
+            "Tl9EUklCQkxFEAMSGAoUUExBWUVSX0FDVElPTl9IRUFERVIQBBIYChRQTEFZ",
+            "RVJfQUNUSU9OX1RBQ0tMRRAFEhcKE1BMQVlFUl9BQ1RJT05fU0xJREUQBhIX",
+            "ChNQTEFZRVJfQUNUSU9OX1BBUlJZEAcSFwoTUExBWUVSX0FDVElPTl9DQVRD",
+            "SBAIEhcKE1BMQVlFUl9BQ1RJT05fVEhST1cQCRIWChJQTEFZRVJfQUNUSU9O",
+            "X1BVTlQQChIaChZQTEFZRVJfQUNUSU9OX1RIUk9XX0lOEAsq+AEKC1Jlc3Rh",
+            "cnRLaW5kEhwKGFJFU1RBUlRfS0lORF9VTlNQRUNJRklFRBAAEhkKFVJFU1RB",
+            "UlRfS0lORF9LSUNLX09GRhABEhkKFVJFU1RBUlRfS0lORF9USFJPV19JThAC",
+            "EhoKFlJFU1RBUlRfS0lORF9HT0FMX0tJQ0sQAxIXChNSRVNUQVJUX0tJTkRf",
+            "Q09STkVSEAQSIwofUkVTVEFSVF9LSU5EX0lORElSRUNUX0ZSRUVfS0lDSxAF",
+            "EiEKHVJFU1RBUlRfS0lORF9ESVJFQ1RfRlJFRV9LSUNLEAYSGAoUUkVTVEFS",
+            "VF9LSU5EX1BFTkFMVFkQByrzAQoJU3RvcENhdXNlEhoKFlNUT1BfQ0FVU0Vf",
+            "VU5TUEVDSUZJRUQQABITCg9TVE9QX0NBVVNFX0hBTEYQARITCg9TVE9QX0NB",
+            "VVNFX0dPQUwQAhIXChNTVE9QX0NBVVNFX0JBTExfT1VUEAMSEwoPU1RPUF9D",
+            "QVVTRV9GT1VMEAQSFgoSU1RPUF9DQVVTRV9PRkZTSURFEAUSGwoXU1RPUF9D",
+            "QVVTRV9TRUNPTkRfVE9VQ0gQBhIeChpTVE9QX0NBVVNFX0tFRVBFUl9IQU5E",
+            "TElORxAHEh0KGVNUT1BfQ0FVU0VfS0VFUEVSX0hPTERJTkcQCCqBAQoNVGFj",
+            "a2xlT3V0Y29tZRIeChpUQUNLTEVfT1VUQ09NRV9VTlNQRUNJRklFRBAAEhYK",
+            "ElRBQ0tMRV9PVVRDT01FX1dPThABEh8KG1RBQ0tMRV9PVVRDT01FX0tOT0NL",
+            "RURfQVdBWRACEhcKE1RBQ0tMRV9PVVRDT01FX0ZPVUwQAypSCglDYXJkQ29s",
+            "b3ISGgoWQ0FSRF9DT0xPUl9VTlNQRUNJRklFRBAAEhUKEUNBUkRfQ09MT1Jf",
+            "WUVMTE9XEAESEgoOQ0FSRF9DT0xPUl9SRUQQAippCg1Db21tYW5kU3RhdHVz",
+            "Eh4KGkNPTU1BTkRfU1RBVFVTX1VOU1BFQ0lGSUVEEAASGwoXQ09NTUFORF9T",
+            "VEFUVVNfQUNDRVBURUQQARIbChdDT01NQU5EX1NUQVRVU19SRUpFQ1RFRBAC",
+            "MsICChBMaXZlTWF0Y2hTZXJ2aWNlEkAKBVdhdGNoEhkucDExLmxpdmUudjEu",
+            "V2F0Y2hSZXF1ZXN0GhoucDExLmxpdmUudjEuV2F0Y2hSZXNwb25zZTABElUK",
+            "DFdhdGNoRGVsYXllZBIgLnAxMS5saXZlLnYxLldhdGNoRGVsYXllZFJlcXVl",
+            "c3QaIS5wMTEubGl2ZS52MS5XYXRjaERlbGF5ZWRSZXNwb25zZTABElAKC1Nl",
+            "bmRDb21tYW5kEh8ucDExLmxpdmUudjEuU2VuZENvbW1hbmRSZXF1ZXN0GiAu",
+            "cDExLmxpdmUudjEuU2VuZENvbW1hbmRSZXNwb25zZRJDCgZSZXBsYXkSGi5w",
+            "MTEubGl2ZS52MS5SZXBsYXlSZXF1ZXN0GhsucDExLmxpdmUudjEuUmVwbGF5",
+            "UmVzcG9uc2UwAWIGcHJvdG8z"));
       descriptor = pbr::FileDescriptor.FromGeneratedCode(descriptorData,
           new pbr::FileDescriptor[] { },
-          new pbr::GeneratedClrTypeInfo(new[] {typeof(global::P11.Live.V1.MatchPhase), typeof(global::P11.Live.V1.Side), typeof(global::P11.Live.V1.CardColor), typeof(global::P11.Live.V1.CommandStatus), }, null, new pbr::GeneratedClrTypeInfo[] {
+          new pbr::GeneratedClrTypeInfo(new[] {typeof(global::P11.Live.V1.MatchPhase), typeof(global::P11.Live.V1.Side), typeof(global::P11.Live.V1.PlayerAction), typeof(global::P11.Live.V1.RestartKind), typeof(global::P11.Live.V1.StopCause), typeof(global::P11.Live.V1.TackleOutcome), typeof(global::P11.Live.V1.CardColor), typeof(global::P11.Live.V1.CommandStatus), }, null, new pbr::GeneratedClrTypeInfo[] {
             new pbr::GeneratedClrTypeInfo(typeof(global::P11.Live.V1.WatchRequest), global::P11.Live.V1.WatchRequest.Parser, new[]{ "MatchId" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::P11.Live.V1.WatchResponse), global::P11.Live.V1.WatchResponse.Parser, new[]{ "Frame" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::P11.Live.V1.ReplayResponse), global::P11.Live.V1.ReplayResponse.Parser, new[]{ "Frame" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::P11.Live.V1.WatchDelayedRequest), global::P11.Live.V1.WatchDelayedRequest.Parser, new[]{ "MatchId" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::P11.Live.V1.ReplayRequest), global::P11.Live.V1.ReplayRequest.Parser, new[]{ "MatchId", "FromTick", "Speed" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::P11.Live.V1.WatchDelayedResponse), global::P11.Live.V1.WatchDelayedResponse.Parser, new[]{ "Frame" }, null, null, null, null),
-            new pbr::GeneratedClrTypeInfo(typeof(global::P11.Live.V1.WorldFrame), global::P11.Live.V1.WorldFrame.Parser, new[]{ "MatchId", "Tick", "ClockMs", "Phase", "Score", "Ball", "Players", "Events", "HomeTactics", "AwayTactics" }, null, null, null, null),
+            new pbr::GeneratedClrTypeInfo(typeof(global::P11.Live.V1.WorldFrame), global::P11.Live.V1.WorldFrame.Parser, new[]{ "MatchId", "Tick", "ClockMs", "Phase", "Score", "Ball", "Players", "Events", "HomeTactics", "AwayTactics", "Restart" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::P11.Live.V1.Score), global::P11.Live.V1.Score.Parser, new[]{ "Home", "Away" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::P11.Live.V1.Vec3), global::P11.Live.V1.Vec3.Parser, new[]{ "X", "Y", "Z" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::P11.Live.V1.Ball), global::P11.Live.V1.Ball.Parser, new[]{ "Position", "Velocity" }, null, null, null, null),
-            new pbr::GeneratedClrTypeInfo(typeof(global::P11.Live.V1.PlayerState), global::P11.Live.V1.PlayerState.Parser, new[]{ "PlayerId", "Side", "ShirtNumber", "Position", "Heading", "Stamina", "HasBall", "Cautioned", "Goalkeeper", "Condition", "Call", "StaminaBillionths", "ConditionBillionths" }, null, null, null, null),
-            new pbr::GeneratedClrTypeInfo(typeof(global::P11.Live.V1.MatchEvent), global::P11.Live.V1.MatchEvent.Parser, new[]{ "Tick", "Side", "Goal", "Card", "Substitution", "TacticsChanged", "PhaseChanged" }, new[]{ "Kind" }, null, null, null),
+            new pbr::GeneratedClrTypeInfo(typeof(global::P11.Live.V1.PlayerState), global::P11.Live.V1.PlayerState.Parser, new[]{ "PlayerId", "Side", "ShirtNumber", "Position", "Heading", "Stamina", "HasBall", "Cautioned", "Goalkeeper", "Condition", "Call", "StaminaBillionths", "ConditionBillionths", "Action", "ActionTick", "ActionDirection", "ActionSpeed", "Holds", "Look", "Tag" }, new[]{ "Look" }, null, null, null),
+            new pbr::GeneratedClrTypeInfo(typeof(global::P11.Live.V1.Restart), global::P11.Live.V1.Restart.Parser, new[]{ "Kind", "Side", "Spot", "Cause", "StoppedTick" }, null, null, null, null),
+            new pbr::GeneratedClrTypeInfo(typeof(global::P11.Live.V1.MatchEvent), global::P11.Live.V1.MatchEvent.Parser, new[]{ "Tick", "Side", "Goal", "Card", "Substitution", "TacticsChanged", "PhaseChanged", "Tackle", "Exhausted" }, new[]{ "Kind" }, null, null, null),
+            new pbr::GeneratedClrTypeInfo(typeof(global::P11.Live.V1.Tackle), global::P11.Live.V1.Tackle.Parser, new[]{ "TacklerPlayerId", "TargetPlayerId", "Outcome", "Slide" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::P11.Live.V1.Goal), global::P11.Live.V1.Goal.Parser, new[]{ "ScorerPlayerId", "AssistPlayerId", "OwnGoal" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::P11.Live.V1.Card), global::P11.Live.V1.Card.Parser, new[]{ "PlayerId", "Color" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::P11.Live.V1.Substitution), global::P11.Live.V1.Substitution.Parser, new[]{ "PlayerOffId", "PlayerOnId" }, null, null, null, null),
+            new pbr::GeneratedClrTypeInfo(typeof(global::P11.Live.V1.Exhausted), global::P11.Live.V1.Exhausted.Parser, new[]{ "PlayerId" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::P11.Live.V1.Tactics), global::P11.Live.V1.Tactics.Parser, new[]{ "FormationId", "MentalityId", "PressingId", "DefensiveLineId", "WidthId", "TempoId", "PassingId", "Players", "SetPieces" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::P11.Live.V1.PlayerAssignment), global::P11.Live.V1.PlayerAssignment.Parser, new[]{ "PlayerId", "Slot", "RoleId", "InstructionId", "MarkPlayerId" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::P11.Live.V1.SetPieces), global::P11.Live.V1.SetPieces.Parser, new[]{ "PenaltyTakerId", "FreeKickTakerId", "CornerTakerId", "CaptainId" }, null, null, null, null),
@@ -171,6 +209,162 @@ namespace P11.Live.V1 {
     /// The away Team.
     /// </summary>
     [pbr::OriginalName("SIDE_AWAY")] Away = 2,
+  }
+
+  /// <summary>
+  /// What a Player did with the ball (ADR-0368).
+  /// </summary>
+  public enum PlayerAction {
+    /// <summary>
+    /// None.
+    /// </summary>
+    [pbr::OriginalName("PLAYER_ACTION_UNSPECIFIED")] Unspecified = 0,
+    /// <summary>
+    /// A pass or a clearance.
+    /// </summary>
+    [pbr::OriginalName("PLAYER_ACTION_PASS")] Pass = 1,
+    /// <summary>
+    /// A shot.
+    /// </summary>
+    [pbr::OriginalName("PLAYER_ACTION_SHOT")] Shot = 2,
+    /// <summary>
+    /// A dribbling touch.
+    /// </summary>
+    [pbr::OriginalName("PLAYER_ACTION_DRIBBLE")] Dribble = 3,
+    /// <summary>
+    /// A header.
+    /// </summary>
+    [pbr::OriginalName("PLAYER_ACTION_HEADER")] Header = 4,
+    /// <summary>
+    /// A standing tackle.
+    /// </summary>
+    [pbr::OriginalName("PLAYER_ACTION_TACKLE")] Tackle = 5,
+    /// <summary>
+    /// A slide tackle.
+    /// </summary>
+    [pbr::OriginalName("PLAYER_ACTION_SLIDE")] Slide = 6,
+    /// <summary>
+    /// A goalkeeper's parry.
+    /// </summary>
+    [pbr::OriginalName("PLAYER_ACTION_PARRY")] Parry = 7,
+    /// <summary>
+    /// A goalkeeper's catch.
+    /// </summary>
+    [pbr::OriginalName("PLAYER_ACTION_CATCH")] Catch = 8,
+    /// <summary>
+    /// A goalkeeper's throw.
+    /// </summary>
+    [pbr::OriginalName("PLAYER_ACTION_THROW")] Throw = 9,
+    /// <summary>
+    /// A goalkeeper's kick from its hands.
+    /// </summary>
+    [pbr::OriginalName("PLAYER_ACTION_PUNT")] Punt = 10,
+    /// <summary>
+    /// A throw-in.
+    /// </summary>
+    [pbr::OriginalName("PLAYER_ACTION_THROW_IN")] ThrowIn = 11,
+  }
+
+  /// <summary>
+  /// The kinds of restart (the Laws).
+  /// </summary>
+  public enum RestartKind {
+    /// <summary>
+    /// None.
+    /// </summary>
+    [pbr::OriginalName("RESTART_KIND_UNSPECIFIED")] Unspecified = 0,
+    /// <summary>
+    /// A kick-off (Law 8).
+    /// </summary>
+    [pbr::OriginalName("RESTART_KIND_KICK_OFF")] KickOff = 1,
+    /// <summary>
+    /// A throw-in (Law 15).
+    /// </summary>
+    [pbr::OriginalName("RESTART_KIND_THROW_IN")] ThrowIn = 2,
+    /// <summary>
+    /// A goal kick (Law 16).
+    /// </summary>
+    [pbr::OriginalName("RESTART_KIND_GOAL_KICK")] GoalKick = 3,
+    /// <summary>
+    /// A corner (Law 17).
+    /// </summary>
+    [pbr::OriginalName("RESTART_KIND_CORNER")] Corner = 4,
+    /// <summary>
+    /// An indirect free kick (Law 13).
+    /// </summary>
+    [pbr::OriginalName("RESTART_KIND_INDIRECT_FREE_KICK")] IndirectFreeKick = 5,
+    /// <summary>
+    /// A direct free kick (Law 13).
+    /// </summary>
+    [pbr::OriginalName("RESTART_KIND_DIRECT_FREE_KICK")] DirectFreeKick = 6,
+    /// <summary>
+    /// A penalty (Law 14).
+    /// </summary>
+    [pbr::OriginalName("RESTART_KIND_PENALTY")] Penalty = 7,
+  }
+
+  /// <summary>
+  /// What stopped play: a half's start, a goal, the ball out, or the referee's decision.
+  /// </summary>
+  public enum StopCause {
+    /// <summary>
+    /// None known.
+    /// </summary>
+    [pbr::OriginalName("STOP_CAUSE_UNSPECIFIED")] Unspecified = 0,
+    /// <summary>
+    /// A half's start.
+    /// </summary>
+    [pbr::OriginalName("STOP_CAUSE_HALF")] Half = 1,
+    /// <summary>
+    /// A goal.
+    /// </summary>
+    [pbr::OriginalName("STOP_CAUSE_GOAL")] Goal = 2,
+    /// <summary>
+    /// The ball out of play.
+    /// </summary>
+    [pbr::OriginalName("STOP_CAUSE_BALL_OUT")] BallOut = 3,
+    /// <summary>
+    /// A foul.
+    /// </summary>
+    [pbr::OriginalName("STOP_CAUSE_FOUL")] Foul = 4,
+    /// <summary>
+    /// Offside.
+    /// </summary>
+    [pbr::OriginalName("STOP_CAUSE_OFFSIDE")] Offside = 5,
+    /// <summary>
+    /// A restart taker's second touch (ADR-0324).
+    /// </summary>
+    [pbr::OriginalName("STOP_CAUSE_SECOND_TOUCH")] SecondTouch = 6,
+    /// <summary>
+    /// A goalkeeper's banned handling (ADR-0323).
+    /// </summary>
+    [pbr::OriginalName("STOP_CAUSE_KEEPER_HANDLING")] KeeperHandling = 7,
+    /// <summary>
+    /// A goalkeeper holding the ball over eight seconds (ADR-0321).
+    /// </summary>
+    [pbr::OriginalName("STOP_CAUSE_KEEPER_HOLDING")] KeeperHolding = 8,
+  }
+
+  /// <summary>
+  /// How a tackle ended.
+  /// </summary>
+  public enum TackleOutcome {
+    /// <summary>
+    /// None.
+    /// </summary>
+    [pbr::OriginalName("TACKLE_OUTCOME_UNSPECIFIED")] Unspecified = 0,
+    /// <summary>
+    /// It won the ball.
+    /// </summary>
+    [pbr::OriginalName("TACKLE_OUTCOME_WON")] Won = 1,
+    /// <summary>
+    /// It knocked the ball away.
+    /// </summary>
+    [pbr::OriginalName("TACKLE_OUTCOME_KNOCKED_AWAY")] KnockedAway = 2,
+    /// <summary>
+    /// It missed and fouled.
+    /// </summary>
+    [pbr::OriginalName("TACKLE_OUTCOME_FOUL")] Foul = 3,
   }
 
   /// <summary>
@@ -1591,6 +1785,7 @@ namespace P11.Live.V1 {
       events_ = other.events_.Clone();
       homeTactics_ = other.homeTactics_ != null ? other.homeTactics_.Clone() : null;
       awayTactics_ = other.awayTactics_ != null ? other.awayTactics_.Clone() : null;
+      restart_ = other.restart_ != null ? other.restart_.Clone() : null;
       _unknownFields = pb::UnknownFieldSet.Clone(other._unknownFields);
     }
 
@@ -1748,6 +1943,21 @@ namespace P11.Live.V1 {
       }
     }
 
+    /// <summary>Field number for the "restart" field.</summary>
+    public const int RestartFieldNumber = 11;
+    private global::P11.Live.V1.Restart restart_;
+    /// <summary>
+    /// The restart under way while play is stopped; unset while the ball is in play (ADR-0368).
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public global::P11.Live.V1.Restart Restart {
+      get { return restart_; }
+      set {
+        restart_ = value;
+      }
+    }
+
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public override bool Equals(object other) {
@@ -1773,6 +1983,7 @@ namespace P11.Live.V1 {
       if(!events_.Equals(other.events_)) return false;
       if (!object.Equals(HomeTactics, other.HomeTactics)) return false;
       if (!object.Equals(AwayTactics, other.AwayTactics)) return false;
+      if (!object.Equals(Restart, other.Restart)) return false;
       return Equals(_unknownFields, other._unknownFields);
     }
 
@@ -1790,6 +2001,7 @@ namespace P11.Live.V1 {
       hash ^= events_.GetHashCode();
       if (homeTactics_ != null) hash ^= HomeTactics.GetHashCode();
       if (awayTactics_ != null) hash ^= AwayTactics.GetHashCode();
+      if (restart_ != null) hash ^= Restart.GetHashCode();
       if (_unknownFields != null) {
         hash ^= _unknownFields.GetHashCode();
       }
@@ -1842,6 +2054,10 @@ namespace P11.Live.V1 {
         output.WriteRawTag(82);
         output.WriteMessage(AwayTactics);
       }
+      if (restart_ != null) {
+        output.WriteRawTag(90);
+        output.WriteMessage(Restart);
+      }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(output);
       }
@@ -1886,6 +2102,10 @@ namespace P11.Live.V1 {
         output.WriteRawTag(82);
         output.WriteMessage(AwayTactics);
       }
+      if (restart_ != null) {
+        output.WriteRawTag(90);
+        output.WriteMessage(Restart);
+      }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(ref output);
       }
@@ -1921,6 +2141,9 @@ namespace P11.Live.V1 {
       }
       if (awayTactics_ != null) {
         size += 1 + pb::CodedOutputStream.ComputeMessageSize(AwayTactics);
+      }
+      if (restart_ != null) {
+        size += 1 + pb::CodedOutputStream.ComputeMessageSize(Restart);
       }
       if (_unknownFields != null) {
         size += _unknownFields.CalculateSize();
@@ -1971,6 +2194,12 @@ namespace P11.Live.V1 {
           AwayTactics = new global::P11.Live.V1.Tactics();
         }
         AwayTactics.MergeFrom(other.AwayTactics);
+      }
+      if (other.restart_ != null) {
+        if (restart_ == null) {
+          Restart = new global::P11.Live.V1.Restart();
+        }
+        Restart.MergeFrom(other.Restart);
       }
       _unknownFields = pb::UnknownFieldSet.MergeFrom(_unknownFields, other._unknownFields);
     }
@@ -2043,6 +2272,13 @@ namespace P11.Live.V1 {
             input.ReadMessage(AwayTactics);
             break;
           }
+          case 90: {
+            if (restart_ == null) {
+              Restart = new global::P11.Live.V1.Restart();
+            }
+            input.ReadMessage(Restart);
+            break;
+          }
         }
       }
     #endif
@@ -2112,6 +2348,13 @@ namespace P11.Live.V1 {
               AwayTactics = new global::P11.Live.V1.Tactics();
             }
             input.ReadMessage(AwayTactics);
+            break;
+          }
+          case 90: {
+            if (restart_ == null) {
+              Restart = new global::P11.Live.V1.Restart();
+            }
+            input.ReadMessage(Restart);
             break;
           }
         }
@@ -2922,6 +3165,7 @@ namespace P11.Live.V1 {
   {
     private static readonly pb::MessageParser<PlayerState> _parser = new pb::MessageParser<PlayerState>(() => new PlayerState());
     private pb::UnknownFieldSet _unknownFields;
+    private int _hasBits0;
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pb::MessageParser<PlayerState> Parser { get { return _parser; } }
@@ -2949,6 +3193,7 @@ namespace P11.Live.V1 {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public PlayerState(PlayerState other) : this() {
+      _hasBits0 = other._hasBits0;
       playerId_ = other.playerId_;
       side_ = other.side_;
       shirtNumber_ = other.shirtNumber_;
@@ -2962,6 +3207,13 @@ namespace P11.Live.V1 {
       call_ = other.call_;
       staminaBillionths_ = other.staminaBillionths_;
       conditionBillionths_ = other.conditionBillionths_;
+      action_ = other.action_;
+      actionTick_ = other.actionTick_;
+      actionDirection_ = other.actionDirection_;
+      actionSpeed_ = other.actionSpeed_;
+      holds_ = other.holds_;
+      look_ = other.look_;
+      tag_ = other.tag_;
       _unknownFields = pb::UnknownFieldSet.Clone(other._unknownFields);
     }
 
@@ -3169,6 +3421,126 @@ namespace P11.Live.V1 {
       }
     }
 
+    /// <summary>Field number for the "action" field.</summary>
+    public const int ActionFieldNumber = 14;
+    private global::P11.Live.V1.PlayerAction action_ = global::P11.Live.V1.PlayerAction.Unspecified;
+    /// <summary>
+    /// Its latest action with the ball: what the viewers animate and list (ADR-0368).
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public global::P11.Live.V1.PlayerAction Action {
+      get { return action_; }
+      set {
+        action_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "action_tick" field.</summary>
+    public const int ActionTickFieldNumber = 15;
+    private uint actionTick_;
+    /// <summary>
+    /// The tick that action was made at.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public uint ActionTick {
+      get { return actionTick_; }
+      set {
+        actionTick_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "action_direction" field.</summary>
+    public const int ActionDirectionFieldNumber = 16;
+    private float actionDirection_;
+    /// <summary>
+    /// That action's direction, radians from +x.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public float ActionDirection {
+      get { return actionDirection_; }
+      set {
+        actionDirection_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "action_speed" field.</summary>
+    public const int ActionSpeedFieldNumber = 17;
+    private float actionSpeed_;
+    /// <summary>
+    /// The ball's speed off it, meters per second.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public float ActionSpeed {
+      get { return actionSpeed_; }
+      set {
+        actionSpeed_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "holds" field.</summary>
+    public const int HoldsFieldNumber = 18;
+    private bool holds_;
+    /// <summary>
+    /// Whether it holds the ball in its hands (a goalkeeper).
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public bool Holds {
+      get { return holds_; }
+      set {
+        holds_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "look" field.</summary>
+    public const int LookFieldNumber = 19;
+    private readonly static float LookDefaultValue = 0F;
+
+    private float look_;
+    /// <summary>
+    /// Where it looks, radians from +x, while it looks away from the ball (ADR-0302); empty: at the ball.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public float Look {
+      get { if ((_hasBits0 & 1) != 0) { return look_; } else { return LookDefaultValue; } }
+      set {
+        _hasBits0 |= 1;
+        look_ = value;
+      }
+    }
+    /// <summary>Gets whether the "look" field is set</summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public bool HasLook {
+      get { return (_hasBits0 & 1) != 0; }
+    }
+    /// <summary>Clears the value of the "look" field</summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void ClearLook() {
+      _hasBits0 &= ~1;
+    }
+
+    /// <summary>Field number for the "tag" field.</summary>
+    public const int TagFieldNumber = 20;
+    private string tag_ = "";
+    /// <summary>
+    /// A short word shown over it a moment: how its tackle ended, "exhausted" as it goes off (ADR-0368).
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public string Tag {
+      get { return tag_; }
+      set {
+        tag_ = pb::ProtoPreconditions.CheckNotNull(value, "value");
+      }
+    }
+
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public override bool Equals(object other) {
@@ -3197,6 +3569,13 @@ namespace P11.Live.V1 {
       if (Call != other.Call) return false;
       if (StaminaBillionths != other.StaminaBillionths) return false;
       if (ConditionBillionths != other.ConditionBillionths) return false;
+      if (Action != other.Action) return false;
+      if (ActionTick != other.ActionTick) return false;
+      if (!pbc::ProtobufEqualityComparers.BitwiseSingleEqualityComparer.Equals(ActionDirection, other.ActionDirection)) return false;
+      if (!pbc::ProtobufEqualityComparers.BitwiseSingleEqualityComparer.Equals(ActionSpeed, other.ActionSpeed)) return false;
+      if (Holds != other.Holds) return false;
+      if (!pbc::ProtobufEqualityComparers.BitwiseSingleEqualityComparer.Equals(Look, other.Look)) return false;
+      if (Tag != other.Tag) return false;
       return Equals(_unknownFields, other._unknownFields);
     }
 
@@ -3217,6 +3596,13 @@ namespace P11.Live.V1 {
       if (Call.Length != 0) hash ^= Call.GetHashCode();
       if (StaminaBillionths.Length != 0) hash ^= StaminaBillionths.GetHashCode();
       if (ConditionBillionths.Length != 0) hash ^= ConditionBillionths.GetHashCode();
+      if (Action != global::P11.Live.V1.PlayerAction.Unspecified) hash ^= Action.GetHashCode();
+      if (ActionTick != 0) hash ^= ActionTick.GetHashCode();
+      if (ActionDirection != 0F) hash ^= pbc::ProtobufEqualityComparers.BitwiseSingleEqualityComparer.GetHashCode(ActionDirection);
+      if (ActionSpeed != 0F) hash ^= pbc::ProtobufEqualityComparers.BitwiseSingleEqualityComparer.GetHashCode(ActionSpeed);
+      if (Holds != false) hash ^= Holds.GetHashCode();
+      if (HasLook) hash ^= pbc::ProtobufEqualityComparers.BitwiseSingleEqualityComparer.GetHashCode(Look);
+      if (Tag.Length != 0) hash ^= Tag.GetHashCode();
       if (_unknownFields != null) {
         hash ^= _unknownFields.GetHashCode();
       }
@@ -3287,6 +3673,34 @@ namespace P11.Live.V1 {
         output.WriteRawTag(106);
         output.WriteString(ConditionBillionths);
       }
+      if (Action != global::P11.Live.V1.PlayerAction.Unspecified) {
+        output.WriteRawTag(112);
+        output.WriteEnum((int) Action);
+      }
+      if (ActionTick != 0) {
+        output.WriteRawTag(120);
+        output.WriteUInt32(ActionTick);
+      }
+      if (ActionDirection != 0F) {
+        output.WriteRawTag(133, 1);
+        output.WriteFloat(ActionDirection);
+      }
+      if (ActionSpeed != 0F) {
+        output.WriteRawTag(141, 1);
+        output.WriteFloat(ActionSpeed);
+      }
+      if (Holds != false) {
+        output.WriteRawTag(144, 1);
+        output.WriteBool(Holds);
+      }
+      if (HasLook) {
+        output.WriteRawTag(157, 1);
+        output.WriteFloat(Look);
+      }
+      if (Tag.Length != 0) {
+        output.WriteRawTag(162, 1);
+        output.WriteString(Tag);
+      }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(output);
       }
@@ -3349,6 +3763,34 @@ namespace P11.Live.V1 {
         output.WriteRawTag(106);
         output.WriteString(ConditionBillionths);
       }
+      if (Action != global::P11.Live.V1.PlayerAction.Unspecified) {
+        output.WriteRawTag(112);
+        output.WriteEnum((int) Action);
+      }
+      if (ActionTick != 0) {
+        output.WriteRawTag(120);
+        output.WriteUInt32(ActionTick);
+      }
+      if (ActionDirection != 0F) {
+        output.WriteRawTag(133, 1);
+        output.WriteFloat(ActionDirection);
+      }
+      if (ActionSpeed != 0F) {
+        output.WriteRawTag(141, 1);
+        output.WriteFloat(ActionSpeed);
+      }
+      if (Holds != false) {
+        output.WriteRawTag(144, 1);
+        output.WriteBool(Holds);
+      }
+      if (HasLook) {
+        output.WriteRawTag(157, 1);
+        output.WriteFloat(Look);
+      }
+      if (Tag.Length != 0) {
+        output.WriteRawTag(162, 1);
+        output.WriteString(Tag);
+      }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(ref output);
       }
@@ -3397,6 +3839,27 @@ namespace P11.Live.V1 {
       }
       if (ConditionBillionths.Length != 0) {
         size += 1 + pb::CodedOutputStream.ComputeStringSize(ConditionBillionths);
+      }
+      if (Action != global::P11.Live.V1.PlayerAction.Unspecified) {
+        size += 1 + pb::CodedOutputStream.ComputeEnumSize((int) Action);
+      }
+      if (ActionTick != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeUInt32Size(ActionTick);
+      }
+      if (ActionDirection != 0F) {
+        size += 2 + 4;
+      }
+      if (ActionSpeed != 0F) {
+        size += 2 + 4;
+      }
+      if (Holds != false) {
+        size += 2 + 1;
+      }
+      if (HasLook) {
+        size += 2 + 4;
+      }
+      if (Tag.Length != 0) {
+        size += 2 + pb::CodedOutputStream.ComputeStringSize(Tag);
       }
       if (_unknownFields != null) {
         size += _unknownFields.CalculateSize();
@@ -3451,6 +3914,27 @@ namespace P11.Live.V1 {
       }
       if (other.ConditionBillionths.Length != 0) {
         ConditionBillionths = other.ConditionBillionths;
+      }
+      if (other.Action != global::P11.Live.V1.PlayerAction.Unspecified) {
+        Action = other.Action;
+      }
+      if (other.ActionTick != 0) {
+        ActionTick = other.ActionTick;
+      }
+      if (other.ActionDirection != 0F) {
+        ActionDirection = other.ActionDirection;
+      }
+      if (other.ActionSpeed != 0F) {
+        ActionSpeed = other.ActionSpeed;
+      }
+      if (other.Holds != false) {
+        Holds = other.Holds;
+      }
+      if (other.HasLook) {
+        Look = other.Look;
+      }
+      if (other.Tag.Length != 0) {
+        Tag = other.Tag;
       }
       _unknownFields = pb::UnknownFieldSet.MergeFrom(_unknownFields, other._unknownFields);
     }
@@ -3524,6 +4008,34 @@ namespace P11.Live.V1 {
           }
           case 106: {
             ConditionBillionths = input.ReadString();
+            break;
+          }
+          case 112: {
+            Action = (global::P11.Live.V1.PlayerAction) input.ReadEnum();
+            break;
+          }
+          case 120: {
+            ActionTick = input.ReadUInt32();
+            break;
+          }
+          case 133: {
+            ActionDirection = input.ReadFloat();
+            break;
+          }
+          case 141: {
+            ActionSpeed = input.ReadFloat();
+            break;
+          }
+          case 144: {
+            Holds = input.ReadBool();
+            break;
+          }
+          case 157: {
+            Look = input.ReadFloat();
+            break;
+          }
+          case 162: {
+            Tag = input.ReadString();
             break;
           }
         }
@@ -3600,6 +4112,407 @@ namespace P11.Live.V1 {
             ConditionBillionths = input.ReadString();
             break;
           }
+          case 112: {
+            Action = (global::P11.Live.V1.PlayerAction) input.ReadEnum();
+            break;
+          }
+          case 120: {
+            ActionTick = input.ReadUInt32();
+            break;
+          }
+          case 133: {
+            ActionDirection = input.ReadFloat();
+            break;
+          }
+          case 141: {
+            ActionSpeed = input.ReadFloat();
+            break;
+          }
+          case 144: {
+            Holds = input.ReadBool();
+            break;
+          }
+          case 157: {
+            Look = input.ReadFloat();
+            break;
+          }
+          case 162: {
+            Tag = input.ReadString();
+            break;
+          }
+        }
+      }
+    }
+    #endif
+
+  }
+
+  /// <summary>
+  /// A restart under way (ADR-0368): its kind, the side taking it, where, and what stopped play.
+  /// </summary>
+  [global::System.Diagnostics.DebuggerDisplayAttribute("{ToString(),nq}")]
+  public sealed partial class Restart : pb::IMessage<Restart>
+  #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      , pb::IBufferMessage
+  #endif
+  {
+    private static readonly pb::MessageParser<Restart> _parser = new pb::MessageParser<Restart>(() => new Restart());
+    private pb::UnknownFieldSet _unknownFields;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public static pb::MessageParser<Restart> Parser { get { return _parser; } }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public static pbr::MessageDescriptor Descriptor {
+      get { return global::P11.Live.V1.LiveReflection.Descriptor.MessageTypes[11]; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    pbr::MessageDescriptor pb::IMessage.Descriptor {
+      get { return Descriptor; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public Restart() {
+      OnConstruction();
+    }
+
+    partial void OnConstruction();
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public Restart(Restart other) : this() {
+      kind_ = other.kind_;
+      side_ = other.side_;
+      spot_ = other.spot_ != null ? other.spot_.Clone() : null;
+      cause_ = other.cause_;
+      stoppedTick_ = other.stoppedTick_;
+      _unknownFields = pb::UnknownFieldSet.Clone(other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public Restart Clone() {
+      return new Restart(this);
+    }
+
+    /// <summary>Field number for the "kind" field.</summary>
+    public const int KindFieldNumber = 1;
+    private global::P11.Live.V1.RestartKind kind_ = global::P11.Live.V1.RestartKind.Unspecified;
+    /// <summary>
+    /// Its kind.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public global::P11.Live.V1.RestartKind Kind {
+      get { return kind_; }
+      set {
+        kind_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "side" field.</summary>
+    public const int SideFieldNumber = 2;
+    private global::P11.Live.V1.Side side_ = global::P11.Live.V1.Side.Unspecified;
+    /// <summary>
+    /// The side taking it.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public global::P11.Live.V1.Side Side {
+      get { return side_; }
+      set {
+        side_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "spot" field.</summary>
+    public const int SpotFieldNumber = 3;
+    private global::P11.Live.V1.Vec3 spot_;
+    /// <summary>
+    /// Where the ball is placed for it, in meters.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public global::P11.Live.V1.Vec3 Spot {
+      get { return spot_; }
+      set {
+        spot_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "cause" field.</summary>
+    public const int CauseFieldNumber = 4;
+    private global::P11.Live.V1.StopCause cause_ = global::P11.Live.V1.StopCause.Unspecified;
+    /// <summary>
+    /// What stopped play.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public global::P11.Live.V1.StopCause Cause {
+      get { return cause_; }
+      set {
+        cause_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "stopped_tick" field.</summary>
+    public const int StoppedTickFieldNumber = 5;
+    private uint stoppedTick_;
+    /// <summary>
+    /// The tick play stopped at.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public uint StoppedTick {
+      get { return stoppedTick_; }
+      set {
+        stoppedTick_ = value;
+      }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override bool Equals(object other) {
+      return Equals(other as Restart);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public bool Equals(Restart other) {
+      if (ReferenceEquals(other, null)) {
+        return false;
+      }
+      if (ReferenceEquals(other, this)) {
+        return true;
+      }
+      if (Kind != other.Kind) return false;
+      if (Side != other.Side) return false;
+      if (!object.Equals(Spot, other.Spot)) return false;
+      if (Cause != other.Cause) return false;
+      if (StoppedTick != other.StoppedTick) return false;
+      return Equals(_unknownFields, other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override int GetHashCode() {
+      int hash = 1;
+      if (Kind != global::P11.Live.V1.RestartKind.Unspecified) hash ^= Kind.GetHashCode();
+      if (Side != global::P11.Live.V1.Side.Unspecified) hash ^= Side.GetHashCode();
+      if (spot_ != null) hash ^= Spot.GetHashCode();
+      if (Cause != global::P11.Live.V1.StopCause.Unspecified) hash ^= Cause.GetHashCode();
+      if (StoppedTick != 0) hash ^= StoppedTick.GetHashCode();
+      if (_unknownFields != null) {
+        hash ^= _unknownFields.GetHashCode();
+      }
+      return hash;
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override string ToString() {
+      return pb::JsonFormatter.ToDiagnosticString(this);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void WriteTo(pb::CodedOutputStream output) {
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      output.WriteRawMessage(this);
+    #else
+      if (Kind != global::P11.Live.V1.RestartKind.Unspecified) {
+        output.WriteRawTag(8);
+        output.WriteEnum((int) Kind);
+      }
+      if (Side != global::P11.Live.V1.Side.Unspecified) {
+        output.WriteRawTag(16);
+        output.WriteEnum((int) Side);
+      }
+      if (spot_ != null) {
+        output.WriteRawTag(26);
+        output.WriteMessage(Spot);
+      }
+      if (Cause != global::P11.Live.V1.StopCause.Unspecified) {
+        output.WriteRawTag(32);
+        output.WriteEnum((int) Cause);
+      }
+      if (StoppedTick != 0) {
+        output.WriteRawTag(40);
+        output.WriteUInt32(StoppedTick);
+      }
+      if (_unknownFields != null) {
+        _unknownFields.WriteTo(output);
+      }
+    #endif
+    }
+
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    void pb::IBufferMessage.InternalWriteTo(ref pb::WriteContext output) {
+      if (Kind != global::P11.Live.V1.RestartKind.Unspecified) {
+        output.WriteRawTag(8);
+        output.WriteEnum((int) Kind);
+      }
+      if (Side != global::P11.Live.V1.Side.Unspecified) {
+        output.WriteRawTag(16);
+        output.WriteEnum((int) Side);
+      }
+      if (spot_ != null) {
+        output.WriteRawTag(26);
+        output.WriteMessage(Spot);
+      }
+      if (Cause != global::P11.Live.V1.StopCause.Unspecified) {
+        output.WriteRawTag(32);
+        output.WriteEnum((int) Cause);
+      }
+      if (StoppedTick != 0) {
+        output.WriteRawTag(40);
+        output.WriteUInt32(StoppedTick);
+      }
+      if (_unknownFields != null) {
+        _unknownFields.WriteTo(ref output);
+      }
+    }
+    #endif
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public int CalculateSize() {
+      int size = 0;
+      if (Kind != global::P11.Live.V1.RestartKind.Unspecified) {
+        size += 1 + pb::CodedOutputStream.ComputeEnumSize((int) Kind);
+      }
+      if (Side != global::P11.Live.V1.Side.Unspecified) {
+        size += 1 + pb::CodedOutputStream.ComputeEnumSize((int) Side);
+      }
+      if (spot_ != null) {
+        size += 1 + pb::CodedOutputStream.ComputeMessageSize(Spot);
+      }
+      if (Cause != global::P11.Live.V1.StopCause.Unspecified) {
+        size += 1 + pb::CodedOutputStream.ComputeEnumSize((int) Cause);
+      }
+      if (StoppedTick != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeUInt32Size(StoppedTick);
+      }
+      if (_unknownFields != null) {
+        size += _unknownFields.CalculateSize();
+      }
+      return size;
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void MergeFrom(Restart other) {
+      if (other == null) {
+        return;
+      }
+      if (other.Kind != global::P11.Live.V1.RestartKind.Unspecified) {
+        Kind = other.Kind;
+      }
+      if (other.Side != global::P11.Live.V1.Side.Unspecified) {
+        Side = other.Side;
+      }
+      if (other.spot_ != null) {
+        if (spot_ == null) {
+          Spot = new global::P11.Live.V1.Vec3();
+        }
+        Spot.MergeFrom(other.Spot);
+      }
+      if (other.Cause != global::P11.Live.V1.StopCause.Unspecified) {
+        Cause = other.Cause;
+      }
+      if (other.StoppedTick != 0) {
+        StoppedTick = other.StoppedTick;
+      }
+      _unknownFields = pb::UnknownFieldSet.MergeFrom(_unknownFields, other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void MergeFrom(pb::CodedInputStream input) {
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      input.ReadRawMessage(this);
+    #else
+      uint tag;
+      while ((tag = input.ReadTag()) != 0) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
+          default:
+            _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, input);
+            break;
+          case 8: {
+            Kind = (global::P11.Live.V1.RestartKind) input.ReadEnum();
+            break;
+          }
+          case 16: {
+            Side = (global::P11.Live.V1.Side) input.ReadEnum();
+            break;
+          }
+          case 26: {
+            if (spot_ == null) {
+              Spot = new global::P11.Live.V1.Vec3();
+            }
+            input.ReadMessage(Spot);
+            break;
+          }
+          case 32: {
+            Cause = (global::P11.Live.V1.StopCause) input.ReadEnum();
+            break;
+          }
+          case 40: {
+            StoppedTick = input.ReadUInt32();
+            break;
+          }
+        }
+      }
+    #endif
+    }
+
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    void pb::IBufferMessage.InternalMergeFrom(ref pb::ParseContext input) {
+      uint tag;
+      while ((tag = input.ReadTag()) != 0) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
+          default:
+            _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, ref input);
+            break;
+          case 8: {
+            Kind = (global::P11.Live.V1.RestartKind) input.ReadEnum();
+            break;
+          }
+          case 16: {
+            Side = (global::P11.Live.V1.Side) input.ReadEnum();
+            break;
+          }
+          case 26: {
+            if (spot_ == null) {
+              Spot = new global::P11.Live.V1.Vec3();
+            }
+            input.ReadMessage(Spot);
+            break;
+          }
+          case 32: {
+            Cause = (global::P11.Live.V1.StopCause) input.ReadEnum();
+            break;
+          }
+          case 40: {
+            StoppedTick = input.ReadUInt32();
+            break;
+          }
         }
       }
     }
@@ -3625,7 +4538,7 @@ namespace P11.Live.V1 {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::P11.Live.V1.LiveReflection.Descriptor.MessageTypes[11]; }
+      get { return global::P11.Live.V1.LiveReflection.Descriptor.MessageTypes[12]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -3662,6 +4575,12 @@ namespace P11.Live.V1 {
           break;
         case KindOneofCase.PhaseChanged:
           PhaseChanged = other.PhaseChanged;
+          break;
+        case KindOneofCase.Tackle:
+          Tackle = other.Tackle.Clone();
+          break;
+        case KindOneofCase.Exhausted:
+          Exhausted = other.Exhausted.Clone();
           break;
       }
 
@@ -3793,6 +4712,36 @@ namespace P11.Live.V1 {
       }
     }
 
+    /// <summary>Field number for the "tackle" field.</summary>
+    public const int TackleFieldNumber = 8;
+    /// <summary>
+    /// A tackle and how it ended (ADR-0368).
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public global::P11.Live.V1.Tackle Tackle {
+      get { return kindCase_ == KindOneofCase.Tackle ? (global::P11.Live.V1.Tackle) kind_ : null; }
+      set {
+        kind_ = value;
+        kindCase_ = value == null ? KindOneofCase.None : KindOneofCase.Tackle;
+      }
+    }
+
+    /// <summary>Field number for the "exhausted" field.</summary>
+    public const int ExhaustedFieldNumber = 9;
+    /// <summary>
+    /// A Player gone off exhausted (ADR-0368).
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public global::P11.Live.V1.Exhausted Exhausted {
+      get { return kindCase_ == KindOneofCase.Exhausted ? (global::P11.Live.V1.Exhausted) kind_ : null; }
+      set {
+        kind_ = value;
+        kindCase_ = value == null ? KindOneofCase.None : KindOneofCase.Exhausted;
+      }
+    }
+
     private object kind_;
     /// <summary>Enum of possible cases for the "kind" oneof.</summary>
     public enum KindOneofCase {
@@ -3802,6 +4751,8 @@ namespace P11.Live.V1 {
       Substitution = 5,
       TacticsChanged = 6,
       PhaseChanged = 7,
+      Tackle = 8,
+      Exhausted = 9,
     }
     private KindOneofCase kindCase_ = KindOneofCase.None;
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -3839,6 +4790,8 @@ namespace P11.Live.V1 {
       if (!object.Equals(Substitution, other.Substitution)) return false;
       if (!object.Equals(TacticsChanged, other.TacticsChanged)) return false;
       if (PhaseChanged != other.PhaseChanged) return false;
+      if (!object.Equals(Tackle, other.Tackle)) return false;
+      if (!object.Equals(Exhausted, other.Exhausted)) return false;
       if (KindCase != other.KindCase) return false;
       return Equals(_unknownFields, other._unknownFields);
     }
@@ -3854,6 +4807,8 @@ namespace P11.Live.V1 {
       if (kindCase_ == KindOneofCase.Substitution) hash ^= Substitution.GetHashCode();
       if (kindCase_ == KindOneofCase.TacticsChanged) hash ^= TacticsChanged.GetHashCode();
       if (HasPhaseChanged) hash ^= PhaseChanged.GetHashCode();
+      if (kindCase_ == KindOneofCase.Tackle) hash ^= Tackle.GetHashCode();
+      if (kindCase_ == KindOneofCase.Exhausted) hash ^= Exhausted.GetHashCode();
       hash ^= (int) kindCase_;
       if (_unknownFields != null) {
         hash ^= _unknownFields.GetHashCode();
@@ -3901,6 +4856,14 @@ namespace P11.Live.V1 {
         output.WriteRawTag(56);
         output.WriteEnum((int) PhaseChanged);
       }
+      if (kindCase_ == KindOneofCase.Tackle) {
+        output.WriteRawTag(66);
+        output.WriteMessage(Tackle);
+      }
+      if (kindCase_ == KindOneofCase.Exhausted) {
+        output.WriteRawTag(74);
+        output.WriteMessage(Exhausted);
+      }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(output);
       }
@@ -3939,6 +4902,14 @@ namespace P11.Live.V1 {
         output.WriteRawTag(56);
         output.WriteEnum((int) PhaseChanged);
       }
+      if (kindCase_ == KindOneofCase.Tackle) {
+        output.WriteRawTag(66);
+        output.WriteMessage(Tackle);
+      }
+      if (kindCase_ == KindOneofCase.Exhausted) {
+        output.WriteRawTag(74);
+        output.WriteMessage(Exhausted);
+      }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(ref output);
       }
@@ -3969,6 +4940,12 @@ namespace P11.Live.V1 {
       }
       if (HasPhaseChanged) {
         size += 1 + pb::CodedOutputStream.ComputeEnumSize((int) PhaseChanged);
+      }
+      if (kindCase_ == KindOneofCase.Tackle) {
+        size += 1 + pb::CodedOutputStream.ComputeMessageSize(Tackle);
+      }
+      if (kindCase_ == KindOneofCase.Exhausted) {
+        size += 1 + pb::CodedOutputStream.ComputeMessageSize(Exhausted);
       }
       if (_unknownFields != null) {
         size += _unknownFields.CalculateSize();
@@ -4015,6 +4992,18 @@ namespace P11.Live.V1 {
           break;
         case KindOneofCase.PhaseChanged:
           PhaseChanged = other.PhaseChanged;
+          break;
+        case KindOneofCase.Tackle:
+          if (Tackle == null) {
+            Tackle = new global::P11.Live.V1.Tackle();
+          }
+          Tackle.MergeFrom(other.Tackle);
+          break;
+        case KindOneofCase.Exhausted:
+          if (Exhausted == null) {
+            Exhausted = new global::P11.Live.V1.Exhausted();
+          }
+          Exhausted.MergeFrom(other.Exhausted);
           break;
       }
 
@@ -4086,6 +5075,24 @@ namespace P11.Live.V1 {
             kindCase_ = KindOneofCase.PhaseChanged;
             break;
           }
+          case 66: {
+            global::P11.Live.V1.Tackle subBuilder = new global::P11.Live.V1.Tackle();
+            if (kindCase_ == KindOneofCase.Tackle) {
+              subBuilder.MergeFrom(Tackle);
+            }
+            input.ReadMessage(subBuilder);
+            Tackle = subBuilder;
+            break;
+          }
+          case 74: {
+            global::P11.Live.V1.Exhausted subBuilder = new global::P11.Live.V1.Exhausted();
+            if (kindCase_ == KindOneofCase.Exhausted) {
+              subBuilder.MergeFrom(Exhausted);
+            }
+            input.ReadMessage(subBuilder);
+            Exhausted = subBuilder;
+            break;
+          }
         }
       }
     #endif
@@ -4154,6 +5161,348 @@ namespace P11.Live.V1 {
             kindCase_ = KindOneofCase.PhaseChanged;
             break;
           }
+          case 66: {
+            global::P11.Live.V1.Tackle subBuilder = new global::P11.Live.V1.Tackle();
+            if (kindCase_ == KindOneofCase.Tackle) {
+              subBuilder.MergeFrom(Tackle);
+            }
+            input.ReadMessage(subBuilder);
+            Tackle = subBuilder;
+            break;
+          }
+          case 74: {
+            global::P11.Live.V1.Exhausted subBuilder = new global::P11.Live.V1.Exhausted();
+            if (kindCase_ == KindOneofCase.Exhausted) {
+              subBuilder.MergeFrom(Exhausted);
+            }
+            input.ReadMessage(subBuilder);
+            Exhausted = subBuilder;
+            break;
+          }
+        }
+      }
+    }
+    #endif
+
+  }
+
+  /// <summary>
+  /// A tackle (ADR-0311, ADR-0368).
+  /// </summary>
+  [global::System.Diagnostics.DebuggerDisplayAttribute("{ToString(),nq}")]
+  public sealed partial class Tackle : pb::IMessage<Tackle>
+  #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      , pb::IBufferMessage
+  #endif
+  {
+    private static readonly pb::MessageParser<Tackle> _parser = new pb::MessageParser<Tackle>(() => new Tackle());
+    private pb::UnknownFieldSet _unknownFields;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public static pb::MessageParser<Tackle> Parser { get { return _parser; } }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public static pbr::MessageDescriptor Descriptor {
+      get { return global::P11.Live.V1.LiveReflection.Descriptor.MessageTypes[13]; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    pbr::MessageDescriptor pb::IMessage.Descriptor {
+      get { return Descriptor; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public Tackle() {
+      OnConstruction();
+    }
+
+    partial void OnConstruction();
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public Tackle(Tackle other) : this() {
+      tacklerPlayerId_ = other.tacklerPlayerId_;
+      targetPlayerId_ = other.targetPlayerId_;
+      outcome_ = other.outcome_;
+      slide_ = other.slide_;
+      _unknownFields = pb::UnknownFieldSet.Clone(other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public Tackle Clone() {
+      return new Tackle(this);
+    }
+
+    /// <summary>Field number for the "tackler_player_id" field.</summary>
+    public const int TacklerPlayerIdFieldNumber = 1;
+    private string tacklerPlayerId_ = "";
+    /// <summary>
+    /// The Player tackling.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public string TacklerPlayerId {
+      get { return tacklerPlayerId_; }
+      set {
+        tacklerPlayerId_ = pb::ProtoPreconditions.CheckNotNull(value, "value");
+      }
+    }
+
+    /// <summary>Field number for the "target_player_id" field.</summary>
+    public const int TargetPlayerIdFieldNumber = 2;
+    private string targetPlayerId_ = "";
+    /// <summary>
+    /// The Player it went at.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public string TargetPlayerId {
+      get { return targetPlayerId_; }
+      set {
+        targetPlayerId_ = pb::ProtoPreconditions.CheckNotNull(value, "value");
+      }
+    }
+
+    /// <summary>Field number for the "outcome" field.</summary>
+    public const int OutcomeFieldNumber = 3;
+    private global::P11.Live.V1.TackleOutcome outcome_ = global::P11.Live.V1.TackleOutcome.Unspecified;
+    /// <summary>
+    /// How it ended.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public global::P11.Live.V1.TackleOutcome Outcome {
+      get { return outcome_; }
+      set {
+        outcome_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "slide" field.</summary>
+    public const int SlideFieldNumber = 4;
+    private bool slide_;
+    /// <summary>
+    /// Whether it was a slide.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public bool Slide {
+      get { return slide_; }
+      set {
+        slide_ = value;
+      }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override bool Equals(object other) {
+      return Equals(other as Tackle);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public bool Equals(Tackle other) {
+      if (ReferenceEquals(other, null)) {
+        return false;
+      }
+      if (ReferenceEquals(other, this)) {
+        return true;
+      }
+      if (TacklerPlayerId != other.TacklerPlayerId) return false;
+      if (TargetPlayerId != other.TargetPlayerId) return false;
+      if (Outcome != other.Outcome) return false;
+      if (Slide != other.Slide) return false;
+      return Equals(_unknownFields, other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override int GetHashCode() {
+      int hash = 1;
+      if (TacklerPlayerId.Length != 0) hash ^= TacklerPlayerId.GetHashCode();
+      if (TargetPlayerId.Length != 0) hash ^= TargetPlayerId.GetHashCode();
+      if (Outcome != global::P11.Live.V1.TackleOutcome.Unspecified) hash ^= Outcome.GetHashCode();
+      if (Slide != false) hash ^= Slide.GetHashCode();
+      if (_unknownFields != null) {
+        hash ^= _unknownFields.GetHashCode();
+      }
+      return hash;
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override string ToString() {
+      return pb::JsonFormatter.ToDiagnosticString(this);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void WriteTo(pb::CodedOutputStream output) {
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      output.WriteRawMessage(this);
+    #else
+      if (TacklerPlayerId.Length != 0) {
+        output.WriteRawTag(10);
+        output.WriteString(TacklerPlayerId);
+      }
+      if (TargetPlayerId.Length != 0) {
+        output.WriteRawTag(18);
+        output.WriteString(TargetPlayerId);
+      }
+      if (Outcome != global::P11.Live.V1.TackleOutcome.Unspecified) {
+        output.WriteRawTag(24);
+        output.WriteEnum((int) Outcome);
+      }
+      if (Slide != false) {
+        output.WriteRawTag(32);
+        output.WriteBool(Slide);
+      }
+      if (_unknownFields != null) {
+        _unknownFields.WriteTo(output);
+      }
+    #endif
+    }
+
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    void pb::IBufferMessage.InternalWriteTo(ref pb::WriteContext output) {
+      if (TacklerPlayerId.Length != 0) {
+        output.WriteRawTag(10);
+        output.WriteString(TacklerPlayerId);
+      }
+      if (TargetPlayerId.Length != 0) {
+        output.WriteRawTag(18);
+        output.WriteString(TargetPlayerId);
+      }
+      if (Outcome != global::P11.Live.V1.TackleOutcome.Unspecified) {
+        output.WriteRawTag(24);
+        output.WriteEnum((int) Outcome);
+      }
+      if (Slide != false) {
+        output.WriteRawTag(32);
+        output.WriteBool(Slide);
+      }
+      if (_unknownFields != null) {
+        _unknownFields.WriteTo(ref output);
+      }
+    }
+    #endif
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public int CalculateSize() {
+      int size = 0;
+      if (TacklerPlayerId.Length != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeStringSize(TacklerPlayerId);
+      }
+      if (TargetPlayerId.Length != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeStringSize(TargetPlayerId);
+      }
+      if (Outcome != global::P11.Live.V1.TackleOutcome.Unspecified) {
+        size += 1 + pb::CodedOutputStream.ComputeEnumSize((int) Outcome);
+      }
+      if (Slide != false) {
+        size += 1 + 1;
+      }
+      if (_unknownFields != null) {
+        size += _unknownFields.CalculateSize();
+      }
+      return size;
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void MergeFrom(Tackle other) {
+      if (other == null) {
+        return;
+      }
+      if (other.TacklerPlayerId.Length != 0) {
+        TacklerPlayerId = other.TacklerPlayerId;
+      }
+      if (other.TargetPlayerId.Length != 0) {
+        TargetPlayerId = other.TargetPlayerId;
+      }
+      if (other.Outcome != global::P11.Live.V1.TackleOutcome.Unspecified) {
+        Outcome = other.Outcome;
+      }
+      if (other.Slide != false) {
+        Slide = other.Slide;
+      }
+      _unknownFields = pb::UnknownFieldSet.MergeFrom(_unknownFields, other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void MergeFrom(pb::CodedInputStream input) {
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      input.ReadRawMessage(this);
+    #else
+      uint tag;
+      while ((tag = input.ReadTag()) != 0) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
+          default:
+            _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, input);
+            break;
+          case 10: {
+            TacklerPlayerId = input.ReadString();
+            break;
+          }
+          case 18: {
+            TargetPlayerId = input.ReadString();
+            break;
+          }
+          case 24: {
+            Outcome = (global::P11.Live.V1.TackleOutcome) input.ReadEnum();
+            break;
+          }
+          case 32: {
+            Slide = input.ReadBool();
+            break;
+          }
+        }
+      }
+    #endif
+    }
+
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    void pb::IBufferMessage.InternalMergeFrom(ref pb::ParseContext input) {
+      uint tag;
+      while ((tag = input.ReadTag()) != 0) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
+          default:
+            _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, ref input);
+            break;
+          case 10: {
+            TacklerPlayerId = input.ReadString();
+            break;
+          }
+          case 18: {
+            TargetPlayerId = input.ReadString();
+            break;
+          }
+          case 24: {
+            Outcome = (global::P11.Live.V1.TackleOutcome) input.ReadEnum();
+            break;
+          }
+          case 32: {
+            Slide = input.ReadBool();
+            break;
+          }
         }
       }
     }
@@ -4179,7 +5528,7 @@ namespace P11.Live.V1 {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::P11.Live.V1.LiveReflection.Descriptor.MessageTypes[12]; }
+      get { return global::P11.Live.V1.LiveReflection.Descriptor.MessageTypes[14]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -4463,7 +5812,7 @@ namespace P11.Live.V1 {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::P11.Live.V1.LiveReflection.Descriptor.MessageTypes[13]; }
+      get { return global::P11.Live.V1.LiveReflection.Descriptor.MessageTypes[15]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -4707,7 +6056,7 @@ namespace P11.Live.V1 {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::P11.Live.V1.LiveReflection.Descriptor.MessageTypes[14]; }
+      get { return global::P11.Live.V1.LiveReflection.Descriptor.MessageTypes[16]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -4934,6 +6283,211 @@ namespace P11.Live.V1 {
   }
 
   /// <summary>
+  /// A Player gone off exhausted, its Condition spent; its substitute, if one is left, comes on at the next stoppage
+  /// (ADR-0317, ADR-0368).
+  /// </summary>
+  [global::System.Diagnostics.DebuggerDisplayAttribute("{ToString(),nq}")]
+  public sealed partial class Exhausted : pb::IMessage<Exhausted>
+  #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      , pb::IBufferMessage
+  #endif
+  {
+    private static readonly pb::MessageParser<Exhausted> _parser = new pb::MessageParser<Exhausted>(() => new Exhausted());
+    private pb::UnknownFieldSet _unknownFields;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public static pb::MessageParser<Exhausted> Parser { get { return _parser; } }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public static pbr::MessageDescriptor Descriptor {
+      get { return global::P11.Live.V1.LiveReflection.Descriptor.MessageTypes[17]; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    pbr::MessageDescriptor pb::IMessage.Descriptor {
+      get { return Descriptor; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public Exhausted() {
+      OnConstruction();
+    }
+
+    partial void OnConstruction();
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public Exhausted(Exhausted other) : this() {
+      playerId_ = other.playerId_;
+      _unknownFields = pb::UnknownFieldSet.Clone(other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public Exhausted Clone() {
+      return new Exhausted(this);
+    }
+
+    /// <summary>Field number for the "player_id" field.</summary>
+    public const int PlayerIdFieldNumber = 1;
+    private string playerId_ = "";
+    /// <summary>
+    /// The Player gone off.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public string PlayerId {
+      get { return playerId_; }
+      set {
+        playerId_ = pb::ProtoPreconditions.CheckNotNull(value, "value");
+      }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override bool Equals(object other) {
+      return Equals(other as Exhausted);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public bool Equals(Exhausted other) {
+      if (ReferenceEquals(other, null)) {
+        return false;
+      }
+      if (ReferenceEquals(other, this)) {
+        return true;
+      }
+      if (PlayerId != other.PlayerId) return false;
+      return Equals(_unknownFields, other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override int GetHashCode() {
+      int hash = 1;
+      if (PlayerId.Length != 0) hash ^= PlayerId.GetHashCode();
+      if (_unknownFields != null) {
+        hash ^= _unknownFields.GetHashCode();
+      }
+      return hash;
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override string ToString() {
+      return pb::JsonFormatter.ToDiagnosticString(this);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void WriteTo(pb::CodedOutputStream output) {
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      output.WriteRawMessage(this);
+    #else
+      if (PlayerId.Length != 0) {
+        output.WriteRawTag(10);
+        output.WriteString(PlayerId);
+      }
+      if (_unknownFields != null) {
+        _unknownFields.WriteTo(output);
+      }
+    #endif
+    }
+
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    void pb::IBufferMessage.InternalWriteTo(ref pb::WriteContext output) {
+      if (PlayerId.Length != 0) {
+        output.WriteRawTag(10);
+        output.WriteString(PlayerId);
+      }
+      if (_unknownFields != null) {
+        _unknownFields.WriteTo(ref output);
+      }
+    }
+    #endif
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public int CalculateSize() {
+      int size = 0;
+      if (PlayerId.Length != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeStringSize(PlayerId);
+      }
+      if (_unknownFields != null) {
+        size += _unknownFields.CalculateSize();
+      }
+      return size;
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void MergeFrom(Exhausted other) {
+      if (other == null) {
+        return;
+      }
+      if (other.PlayerId.Length != 0) {
+        PlayerId = other.PlayerId;
+      }
+      _unknownFields = pb::UnknownFieldSet.MergeFrom(_unknownFields, other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void MergeFrom(pb::CodedInputStream input) {
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      input.ReadRawMessage(this);
+    #else
+      uint tag;
+      while ((tag = input.ReadTag()) != 0) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
+          default:
+            _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, input);
+            break;
+          case 10: {
+            PlayerId = input.ReadString();
+            break;
+          }
+        }
+      }
+    #endif
+    }
+
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    void pb::IBufferMessage.InternalMergeFrom(ref pb::ParseContext input) {
+      uint tag;
+      while ((tag = input.ReadTag()) != 0) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
+          default:
+            _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, ref input);
+            break;
+          case 10: {
+            PlayerId = input.ReadString();
+            break;
+          }
+        }
+      }
+    }
+    #endif
+
+  }
+
+  /// <summary>
   /// A Team's tactics (ADR-0209). Every choice is an id from the tactics configuration
   /// (`GET /api/v1/config/tactics`), so formations and options can be added without changing this
   /// contract.
@@ -4953,7 +6507,7 @@ namespace P11.Live.V1 {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::P11.Live.V1.LiveReflection.Descriptor.MessageTypes[15]; }
+      get { return global::P11.Live.V1.LiveReflection.Descriptor.MessageTypes[18]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -5475,7 +7029,7 @@ namespace P11.Live.V1 {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::P11.Live.V1.LiveReflection.Descriptor.MessageTypes[16]; }
+      get { return global::P11.Live.V1.LiveReflection.Descriptor.MessageTypes[19]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -5839,7 +7393,7 @@ namespace P11.Live.V1 {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::P11.Live.V1.LiveReflection.Descriptor.MessageTypes[17]; }
+      get { return global::P11.Live.V1.LiveReflection.Descriptor.MessageTypes[20]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -6163,7 +7717,7 @@ namespace P11.Live.V1 {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::P11.Live.V1.LiveReflection.Descriptor.MessageTypes[18]; }
+      get { return global::P11.Live.V1.LiveReflection.Descriptor.MessageTypes[21]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -6586,7 +8140,7 @@ namespace P11.Live.V1 {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::P11.Live.V1.LiveReflection.Descriptor.MessageTypes[19]; }
+      get { return global::P11.Live.V1.LiveReflection.Descriptor.MessageTypes[22]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]

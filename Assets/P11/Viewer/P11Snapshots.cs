@@ -1,7 +1,7 @@
 // P11's frames as the Stadium Viewer draws them (step 1.6.4): each MatchFrame of the protocol layer a
 // StadiumSnapshot, the lab viewer's own picture. P11's Pitch runs 0 to 105 by 0 to 68 meters; the viewer's is
-// centered, its goals at ±52.5. P11's frames carry no kicks: a kick is seen where the ball leaps away from a
-// Player, so the footballers still swing at it.
+// centered, its goals at ±52.5. Each Player's latest action comes with its frame (P11 ADR-0368), animated as the
+// lab's contacts; a frame stored before them carries none, and a kick is seen where the ball leaps away from a Player.
 using System;
 using System.Collections.Generic;
 using P11.Protocol;
@@ -39,6 +39,8 @@ namespace P11.Viewer
         MatchFrame previous;
         long lastSim = -1;
         readonly Dictionary<string, (long at, float power, float dir)> kicks = new Dictionary<string, (long, float, float)>();
+        /// <summary>Whether the stream carries the Players' actions (P11 ADR-0368): then nothing is guessed.</summary>
+        bool actionsCarried;
 
         /// <summary>The snapshot of a frame, the one before it giving velocities and kicks.</summary>
         public StadiumSnapshot From(MatchFrame f)
@@ -75,7 +77,17 @@ namespace P11.Viewer
                 SecondaryA = HomeTrim,
                 SecondaryB = AwayTrim,
             };
-            var kicker = Kicker(f);
+            // the restart under way and what stopped play (P11 ADR-0368): the lab's restart poses, set-ups, captions
+            if (f.Restart != null && !string.IsNullOrEmpty(f.Restart.Kind))
+            {
+                s.RestartMode = f.Restart.Kind;
+                s.RestartTeam = f.Restart.Side == Side.Home ? "A" : "B";
+                s.RestartCause = f.Restart.Cause;
+                s.RestartStoppedMs = f.Restart.StoppedTick * 100L;
+                if (s.PlayMode == "play_on") s.PlayMode = f.Restart.Kind;
+            }
+            actionsCarried |= f.Players.Exists(p => !string.IsNullOrEmpty(p.Action));
+            var kicker = actionsCarried ? null : Kicker(f);
             if (kicker != null)
                 kicks[kicker] = (simMs, Speed(f.Ball.Vx, f.Ball.Vy), (float)Math.Atan2(f.Ball.Vy, f.Ball.Vx));
             foreach (var p in f.Players)
@@ -107,17 +119,51 @@ namespace P11.Viewer
                 };
                 // its call, a text cloud over its head (P11 ADR-0312)
                 if (!string.IsNullOrEmpty(p.Call)) s.Sayings[p.PlayerId] = p.Call;
-                if (kicks.TryGetValue(p.PlayerId, out var k))
+                if (actionsCarried) Act(ref b, p);
+                else if (kicks.TryGetValue(p.PlayerId, out var k))
                 {
                     b.KickedAtMs = k.at;
                     b.KickPower = k.power;
                     b.KickDir = k.dir;
                 }
+                b.Holds = p.Holds;
+                if (p.Holds) s.BallHolder = p.PlayerId;
+                b.Look = p.Look;
+                b.Tag = p.Tag;
                 if (p.HasBall) s.LastTouchActor = p.PlayerId;
                 s.Players.Add(b);
             }
             previous = f;
             return s;
+        }
+
+        /// <summary>A Player's latest action as the lab's contact stamps (P11 ADR-0368): a kick (a pass, a shot, a
+        /// dribble's tap, a header, a punt), a tackle or a slide, a parry, a keeper's throw or a throw-in.</summary>
+        static void Act(ref StadiumBody b, PlayerFrame p)
+        {
+            long at = p.ActionTick * 100L;
+            switch (p.Action)
+            {
+                case "pass": case "shot": case "dribble": case "header": case "punt":
+                    b.KickedAtMs = at;
+                    b.KickPower = p.ActionSpeed;
+                    b.KickDir = p.ActionDirection;
+                    b.KickKind = p.Action;
+                    break;
+                case "tackle": case "slide":
+                    b.TackledAtMs = at;
+                    b.TackleDir = p.ActionDirection;
+                    b.Slid = p.Action == "slide";
+                    break;
+                case "parry":
+                    b.ParriedAtMs = at;
+                    b.KickDir = p.ActionDirection;
+                    break;
+                case "throw": case "throw_in":
+                    b.ReleasedAtMs = at;
+                    b.ReleasedThrowIn = p.Action == "throw_in";
+                    break;
+            }
         }
 
         /// <summary>Who kicked the ball since the frame before: the nearest within reach when it leapt away.</summary>
@@ -167,6 +213,7 @@ namespace P11.Viewer
             previous = null;
             lastSim = -1;
             kicks.Clear();
+            actionsCarried = false;
         }
     }
 }

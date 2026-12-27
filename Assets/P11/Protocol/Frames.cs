@@ -23,6 +23,7 @@ namespace P11.Protocol
                 Phase = PhaseOf(f.Phase),
                 HomeGoals = (int)(f.Score?.Home ?? 0),
                 AwayGoals = (int)(f.Score?.Away ?? 0),
+                Restart = RestartOf(f.Restart),
                 Ball = new BallFrame
                 {
                     X = f.Ball?.Position?.X ?? 0,
@@ -48,6 +49,13 @@ namespace P11.Protocol
                 HasBall = p.HasBall,
                 Cautioned = p.Cautioned,
                 Goalkeeper = p.Goalkeeper,
+                Action = Name(p.Action),
+                ActionTick = p.ActionTick,
+                ActionDirection = p.ActionDirection,
+                ActionSpeed = p.ActionSpeed,
+                Holds = p.Holds,
+                Look = p.HasLook ? p.Look : (float?)null,
+                Tag = p.Tag ?? "",
             }));
             foreach (var e in f.Events)
             {
@@ -77,6 +85,17 @@ namespace P11.Protocol
                     case Pb.MatchEvent.KindOneofCase.TacticsChanged:
                         ev.Kind = EventKind.TacticsChanged;
                         break;
+                    case Pb.MatchEvent.KindOneofCase.Tackle:
+                        ev.Kind = EventKind.Tackle;
+                        ev.PlayerId = e.Tackle.TacklerPlayerId;
+                        ev.Target = e.Tackle.TargetPlayerId;
+                        ev.Outcome = Name(e.Tackle.Outcome);
+                        ev.Slide = e.Tackle.Slide;
+                        break;
+                    case Pb.MatchEvent.KindOneofCase.Exhausted:
+                        ev.Kind = EventKind.Exhausted;
+                        ev.PlayerId = e.Exhausted.PlayerId;
+                        break;
                     default:
                         continue;
                 }
@@ -84,6 +103,67 @@ namespace P11.Protocol
             }
             return m;
         }
+
+        /// <summary>The restart under way, if any (P11 ADR-0368).</summary>
+        static RestartFrame RestartOf(Pb.Restart r) => r == null ? null : new RestartFrame
+        {
+            Kind = Name(r.Kind),
+            Cause = Name(r.Cause),
+            Side = SideOf(r.Side),
+            X = r.Spot?.X ?? 0,
+            Y = r.Spot?.Y ?? 0,
+            StoppedTick = r.StoppedTick,
+        };
+
+        /// <summary>The names the viewer knows (the restart kinds as its lab knew them: `corner_kick`).</summary>
+        static string Name(Pb.PlayerAction a) => a switch
+        {
+            Pb.PlayerAction.Pass => "pass",
+            Pb.PlayerAction.Shot => "shot",
+            Pb.PlayerAction.Dribble => "dribble",
+            Pb.PlayerAction.Header => "header",
+            Pb.PlayerAction.Tackle => "tackle",
+            Pb.PlayerAction.Slide => "slide",
+            Pb.PlayerAction.Parry => "parry",
+            Pb.PlayerAction.Catch => "catch",
+            Pb.PlayerAction.Throw => "throw",
+            Pb.PlayerAction.Punt => "punt",
+            Pb.PlayerAction.ThrowIn => "throw_in",
+            _ => "",
+        };
+
+        static string Name(Pb.RestartKind k) => k switch
+        {
+            Pb.RestartKind.KickOff => "kick_off",
+            Pb.RestartKind.ThrowIn => "throw_in",
+            Pb.RestartKind.GoalKick => "goal_kick",
+            Pb.RestartKind.Corner => "corner_kick",
+            Pb.RestartKind.IndirectFreeKick => "indirect_free_kick",
+            Pb.RestartKind.DirectFreeKick => "direct_free_kick",
+            Pb.RestartKind.Penalty => "penalty_kick",
+            _ => "",
+        };
+
+        static string Name(Pb.StopCause c) => c switch
+        {
+            Pb.StopCause.Half => "half",
+            Pb.StopCause.Goal => "goal",
+            Pb.StopCause.BallOut => "ball_out",
+            Pb.StopCause.Foul => "foul",
+            Pb.StopCause.Offside => "offside",
+            Pb.StopCause.SecondTouch => "second_touch",
+            Pb.StopCause.KeeperHandling => "keeper_handling",
+            Pb.StopCause.KeeperHolding => "keeper_holding",
+            _ => "",
+        };
+
+        static string Name(Pb.TackleOutcome o) => o switch
+        {
+            Pb.TackleOutcome.Won => "won",
+            Pb.TackleOutcome.KnockedAway => "knocked_away",
+            Pb.TackleOutcome.Foul => "foul",
+            _ => "",
+        };
 
         static Side SideOf(Pb.Side s) => s == Pb.Side.Away ? Side.Away : Side.Home;
 

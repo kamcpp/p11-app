@@ -44,6 +44,9 @@ public sealed partial class FootballerVisual
     public void SetMatchContext(MatchFeed.Frame frame,int index)
     {
         var player=frame.players[index];
+        // where it looks away from the ball, its head turned that way (P11 ADR-0368)
+        lookingAway=player.looking;
+        lookAway=player.lookDirection;
         recoveryTouchIn=player.possession ? player.nextTouchIn : 0f;
         wallMember=player.wallMember;
         wallLift=player.wallLift;

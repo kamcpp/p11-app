@@ -4,7 +4,7 @@ using Kind = MatchFeed.RestartKind;
 internal static class MatchStoppage
 {
     public static bool RequiresWhistle(Cause cause) => cause is Cause.ContactFoul or Cause.Offside or
-        Cause.DoubleTouch or Cause.KeeperHandling or Cause.RestartTimeout;
+        Cause.DoubleTouch or Cause.KeeperHandling or Cause.KeeperHolding or Cause.RestartTimeout;
 
     public static string Caption(MatchFeed.RestartState restart) => restart.cause switch
     {
@@ -13,6 +13,7 @@ internal static class MatchStoppage
         Cause.Offside => "OFFSIDE",
         Cause.DoubleTouch => "DOUBLE TOUCH",
         Cause.KeeperHandling => "KEEPER HANDLING",
+        Cause.KeeperHolding => "KEEPER HOLDING",
         Cause.RestartTimeout => "RESTART TIME LIMIT",
         _ => restart.kind switch
         {

@@ -31,6 +31,30 @@ namespace P11.Protocol
         public bool HasBall;
         public bool Cautioned;
         public bool Goalkeeper;
+        /// <summary>Its latest action with the ball (`pass`, `shot`, `dribble`, `header`, `tackle`, `slide`, `parry`,
+        /// `catch`, `throw`, `punt`, `throw_in`; empty for none), the tick it was made at, its direction (radians
+        /// from +x) and the ball's speed off it (P11 ADR-0368).</summary>
+        public string Action = "";
+        public uint ActionTick;
+        public float ActionDirection, ActionSpeed;
+        /// <summary>It holds the ball in its hands.</summary>
+        public bool Holds;
+        /// <summary>Where it looks, radians from +x, while it looks away from the ball (P11 ADR-0302); else null.</summary>
+        public float? Look;
+        /// <summary>A short word over it a moment: how its tackle ended, "exhausted" (P11 ADR-0368); empty for none.</summary>
+        public string Tag = "";
+    }
+
+    /// <summary>A restart under way (P11 ADR-0368): its kind (`kick_off`, `throw_in`, `goal_kick`, `corner_kick`,
+    /// `indirect_free_kick`, `direct_free_kick`, `penalty_kick`), the side taking it, its spot, what stopped play
+    /// (`half`, `goal`, `ball_out`, `foul`, `offside`, `second_touch`, `keeper_handling`, `keeper_holding`) and
+    /// the tick it stopped at.</summary>
+    public sealed class RestartFrame
+    {
+        public string Kind = "", Cause = "";
+        public Side Side;
+        public float X, Y;
+        public uint StoppedTick;
     }
 
     /// <summary>The ball: its place and its velocity, meters and meters per second (z up).</summary>
@@ -40,7 +64,7 @@ namespace P11.Protocol
         public float Vx, Vy, Vz;
     }
 
-    public enum EventKind { Goal, Card, Substitution, PhaseChanged, TacticsChanged }
+    public enum EventKind { Goal, Card, Substitution, PhaseChanged, TacticsChanged, Tackle, Exhausted }
 
     /// <summary>Something that happened in the Match, at a tick.</summary>
     public sealed class MatchEvent
@@ -56,6 +80,10 @@ namespace P11.Protocol
         public CardColor Card;
         /// <summary>A substitution's Players.</summary>
         public string PlayerOn = "", PlayerOff = "";
+        /// <summary>A tackle's target (its tackler the PlayerId), how it ended (`won`, `knocked_away`, `foul`) and
+        /// whether a slide (P11 ADR-0368); an exhausted Player is the PlayerId.</summary>
+        public string Target = "", Outcome = "";
+        public bool Slide;
         /// <summary>The phase begun.</summary>
         public Phase Phase;
     }
@@ -71,6 +99,8 @@ namespace P11.Protocol
         public int HomeGoals, AwayGoals;
         public List<PlayerFrame> Players = new List<PlayerFrame>();
         public BallFrame Ball = new BallFrame();
+        /// <summary>The restart under way, while play is stopped; else null (P11 ADR-0368).</summary>
+        public RestartFrame Restart;
         public List<MatchEvent> Events = new List<MatchEvent>();
     }
 

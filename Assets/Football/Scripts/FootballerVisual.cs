@@ -287,6 +287,9 @@ public sealed partial class FootballerVisual : MonoBehaviour
 
     Vector3 driveLeanWorld, duelDirectionWorld;
     float duelDistance;
+    /// <summary>It looks away from the ball, and where (P11 ADR-0302, ADR-0368).</summary>
+    bool lookingAway;
+    Vector3 lookAway;
 
     void UpdateRunningGlance(float intentYaw,float targetYaw,Vector3 velocity,bool possession,bool reset,float dt)
     {
@@ -311,6 +314,12 @@ public sealed partial class FootballerVisual : MonoBehaviour
                 (1f-Ease(freeLooking?11f:3f,freeLooking?18f:5f,range));
             float look=ShoulderGlance(bearing,62f);
             target=Mathf.Lerp(target,Mathf.Clamp(look-gazeYaw,-51f,51f),track);
+        }
+        // looking away from the ball: its head turned where it looks, as far as a shoulder glance goes
+        if(lookingAway && lookAway.sqrMagnitude>.01f && !official)
+        {
+            Vector3 local=transform.InverseTransformDirection(lookAway);
+            target=ShoulderGlance(Mathf.Atan2(local.x,local.z)*Mathf.Rad2Deg,62f);
         }
         if(reset) runningGlance=target;
         else

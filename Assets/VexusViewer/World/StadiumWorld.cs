@@ -51,6 +51,13 @@ namespace Vexus.Viewer.World
         public bool Holds;
         public long? ReleasedAtMs;
         public bool ReleasedThrowIn;
+        /// <summary>P11's own (P11 ADR-0368): when it parried the ball, whether its tackle was a slide, where it looks
+        /// (radians from +x) while it looks away from the ball, and the short word over it (how its tackle ended,
+        /// "exhausted"); null or empty for none.</summary>
+        public long? ParriedAtMs;
+        public bool Slid;
+        public float? Look;
+        public string Tag;
         /// <summary>Its next kick as a later buffered version shows it (`WithKicksAhead`).</summary>
         public long? NextKickAtMs;
         public float NextKickPower, NextKickDir;
@@ -82,6 +89,12 @@ namespace Vexus.Viewer.World
         public int ScoreA, ScoreB, Period = 1;
         public long PlayingMs;
         public string PlayMode = "", RestartMode, RestartTeam;
+        /// <summary>What stopped play for the restart under way, as P11's frames name it (`foul`, `offside`,
+        /// `second_touch`, `keeper_handling`, `keeper_holding`, `goal`, `ball_out`, `half`; P11 ADR-0368); null for none
+        /// known.</summary>
+        public string RestartCause;
+        /// <summary>When play stopped for it (P11 ADR-0368); null for not known.</summary>
+        public long? RestartStoppedMs;
         /// <summary>The referee's last call as the stats document's viewers' layer keeps it
         /// (`view.last_call`: its call, when), for its whistle (kam, 2026-12-12: "i didnt hear any
         /// whitles"; "Every referee whistle (Recommended)"); null for none.</summary>
@@ -476,11 +489,12 @@ namespace Vexus.Viewer.World
         {
             float Age(long? at) => at is long ms ? (simMs - ms) / 1000f : float.NaN;
             bool Fresh(float age) => age >= 0f && age <= ContactSeconds;
-            float tackle = Age(p.TackledAtMs), kick = Age(p.KickedAtMs), cushion = Age(p.CushionedAtMs);
+            float tackle = Age(p.TackledAtMs), kick = Age(p.KickedAtMs), cushion = Age(p.CushionedAtMs), parry = Age(p.ParriedAtMs);
             float deflect = Age(p.DeflectedAtMs), release = Age(p.ReleasedAtMs), setup = Age(p.ThrowSetupAtMs);
             // the ball in its hands: held, a throw-in's set-up while it waits to be taken
             if (p.Holds) return (setup >= 0f ? "throw_setup" : "hold", setup >= 0f ? setup : 0f, p.Facing);
-            if (Fresh(tackle)) return ("tackle", tackle, p.TackleDir);
+            if (Fresh(tackle)) return (p.Slid ? "slide" : "tackle", tackle, p.TackleDir);
+            if (Fresh(parry)) return ("parry", parry, p.KickDir);
             if (Fresh(release)) return (p.ReleasedThrowIn ? "throw_in" : "hand_release", release, p.Facing);
             if (Fresh(kick)) return (KickKindOf(p.KickKind, p.KickPower), kick, p.KickDir);
             if (Fresh(deflect)) return ("deflection", deflect, p.Facing);
@@ -495,6 +509,8 @@ namespace Vexus.Viewer.World
         {
             "shot" => "shot",
             "dribble" => "tap",
+            "header" => "header",
+            "punt" => "kick",
             "pass" or "clearance" => "kick",
             _ => power < TapPower ? "tap" : "kick",
         };
