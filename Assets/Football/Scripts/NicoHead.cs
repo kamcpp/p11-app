@@ -89,7 +89,7 @@ internal sealed partial class SerranoMesh
             nasalDepth=Section(467,sections).z-Section(467,NicoSections).z;
             var mix=player.identity.blend;
             float Offset(PlayerLibrary.Model source)=>
-                Clamp((source.centre.x-source.mark.x)/source.span.x,-5,5);
+                Clamp((source.center.x-source.mark.x)/source.span.x,-5,5);
             for(int i=0;i<3;i++)
                 drift+=mix.nose[i]*(Offset(PlayerLibrary.Get(mix.sources[i]))-Offset(PlayerLibrary.Get(1)));
         }
@@ -123,13 +123,13 @@ internal sealed partial class SerranoMesh
         x*=1+.023f*s.faceWidth+.033f*s.jawWidth*G(h-565,59)+.043f*s.identity.chinWidth*F(561,638,h);
         // The widest plane is behind the cheek. Rotate it under the jaw
         // towards the chin to form the submental surface above the throat.
-        float centre=Lerp(-19,(row.z+row.w)*.5f,F(490,644,level))+15*G(level-565,55);
-        centre-=.78f*fit.profile.x*G(level-551,53);
-        centre=Lerp(centre,(row.z+row.w)*.5f,F(227,150,level));
+        float center=Lerp(-19,(row.z+row.w)*.5f,F(490,644,level))+15*G(level-565,55);
+        center-=.78f*fit.profile.x*G(level-551,53);
+        center=Lerp(center,(row.z+row.w)*.5f,F(227,150,level));
         // Make the mandibular sections rounder towards the chin. Varying
         // the section curvature keeps the front and profile extrema fixed.
         float exponent=.76f+.15f*G(level-527,67)+.44f*G(level-604,51);
-        float z=centre+(c<0?(centre-row.w)*c:(row.z-centre)*Pow(c,exponent));
+        float z=center+(c<0?(center-row.w)*c:(row.z-center)*Pow(c,exponent));
         var orbital=morph.orbitFit;
         var nasal=morph.noseFit;
         var jaw=morph.jawFit;

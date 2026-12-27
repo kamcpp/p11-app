@@ -123,9 +123,9 @@ public sealed class StadiumScoreboard : MonoBehaviour
         return word.Substring(0, Math.Min(3, word.Length)).ToUpperInvariant();
     }
 
-    void Word(string text, int centre, int y, int scale, Color32 colour)
+    void Word(string text, int center, int y, int scale, Color32 color)
     {
-        int x = centre - (text.Length * 6 - 1) * scale / 2;
+        int x = center - (text.Length * 6 - 1) * scale / 2;
         foreach (char letter in text)
         {
             for (int row = 0; row < 7; row++)
@@ -134,16 +134,16 @@ public sealed class StadiumScoreboard : MonoBehaviour
                 for (int col = 0; col < 5; col++)
                     if ((mask & (16 >> col)) != 0)
                         Bar(x + col * scale, y + (6 - row) * scale, x + (col + 1) * scale,
-                            y + (7 - row) * scale, colour);
+                            y + (7 - row) * scale, color);
             }
             x += scale * 6;
         }
     }
 
-    void Bar(int left, int bottom, int right, int top, Color32 colour)
+    void Bar(int left, int bottom, int right, int top, Color32 color)
     {
         for (int y = Mathf.Max(0, bottom); y < Mathf.Min(Height, top); y++)
             for (int x = Mathf.Max(0, left); x < Mathf.Min(Width, right); x++)
-                pixels[y * Width + x] = colour;
+                pixels[y * Width + x] = color;
     }
 }

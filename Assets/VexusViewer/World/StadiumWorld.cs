@@ -152,16 +152,16 @@ namespace Vexus.Viewer.World
                 if (side == null) continue;
                 sides[(string)At(g, "group_id") ?? ""] = side;
                 var meta = At(g, "metadata");
-                var colours = At(meta, "colors");
+                var colors = At(meta, "colors");
                 if (side == "A")
                 {
                     s.TeamIdA = (string)At(meta, "id");
-                    s.PrimaryA = (string)At(colours, "primary"); s.SecondaryA = (string)At(colours, "secondary");
+                    s.PrimaryA = (string)At(colors, "primary"); s.SecondaryA = (string)At(colors, "secondary");
                 }
                 else if (side == "B")
                 {
                     s.TeamIdB = (string)At(meta, "id");
-                    s.PrimaryB = (string)At(colours, "primary"); s.SecondaryB = (string)At(colours, "secondary");
+                    s.PrimaryB = (string)At(colors, "primary"); s.SecondaryB = (string)At(colors, "secondary");
                 }
                 var name = (string)At(meta, "short_name") ?? (string)At(meta, "display_name");
                 if (name == null) continue;

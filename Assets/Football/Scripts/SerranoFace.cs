@@ -328,11 +328,11 @@ internal sealed partial class SerranoMesh
             Vector3 growth=new Vector3(side*(t-.25f+.25f*Roll()),lower?-.88f:.55f+.4f*Roll(),.82f)*length;
             Vector3 spread=Vector3.right*(.000056f+Roll()*.000058f);
             int k=pos.Count;
-            var colour=new Vector3(Roll()*.6f,0,lower?-2:-1);
+            var color=new Vector3(Roll()*.6f,0,lower?-2:-1);
             Vector3 delta=closed-start,tip=delta-Vector3.up*growth.y*.9f;
-            Add(head,start-spread,Hair,colour,blink:delta,strain:Squint*delta);
-            Add(head,start+spread,Hair,colour,blink:delta,strain:Squint*delta);
-            Add(head,start+growth,Hair,colour,blink:tip,strain:Squint*tip);
+            Add(head,start-spread,Hair,color,blink:delta,strain:Squint*delta);
+            Add(head,start+spread,Hair,color,blink:delta,strain:Squint*delta);
+            Add(head,start+growth,Hair,color,blink:tip,strain:Squint*tip);
             indices.Add(k); indices.Add(k+1); indices.Add(k+2);
         }
     }
@@ -418,7 +418,7 @@ internal sealed partial class SerranoMesh
                 }
             }
             float lift=.33f+Roll()*.48f;
-            float colour=Roll();
+            float color=Roll();
             int count=2+(Roll()<.72f?1:0);
             for(int j=0;j<count;j++)
             {
@@ -431,7 +431,7 @@ internal sealed partial class SerranoMesh
                 var tip=root+len*(dir*.79f+normal*(lift+.17f*(Roll()-.5f))
                                   +across*(crop?.14f:.42f)*clump);
                 var w=widthAxis*Lerp(.000115f,.000264f,Roll());
-                var uv=new Vector3(colour*.59f+.41f*Roll(),0,0);
+                var uv=new Vector3(color*.59f+.41f*Roll(),0,0);
                 int k=pos.Count;
                 Add(head,root-w,Hair,uv);
                 Add(head,root+w,Hair,uv);

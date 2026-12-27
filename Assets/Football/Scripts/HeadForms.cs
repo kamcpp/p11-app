@@ -170,9 +170,9 @@ internal sealed partial class SerranoMesh
         float c=Cos(angle),sn=Sin(angle),face=F(.20f,.69f,c);
         float ax=Abs(uv.x),side=Sign(uv.x),h=uv.y,d=ax-67;
         float x=row.y*sn, y=morph.Level(level)+h-level;
-        float centre=Lerp(34,(row.z+row.w)*.5f,F(395,626,level));
-        centre=Lerp(centre,(row.z+row.w)*.5f,F(214,150,level));
-        float z=centre+(c<0?(centre-row.w)*c:(row.z-centre)*Pow(c,.78f));
+        float center=Lerp(34,(row.z+row.w)*.5f,F(395,626,level));
+        center=Lerp(center,(row.z+row.w)*.5f,F(214,150,level));
+        float z=center+(c<0?(center-row.w)*c:(row.z-center)*Pow(c,.78f));
         var n=morph.nasal;
         var m=morph.lips;
         var cheek=morph.cheek;

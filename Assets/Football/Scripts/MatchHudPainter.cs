@@ -15,7 +15,7 @@ internal sealed class MatchHudPainter
     }
 
     static readonly Vector2[] Ring = MakeRing();
-    static readonly int ImageColour = Shader.PropertyToID("_ImageColour");
+    static readonly int ImageColor = Shader.PropertyToID("_ImageColour");
     readonly List<TextEntry> entries = new List<TextEntry>(40);
     readonly List<(Rect bounds,Texture2D texture)> images = new List<(Rect,Texture2D)>(2);
     Material material;
@@ -40,7 +40,7 @@ internal sealed class MatchHudPainter
         GL.PushMatrix();
         GL.LoadPixelMatrix(0, width, height, 0);
         material.mainTexture = Texture2D.whiteTexture;
-        material.SetFloat(ImageColour,0);
+        material.SetFloat(ImageColor,0);
         material.SetPass(0);
         GL.Begin(GL.TRIANGLES);
         return true;
@@ -51,7 +51,7 @@ internal sealed class MatchHudPainter
         GL.End();
         if (images.Count>0)
         {
-            material.SetFloat(ImageColour,1);
+            material.SetFloat(ImageColor,1);
             foreach (var image in images)
             {
                 material.mainTexture=image.texture;
@@ -64,7 +64,7 @@ internal sealed class MatchHudPainter
                     Vector2.up,Vector2.one,Vector2.zero,Vector2.right);
                 GL.End();
             }
-            material.SetFloat(ImageColour,0);
+            material.SetFloat(ImageColor,0);
         }
         if (font != null && entries.Count != 0)
         {
@@ -115,14 +115,14 @@ internal sealed class MatchHudPainter
         GL.Color(color);
         for (int corner = 0; corner < 4; corner++)
         {
-            var centre = new Vector2(corner == 0 || corner == 3 ? rect.xMax - radius : rect.x + radius,
+            var center = new Vector2(corner == 0 || corner == 3 ? rect.xMax - radius : rect.x + radius,
                 corner < 2 ? rect.yMax - radius : rect.y + radius);
             for (int i = corner * 8; i < (corner + 1) * 8; i++)
-                Triangle(centre, centre + radius * Ring[i], centre + radius * Ring[i + 1]);
+                Triangle(center, center + radius * Ring[i], center + radius * Ring[i + 1]);
         }
     }
 
-    public void Circle(Vector2 centre, float radius, Color color, float stroke = 0f)
+    public void Circle(Vector2 center, float radius, Color color, float stroke = 0f)
     {
         GL.Color(color);
         int step = radius < 6f ? 2 : 1;
@@ -133,10 +133,10 @@ internal sealed class MatchHudPainter
             if (stroke > 0f)
             {
                 float inside = (radius - stroke) / radius;
-                Quad(centre + from, centre + to, centre + from * inside, centre + to * inside,
+                Quad(center + from, center + to, center + from * inside, center + to * inside,
                     Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero);
             }
-            else Triangle(centre, centre + from, centre + to);
+            else Triangle(center, center + from, center + to);
         }
     }
 

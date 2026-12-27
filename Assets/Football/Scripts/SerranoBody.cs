@@ -268,7 +268,7 @@ internal sealed partial class SerranoMesh
         for(int f=0;f<5;f++)
         {
             bool thumb=f==4;
-            Vector3 Centre(float t)=>FingerCentre(side,f,t);
+            Vector3 Center(float t)=>FingerCenter(side,f,t);
             var proximal=digits[3*f];
             var middle=digits[3*f+1];
             var distal=digits[3*f+2];
@@ -278,10 +278,10 @@ internal sealed partial class SerranoMesh
                 float r=(thumb?.0137f:f==3?.0091f:.0103f)*(1-.192f*t+.052f*Cos(15*t))
                     *Sqrt(Max(.0001f,1-cap*cap));
                 r*=1+.03f*G(t-.405f,.079f)+.028f*G(t-.695f,.056f);
-                Vector3 axis=(Centre(t-.03f)-Centre(t+.03f)).normalized;
+                Vector3 axis=(Center(t-.03f)-Center(t+.03f)).normalized;
                 Vector3 u=Vector3.Cross(axis,Vector3.forward).normalized;
                 Vector3 v=Vector3.Cross(u,axis);
-                var p=Centre(t)+r*(u*Sin(a)+v*Cos(a));
+                var p=Center(t)+r*(u*Sin(a)+v*Cos(a));
                 // Bury each root inside the palm and fade into the webbing
                 // before the finger starts to bend away from its neighbors.
                 float web=1-F(0,.27f,t);
@@ -292,8 +292,8 @@ internal sealed partial class SerranoMesh
                 // the soft transitions coincide with the two skin creases.
                 var uv=new Vector3(t+2*f,Cos(a),side*Sin(a));
                 if(t<.25f) Add(wrist,p,Digit,uv,proximal,F(0,.18f,t));
-                else if(t<.55f) Add(proximal,p-Centre(0),Digit,uv,middle,F(.29f,.52f,t));
-                else Add(middle,p-Centre(.405f),Digit,uv,distal,F(.59f,.80f,t));
+                else if(t<.55f) Add(proximal,p-Center(0),Digit,uv,middle,F(.29f,.52f,t));
+                else Add(middle,p-Center(.405f),Digit,uv,distal,F(.59f,.80f,t));
             },true);
         }
     }

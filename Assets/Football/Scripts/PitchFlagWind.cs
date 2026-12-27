@@ -9,7 +9,7 @@ public sealed class PitchFlagWind : MonoBehaviour
     Mesh cloth;
     float phase;
 
-    public void Initialize(Material[] colours, float offset)
+    public void Initialize(Material[] colors, float offset)
     {
         phase = offset;
         cloth = new Mesh { name = "Two-sided ripstop pennant", subMeshCount = 2 };
@@ -38,7 +38,7 @@ public sealed class PitchFlagWind : MonoBehaviour
         cloth.RecalculateNormals();
         cloth.bounds = new Bounds(new Vector3(.20f,-.17f,.10f),Vector3.one);
         gameObject.AddComponent<MeshFilter>().sharedMesh = cloth;
-        gameObject.AddComponent<MeshRenderer>().sharedMaterials = colours;
+        gameObject.AddComponent<MeshRenderer>().sharedMaterials = colors;
     }
 
     void Update()

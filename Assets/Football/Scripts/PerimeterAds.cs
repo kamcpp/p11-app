@@ -22,18 +22,18 @@ public static class PerimeterAds
     const int SlotWidth = 384, SlotHeight = 64, PerBand = 4, Strips = PerBand * 3, PerStrip = 2, Width = SlotWidth * PerStrip;
     // a band's change every `rotate_ms` at the pitch, half as long again at the supporters', twice
     // at the VIP's: an ad on show 40, 60 and 80 s (four strips changed in turn)
-    static int[] RotateMs => new[] { catalogue.rotate_ms, catalogue.rotate_ms * 3 / 2, catalogue.rotate_ms * 2 };
+    static int[] RotateMs => new[] { catalog.rotate_ms, catalog.rotate_ms * 3 / 2, catalog.rotate_ms * 2 };
     static AdRotation.Slot[] ShownAt(long simMs) =>
-        AdRotation.Bands(PerBand, PerStrip, entries.Count, simMs, RotateMs, catalogue.fade_ms, spans: Spans);
+        AdRotation.Bands(PerBand, PerStrip, entries.Count, simMs, RotateMs, catalog.fade_ms, spans: Spans);
 
     /// <summary>The first band of the pitch-side boards, of the supporters' band, of the band over the
     /// VIP glazing; four each.</summary>
     public const int PitchBand = 0, SupportersBand = PerBand, VipBand = PerBand * 2, BandsEach = PerBand;
 
     [Serializable] sealed class Ad { public string brand, texture, type, line, bg, fg, logo, url; }
-    [Serializable] sealed class Catalogue { public int rotate_ms = 10000, fade_ms = 1000; public Ad[] list = Array.Empty<Ad>(); }
+    [Serializable] sealed class Catalog { public int rotate_ms = 10000, fade_ms = 1000; public Ad[] list = Array.Empty<Ad>(); }
 
-    static Catalogue catalogue;
+    static Catalog catalog;
     static List<(bool house, int index)> entries;
     /// <summary>Each entry's adjacent spots, from the served catalog once it arrives (`AdCreatives`), 3 until
     /// then (kam, 2026-12-20: "one add to N spot, N is set per ad entry. by default it is 3").</summary>
@@ -72,7 +72,7 @@ public static class PerimeterAds
         var shown = ShownAt((long)(matchSeconds * 1000f));
         // (the plane's creatives once they have arrived, kam, 2026-12-10: "consider each ad spot a
         // full fledged LED display, use real images and videos even"; painted until then)
-        var soon = ShownAt((long)(matchSeconds * 1000f) + catalogue.rotate_ms);
+        var soon = ShownAt((long)(matchSeconds * 1000f) + catalog.rotate_ms);
         if (AdCreatives.Ensure().Draw(shown, soon, entries, ribbons)) { lastShown = null; return; }
         bool any = false;
         for (int strip = 0; strip < Strips; strip++)
@@ -103,7 +103,7 @@ public static class PerimeterAds
         int i = band * PerStrip + slot;
         if (i < 0 || i >= shown.Length) return null;
         var (house, index) = entries[shown[i].Entry];
-        return house ? "house:" + House[index] : catalogue.list[index].brand;
+        return house ? "house:" + House[index] : catalog.list[index].brand;
     }
 
     /// <summary>The link of what a band's slot shows at a moment (kam, 2026-12-09: "make the ads
@@ -124,7 +124,7 @@ public static class PerimeterAds
     /// <summary>The ground's name as the platform names it (one of the house lines).</summary>
     public static string Arena => arena;
     /// <summary>The brand of an ad entry.</summary>
-    public static string BrandOf(int index) { Load(); return catalogue.list[index].brand; }
+    public static string BrandOf(int index) { Load(); return catalog.list[index].brand; }
     /// <summary>The rotation's entries, and one of them.</summary>
     public static int EntryCount { get { Load(); return entries.Count; } }
     public static (bool house, int index) EntryAt(int entry) { Load(); return entries[entry]; }
@@ -166,17 +166,17 @@ public static class PerimeterAds
 
     static void Load()
     {
-        if (catalogue != null) return;
+        if (catalog != null) return;
         var asset = Resources.Load<TextAsset>("PerimeterAds");
-        catalogue = asset ? JsonUtility.FromJson<Catalogue>(asset.text) : new Catalogue();
-        entries = AdRotation.Entries(catalogue.list.Length, House.Length);
+        catalog = asset ? JsonUtility.FromJson<Catalog>(asset.text) : new Catalog();
+        entries = AdRotation.Entries(catalog.list.Length, House.Length);
     }
 
     static Color32[] Panel(int entry)
     {
         if (panels.TryGetValue(entry, out var p)) return p;
         var (house, index) = entries[entry];
-        p = house ? HousePanel(House[index]) : AdPanel(catalogue.list[index]);
+        p = house ? HousePanel(House[index]) : AdPanel(catalog.list[index]);
         panels[entry] = p;
         return p;
     }
@@ -208,13 +208,13 @@ public static class PerimeterAds
         int room = SlotWidth - 90;
         int sx = Mathf.Clamp(room / Mathf.Max(1, brand.Length * 6), 2, ad.type == "wide" ? 5 : 4);
         int sy = ad.type == "condensed" ? 6 : 5;
-        int centre = 80 + (SlotWidth - 80) / 2;
-        if (ad.type == "shadow") Text(px, brand, centre + 2, 24, sx, sy, Color32.Lerp(bg, new Color32(0, 0, 0, 255), .5f));
-        Text(px, brand, centre, 26, sx, sy, fg);
-        if (ad.type == "heavy") Text(px, brand, centre + 1, 26, sx, sy, fg);
+        int center = 80 + (SlotWidth - 80) / 2;
+        if (ad.type == "shadow") Text(px, brand, center + 2, 24, sx, sy, Color32.Lerp(bg, new Color32(0, 0, 0, 255), .5f));
+        Text(px, brand, center, 26, sx, sy, fg);
+        if (ad.type == "heavy") Text(px, brand, center + 1, 26, sx, sy, fg);
         string line = (ad.line ?? "").ToUpperInvariant();
         int lx = line.Length * 12 <= room ? 2 : 1;
-        if (line.Length * 6 * lx <= room) Text(px, line, centre, 6, lx, 2, Color32.Lerp(bg, fg, .8f));
+        if (line.Length * 6 * lx <= room) Text(px, line, center, 6, lx, 2, Color32.Lerp(bg, fg, .8f));
         return px;
     }
 
@@ -275,10 +275,10 @@ public static class PerimeterAds
         return d < .35f + .55f * Mathf.Pow(k, 3f);
     }
 
-    // text in the boards' bitmap font, centred on `center`, its foot at `y0`, never past the panel
-    static void Text(Color32[] px, string text, int centre, int y0, int sx, int sy, Color32 ink)
+    // text in the boards' bitmap font, centered on `center`, its foot at `y0`, never past the panel
+    static void Text(Color32[] px, string text, int center, int y0, int sx, int sy, Color32 ink)
     {
-        int x0 = centre - (text.Length * 6 - 1) * sx / 2;
+        int x0 = center - (text.Length * 6 - 1) * sx / 2;
         foreach (char ch in text)
         {
             for (int row = 0; row < 7; row++)

@@ -244,9 +244,9 @@ internal sealed class AthleteMesh
         weight=new BoneWeight { boneIndex0=handBone, weight0=1f };
         start=vertices.Count;
         Finish=Surface.Nail;
-        var nailColour=Color.Lerp(skin,new Color32(0x9f,0x76,0x68,255),.42f);
+        var nailColor=Color.Lerp(skin,new Color32(0x9f,0x76,0x68,255),.42f);
         foreach (Vector3 source in nails.points)
-            Vertex(ArmPoint(source,side,build,true,tailored,armScale),nailColour);
+            Vertex(ArmPoint(source,side,build,true,tailored,armScale),nailColor);
         for (int i=0;i<nails.triangles.Length;i+=3)
         {
             int a=start+nails.triangles[i],b=start+nails.triangles[i+1],c=start+nails.triangles[i+2];
@@ -263,7 +263,7 @@ internal sealed class AthleteMesh
         var edges=arm.BoundaryEdges();
         var shoulder=new Dictionary<int,int>();
         weight=new BoneWeight { boneIndex0=bone, weight0=1f };
-        int centre=Vertex(ArmPoint(new Vector3(-.011f,-.072f,-.004f),side,build,true,tailored,armScale),skin);
+        int center=Vertex(ArmPoint(new Vector3(-.011f,-.072f,-.004f),side,build,true,tailored,armScale),skin);
         int Top(int id)
         {
             if (shoulder.TryGetValue(id,out int current)) return current;
@@ -287,13 +287,13 @@ internal sealed class AthleteMesh
             int topA=Top(edge.from),topB=Top(edge.to);
             Face(b,a,topA);
             Face(b,topA,topB);
-            Face(topB,topA,centre);
+            Face(topB,topA,center);
         }
     }
 
-    static float Muscle(float value,float centre,float radius)
+    static float Muscle(float value,float center,float radius)
     {
-        float d=(value-centre)/radius;
+        float d=(value-center)/radius;
         return Mathf.Exp(-d*d);
     }
 
@@ -376,11 +376,11 @@ internal sealed class AthleteMesh
                 float outside=Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(.119f,.195f,Mathf.Abs(p.x)));
                 p.x-=Mathf.Sign(p.x)*.023f*legEase*outside;
                 float crest=Mathf.Exp(-Mathf.Pow((p.y+.145f)/.061f,2f));
-                float centre=1f-Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(.020f,.081f,Mathf.Abs(p.x)));
+                float center=1f-Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(.020f,.081f,Mathf.Abs(p.x)));
                 float front=Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(.028f,.098f,p.z));
                 float lowerBridge=(1f-Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(-.153f,-.137f,p.y)))*
                     Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(-.207f,-.177f,p.y));
-                p.z+=.024f*centre*front*lowerBridge-.0025f*crest*centre*front;
+                p.z+=.024f*center*front*lowerBridge-.0025f*crest*center*front;
                 float fromHip=.143f+.22f*p.y;
                 float diagonal=Mathf.Abs(p.x)-fromHip;
                 float fold=(.0078f*Muscle(diagonal,0f,.014f)-.0040f*Muscle(diagonal,.020f,.013f))*

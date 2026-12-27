@@ -739,9 +739,9 @@ public sealed class MatchDirector : MonoBehaviour
     {
         (Color, Color)? Kit(string primary, string secondary)
         {
-            var p = TeamLook.Colour(primary);
+            var p = TeamLook.ColorOf(primary);
             if (p == null) return null;
-            return (p.Value, TeamLook.Colour(secondary) ?? Color.white);
+            return (p.Value, TeamLook.ColorOf(secondary) ?? Color.white);
         }
         bool platform = f.figures != null;
         var homeKit = platform ? Kit(f.homePrimary, f.homeSecondary) : null;

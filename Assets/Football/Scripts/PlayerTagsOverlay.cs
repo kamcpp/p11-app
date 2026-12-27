@@ -38,10 +38,10 @@ public sealed class PlayerTagsOverlay : MonoBehaviour
     GUIStyle cloudStyle;
     /// <summary>A cloud's white, a little see-through so the play behind it shows (the 2D view's cloud), and
     /// its words' dark.</summary>
-    static readonly Color CloudColour = new Color(1f, 1f, 1f, .82f), CloudWords = new Color(.08f, .09f, .12f, 1f);
+    static readonly Color CloudColor = new Color(1f, 1f, 1f, .82f), CloudWords = new Color(.08f, .09f, .12f, 1f);
     /// <summary>The ring's radii on the grass (meters) and the 2D view's selection pink.</summary>
     const float RingInner = .62f, RingOuter = .82f, RingLift = .035f;
-    static readonly Color RingColour = new Color(1f, .31f, .85f, .95f);
+    static readonly Color RingColor = new Color(1f, .31f, .85f, .95f);
     GameObject ring;
     /// <summary>A circle at each player's feet in its side's color, when the page's Settings show them
     /// (`circles`): made when first needed, one a player.</summary>
@@ -130,7 +130,7 @@ public sealed class PlayerTagsOverlay : MonoBehaviour
     {
         const int segments = 48;
         var vertices = new Vector3[segments * 2];
-        var colours = new Color[segments * 2];
+        var colors = new Color[segments * 2];
         var triangles = new int[segments * 6];
         for (int i = 0; i < segments; i++)
         {
@@ -138,18 +138,18 @@ public sealed class PlayerTagsOverlay : MonoBehaviour
             var d = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
             vertices[i * 2] = d * RingInner;
             vertices[i * 2 + 1] = d * RingOuter;
-            colours[i * 2] = colours[i * 2 + 1] = Color.white;
+            colors[i * 2] = colors[i * 2 + 1] = Color.white;
             int n = (i + 1) % segments;
             triangles[i * 6] = i * 2; triangles[i * 6 + 1] = n * 2; triangles[i * 6 + 2] = i * 2 + 1;
             triangles[i * 6 + 3] = i * 2 + 1; triangles[i * 6 + 4] = n * 2; triangles[i * 6 + 5] = n * 2 + 1;
         }
-        var mesh = new Mesh { name = "ringed-actor", vertices = vertices, colors = colours, triangles = triangles };
+        var mesh = new Mesh { name = "ringed-actor", vertices = vertices, colors = colors, triangles = triangles };
         mesh.RecalculateBounds();
         var go = new GameObject("RingedActor");
         go.AddComponent<MeshFilter>().sharedMesh = mesh;
         var shader = Shader.Find("Sprites/Default") ?? Shader.Find("UI/Default");
         var r = go.AddComponent<MeshRenderer>();
-        r.sharedMaterial = new Material(shader) { color = RingColour, renderQueue = 3100 };
+        r.sharedMaterial = new Material(shader) { color = RingColor, renderQueue = 3100 };
         r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         r.receiveShadows = false;
         return go;
@@ -189,9 +189,9 @@ public sealed class PlayerTagsOverlay : MonoBehaviour
             var cloud = new Rect(tag.top.x - size.x / 2f - 6f * scale, under - 8f * scale - size.y - 4f * scale,
                 size.x + 12f * scale, size.y + 4f * scale);
             cloud.x = Mathf.Clamp(cloud.x, 2f, Mathf.Max(2f, Screen.width - cloud.width - 2f));
-            Fill(cloud, CloudColour);
-            Fill(new Rect(tag.top.x - 3f * scale, cloud.yMax, 6f * scale, 4f * scale), CloudColour);
-            Fill(new Rect(tag.top.x - 1.5f * scale, cloud.yMax + 4f * scale, 3f * scale, 3f * scale), CloudColour);
+            Fill(cloud, CloudColor);
+            Fill(new Rect(tag.top.x - 3f * scale, cloud.yMax, 6f * scale, 4f * scale), CloudColor);
+            Fill(new Rect(tag.top.x - 1.5f * scale, cloud.yMax + 4f * scale, 3f * scale, 3f * scale), CloudColor);
             GUI.Label(cloud, tag.saying, cloudStyle);
         }
         {
@@ -264,10 +264,10 @@ public sealed class PlayerTagsOverlay : MonoBehaviour
         tags.Add((label, hover, mark, saying, BarStack.Top(mark.y, barsShown, s)));
     }
 
-    static void Fill(Rect r, Color colour)
+    static void Fill(Rect r, Color color)
     {
         var before = GUI.color;
-        GUI.color = colour;
+        GUI.color = color;
         GUI.DrawTexture(r, Texture2D.whiteTexture);
         GUI.color = before;
     }

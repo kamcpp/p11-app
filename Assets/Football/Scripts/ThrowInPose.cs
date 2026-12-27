@@ -35,17 +35,17 @@ public sealed partial class FootballerVisual
         Vector3 inward = throwPreparationPoint.z < 0f ? Vector3.forward : Vector3.back;
         Vector3 arrival = Vector3.Dot(throwPreparationFacing,inward) < -.2f ? inward : throwPreparationFacing;
         Vector3 lane = Vector3.Slerp(inward,arrival,.65f).normalized;
-        Vector3 centre = ThrowBase(throwPreparationPoint,inward,lane,
+        Vector3 center = ThrowBase(throwPreparationPoint,inward,lane,
             out var stanceRight,out var leadSide,out var halfStance);
         float load=Mathf.Clamp01(Vector3.ProjectOnPlane(throwPreparationGrip-throwPreparationPoint,Vector3.up).magnitude/.43f);
         float drive=throwPreparationReleaseIn>0f && throwPreparationReleaseIn<.21f ? 1f-load : 0f;
         float turn=leadSide*(4f+6f*load-10f*drive);
         float transfer=-.06f-.26f*load+.08f*drive;
         float height=.918f-.035f*load+.007f*drive;
-        Vector3 expectedHip = centre+(transfer*halfStance+Vector3.up*height)*scale;
+        Vector3 expectedHip = center+(transfer*halfStance+Vector3.up*height)*scale;
         Quaternion expectedRotation = Quaternion.LookRotation(lane,Vector3.up)*
             Quaternion.Euler(-1f-2f*load+drive,turn,leadSide*(-2f*load+2f*drive));
-        if (StageThrowFeet(centre,lane,stanceRight,leadSide,halfStance,expectedHip,expectedRotation))
+        if (StageThrowFeet(center,lane,stanceRight,leadSide,halfStance,expectedHip,expectedRotation))
         {
             float body=1f-Ease(.014f,.23f,throwPreparationIn);
             chest.localRotation=Quaternion.Slerp(chest.localRotation,
@@ -74,7 +74,7 @@ public sealed partial class FootballerVisual
         }
     }
 
-    bool StageThrowFeet(Vector3 centre,Vector3 lane,Vector3 right,float leadSide,Vector3 halfStance,
+    bool StageThrowFeet(Vector3 center,Vector3 lane,Vector3 right,float leadSide,Vector3 halfStance,
         Vector3 expectedHip,Quaternion expectedRotation)
     {
         float moment = matchSampleTime + throwPreparationIn;
@@ -94,7 +94,7 @@ public sealed partial class FootballerVisual
                 throwStartBoots[i] = legs[i].end.rotation;
             }
             Vector3 start = (throwStartAnkles[0]+throwStartAnkles[1])*.5f;
-            throwLongApproach=Vector3.ProjectOnPlane(start-centre,Vector3.up).sqrMagnitude>1.10f*1.10f;
+            throwLongApproach=Vector3.ProjectOnPlane(start-center,Vector3.up).sqrMagnitude>1.10f*1.10f;
         }
 
         float elapsed = MatchFeed.ThrowPreparationLead - throwPreparationIn;
@@ -118,8 +118,8 @@ public sealed partial class FootballerVisual
         Quaternion facing = Quaternion.LookRotation(lane,Vector3.up);
         Quaternion firstPlanted = facing*Quaternion.Euler(0,firstSide*10f,0f);
         Quaternion followingPlanted = facing*Quaternion.Euler(0,followingSide*10f,0f);
-        Vector3 firstTarget = centre+((firstSide==leadSide?halfStance:-halfStance)+Vector3.up*.0895f)*scale;
-        Vector3 followingTarget = centre+((followingSide==leadSide?halfStance:-halfStance)+Vector3.up*.0895f)*scale;
+        Vector3 firstTarget = center+((firstSide==leadSide?halfStance:-halfStance)+Vector3.up*.0895f)*scale;
+        Vector3 followingTarget = center+((followingSide==leadSide?halfStance:-halfStance)+Vector3.up*.0895f)*scale;
         Vector3 firstMark = throwLongApproach?Vector3.Lerp(throwStartAnkles[firstFoot],firstTarget,.51f):firstTarget;
         firstMark.y = firstTarget.y;
         Vector3 rearMark = throwStartAnkles[followingFoot];
@@ -214,11 +214,11 @@ public sealed partial class FootballerVisual
 
         // Fixed, split stance oriented when the thrower arrived at the line.
         // Position the nearer boot on the paint, with its heel remaining outside.
-        Vector3 baseCentre = ThrowBase(spot,inward,throwStance,
+        Vector3 baseCenter = ThrowBase(spot,inward,throwStance,
             out var stanceRight,out var leadSide,out var halfStance);
         float transfer = -.06f-.20f*settle-.26f*load+.08f*drive+.84f*follow;
         float height = .918f-.013f*settle-.035f*load+.007f*drive-.038f*follow;
-        Vector3 hip = baseCentre+(halfStance*transfer+Vector3.up*height)*scale;
+        Vector3 hip = baseCenter+(halfStance*transfer+Vector3.up*height)*scale;
         hips.position = Vector3.Lerp(hips.position,hip,weight);
 
         Quaternion facing = Quaternion.LookRotation(Vector3.Slerp(throwStance,throwLane,.72f),Vector3.up);
@@ -233,7 +233,7 @@ public sealed partial class FootballerVisual
         {
             float side = i==0 ? -1f : 1f;
             bool leads = side==leadSide;
-            Vector3 ankle = baseCentre+((leads?halfStance:-halfStance)+Vector3.up*.0895f)*scale;
+            Vector3 ankle = baseCenter+((leads?halfStance:-halfStance)+Vector3.up*.0895f)*scale;
             Quaternion planted = Quaternion.LookRotation(throwStance,Vector3.up)*Quaternion.Euler(0,side*10f,0);
             float heelLift = leads ? 0f : 23f*Ease(.02f,.16f,age);
             Quaternion boot = planted*Quaternion.Euler(heelLift,0,0);

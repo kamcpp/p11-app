@@ -40,11 +40,11 @@ namespace P11.Tests
         }
 
         [Test]
-        public void AFrameIsDrawnOnTheViewersCentredPitch()
+        public void AFrameIsDrawnOnTheViewersCenteredPitch()
         {
             var s = new P11Snapshots { HomeName = "Kam FC", AwayName = "Bot" }.From(Frame(10, 52.5f, 0));
             Assert.AreEqual((10L, 1000L, 1000L), (s.Version, s.SimMs, s.PlayingMs));
-            Assert.AreEqual((0f, 0f, 0.11f, true), (s.BallX, s.BallY, s.BallZ, s.BallHeightKnown), "the centre spot at the viewer's origin");
+            Assert.AreEqual((0f, 0f, 0.11f, true), (s.BallX, s.BallY, s.BallZ, s.BallHeightKnown), "the center spot at the viewer's origin");
             Assert.AreEqual((2, 1, "Kam FC", "Bot", "play_on", 1), (s.ScoreA, s.ScoreB, s.NameA, s.NameB, s.PlayMode, s.Period));
             var p9 = s.Players.Single(p => p.Id == "p9");
             Assert.AreEqual(("A", 9, -0.5f, 0f, 0.3f, 0.8f), (p9.Side, p9.Number, p9.X, p9.Y, p9.Facing, p9.Stamina));

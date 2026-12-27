@@ -75,7 +75,7 @@ public sealed partial class FootballerVisual
             float interval=(preview.tick-dribbleTap.tick)/30f;
             if(dribbleTap.valid && interval>=.149f && interval<.28f)
             {
-                // A centred ball can be taken with the recovering side only
+                // A centered ball can be taken with the recovering side only
                 // if that boot has already finished the last touch.
                 float swap=running*.23f*(1f-Ease(.064f,.23f,Mathf.Abs(lateral)))*dribbleTap.strength;
                 if(dribbleTap.foot==0) left+=swap;
@@ -210,11 +210,11 @@ public sealed partial class FootballerVisual
         }
         if(weight>0f)
         {
-            Vector3 centre=hips.localPosition;
-            centre.y=Mathf.Lerp(centre.y,.853f+.028f*Mathf.Cos(2f*cycle+.27f),weight);
-            centre.x=Mathf.Lerp(centre.x,-.026f*Mathf.Sin(cycle),weight);
-            centre.z=Mathf.Lerp(centre.z,.027f,weight);
-            hips.localPosition=centre;
+            Vector3 center=hips.localPosition;
+            center.y=Mathf.Lerp(center.y,.853f+.028f*Mathf.Cos(2f*cycle+.27f),weight);
+            center.x=Mathf.Lerp(center.x,-.026f*Mathf.Sin(cycle),weight);
+            center.z=Mathf.Lerp(center.z,.027f,weight);
+            hips.localPosition=center;
             hips.localRotation=Quaternion.Slerp(hips.localRotation,Quaternion.Euler(2f,9f*side,-3f*Mathf.Sin(cycle)),weight);
             var lean=Quaternion.Euler(15f+6f*Ease(3.4f,6.6f,move),-10f*side+gazeYaw*.13f,-cornering*10f+2.5f*side);
             chest.rotation=Quaternion.Slerp(chest.rotation,transform.rotation*lean,weight);
@@ -227,10 +227,10 @@ public sealed partial class FootballerVisual
     {
         if(carryCut<.001f) return;
         var face=head.rotation;
-        var centre=hips.localPosition;
-        centre.x+=.028f*carryBank;
-        centre.y-=.036f*carryCut*Ease(.76f,.87f,centre.y);
-        hips.localPosition=centre;
+        var center=hips.localPosition;
+        center.x+=.028f*carryBank;
+        center.y-=.036f*carryCut*Ease(.76f,.87f,center.y);
+        hips.localPosition=center;
         chest.localRotation*=Quaternion.Euler(7f*carryCut,9f*carryBank,-12f*carryBank);
         head.rotation=Quaternion.Slerp(face,transform.rotation*Quaternion.Euler(16f,gazeYaw+12f*carryBank,-6f*carryBank),.58f*carryCut);
     }

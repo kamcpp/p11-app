@@ -73,7 +73,7 @@ public sealed class PlayerStudio : ScriptableObject
             bodyFit=new SquadProfiles.BodyFit {
                 shoulderWidth=shoulders, chestScale=chest, waistScale=waist, armScale=arms,
                 thighScale=thighs, calfScale=calves, sleeveLength=sleeves, shirtHemDrop=hem,
-                sockBelowKnee=sockDrop, bootColour=ColorUtility.ToHtmlStringRGB(boots),
+                sockBelowKnee=sockDrop, bootColor=ColorUtility.ToHtmlStringRGB(boots),
                 bootAccent=ColorUtility.ToHtmlStringRGB(accent)
             }
         };
@@ -104,7 +104,7 @@ public sealed class PlayerStudio : ScriptableObject
             if(mix.sources.x<=0 || mix.sources.x==mix.sources.y) return hair;
             var a=PlayerLibrary.Get(mix.sources.x);
             var b=PlayerLibrary.Get(mix.sources.y);
-            var roots=PlayerLibrary.Colour(Vector4.Lerp(a.hair,b.hair,mix.skull.y));
+            var roots=PlayerLibrary.ColorOf(Vector4.Lerp(a.hair,b.hair,mix.skull.y));
             float weight=identity.style==SquadIdentity.Style.Buzz?.61f:.38f;
             return Color.Lerp(hair,roots,weight);
         }

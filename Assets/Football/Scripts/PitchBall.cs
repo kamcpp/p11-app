@@ -93,16 +93,16 @@ internal static class PitchBall
         var axes = new[] { new Vector3(-1,g,0), new Vector3(1,g,0), new Vector3(-1,-g,0), new Vector3(1,-g,0),
             new Vector3(0,-1,g), new Vector3(0,1,g), new Vector3(0,-1,-g), new Vector3(0,1,-g),
             new Vector3(g,0,-1), new Vector3(g,0,1), new Vector3(-g,0,-1), new Vector3(-g,0,1) };
-        var neighbours = new HashSet<int>[12];
-        for (int i = 0; i < axes.Length; i++) neighbours[i] = new HashSet<int>();
+        var neighbors = new HashSet<int>[12];
+        for (int i = 0; i < axes.Length; i++) neighbors[i] = new HashSet<int>();
         var shell = new Shell();
         Vector3 Cut(int a, int b) => (axes[a]*2+axes[b]).normalized;
         for (int i = 0; i < Faces.Length; i += 3)
         {
             int a = Faces[i], b = Faces[i+1], c = Faces[i+2];
-            neighbours[a].Add(b); neighbours[a].Add(c);
-            neighbours[b].Add(a); neighbours[b].Add(c);
-            neighbours[c].Add(a); neighbours[c].Add(b);
+            neighbors[a].Add(b); neighbors[a].Add(c);
+            neighbors[b].Add(a); neighbors[b].Add(c);
+            neighbors[c].Add(a); neighbors[c].Add(b);
             var corners = new[] {Cut(a,b),Cut(b,a),Cut(b,c),Cut(c,b),Cut(c,a),Cut(a,c)};
             shell.Panel(corners, false, i%12 == 0);
         }
@@ -112,7 +112,7 @@ internal static class PitchBall
             Vector3 tangent = Vector3.Cross(pole,Vector3.up).normalized;
             Vector3 bitangent = Vector3.Cross(pole,tangent);
             var corners = new List<Vector3>();
-            foreach (int neighbour in neighbours[i]) corners.Add(Cut(i,neighbour));
+            foreach (int neighbor in neighbors[i]) corners.Add(Cut(i,neighbor));
             corners.Sort((a,b) => Mathf.Atan2(Vector3.Dot(a,bitangent),Vector3.Dot(a,tangent))
                 .CompareTo(Mathf.Atan2(Vector3.Dot(b,bitangent),Vector3.Dot(b,tangent))));
             shell.Panel(corners.ToArray(),true,true);

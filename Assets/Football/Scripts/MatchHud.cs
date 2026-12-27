@@ -109,18 +109,18 @@ internal sealed class MatchHud
 
     void StaminaBar(float cx, float bottom, float stamina, float scale)
     {
-        var (r, g, b) = Vexus.Viewer.World.ViewerLabels.StaminaColour(stamina);
+        var (r, g, b) = Vexus.Viewer.World.ViewerLabels.StaminaColor(stamina);
         Bar(cx, bottom, stamina, new Color(r, g, b, .95f), scale);
     }
 
     /// <summary>A bar whose frame's bottom is at `bottom`, its value as a percentage on its right.</summary>
-    void Bar(float cx, float bottom, float value, Color colour, float scale)
+    void Bar(float cx, float bottom, float value, Color color, float scale)
     {
         // (30 % narrower than first drawn: kam, 2026-12-09, "reduce the bar width by 30%")
         float w = 24f * scale, h = 5f * scale;
         var frame = new Rect(cx - w / 2f - scale, bottom - h - 2f * scale, w + 2f * scale, h + 2f * scale);
         paint.Fill(frame, new Color(0f, 0f, 0f, .62f));
-        paint.Fill(new Rect(cx - w / 2f, bottom - h - scale, w * Mathf.Clamp01(value), h), colour);
+        paint.Fill(new Rect(cx - w / 2f, bottom - h - scale, w * Mathf.Clamp01(value), h), color);
         Percent(frame, value, scale);
     }
 
@@ -135,13 +135,13 @@ internal sealed class MatchHud
 
     /// <summary>A Condition bar's color (kam: "show it in purple, and when it is drained it becomes redder"): purple full,
     /// red empty.</summary>
-    static Color ConditionColour(float condition) =>
+    static Color ConditionColor(float condition) =>
         Color.Lerp(new Color(.86f, .12f, .14f, .95f), new Color(.62f, .25f, .95f, .95f), Mathf.Clamp01(condition));
 
     /// <summary>A Player's Condition bar (P11 ADR-0318; kam: "another bar shown under the stamina bar", purple):
     /// the Stamina bar's size, just under it.</summary>
     void ConditionBar(float cx, float bottom, float condition, float scale) =>
-        Bar(cx, bottom, condition, ConditionColour(condition), scale);
+        Bar(cx, bottom, condition, ConditionColor(condition), scale);
 
     string lastOwner;
 
@@ -171,7 +171,7 @@ internal sealed class MatchHud
         // its stamina, the bars' colors
         float bw = 56f * scale, bh = 5f * scale, bx = card.xMax - bw - 12f * scale, by = y + 37f * scale;
         paint.Fill(new Rect(bx - scale, by - scale, bw + 2f * scale, bh + 2f * scale), new Color(0f, 0f, 0f, .62f));
-        var (r, g, b) = Vexus.Viewer.World.ViewerLabels.StaminaColour(o.stamina);
+        var (r, g, b) = Vexus.Viewer.World.ViewerLabels.StaminaColor(o.stamina);
         paint.Fill(new Rect(bx, by, bw * Mathf.Clamp01(o.stamina), bh), new Color(r, g, b, .95f));
     }
 
@@ -230,10 +230,10 @@ internal sealed class MatchHud
         return y;
     }
 
-    void TeamCell(Rect cell,string label,Texture2D crest,Color colour,bool right,float scale)
+    void TeamCell(Rect cell,string label,Texture2D crest,Color color,bool right,float scale)
     {
         float accent=right ? cell.xMax-8f*scale : cell.x+5f*scale;
-        paint.Fill(new Rect(accent,cell.y+8f*scale,3f*scale,22f*scale),colour);
+        paint.Fill(new Rect(accent,cell.y+8f*scale,3f*scale,22f*scale),color);
         if (crest)
         {
             float extent=28f*scale, padding=12f*scale;
@@ -253,13 +253,13 @@ internal sealed class MatchHud
         paint.Text(tag, label, 13f * scale, Ivory);
     }
 
-    void Summary(MatchFeed.Frame frame, float centre, float middle, float scale, bool isFinal)
+    void Summary(MatchFeed.Frame frame, float center, float middle, float scale, bool isFinal)
     {
         const float width = 810f, rowsStart = 151f, rowHeight = 38f;
         var stats = frame.stats;
         int rows = !stats.available ? 0 : stats.hasDetailedStats ? 8 : 3;
         float height = rowsStart + (rows == 0 ? 58f : rows * rowHeight) + 20f;
-        var box = new Rect(centre - width * scale * .5f, middle - (height * .5f + 32f) * scale,
+        var box = new Rect(center - width * scale * .5f, middle - (height * .5f + 32f) * scale,
             width * scale, height * scale);
         paint.Rounded(new Rect(box.x, box.y + 7f * scale, box.width, box.height), 14f * scale,
             new Color(0f, 0f, 0f, .32f));

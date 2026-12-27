@@ -161,7 +161,7 @@ namespace Vexus.Viewer.Tests
         // and its colors as the World's group carries them, kept between versions; a group with
         // none leaves them unset
         [Test]
-        public void EachSidesTeamAndColoursComeFromTheWorldsGroups()
+        public void EachSidesTeamAndColorsComeFromTheWorldsGroups()
         {
             var w = World(40, 8000, 23.5f, -46.3f, 0.1f);
             var ga = (JObject)((JArray)w["groups"])[0];
@@ -171,7 +171,7 @@ namespace Vexus.Viewer.Tests
             Assert.AreEqual("team-a", s.TeamIdA);
             Assert.AreEqual("#2F9BD8", s.PrimaryA);
             Assert.AreEqual("#0B2D6B", s.SecondaryA);
-            Assert.IsNull(s.PrimaryB, "side B's group carries no colours");
+            Assert.IsNull(s.PrimaryB, "side B's group carries no colors");
             var mid = StadiumWorld.Between(s, StadiumWorld.Read(w), 8000);
             Assert.AreEqual("#2F9BD8", mid.PrimaryA);
         }
@@ -187,11 +187,11 @@ namespace Vexus.Viewer.Tests
             var s = StadiumWorld.Read(w);
             Assert.AreEqual(.25f, s.Players.Find(p => p.Id == "k").Stamina, 1e-4f);
             Assert.AreEqual(-1f, s.Players.Find(p => p.Id == "s").Stamina, "no fatigue carried");
-            var (r, g, _) = ViewerLabels.StaminaColour(1f);
+            var (r, g, _) = ViewerLabels.StaminaColor(1f);
             Assert.IsTrue(g > .7f && r < .1f, "fresh is green");
-            (r, g, _) = ViewerLabels.StaminaColour(.5f);
+            (r, g, _) = ViewerLabels.StaminaColor(.5f);
             Assert.IsTrue(r > .8f && g > .7f, "half spent is yellow");
-            (r, g, _) = ViewerLabels.StaminaColour(0f);
+            (r, g, _) = ViewerLabels.StaminaColor(0f);
             Assert.IsTrue(r > .8f && g < .1f, "spent is red");
         }
 

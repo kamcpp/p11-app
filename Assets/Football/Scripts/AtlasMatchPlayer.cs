@@ -185,11 +185,11 @@ public sealed class AtlasMatchPlayer : MonoBehaviour
         // Translate along the approach until the first point on the scanned leather
         // touches the sphere. This also handles a rolled or pitched instep.
         var inverse=Quaternion.Inverse(facing);
-        Vector3 centre=inverse*(point-goal)/scale, direction=inverse*lane;
+        Vector3 center=inverse*(point-goal)/scale, direction=inverse*lane;
         float radius=.109f/scale, limit=float.PositiveInfinity;
         var samples=joint==12?leftSurface:rightSurface;
         foreach(var vertex in samples){
-            var offset=vertex-centre;
+            var offset=vertex-center;
             float along=Vector3.Dot(offset,direction);
             float square=radius*radius-offset.sqrMagnitude+along*along;
             if(square>=0)limit=Mathf.Min(limit,-along-Mathf.Sqrt(square));
@@ -467,10 +467,10 @@ public sealed class AtlasMatchPlayer : MonoBehaviour
     void ClearRunningBoot(int leg,Vector3 ball,float dt,float separation,float approach)
     {
         Transform foot=joints[leg+2];
-        var centre=foot.InverseTransformPoint(ball);
+        var center=foot.InverseTransformPoint(ball);
         int slot=leg==12?0:1;
         float recovery=Mathf.MoveTowards(bootClearance[slot],0,dt*.95f)*(1-approach);
-        bool near=centre.sqrMagnitude<.50f*.50f;
+        bool near=center.sqrMagnitude<.50f*.50f;
         if(!near && recovery<=0){bootClearance[slot]=0;return;}
         // Let the boot continue forward past the sphere. Choose the outward
         // tangent on this leg's side so the correction never reverses the swing.
@@ -480,7 +480,7 @@ public sealed class AtlasMatchPlayer : MonoBehaviour
         float radiusSq=radius*radius, clearance=0;
         bool overlapping=false;
         if(near)foreach(var vertex in leg==12?leftSurface:rightSurface){
-            var delta=vertex-centre;
+            var delta=vertex-center;
             float distanceSq=delta.sqrMagnitude;
             float along=Vector3.Dot(delta,direction);
             float square=radiusSq-distanceSq+along*along;

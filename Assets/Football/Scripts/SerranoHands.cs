@@ -5,7 +5,7 @@ internal sealed partial class SerranoMesh
 {
     // Rest pose in wrist space. The surface and the joint pivots must use
     // the same curved centerline, including the thumb's opposed direction.
-    internal static Vector3 FingerCentre(int side,int f,float t)
+    internal static Vector3 FingerCenter(int side,int f,float t)
     {
         if(f==4) return new Vector3(side*(-.006f-.034f*t),
             -.026f-.069f*t,.024f+.034f*Sin(2.17f*t));
@@ -33,12 +33,12 @@ public sealed partial class FootballerVisual
         {
             for(int f=0;f<5;f++)
             {
-                Vector3 Centre(float t)=>SerranoMesh.FingerCentre(side,f,t);
+                Vector3 Center(float t)=>SerranoMesh.FingerCenter(side,f,t);
                 int n=f*3;
-                joints[n]=Joint(wrist,names[f],Centre(0));
-                joints[n+1]=Joint(joints[n],"Middle",Centre(.405f)-Centre(0));
-                joints[n+2]=Joint(joints[n+1],"Tip",Centre(.695f)-Centre(.405f));
-                endPads[f]=Centre(.94f)-Centre(.695f);
+                joints[n]=Joint(wrist,names[f],Center(0));
+                joints[n+1]=Joint(joints[n],"Middle",Center(.405f)-Center(0));
+                joints[n+2]=Joint(joints[n+1],"Tip",Center(.695f)-Center(.405f));
+                endPads[f]=Center(.94f)-Center(.695f);
             }
         }
 

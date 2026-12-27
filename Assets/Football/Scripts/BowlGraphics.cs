@@ -38,9 +38,9 @@ internal static class BowlGraphics
 
     static void Set(Color32[] pixels, int index, int[] rgb)
     {
-        foreach (var c in rgb) pixels[index++] = Colour(c);
+        foreach (var c in rgb) pixels[index++] = ColorOf(c);
     }
-    static Color32 Colour(int rgb) => new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255);
+    static Color32 ColorOf(int rgb) => new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255);
 
     // Tiled samples carry broad trowel mottling and finer mineral aggregate.
     // Filtering and mipmaps suppress surface grain at broadcast distance.
@@ -157,8 +157,8 @@ internal static class BowlGraphics
     {
         const int tileWidth = 256, tileHeight = 128, width = tileWidth * 2;
         var pixels = new Color32[width * width];
-        Color32 emerald = Colour(0x186b59), mint = Colour(0x9ebea9), ivory = Colour(0xd3ccae);
-        Color32 navy = Colour(0x203840), scarlet = Colour(0xc94e3e);
+        Color32 emerald = ColorOf(0x186b59), mint = ColorOf(0x9ebea9), ivory = ColorOf(0xd3ccae);
+        Color32 navy = ColorOf(0x203840), scarlet = ColorOf(0xc94e3e);
         var atlasCrest=AthleteAppearance.CrestTexture(true);
         var novaCrest=AthleteAppearance.CrestTexture(false);
         for (int k = 0; k < 8; k++)
@@ -234,13 +234,13 @@ internal static class BowlGraphics
         for (int k=0; k<groups.Length; k++)
         {
             int tile = k+4;
-            int centre=(tile%2)*tileWidth+tileWidth/2;
+            int center=(tile%2)*tileWidth+tileWidth/2;
             int baseLine=(tile/2)*tileHeight+40;
             // (a long name in narrower letters, never past its tile; vexus-player's f32a357 ribbon by daylight)
             int sx = Mathf.Clamp(232 / Mathf.Max(1, groups[k].Length * 6), 2, k==1||k==2 ? 4 : 5);
             if (daylight)
-                StampRibbon(pixels,width,groups[k],baseLine,k==1 ? 2.38f : 3.28f,k==3 ? navy : ivory,centre,6.1f,3.8f);
-            else Stamp(pixels,width,groups[k],centre,baseLine, sx,7,k==3 ? navy : ivory);
+                StampRibbon(pixels,width,groups[k],baseLine,k==1 ? 2.38f : 3.28f,k==3 ? navy : ivory,center,6.1f,3.8f);
+            else Stamp(pixels,width,groups[k],center,baseLine, sx,7,k==3 ? navy : ivory);
         }
         // Light catches the thread pattern and folded hem across the print.
         // Bake both into the atlas so no extra sampling is needed on the flags.
@@ -277,9 +277,9 @@ internal static class BowlGraphics
         }
     }
 
-    static void Stamp(Color32[] pixels, int width, string text, int centre, int y0, int sx, int sy, Color32 ink)
+    static void Stamp(Color32[] pixels, int width, string text, int center, int y0, int sx, int sy, Color32 ink)
     {
-        int x0 = centre - (text.Length*6-1)*sx/2;
+        int x0 = center - (text.Length*6-1)*sx/2;
         foreach (char ch in text)
         {
             for (int row=0; row<7; row++)
@@ -313,9 +313,9 @@ internal static class BowlGraphics
     };
 
     static void StampRibbon(Color32[] pixels, int width, string text, int y, float unitWidth, Color32 ink,
-        float centre = -1, float unitHeight = 4.38f, float radius = 2.46f)
+        float center = -1, float unitHeight = 4.38f, float radius = 2.46f)
     {
-        float left = (centre < 0 ? width*.5f : centre) - (text.Length*8.6f-2.6f)*unitWidth*.5f;
+        float left = (center < 0 ? width*.5f : center) - (text.Length*8.6f-2.6f)*unitWidth*.5f;
         foreach (char letter in text)
         {
             if (ribbonLetters.TryGetValue(letter,out string glyph))
@@ -363,8 +363,8 @@ internal static class BowlGraphics
         {
             int k=b8%4;
             int y0=b8*band;
-            var baseInk=Colour(bg[k]);
-            var accent=Colour(details[k]);
+            var baseInk=ColorOf(bg[k]);
+            var accent=ColorOf(details[k]);
             for (int y=0; y<band; y++)
             for (int x=0; x<width; x++)
             {
@@ -377,7 +377,7 @@ internal static class BowlGraphics
                 else motif = (t<.20f || t>.84f) && (x / 11 + y / 11) % 2 == 0;
                 pixels[(y0+y)*width+x] = motif||edge ? accent : baseInk;
             }
-            StampRibbon(pixels,width,words[k],y0+14,k==3 ? 4.32f : 5.72f,Colour(fg[k]),radius:daylight ? 3.74f : 2.46f);
+            StampRibbon(pixels,width,words[k],y0+14,k==3 ? 4.32f : 5.72f,ColorOf(fg[k]),radius:daylight ? 3.74f : 2.46f);
         }
         var tex = new Texture2D(width,band*bands,TextureFormat.RGBA32,true) {
             name="Perimeter LED artwork",filterMode=FilterMode.Trilinear,wrapMode=TextureWrapMode.Clamp,anisoLevel=4

@@ -153,9 +153,9 @@ public sealed partial class FootballerVisual
         Vector3 right = transform.InverseTransformPoint(legs[1].end.position);
         Quaternion leftSole = Quaternion.Inverse(transform.rotation)*legs[0].end.rotation;
         Quaternion rightSole = Quaternion.Inverse(transform.rotation)*legs[1].end.rotation;
-        Vector3 headCentre = head.TransformPoint(new Vector3(0f,.147f,-.004f));
+        Vector3 headCenter = head.TransformPoint(new Vector3(0f,.147f,-.004f));
         Vector3 forehead = head.TransformPoint(new Vector3(0f,.177f,.086f));
-        Vector3 outward = (point-headCentre).normalized;
+        Vector3 outward = (point-headCenter).normalized;
         Vector3 toward = transform.InverseTransformDirection(point-outward*PitchBall.Radius-forehead)/scale;
         Vector3 shift = Vector3.ClampMagnitude(new Vector3(toward.x,0f,toward.z),.15f)*meet +
             Vector3.up*(Mathf.Clamp(toward.y-rise,-.072f,.053f)*meet-(.048f+.043f*jump)*load-.032f*follow-.094f*landing*close);
@@ -191,11 +191,11 @@ public sealed partial class FootballerVisual
 
     float UpperBodyBallGap(Vector3 ball,Transform joint,Vector3[] samples)
     {
-        Vector3 centre = joint.InverseTransformPoint(ball);
+        Vector3 center = joint.InverseTransformPoint(ball);
         float distance = float.PositiveInfinity;
         var shape = joint.localScale;
         foreach (var vertex in samples)
-            distance = Mathf.Min(distance,Vector3.Scale(vertex-centre,shape).sqrMagnitude);
+            distance = Mathf.Min(distance,Vector3.Scale(vertex-center,shape).sqrMagnitude);
         return Mathf.Sqrt(distance)*scale-PitchBall.Radius;
     }
 

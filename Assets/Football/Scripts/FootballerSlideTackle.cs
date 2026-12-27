@@ -191,8 +191,8 @@ public sealed partial class FootballerVisual
                 Vector3 point = slideTackle.contactPoint;
                 if (contactAge < 0f && slideHasContactRoot)
                     point += (transform.position - slideContactRoot) * (1f - Ease(-.082f, 0f, contactAge));
-                Vector3 centre = transform.InverseTransformPoint(point);
-                Vector3 contactLane = centre - transform.InverseTransformPoint(legs[slideFoot].upper.position);
+                Vector3 center = transform.InverseTransformPoint(point);
+                Vector3 contactLane = center - transform.InverseTransformPoint(legs[slideFoot].upper.position);
                 contactLane.y = 0f;
                 contactLane = Vector3.Slerp(lane, contactLane.normalized, .58f).normalized;
                 const float pitch = -3f;
@@ -200,8 +200,8 @@ public sealed partial class FootballerVisual
                 Quaternion shape = Quaternion.Euler(pitch, footYaw, 0f);
                 float rock = BootRock(pitch);
                 float floor = -BootSoleHeight(shape) / scale + .002f;
-                Vector3 baseAnkle = new Vector3(centre.x, Mathf.Max(floor, centre.y - .039f) - rock, centre.z);
-                Vector3 atBall = SeatBootOnBall(baseAnkle, centre, contactLane, shape, pitch, side, .285f) +
+                Vector3 baseAnkle = new Vector3(center.x, Mathf.Max(floor, center.y - .039f) - rock, center.z);
+                Vector3 atBall = SeatBootOnBall(baseAnkle, center, contactLane, shape, pitch, side, .285f) +
                     Vector3.up * rock;
                 ankle = Vector3.Lerp(ankle, atBall, strike);
                 boot = Quaternion.Slerp(boot, shape, strike);

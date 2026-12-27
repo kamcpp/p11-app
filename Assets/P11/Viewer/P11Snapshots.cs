@@ -1,6 +1,6 @@
 // P11's frames as the Stadium Viewer draws them (step 1.6.4): each MatchFrame of the protocol layer a
 // StadiumSnapshot, the lab viewer's own picture. P11's Pitch runs 0 to 105 by 0 to 68 meters; the viewer's is
-// centred, its goals at ±52.5. P11's frames carry no kicks: a kick is seen where the ball leaps away from a
+// centered, its goals at ±52.5. P11's frames carry no kicks: a kick is seen where the ball leaps away from a
 // Player, so the footballers still swing at it.
 using System;
 using System.Collections.Generic;
@@ -22,7 +22,7 @@ namespace P11.Viewer
 
         /// <summary>The sides' names and colors, as the Watch list gives them (the web viewer's blue and red).</summary>
         public string HomeName = "Home", AwayName = "Away";
-        public string HomeColour = "#1E63D6", AwayColour = "#E0262B";
+        public string HomeColor = "#1E63D6", AwayColor = "#E0262B";
 
         /// <summary>Whether the stream carries no Stamina nor Condition (a viewer 30 seconds behind): then no bars; else
         /// a 0 is an empty bar, shown (kam: "dont do it, show it empty").</summary>
@@ -68,8 +68,8 @@ namespace P11.Viewer
                 PlayMode = PlayModeOf(f.Phase),
                 NameA = HomeName,
                 NameB = AwayName,
-                PrimaryA = HomeColour,
-                PrimaryB = AwayColour,
+                PrimaryA = HomeColor,
+                PrimaryB = AwayColor,
                 SecondaryA = "#FFFFFF",
                 SecondaryB = "#FFFFFF",
             };

@@ -94,7 +94,7 @@ namespace P11.Protocol
     public interface IAdsApi
     {
         /// <summary>The ad catalog (JSON).</summary>
-        Task<string> Catalogue();
+        Task<string> Catalog();
 
         /// <summary>The ad spots round the stadium (JSON).</summary>
         Task<string> Spots();

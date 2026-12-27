@@ -66,8 +66,8 @@ internal sealed partial class SerranoMesh
             float arch=buzz?.0009f:shortCut?.003f:knot?.0016f:coil?.0039f:curl?.007f:.0068f;
             if(style==Style.Quiff) arch+=fringe*.005f;
             float tint=.15f+.64f*Roll();
-            int fibres=far?1:buzz?2:4+(k%3);
-            for(int j=0;j<fibres;j++)
+            int fibers=far?1:buzz?2:4+(k%3);
+            for(int j=0;j<fibers;j++)
             {
                 float offset=Noise(),lean=Noise(),u=phase+Noise()*.32f;
                 float len=length*(1+.17f*Noise());
@@ -95,9 +95,9 @@ internal sealed partial class SerranoMesh
                     if(curl && !coil) height-=.003f*arc;
                     if(style==Style.Quiff || style==Style.SidePart)
                         height+=rise*.52f*arc-1.4f*rise*t*t;
-                    var centre=anchor+flow*(len*t)+cross*lateral+normal*height;
+                    var center=anchor+flow*(len*t)+cross*lateral+normal*height;
                     var span=(cross+normal*(.46f*lean+.24f*Sin(theta)))*(width*(1-.98f*t*t));
-                    Ribbon(centre,span,tone,t,l);
+                    Ribbon(center,span,tone,t,l);
                 }
             }
         }
@@ -107,14 +107,14 @@ internal sealed partial class SerranoMesh
             Forelocks(rng);
     }
 
-    void Ribbon(Vector3 centre,Vector3 span,float tone,float t,int step)
+    void Ribbon(Vector3 center,Vector3 span,float tone,float t,int step)
     {
         int i=pos.Count;
         if(s.identity.blend.sources.x!=s.identity.blend.sources.y)
             tone=Clamp01(tone-.34f*(1-F(.03f,.67f,t))+.055f*F(.63f,1,t));
         var uv=new Vector3(tone,t,.25f);
-        Add(head,centre-span,Hair,uv);
-        Add(head,centre+span,Hair,uv);
+        Add(head,center-span,Hair,uv);
+        Add(head,center+span,Hair,uv);
         if(step==0) return;
         indices.Add(i-2); indices.Add(i-1); indices.Add(i);
         indices.Add(i); indices.Add(i-1); indices.Add(i+1);
@@ -157,8 +157,8 @@ internal sealed partial class SerranoMesh
                 lift*=.8f+.23f*tilt;
             }
             // Independent random sequence prevents LOD from changing the part.
-            var fibres=new System.Random(guides.Next());
-            float Scatter()=>(float)fibres.NextDouble()*2-1;
+            var fibers=new System.Random(guides.Next());
+            float Scatter()=>(float)fibers.NextDouble()*2-1;
             var radial=new Vector3(Sin(a),0,Cos(a));
             var tangent=new Vector3(Cos(a),0,-Sin(a));
             int strands=s.spectator?2:coil?9:curl?19:32;
@@ -203,7 +203,7 @@ internal sealed partial class SerranoMesh
 
     void BoundHair(System.Random rng)
     {
-        var centre=HeadPoint(PI,201,false,0,out _)+new Vector3(.003f,.023f,-.008f);
+        var center=HeadPoint(PI,201,false,0,out _)+new Vector3(.003f,.023f,-.008f);
         int steps=s.spectator?6:15;
         for(int i=0;i<(s.spectator?24:740);i++)
         {
@@ -215,7 +215,7 @@ internal sealed partial class SerranoMesh
             {
                 float t=j/(float)steps, phi=a+twist*t;
                 float r=(.026f+stray+.0017f*Sin(7*phi+18*t))*Sin(PI*t);
-                var p=centre+new Vector3(r*Sin(phi),-.023f*Cos(PI*t),r*Cos(phi));
+                var p=center+new Vector3(r*Sin(phi),-.023f*Cos(PI*t),r*Cos(phi));
                 var w=new Vector3(Cos(phi),0,-Sin(phi))*(s.spectator?.00069f:.000142f);
                 Ribbon(p,w,shade,t,j);
             }
@@ -264,10 +264,10 @@ internal sealed partial class SerranoMesh
                     float t=j<=steps-3 ? .97f*j/(steps-3) : j==steps-2?.991f:1;
                     float phi=Tau*i/(s.spectator?5:7);
                     float spin=phase+band*PI+rate*t;
-                    var centre=Path(t,out var cross);
+                    var center=Path(t,out var cross);
                     float r=Thickness(t);
-                    if(!s.spectator) centre+=r*.34f*(tangent*Cos(spin)+cross*Sin(spin));
-                    Add(head,centre+r*(s.spectator?1.13f:.83f)*(tangent*Cos(phi)+cross*Sin(phi)),
+                    if(!s.spectator) center+=r*.34f*(tangent*Cos(spin)+cross*Sin(spin));
+                    Add(head,center+r*(s.spectator?1.13f:.83f)*(tangent*Cos(phi)+cross*Sin(phi)),
                         Hair,new Vector3(.21f+.15f*t+.16f*Sin(phi-spin),t,.25f));
                 });
             }
@@ -283,10 +283,10 @@ internal sealed partial class SerranoMesh
                 for(int l=0;l<=32;l++)
                 {
                     float t=l/32f;
-                    var centre=Path(t*end,out var cross);
+                    var center=Path(t*end,out var cross);
                     float angle=phase+offset+t*rate*tension;
                     float r=radius*(.95f+.31f*Roll()+.17f*Sin(25*t+offset))*(1-.21f*t*t);
-                    var point=centre+r*(tangent*Cos(angle)+cross*Sin(angle));
+                    var point=center+r*(tangent*Cos(angle)+cross*Sin(angle));
                     var span=(cross*Cos(angle)-tangent*Sin(angle))*(width*(1-.9f*t*t));
                     Ribbon(point,span,shade,t,l);
                 }

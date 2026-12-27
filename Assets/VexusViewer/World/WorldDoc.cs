@@ -80,7 +80,7 @@ namespace Vexus.Viewer.World
         public float Width => (float?)FieldState["width"] ?? 20f;
         public float GoalWidth => (float?)FieldState["goal_width"] ?? 3f;
         public float PenaltyRadius => (float?)FieldState["penalty_area_radius"] ?? 6f;
-        public float CentreCircle => (float?)FieldState["centre_circle_m"] ?? 3f;
+        public float CenterCircle => (float?)FieldState["centre_circle_m"] ?? 3f;
         public bool IsPitch => Doc["field"]?["state"]?["length"] != null;
 
         // (the play mode is the engine's record, apart from the Sport's rules: ADR-0050)

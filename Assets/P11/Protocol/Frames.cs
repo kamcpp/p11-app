@@ -53,7 +53,7 @@ namespace P11.Protocol
                     case Pb.MatchEvent.KindOneofCase.Card:
                         ev.Kind = EventKind.Card;
                         ev.PlayerId = e.Card.PlayerId;
-                        ev.Card = e.Card.Color == Pb.CardColor.Red ? CardColour.Red : CardColour.Yellow;
+                        ev.Card = e.Card.Color == Pb.CardColor.Red ? CardColor.Red : CardColor.Yellow;
                         break;
                     case Pb.MatchEvent.KindOneofCase.Substitution:
                         ev.Kind = EventKind.Substitution;

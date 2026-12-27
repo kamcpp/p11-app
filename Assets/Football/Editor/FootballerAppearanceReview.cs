@@ -361,10 +361,10 @@ public static class FootballerAppearanceReview
         UnityEngine.Object.DestroyImmediate(baked);
     }
 
-    static void View(Camera camera, Vector3 centre, float yaw, float extent, int width, int height, string dir, string name)
+    static void View(Camera camera, Vector3 center, float yaw, float extent, int width, int height, string dir, string name)
     {
         Vector3 outward = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
-        camera.transform.SetPositionAndRotation(centre + outward * 4f, Quaternion.LookRotation(-outward));
+        camera.transform.SetPositionAndRotation(center + outward * 4f, Quaternion.LookRotation(-outward));
         camera.orthographicSize = extent;
         Save(camera, width, height, dir, name);
     }

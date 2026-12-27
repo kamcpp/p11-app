@@ -20,7 +20,7 @@ public sealed class AdCreatives : MonoBehaviour
     const int KeptImages = 24;
 
     static AdCreatives instance;
-    AdCatalogue catalogue;
+    AdCatalog catalog;
     string baseUrl;
     bool failed;
     RenderTexture led;
@@ -63,26 +63,26 @@ public sealed class AdCreatives : MonoBehaviour
                 server = origin;
                 baseUrl = origin.TrimEnd('/') + "/stadium/ads/";
                 failed = false;
-                catalogue = null;
-                yield return LoadCatalogue();
+                catalog = null;
+                yield return LoadCatalog();
             }
             yield return new WaitForSecondsRealtime(2f);
         }
     }
 
-    IEnumerator LoadCatalogue()
+    IEnumerator LoadCatalog()
     {
         using var request = UnityWebRequest.Get(baseUrl + "catalogue.json");
         yield return request.SendWebRequest();
         if (request.result != UnityWebRequest.Result.Success)
         {
-            Debug.Log($"[p11] no ads' catalogue at {baseUrl}: {request.error}");
+            Debug.Log($"[p11] no ads' catalog at {baseUrl}: {request.error}");
             failed = true;
             yield break;
         }
-        catalogue = AdCatalogue.Parse(request.downloadHandler.text);
-        if (catalogue == null) { failed = true; yield break; }
-        Debug.Log($"[p11] the ads' catalogue read from {baseUrl}");
+        catalog = AdCatalog.Parse(request.downloadHandler.text);
+        if (catalog == null) { failed = true; yield break; }
+        Debug.Log($"[p11] the ads' catalog read from {baseUrl}");
         // (each entry's adjacent spots, as its creative names them: kam, 2026-12-20)
         var spans = new int[PerimeterAds.EntryCount];
         for (int e = 0; e < spans.Length; e++)
@@ -92,16 +92,16 @@ public sealed class AdCreatives : MonoBehaviour
 
     /// <summary>The catalog's creative of a rotation's entry, or null.</summary>
     AdCreative CreativeOf((bool house, int index) entry) =>
-        catalogue == null ? null :
-        entry.house ? catalogue.House(PerimeterAds.HouseLine(entry.index), PerimeterAds.Arena)
-                    : catalogue.Brand(PerimeterAds.BrandOf(entry.index));
+        catalog == null ? null :
+        entry.house ? catalog.House(PerimeterAds.HouseLine(entry.index), PerimeterAds.Arena)
+                    : catalog.Brand(PerimeterAds.BrandOf(entry.index));
 
     /// <summary>The boards at a moment, drawn from the creatives: false while they cannot be (the
     /// catalog not arrived, none on the plane), the painted boards then.</summary>
     public bool Draw(AdRotation.Slot[] shown, AdRotation.Slot[] soon, List<(bool house, int index)> entries,
         IReadOnlyList<Texture2D> ribbons)
     {
-        if (failed || catalogue == null) return false;
+        if (failed || catalog == null) return false;
         var onShow = new AdCreative[shown.Length];
         for (int i = 0; i < shown.Length; i++) onShow[i] = CreativeOf(entries[shown[i].Entry]);
         // (the boards turn to the creatives once every ad on show has arrived)
@@ -111,7 +111,7 @@ public sealed class AdCreatives : MonoBehaviour
             foreach (var c in onShow) if (c == null || !Ready(c.Image)) all = false;
             Want(onShow); Want(soon, entries);
             if (!all) return false;
-            led = new RenderTexture(AdCatalogue.Width * Columns, AdCatalogue.Height * Rows, 0, RenderTextureFormat.ARGB32)
+            led = new RenderTexture(AdCatalog.Width * Columns, AdCatalog.Height * Rows, 0, RenderTextureFormat.ARGB32)
             {
                 name = "LED boards", useMipMap = true, autoGenerateMips = false,
                 filterMode = FilterMode.Trilinear, anisoLevel = 8, wrapMode = TextureWrapMode.Clamp,
@@ -121,7 +121,7 @@ public sealed class AdCreatives : MonoBehaviour
         }
         Swap(ribbons);
         Want(onShow); Want(soon, entries);
-        var video = AdCatalogue.VideoSlots(onShow);
+        var video = AdCatalog.VideoSlots(onShow);
         Play(onShow, video);
         bool any = false;
         var previous = RenderTexture.active;
@@ -178,7 +178,7 @@ public sealed class AdCreatives : MonoBehaviour
         RenderTexture.active = led;
         GL.PushMatrix();
         // (band 0 at the texture's foot, as the boards' UVs read it)
-        GL.Viewport(new Rect(column * AdCatalogue.Width, strip * AdCatalogue.Height, AdCatalogue.Width, AdCatalogue.Height));
+        GL.Viewport(new Rect(column * AdCatalog.Width, strip * AdCatalog.Height, AdCatalog.Width, AdCatalog.Height));
         GL.LoadOrtho();
         slot.SetPass(0);
         GL.Begin(GL.QUADS);
@@ -262,7 +262,7 @@ public sealed class AdCreatives : MonoBehaviour
         foreach (var v in wanted)
         {
             if (clips.ContainsKey(v)) { if (!clips[v].player.isPlaying) clips[v].player.Play(); continue; }
-            var target = new RenderTexture(AdCatalogue.Width, AdCatalogue.Height, 0, RenderTextureFormat.ARGB32) { name = "Ad clip " + v };
+            var target = new RenderTexture(AdCatalog.Width, AdCatalog.Height, 0, RenderTextureFormat.ARGB32) { name = "Ad clip " + v };
             target.Create();
             var player = gameObject.AddComponent<VideoPlayer>();
             player.source = VideoSource.Url;

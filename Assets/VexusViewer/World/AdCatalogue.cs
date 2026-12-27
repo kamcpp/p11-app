@@ -22,7 +22,7 @@ namespace Vexus.Viewer.World
     /// `/stadium/ads/catalog.json`, made by scripts/ad-creatives.swift; each of the rotation's
     /// entries (a brand of `PerimeterAds.json`, a line of the platform's) matched to its creative
     /// by name.</summary>
-    public sealed class AdCatalogue
+    public sealed class AdCatalog
     {
         /// <summary>An ad's size on its board (texels).</summary>
         public const int Width = 1536, Height = 256;
@@ -33,11 +33,11 @@ namespace Vexus.Viewer.World
         public readonly List<AdCreative> List = new List<AdCreative>();
 
         /// <summary>The catalog's document, or null when it is none.</summary>
-        public static AdCatalogue Parse(string json)
+        public static AdCatalog Parse(string json)
         {
             JObject d;
             try { d = JObject.Parse(json); } catch { return null; }
-            var c = new AdCatalogue
+            var c = new AdCatalog
             {
                 RotateMs = (int?)d["rotate_ms"] ?? 10000,
                 FadeMs = (int?)d["fade_ms"] ?? 1000,

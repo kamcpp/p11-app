@@ -10,7 +10,7 @@ namespace Vexus.Viewer.World
     {
         /// <summary>A stamina bar's color (kam, 2026-12-09: "with similar colors rangin from green
         /// to red, very similar to PES or FIFA"): green fresh, yellow half spent, red spent.</summary>
-        public static (float r, float g, float b) StaminaColour(float stamina)
+        public static (float r, float g, float b) StaminaColor(float stamina)
         {
             float s = Math.Max(0f, Math.Min(1f, stamina));
             return s >= .5f ? ((1f - s) * 2f * .95f, .82f, .18f) : (.95f, s * 2f * .82f, .18f);

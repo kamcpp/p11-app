@@ -12,7 +12,7 @@ internal static class SquadProfiles
         public float shirtHemDrop = .064f, sleeveLength = .167f;
         public float armScale = 1f, thighScale = 1f, calfScale = 1f;
         public float sockBelowKnee = .055f;
-        public string bootColour, bootAccent;
+        public string bootColor, bootAccent;
     }
 
     [Serializable]

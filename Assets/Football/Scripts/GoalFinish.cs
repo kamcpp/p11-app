@@ -25,7 +25,7 @@ public sealed class GoalFinish
     // A save is cued by an actual shot and an approaching goal-mouth crossing.
     // The animation can therefore also play for saved and narrowly missed shots.
     float recentShotTime = -100f, attemptedShot = -100f, diveStart = -100f;
-    float diveCancelledAt = -1f;
+    float diveCanceledAt = -1f;
     int attackerTeam, keeperIndex = -1, setKeeperIndex = -1, preparingKeeper = -1;
     int lastShooter = -1, scorer = -1, scoringTeam;
     int celebrationScorer = -1;
@@ -155,9 +155,9 @@ public sealed class GoalFinish
         if (raw.authoritativeBall && activeDive >= 0)
         {
             var keeper = raw.players[activeDive];
-            if (diveCancelledAt < 0f && (keeper.upcomingHand == MatchFeed.ContactKind.HandHold ||
-                keeper.contactKind == MatchFeed.ContactKind.HandHold)) diveCancelledAt = clock;
-            if (diveCancelledAt >= 0f && clock-diveCancelledAt >= .14f)
+            if (diveCanceledAt < 0f && (keeper.upcomingHand == MatchFeed.ContactKind.HandHold ||
+                keeper.contactKind == MatchFeed.ContactKind.HandHold)) diveCanceledAt = clock;
+            if (diveCanceledAt >= 0f && clock-diveCanceledAt >= .14f)
                 activeDive = keeperIndex = -1;
         }
         return handling.Present(result,source,activeDive);
@@ -171,7 +171,7 @@ public sealed class GoalFinish
         incoming = Vector3.zero;
         approachTime = -1f;
         recentShotTime = attemptedShot = diveStart = -100f;
-        diveCancelledAt = -1f;
+        diveCanceledAt = -1f;
         keeperIndex = setKeeperIndex = lastShooter = scorer = preparingKeeper = -1;
         celebrationScorer = -1;
         supportingRunner = -1;
@@ -264,7 +264,7 @@ public sealed class GoalFinish
             keeperIndex = i;
             attemptedShot = recentShotTime;
             diveStart = raw.matchSeconds;
-            diveCancelledAt = -1f;
+            diveCanceledAt = -1f;
             defendingEnd = side;
             diveToward = Vector3.forward * Mathf.Sign(offset);
             handHeight = diveAimHeight = Mathf.Clamp(crossing.y + .10f, .20f, 1.80f);
@@ -299,8 +299,8 @@ public sealed class GoalFinish
         var sample = observedFrame.players[index];
         if (sample.keeper) actor.SetHandPreview(sample.upcomingHand,sample.handPoint,sample.handIn);
         float shotAge = index == preparingKeeper ? preparationTime : index == setKeeperIndex ? clock - recentShotTime : -1f;
-        float diveWeight = diveCancelledAt < 0f ? 1f :
-            1f-Mathf.SmoothStep(0f,1f,Mathf.Clamp01((clock-diveCancelledAt)/.14f));
+        float diveWeight = diveCanceledAt < 0f ? 1f :
+            1f-Mathf.SmoothStep(0f,1f,Mathf.Clamp01((clock-diveCanceledAt)/.14f));
         actor.SetGoalAttempt(diveToward, defendingEnd, handHeight, diveAimHeight, diveOrigin, diveVelocity, diveArrival, diveRange,
             index == keeperIndex ? clock - diveStart : -1f, shotAge, diveWeight);
     }
@@ -556,16 +556,16 @@ public sealed class GoalFinish
         }
     }
 
-    static void AddReactionSteps(ref MatchFeed.PlayerPose player,Vector3 direction,float metres,
+    static void AddReactionSteps(ref MatchFeed.PlayerPose player,Vector3 direction,float meters,
         float age,float start,float end)
     {
         float t = Mathf.InverseLerp(start,end,age);
         player.facing = Vector3.Slerp(player.facing,direction,SmoothRange(start-.34f,start+.23f,age));
-        player.position += direction*(metres*t*t*(3f-2f*t));
-        player.velocity += direction*(metres*6f*t*(1f-t)/(end-start));
+        player.position += direction*(meters*t*t*(3f-2f*t));
+        player.velocity += direction*(meters*6f*t*(1f-t)/(end-start));
     }
 
-    float ClearReactionSteps(int subject,Vector3 start,Vector3 direction,float metres,Vector3 scorerDestination)
+    float ClearReactionSteps(int subject,Vector3 start,Vector3 direction,float meters,Vector3 scorerDestination)
     {
         float FirstApproach(Vector3 other,float distance)
         {
@@ -579,8 +579,8 @@ public sealed class GoalFinish
 
         for (int i = 0; i < approach.Length; i++)
             if (i != subject)
-                metres = FirstApproach(approach[i].position+approach[i].velocity/5.5f,metres);
-        return FirstApproach(scorerDestination,metres);
+                meters = FirstApproach(approach[i].position+approach[i].velocity/5.5f,meters);
+        return FirstApproach(scorerDestination,meters);
     }
 
     float Clearance(Vector3 start,Vector3 direction,int subject)

@@ -292,18 +292,18 @@ public static class StadiumBowl
             return 2f * ((s & 2) == 0 ? cx : cz);
         }
 
-        public void Axes(int s, float u, out Vector3 centre, out Vector3 tangent, out Vector3 normal)
+        public void Axes(int s, float u, out Vector3 center, out Vector3 tangent, out Vector3 normal)
         {
             switch (s)
             {
-                case 0: centre = new Vector3(Mathf.LerpUnclamped(-cx,cx,u),0,cz); break;
-                case 1: centre = new Vector3(cx,0,cz); break;
-                case 2: centre = new Vector3(cx,0,Mathf.LerpUnclamped(cz,-cz,u)); break;
-                case 3: centre = new Vector3(cx,0,-cz); break;
-                case 4: centre = new Vector3(Mathf.LerpUnclamped(cx,-cx,u),0,-cz); break;
-                case 5: centre = new Vector3(-cx,0,-cz); break;
-                case 6: centre = new Vector3(-cx,0,Mathf.LerpUnclamped(-cz,cz,u)); break;
-                default: centre = new Vector3(-cx,0,cz); break;
+                case 0: center = new Vector3(Mathf.LerpUnclamped(-cx,cx,u),0,cz); break;
+                case 1: center = new Vector3(cx,0,cz); break;
+                case 2: center = new Vector3(cx,0,Mathf.LerpUnclamped(cz,-cz,u)); break;
+                case 3: center = new Vector3(cx,0,-cz); break;
+                case 4: center = new Vector3(Mathf.LerpUnclamped(cx,-cx,u),0,-cz); break;
+                case 5: center = new Vector3(-cx,0,-cz); break;
+                case 6: center = new Vector3(-cx,0,Mathf.LerpUnclamped(-cz,cz,u)); break;
+                default: center = new Vector3(-cx,0,cz); break;
             }
             float angle = (s / 2 + ((s & 1) != 0 ? u : 0f)) * Mathf.PI * .5f;
             normal = new Vector3(Mathf.Sin(angle),0,Mathf.Cos(angle));
@@ -348,11 +348,11 @@ public static class StadiumBowl
             return c + (layout.radius + depth) * n + y * up;
         }
 
-        void Band(BowlMesh mesh, float a, float b, float depth1, float y1, float depth2, float y2, int colour, bool ceiling = false)
+        void Band(BowlMesh mesh, float a, float b, float depth1, float y1, float depth2, float y2, int color, bool ceiling = false)
         {
             layout.Axes(section, (a + b) * .5f, out _, out _, out Vector3 n);
             Vector3 side = -(y2 - y1) * n + (depth2 - depth1) * up;
-            mesh.Quad(At(a,depth1,y1),At(b,depth1,y1),At(b,depth2,y2),At(a,depth2,y2),ceiling ? -side : side,colour);
+            mesh.Quad(At(a,depth1,y1),At(b,depth1,y1),At(b,depth2,y2),At(a,depth2,y2),ceiling ? -side : side,color);
         }
 
         public void Generate(Mesh[] blueHourCanopy)
@@ -408,7 +408,7 @@ public static class StadiumBowl
                 }
                 if (MainTunnel(bay)) PlayersTunnel((a+b)*.5f);
                 if ((section == 2 || section == 6) && bay == bays/2) GoalEndScreen((a+b)*.5f);
-                if (!layout.blueHour || straightStand) SupporterColours(a,b,bay);
+                if (!layout.blueHour || straightStand) SupporterColors(a,b,bay);
                 if (!layout.blueHour && section == 0) NorthArch(a,b,bay);
                 if (bay%2 == 1 || bay == bays-1) FinishCrowdChunk();
             }
@@ -716,9 +716,9 @@ public static class StadiumBowl
             }
         }
 
-        void AisleNosing(float centre, float halfWidth, float depth, float height)
+        void AisleNosing(float center, float halfWidth, float depth, float height)
         {
-            float a=centre-halfWidth, b=centre+halfWidth;
+            float a=center-halfWidth, b=center+halfWidth;
             Band(stone,a,b,depth-.014f,height-.043f,depth-.014f,height+.003f,16);
             Band(stone,a,b,depth-.014f,height+.003f,depth+.04f,height+.003f,16);
         }
@@ -731,18 +731,18 @@ public static class StadiumBowl
             Band(stone,a,b,rear,y+.067f,rear,y+rise,TerraceRiser);
         }
 
-        void Seat(Vector3 p, Vector3 t, Vector3 n, int colour)
+        void Seat(Vector3 p, Vector3 t, Vector3 n, int color)
         {
             crowd.SetMovement(p.y,0,0);
             distant.SetMovement(p.y,0,0);
-            SeatFront(crowd,p,t,n,colour,true);
-            SeatFront(distant,p,t,n,colour,false);
+            SeatFront(crowd,p,t,n,color,true);
+            SeatFront(distant,p,t,n,color,false);
             if (!SeenFromBehind) return;
-            SeatBack(crowd,p,t,n,colour);
-            SeatBack(distant,p,t,n,colour);
+            SeatBack(crowd,p,t,n,color);
+            SeatBack(distant,p,t,n,color);
         }
 
-        static void SeatFront(BowlMesh mesh, Vector3 foot, Vector3 side, Vector3 back, int colour, bool detailed)
+        static void SeatFront(BowlMesh mesh, Vector3 foot, Vector3 side, Vector3 back, int color, bool detailed)
         {
             var hinge = foot + up*.445f + back*.149f;
             var shoulder = foot + up*.725f + back*.214f;
@@ -753,11 +753,11 @@ public static class StadiumBowl
             var d = shoulder-side*.200f;
             var e = crown+side*.158f;
             var f = crown-side*.158f;
-            mesh.Quad(a,b,c,d,-back,colour);
-            mesh.Quad(d,c,e,f,-back,colour);
+            mesh.Quad(a,b,c,d,-back,color);
+            mesh.Quad(d,c,e,f,-back,color);
             if (!detailed) return;
             var lip = hinge - back*.313f - up*.027f;
-            mesh.Quad(lip-side*.182f,lip+side*.182f,b,a,up,colour);
+            mesh.Quad(lip-side*.182f,lip+side*.182f,b,a,up,color);
             mesh.Quad(lip-side*.182f,lip+side*.182f,lip+side*.166f-up*.043f,lip-side*.166f-up*.043f,-back,86);
             for (int sign=-1; sign<=1; sign+=2)
             {
@@ -765,21 +765,21 @@ public static class StadiumBowl
                 var at = hinge + edge*.174f - back*.04f;
                 mesh.Quad(at,at-back*.18f,at-back*.16f-up*.26f,at-up*.26f,edge,86);
                 mesh.Quad(hinge+edge*.177f,shoulder+edge*.200f,shoulder+edge*.200f+back*.032f,
-                    hinge+edge*.177f+back*.032f,edge,colour);
+                    hinge+edge*.177f+back*.032f,edge,color);
             }
         }
 
-        static void SeatBack(BowlMesh mesh, Vector3 foot, Vector3 side, Vector3 back, int colour)
+        static void SeatBack(BowlMesh mesh, Vector3 foot, Vector3 side, Vector3 back, int color)
         {
             var baseRail = foot + up*.445f + back*.181f;
             var shoulder = foot + up*.725f + back*.246f;
             var crown = shoulder + up*.055f - back*.016f;
             mesh.Quad(baseRail-side*.177f,baseRail+side*.177f,
-                shoulder+side*.200f,shoulder-side*.200f,back,colour);
+                shoulder+side*.200f,shoulder-side*.200f,back,color);
             mesh.Quad(shoulder-side*.200f,shoulder+side*.200f,
-                crown+side*.158f,crown-side*.158f,back+up,colour);
+                crown+side*.158f,crown-side*.158f,back+up,color);
             mesh.Quad(crown-side*.158f,crown+side*.158f,
-                crown+side*.158f-back*.032f,crown-side*.158f-back*.032f,up,colour);
+                crown+side*.158f-back*.032f,crown-side*.158f-back*.032f,up,color);
         }
 
         // Cameras above the south stand look over the supporters' shoulders
@@ -848,7 +848,7 @@ public static class StadiumBowl
         static readonly float[] rz = {0f,-.89f,-.89f,0f,.85f,.85f};
 
         void Loft(Vector3 a, Vector3 b, Vector3 t, Vector3 n, float w0, float w1, float d0, float d1,
-            int colour, int faces = 6, int portrait = -1, float low = 0f, float high = 1f)
+            int color, int faces = 6, int portrait = -1, float low = 0f, float high = 1f)
         {
             float height=Mathf.Max(.015f,Vector3.Dot(b-a,up));
             float slope=Mathf.Clamp((w0-w1+d0-d1)*.25f/height,-.32f,.58f);
@@ -862,14 +862,14 @@ public static class StadiumBowl
                 Vector3 lowerLeft=a+ax*w0+az*d0, lowerRight=a+bx*w0+bz*d0;
                 Vector3 upperRight=b+bx*w1+bz*d1, upperLeft=b+ax*w1+az*d1;
                 if (portrait>=0 && i<3)
-                    crowd.RoundFace(lowerLeft,lowerRight,upperRight,upperLeft,left,right,portrait,colour,
+                    crowd.RoundFace(lowerLeft,lowerRight,upperRight,upperLeft,left,right,portrait,color,
                         new Vector2((1f-rx[i])*.5f,low),new Vector2((1f-rx[j])*.5f,high));
                 else
-                    crowd.RoundQuad(lowerLeft,lowerRight,upperRight,upperLeft,left,right,colour);
+                    crowd.RoundQuad(lowerLeft,lowerRight,upperRight,upperLeft,left,right,color);
             }
         }
 
-        void Limb(Vector3 a, Vector3 b, Vector3 t, float r, float end, int colour)
+        void Limb(Vector3 a, Vector3 b, Vector3 t, float r, float end, int color)
         {
             var axis=(b-a).normalized;
             var front=Vector3.Cross(axis,t).normalized;
@@ -878,7 +878,7 @@ public static class StadiumBowl
             {
                 int j=(i+1)%6;
                 Vector3 left=side*rx[i]+front*rz[i],right=side*rx[j]+front*rz[j];
-                crowd.RoundQuad(a+left*r,a+right*r,b+right*end,b+left*end,left,right,colour);
+                crowd.RoundQuad(a+left*r,a+right*r,b+right*end,b+left*end,left,right,color);
             }
         }
 
@@ -1102,10 +1102,10 @@ public static class StadiumBowl
             Loft(jaw,cheek,headSide,back,hw*.79f,hw,.073f,.097f,face,portrait:portrait,low:.24f,high:.70f);
             Loft(cheek,brow,headSide,back,hw,hw*.98f,.097f,.096f,face,portrait:portrait,low:.70f,high:1f);
             bool cap = v < .11f;
-            int hairColour = cap ? (v<.055f ? 60 : 40) : hair;
+            int hairColor = cap ? (v<.055f ? 60 : 40) : hair;
             var crown = brow+up*(.054f*size);
-            Loft(brow,crown,headSide,back,hw*(cap?1.08f:1.02f),hw*.69f,.097f,.063f,hairColour);
-            Loft(crown,crown+up*.014f,headSide,back,hw*.69f,hw*.18f,.063f,.016f,hairColour);
+            Loft(brow,crown,headSide,back,hw*(cap?1.08f:1.02f),hw*.69f,.097f,.063f,hairColor);
+            Loft(crown,crown+up*.014f,headSide,back,hw*.69f,hw*.18f,.063f,.016f,hairColor);
             if(!cap && v>.23f && v<.46f)
             {
                 // Longer hair follows the far side of the jaw and the nape,
@@ -1134,7 +1134,7 @@ public static class StadiumBowl
                 if (cap)
                 {
                     var brim = brow-back*.064f;
-                    crowd.Quad(brim-headSide*hw,brim+headSide*hw,brim+headSide*hw*.73f-back*.077f,brim-headSide*hw*.73f-back*.077f,up,hairColour);
+                    crowd.Quad(brim-headSide*hw,brim+headSide*hw,brim+headSide*hw*.73f-back*.077f,brim-headSide*hw*.73f-back*.077f,up,hairColor);
                 }
             }
             if (v < .15f)
@@ -1148,12 +1148,12 @@ public static class StadiumBowl
         {
             // The horizontal scarf makes the high arms read even when each
             // supporter occupies only a few pixels from the gantry.
-            Vector3 centre = shoulder + up * (.325f * size) - back * .06f;
-            Vector3 l = centre - side * (width + .225f), r = centre + side * (width + .225f);
-            Vector3 hem = centre - up * .043f;
+            Vector3 center = shoulder + up * (.325f * size) - back * .06f;
+            Vector3 l = center - side * (width + .225f), r = center + side * (width + .225f);
+            Vector3 hem = center - up * .043f;
             int fabric = away ? 95 : 93;
-            crowd.Quad(l,centre-up*.014f,hem-up*.022f,l-up*.05f,-back,fabric);
-            crowd.Quad(centre-up*.014f,r,r-up*.05f,hem-up*.022f,-back,fabric);
+            crowd.Quad(l,center-up*.014f,hem-up*.022f,l-up*.05f,-back,fabric);
+            crowd.Quad(center-up*.014f,r,r-up*.05f,hem-up*.022f,-back,fabric);
             crowd.Quad(l-side*.07f-up*.055f,l,l-up*.047f,l-side*.045f-up*.092f,-back,94);
             crowd.Quad(r,r+side*.074f-up*.042f,r+side*.051f-up*.089f,r-up*.049f,-back,94);
         }
@@ -1270,7 +1270,7 @@ public static class StadiumBowl
             }
         }
 
-        void SupporterColours(float a, float b, int bay)
+        void SupporterColors(float a, float b, int bay)
         {
             bool homeEnd = section == 6 || section == 7;
             bool awayEnd = section == 1 || section == 2;
@@ -1373,8 +1373,8 @@ public static class StadiumBowl
             float z = 3.4f, top = Crown(u)-4.54f;
             float span = 12.6f, height = span * .375f;
             layout.Axes(section,u,out _,out Vector3 side,out Vector3 normal);
-            Vector3 centre = At(u,z,top-height*.5f);
-            Vector3 P(float x,float y,float depth=0) => centre+side*x+up*y+normal*depth;
+            Vector3 center = At(u,z,top-height*.5f);
+            Vector3 P(float x,float y,float depth=0) => center+side*x+up*y+normal*depth;
             float w=span*.5f, h=height*.5f;
             stone.Quad(P(-w-.19f,-h-.19f,.05f),P(w+.19f,-h-.19f,.05f),
                 P(w+.19f,h+.19f,.05f),P(-w-.19f,h+.19f,.05f),-normal,100);
@@ -1637,16 +1637,16 @@ public static class StadiumBowl
                 layout.Axes(section,mid,out _,out Vector3 along,out Vector3 outward);
                 var facing = (-outward*.85f-up*.53f).normalized;
                 var rise = (up*.85f-outward*.53f).normalized;
-                var centre = At(mid,front+.01f,y+.025f) + facing*.22f;
+                var center = At(mid,front+.01f,y+.025f) + facing*.22f;
                 var hl = along*2.40f;
                 var hv = rise*1.12f;
-                lampHalo.Face(centre-hl-hv,centre+hl-hv,centre+hl+hv,centre-hl+hv,facing,
+                lampHalo.Face(center-hl-hv,center+hl-hv,center+hl+hv,center-hl+hv,facing,
                     Vector2.zero,Vector2.right,Vector2.one,Vector2.up);
                 int lampTint=(section+bay)%3 == 0 ? 29 : 30;
                 var authored=GroundFixtureModel.Shared;
                 if (authored!=null)
                 {
-                    var mount=Matrix4x4.TRS(centre-facing*.18f,Quaternion.LookRotation(facing,rise),Vector3.one);
+                    var mount=Matrix4x4.TRS(center-facing*.18f,Quaternion.LookRotation(facing,rise),Vector3.one);
                     roof.AppendFixture(authored.bank,mount,5);
                     roof.AppendFixture(authored.hanger,mount,6);
                     roofLights.AppendFixture(authored.lens,mount,lampTint,true);

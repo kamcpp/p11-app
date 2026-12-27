@@ -204,7 +204,7 @@ public static class ActionReview
                         var wrist=actor.transform.Find($"Pelvis/Spine/{side} shoulder/{side} elbow/{side} wrist");
                         return Vector3.Distance(wrist.TransformPoint(0,-.074f,.004f),shown.ball);
                     }
-                    Debug.Log(FormattableString.Invariant($"Palm centres {trial} {i} {Pad("L"):F4} {Pad("R"):F4}"));
+                    Debug.Log(FormattableString.Invariant($"Palm centers {trial} {i} {Pad("L"):F4} {Pad("R"):F4}"));
                 }
                 if(samples && i%5!=0) continue;
                 ball.position=shown.ball;

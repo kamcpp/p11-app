@@ -60,10 +60,10 @@ public static class SquadReview
             var primaries=new System.Collections.Generic.HashSet<int>();
             var styles=new System.Collections.Generic.HashSet<SquadIdentity.Style>();
             var shapes=new System.Collections.Generic.HashSet<int>();
-            var colours=new System.Collections.Generic.HashSet<Vector3>();
+            var colors=new System.Collections.Generic.HashSet<Vector3>();
             for(int n=1;n<=22;n++)
             {
-                if(n==12) { styles.Clear(); shapes.Clear(); colours.Clear(); }
+                if(n==12) { styles.Clear(); shapes.Clear(); colors.Clear(); }
                 sample.Fill(p,n);
                 var mix=p.identity.blend;
                 var ids=mix.sources;
@@ -73,7 +73,7 @@ public static class SquadReview
                 Check(mix.skull.x>.5f && mix.eyes.y>.5f && mix.nose.z>.5f,"Lost regional dominance.");
                 Check(mix.IsValid && mix.skull!=mix.eyes && mix.eyes!=mix.nose,"Invalid feature weights.");
                 Check(p.identity.active && styles.Add(p.identity.style) && shapes.Add(p.identity.shape)
-                    && colours.Add(p.identity.tone),"Repeated outline, colour or groom in a fresh eleven.");
+                    && colors.Add(p.identity.tone),"Repeated outline, color or groom in a fresh eleven.");
                 foreach(var field in ranges)
                 {
                     float v=Convert.ToSingle(field.f.GetValue(p));

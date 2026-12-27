@@ -6,7 +6,7 @@ using Vexus.Viewer.World;
 
 namespace Vexus.Viewer.Tests
 {
-    public class AdCatalogueTests
+    public class AdCatalogTests
     {
         const string Served = @"{""rotate_ms"": 8000, ""fade_ms"": 900, ""list"": [
             {""brand"": ""house:PROMPT 11"", ""image"": ""house-prompt-11.png"", ""house"": true},
@@ -19,9 +19,9 @@ namespace Vexus.Viewer.Tests
 
         // the rotation's entries find their creatives by name; a file only beside the catalog
         [Test]
-        public void each_ad_of_the_rotation_finds_its_creative_beside_the_catalogue()
+        public void each_ad_of_the_rotation_finds_its_creative_beside_the_catalog()
         {
-            var c = AdCatalogue.Parse(Served);
+            var c = AdCatalog.Parse(Served);
             Assert.AreEqual(8000, c.RotateMs);
             Assert.AreEqual(900, c.FadeMs);
             Assert.AreEqual(4, c.List.Count, "no path, no other site");
@@ -30,15 +30,15 @@ namespace Vexus.Viewer.Tests
             Assert.IsNull(c.Brand("SNEAKY"));
             Assert.AreEqual("house-prompt-11.png", c.House("PROMPT 11").Image);
             Assert.IsNull(c.Brand("PROMPT 11"), "a line of the platform's is not a brand");
-            Assert.IsNull(AdCatalogue.Parse("not json"));
-            Assert.IsNull(AdCatalogue.Parse(@"{""list"": []}"));
+            Assert.IsNull(AdCatalog.Parse("not json"));
+            Assert.IsNull(AdCatalog.Parse(@"{""list"": []}"));
         }
 
         // the ground's own name: the arena's creative, else the platform's first line
         [Test]
         public void an_arena_without_its_creative_shows_the_platforms_first_line()
         {
-            var c = AdCatalogue.Parse(Served);
+            var c = AdCatalog.Parse(Served);
             Assert.AreEqual("house-eleven-park.png", c.House("ELEVEN PARK", "ELEVEN PARK").Image);
             Assert.AreEqual("house-prompt-11.png", c.House("NORTH FIELD", "NORTH FIELD").Image);
             Assert.IsNull(c.House("NORTH FIELD", "ELEVEN PARK"));
@@ -51,7 +51,7 @@ namespace Vexus.Viewer.Tests
             AdCreative Clip(string v) => new AdCreative { Image = v + ".png", Video = v + ".mp4" };
             var a = Clip("a");
             var onShow = new[] { a, Clip("b"), new AdCreative { Image = "still.png" }, a, Clip("c"), Clip("d"), Clip("e"), a, null };
-            var slots = AdCatalogue.VideoSlots(onShow);
+            var slots = AdCatalog.VideoSlots(onShow);
             CollectionAssert.AreEqual(new[] { true, true, false, true, true, true, false, true, false }, slots);
         }
     }

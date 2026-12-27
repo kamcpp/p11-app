@@ -87,7 +87,7 @@ internal sealed class AthleteAppearance
         }
         if (fit != null)
         {
-            if (ColorUtility.TryParseHtmlString("#"+fit.bootColour,out Color matchedBoot))
+            if (ColorUtility.TryParseHtmlString("#"+fit.bootColor,out Color matchedBoot))
                 boot=matchedBoot;
             if (keeper)
             {
@@ -138,9 +138,9 @@ internal sealed class AthleteAppearance
         new S(.516f,.077f,.063f,.001f)
     };
 
-    static float JerseyFeature(float position,float centre,float width)
+    static float JerseyFeature(float position,float center,float width)
     {
-        float offset=(position-centre)/width;
+        float offset=(position-center)/width;
         return Mathf.Exp(-offset*offset);
     }
 
@@ -1105,7 +1105,7 @@ internal sealed class AthleteAppearance
             float fold=(.0045f*Mathf.Sin(pleat)+.002f*Mathf.Sin(2*pleat+.8f)+(bottom*.003f*Mathf.Sin(a*8-y*15)))*(1-junction);
             float thighX=s*(.093f+.080f*build+fold+bottom*(.002f+.002f*Mathf.Max(0,side*s)));
             float thighZ=c*(.102f+fold+bottom*.006f)-.005f;
-            // Local coordinates are centred on the hip socket, not the pelvis.
+            // Local coordinates are centered on the hip socket, not the pelvis.
             float x=Mathf.Lerp(thighX,waistX-thigh.localPosition.x,junction);
             float z=Mathf.Lerp(thighZ,waistZ,junction);
             float hemLift=(.008f*(1+side*s) + .004f*Mathf.Sin(3*a+variant*.15f)) *
@@ -1147,7 +1147,7 @@ internal sealed class AthleteAppearance
     static readonly float[] bootWidth={.013f,.034f,.044f,.044f,.043f,.046f,.053f,.054f,.043f,.025f,.006f};
     static readonly float[] bootRoof={-.042f,.006f,.022f,.020f,.008f,-.009f,-.025f,-.036f,-.044f,-.047f,-.052f};
     static readonly float[] studDepth={-.041f,-.016f,.092f,.139f};
-    const float StudHeight=.0085f, StudLength=.012f, StudCentreY=-.081f;
+    const float StudHeight=.0085f, StudLength=.012f, StudCenterY=-.081f;
     const float PlateOffset=.005f, PlateEdge=.006f;
     internal static int BootRows => bootDepth.Length;
 
@@ -1176,7 +1176,7 @@ internal sealed class AthleteAppearance
         float sin=Mathf.Sin(angle), cos=Mathf.Cos(angle);
         float projectedHeel=-studDepth[0]*sin, projectedToe=-studDepth[studDepth.Length-1]*sin;
         float height=StudHeight*cos, length=StudLength*sin;
-        float bottom=StudCentreY*cos+Mathf.Min(projectedHeel,projectedToe)-Mathf.Sqrt(height*height+length*length);
+        float bottom=StudCenterY*cos+Mathf.Min(projectedHeel,projectedToe)-Mathf.Sqrt(height*height+length*length);
         for(int row=0;row<BootRows;row++)
             bottom=Mathf.Min(bottom,(BootFloor(row)-PlateOffset-PlateEdge)*cos-sin*bootDepth[row]);
         return bottom;
@@ -1302,7 +1302,7 @@ internal sealed class AthleteAppearance
         }
         for(int i=0;i<8;i++)
         {
-            mesh.Oval(foot,new Vector3(((i&1)==0?-1:1)*.030f,StudCentreY,studDepth[i/2]),
+            mesh.Oval(foot,new Vector3(((i&1)==0?-1:1)*.030f,StudCenterY,studDepth[i/2]),
                 new Vector3(.008f,StudHeight,StudLength),Color.Lerp(sole,boot,.32f),8,4);
         }
     }

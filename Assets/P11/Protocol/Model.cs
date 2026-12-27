@@ -9,7 +9,7 @@ namespace P11.Protocol
 
     public enum Phase { PreMatch, FirstHalf, HalfTime, SecondHalf, Finished }
 
-    public enum CardColour { Yellow, Red }
+    public enum CardColor { Yellow, Red }
 
     /// <summary>A Player as a frame shows it: where it stands, which way it faces, its state.</summary>
     public sealed class PlayerFrame
@@ -50,7 +50,7 @@ namespace P11.Protocol
         public EventKind Kind;
         /// <summary>A goal's scorer; a card's Player.</summary>
         public string PlayerId = "";
-        public CardColour Card;
+        public CardColor Card;
         /// <summary>A substitution's Players.</summary>
         public string PlayerOn = "", PlayerOff = "";
         /// <summary>The phase begun.</summary>

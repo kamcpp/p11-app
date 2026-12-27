@@ -189,9 +189,9 @@ internal sealed class AuthoredAtlasKit
         float Blend(float low, float high, float position) =>
             Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(low, high, position));
 
-        float Depth(float position, float front, float back, float centre)
+        float Depth(float position, float front, float back, float center)
         {
-            float offset = position - centre;
+            float offset = position - center;
             return offset * Mathf.Lerp(back, front, Blend(-.018f, .018f, offset));
         }
 
@@ -252,11 +252,11 @@ internal sealed class AuthoredAtlasKit
             {
                 var oldAnkle = previousAnkles[side];
                 float progress = (point.y-oldAnkle.y)/(oldKnee.y-oldAnkle.y);
-                var centre = Vector3.LerpUnclamped(ankle,knee,progress);
-                var oldCentre = Vector3.LerpUnclamped(oldAnkle,oldKnee,progress);
+                var center = Vector3.LerpUnclamped(ankle,knee,progress);
+                var oldCenter = Vector3.LerpUnclamped(oldAnkle,oldKnee,progress);
                 float calf = Blend(.52f, .85f, progress);
                 float towardCuff = Blend(.63f, .90f, progress);
-                Vector3 radial = point-oldCentre;
+                Vector3 radial = point-oldCenter;
                 radial.x *= .97f + ease + .04f * calf;
                 radial.z = Depth(radial.z, 1.025f + ease, .87f + ease + .06f * calf, 0f);
                 // Follow the upper calf, with the cuff riding higher at the
@@ -280,7 +280,7 @@ internal sealed class AuthoredAtlasKit
                 radial.y += sockAnkleClearance + .015f * Blend(.51f, .72f, progress)
                     - .034f * Blend(.73f, .91f, progress)
                     - .234f * radial.z * Blend(.68f, .90f, progress);
-                return centre+radial;
+                return center+radial;
             }
 
             var oldThigh = previousThighs[side];

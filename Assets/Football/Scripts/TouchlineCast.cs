@@ -65,7 +65,7 @@ public sealed class TouchlineCast : MonoBehaviour
             cameraFinishes=new[]{metal,grip,lens,tally};
         }
         referee = Child(transform, "Referee", Vector3.zero).gameObject.AddComponent<FootballerVisual>();
-        referee.InitializeOfficial(FootballerVisual.OfficialRole.Centre);
+        referee.InitializeOfficial(FootballerVisual.OfficialRole.Center);
         for (int i = 0; i < 2; i++)
         {
             bool home = i == 0;
@@ -435,8 +435,8 @@ public sealed class TouchlineCast : MonoBehaviour
         var restart = frame.restart;
         bool whistle = restart.Active && MatchStoppage.RequiresWhistle(restart.cause);
         bool goal = restart.Active && restart.cause == MatchFeed.RestartCause.Goal;
-        bool signalling = (whistle || goal) && restart.age < 1.48f;
-        var subject = signalling ? restart.point : frame.ball;
+        bool signaling = (whistle || goal) && restart.age < 1.48f;
+        var subject = signaling ? restart.point : frame.ball;
         subject.y = 0f;
         // Keep the referee on a diagonal several meters away from the likely
         // next contact, with a clear line of sight to the ball and its marker.
@@ -465,7 +465,7 @@ public sealed class TouchlineCast : MonoBehaviour
             refereePosition = Vector3.SmoothDamp(refereePosition, target, ref refereeVelocity, .49f, 6.6f, dt);
 
         var direction = subject - refereePosition;
-        if (signalling)
+        if (signaling)
         {
             if (goal) direction = -refereePosition;
             else
@@ -484,11 +484,11 @@ public sealed class TouchlineCast : MonoBehaviour
         }
         if (direction.sqrMagnitude < .01f) direction = referee.transform.forward;
         Vector3 facing = direction.normalized;
-        if (!signalling && refereeVelocity.sqrMagnitude > 4f)
+        if (!signaling && refereeVelocity.sqrMagnitude > 4f)
             facing = Vector3.Slerp(facing, refereeVelocity.normalized, .63f);
         referee.SetBallContext(frame.ball, MatchFeed.ContactKind.None, subject, -1f, cut);
         referee.Pose(refereePosition, facing, refereeVelocity, 0f, false, 0f, dt);
-        if (signalling) referee.SignalRestart(direction.normalized, restart.age, whistle);
+        if (signaling) referee.SignalRestart(direction.normalized, restart.age, whistle);
         referee.HangWhistle();
     }
 
@@ -643,7 +643,7 @@ public sealed class TouchlineCast : MonoBehaviour
         int pose=(n+(home?1:2))%5;
         bool bib=n%4!=0;
         var jersey=home ? C(21,120,111) : C(191,63,48);
-        var bibColour=home
+        var bibColor=home
             ? Mix(C(167,186,72),C(206,219,107),.22f*(n%3))
             : Mix(C(133,166,215),C(155,179,206),.34f*(n%3));
         var shorts=home ? C(210,220,211) : Navy;
@@ -658,7 +658,7 @@ public sealed class TouchlineCast : MonoBehaviour
         var shoulder=p+V(sideways,tall,.023f+lean);
         m.Oval(p+V(0,.52f,.015f),V(.175f,.109f,.142f),shorts);
         var neck=shoulder+V(0,.037f,.010f);
-        m.TrainingShirt(waist,rib,shoulder,neck,jersey,bib,bibColour);
+        m.TrainingShirt(waist,rib,shoulder,neck,jersey,bib,bibColor);
         m.Loft(neck-V(0,.016f,0),neck+V(0,.006f,0),.078f,.068f,.069f,.061f,Mix(jersey,Chalk,.42f));
         if (heads!=null) MakeHead(heads,neck+V(0,.002f,.005f),skin,hair,false,n);
         for(int s=-1;s<=1;s+=2)
@@ -698,7 +698,7 @@ public sealed class TouchlineCast : MonoBehaviour
 
     static void MakeStanding(SidelineMesh m,Color32 coat,Color32 skin,bool coach,bool home)
     {
-        var panelColour = coach ? Mix(coat,Steel,.19f) : C(101,137,151);
+        var panelColor = coach ? Mix(coat,Steel,.19f) : C(101,137,151);
         var trim = coach ? (home ? C(74,146,136) : C(178,100,74)) : C(189,198,189);
         var lower = Mix(coat,Charcoal,.30f);
         var hem=V(.008f,.873f,-.012f);
@@ -708,8 +708,8 @@ public sealed class TouchlineCast : MonoBehaviour
         var collar=V(-.005f,1.528f,.008f);
         m.Loft(hem,belly,.174f,.173f,.124f,.124f,coat);
         m.Loft(belly,chest,.173f,.205f,.124f,.139f,coat);
-        m.Loft(chest,shoulders,.205f,.19f,.139f,.105f,panelColour);
-        m.Loft(shoulders,collar,.189f,.080f,.105f,.070f,panelColour);
+        m.Loft(chest,shoulders,.205f,.19f,.139f,.105f,panelColor);
+        m.Loft(shoulders,collar,.189f,.080f,.105f,.070f,panelColor);
         m.Loft(hem-V(0,.020f,0),hem,.174f,.175f,.124f,.125f,lower);
         m.Loft(collar-V(0,.018f,0),collar+V(0,.036f,0),.087f,.078f,.076f,.072f,lower);
         // Zipper tape follows the chest contour, and a pull reflects more than the fabric.
@@ -749,9 +749,9 @@ public sealed class TouchlineCast : MonoBehaviour
                 elbow=side==1 ? V(.287f,1.22f,.052f) : V(-.228f,1.135f,.029f);
                 hand=side==1 ? V(.181f,1.038f,.113f) : V(-.143f,.965f,.119f);
             }
-            m.Oval(shoulder,V(.081f,.074f,.081f),panelColour);
+            m.Oval(shoulder,V(.081f,.074f,.081f),panelColor);
             var shoulderEnd=Vector3.Lerp(shoulder,elbow,.40f);
-            m.Limb(shoulder,shoulderEnd,.079f,.068f,panelColour);
+            m.Limb(shoulder,shoulderEnd,.079f,.068f,panelColor);
             m.Limb(shoulderEnd,elbow,.068f,.061f,coat);
             var cuff=Vector3.Lerp(elbow,hand,.88f);
             m.Limb(elbow,cuff,.061f,.045f,coat); m.Limb(cuff,hand,.045f,.041f,lower);
@@ -767,8 +767,8 @@ public sealed class TouchlineCast : MonoBehaviour
         else
         {
             // A blue utility vest reads against the dark clothes and tripod at a distance.
-            m.Loft(V(.013f,1.045f,-.006f),V(-.004f,1.36f,.014f),.179f,.211f,.129f,.144f,panelColour);
-            m.Loft(V(-.004f,1.36f,.014f),V(-.010f,1.454f,.013f),.211f,.196f,.144f,.111f,panelColour);
+            m.Loft(V(.013f,1.045f,-.006f),V(-.004f,1.36f,.014f),.179f,.211f,.129f,.144f,panelColor);
+            m.Loft(V(-.004f,1.36f,.014f),V(-.010f,1.454f,.013f),.211f,.196f,.144f,.111f,panelColor);
             // Side-entry pouch and laminated field credential.
             m.Box(V(.138f,1.12f,.098f),V(.062f,.081f,.039f),lower);
             m.Limb(V(-.045f,1.49f,.101f),V(.061f,1.29f,.153f),.004f,.004f,trim);
@@ -868,13 +868,13 @@ internal enum SidelineFinish { Cloth, Skin, Polymer, Metal, Optic, Ground }
 internal sealed class SidelineMesh
 {
     readonly List<Vector3> vertices=new List<Vector3>(), normals=new List<Vector3>();
-    readonly List<Color32> colours=new List<Color32>();
+    readonly List<Color32> colors=new List<Color32>();
     readonly List<int> triangles=new List<int>();
     readonly List<Vector4> surfaces = new List<Vector4>();
     public SidelineFinish FinishType { get; set; }
     int Add(Vector3 p,Vector3 n,Color32 c)
     {
-        int i=vertices.Count;vertices.Add(p);normals.Add(n);colours.Add(c);
+        int i=vertices.Count;vertices.Add(p);normals.Add(n);colors.Add(c);
         surfaces.Add(new Vector4(p.x, p.y, p.z, (float)FinishType));
         return i;
     }
@@ -902,7 +902,7 @@ internal sealed class SidelineMesh
     }
     public void Limb(Vector3 a,Vector3 b,float ra,float rb,Color32 c)=>Loft(a,b,ra,rb,ra,rb,c);
     public void TrainingShirt(Vector3 waist, Vector3 rib, Vector3 shoulder, Vector3 neck,
-        Color32 jersey, bool bib, Color32 bibColour)
+        Color32 jersey, bool bib, Color32 bibColor)
     {
         // The bib and its armholes share the torso surface. Separate panels tend to
         // intersect the jersey where the seated player leans forward at the shoulders.
@@ -931,11 +931,11 @@ internal sealed class SidelineMesh
             for (int column = 0; column < sides; column++)
             {
                 int sector = column % (sides / 2);
-                int centreDistance = Mathf.Min(sector, sides / 2 - 1 - sector);
-                bool covered = row == 1 || row == 2 || (row == 3 && centreDistance <= 4)
-                    || (row == 4 && centreDistance > 0 && centreDistance <= 3)
-                    || (row == 5 && centreDistance >= 2 && centreDistance <= 3);
-                var tint = bib && covered ? bibColour : jersey;
+                int centerDistance = Mathf.Min(sector, sides / 2 - 1 - sector);
+                bool covered = row == 1 || row == 2 || (row == 3 && centerDistance <= 4)
+                    || (row == 4 && centerDistance > 0 && centerDistance <= 3)
+                    || (row == 5 && centerDistance >= 2 && centerDistance <= 3);
+                var tint = bib && covered ? bibColor : jersey;
                 float a = column * 2 * Mathf.PI / sides;
                 float b = (column + 1) * 2 * Mathf.PI / sides;
                 Quad(Add(Point(row, a), Normal(row, a), tint), Add(Point(row, b), Normal(row, b), tint),
@@ -997,7 +997,7 @@ internal sealed class SidelineMesh
     public Mesh Finish(string name, bool upload=true)
     {
         var mesh=new Mesh {name=name};
-        mesh.SetVertices(vertices);mesh.SetNormals(normals);mesh.SetColors(colours);
+        mesh.SetVertices(vertices);mesh.SetNormals(normals);mesh.SetColors(colors);
         mesh.SetUVs(0, surfaces);
         mesh.SetTriangles(triangles,0); mesh.RecalculateBounds();
         if (upload) mesh.UploadMeshData(true);

@@ -53,9 +53,9 @@ public sealed class TurfDetail : MonoBehaviour
         if (low != carpet.gameObject.activeSelf) carpet.gameObject.SetActive(low);
         if (!low) return;
         var groundLook = Vector3.ProjectOnPlane(cam.transform.forward,Vector3.up).normalized;
-        var centre = eye+groundLook*4f;
-        turf.SetVector("_TurfDetailOrigin",new Vector4(centre.x,centre.z,0,0));
-        var next = new Vector2Int(Mathf.RoundToInt(centre.x/TileSize),Mathf.RoundToInt(centre.z/TileSize));
+        var center = eye+groundLook*4f;
+        turf.SetVector("_TurfDetailOrigin",new Vector4(center.x,center.z,0,0));
+        var next = new Vector2Int(Mathf.RoundToInt(center.x/TileSize),Mathf.RoundToInt(center.z/TileSize));
         if (next != cell)
         {
             cell = next;
@@ -66,8 +66,8 @@ public sealed class TurfDetail : MonoBehaviour
         foreach (var tile in tiles)
         {
             var origin=tile.transform.position;
-            float dx = Mathf.Max(0,Mathf.Abs(origin.x-centre.x)-TileSize*.5f-.04f);
-            float dz = Mathf.Max(0,Mathf.Abs(origin.z-centre.z)-TileSize*.5f-.04f);
+            float dx = Mathf.Max(0,Mathf.Abs(origin.x-center.x)-TileSize*.5f-.04f);
+            float dz = Mathf.Max(0,Mathf.Abs(origin.z-center.z)-TileSize*.5f-.04f);
             float distance=dx*dx+dz*dz;
             bool visible = distance <= DrawRadius*DrawRadius;
             if (visible != tile.gameObject.activeSelf) tile.gameObject.SetActive(visible);

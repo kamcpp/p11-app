@@ -31,7 +31,7 @@ public class CameraControlTests
         // (kam: "do not let the camera go below the supporter seats"): nothing on the pitch's side of the front wall,
         // higher row by row going out, never above the stand's top
         const float length = 105f, width = 68f;
-        Assert.AreEqual(0f, StadiumBowl.SeatHeight(length, width, false, 0f, 0f), "the centre spot");
+        Assert.AreEqual(0f, StadiumBowl.SeatHeight(length, width, false, 0f, 0f), "the center spot");
         Assert.AreEqual(0f, StadiumBowl.SeatHeight(length, width, false, 60f, 0f), "behind the goal line, before the wall");
         float front = StadiumBowl.SeatHeight(length, width, false, 0f, width * .5f + 7.5f);
         float back = StadiumBowl.SeatHeight(length, width, false, 0f, width * .5f + 25f);

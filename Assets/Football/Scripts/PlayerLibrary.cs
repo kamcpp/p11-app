@@ -11,9 +11,9 @@ public static class PlayerLibrary
         public string name,style,beard;
         public Vector4 orbitFit,noseFit,jawFit;
         public Vector4[] rings;
-        public Vector4 socket,lid,nose,mouth,cheek,detail,profile,groom,relief,mark,centre,span,tone,hair,iris;
+        public Vector4 socket,lid,nose,mouth,cheek,detail,profile,groom,relief,mark,center,span,tone,hair,iris;
     }
-    [Serializable] sealed class Catalogue { public Model[] players; }
+    [Serializable] sealed class Catalog { public Model[] players; }
     static Model[] library;
     static readonly Texture2D[] plates=new Texture2D[Count/4];
 
@@ -23,7 +23,7 @@ public static class PlayerLibrary
         if(library==null)
         {
             var json=Resources.Load<TextAsset>("FootballFaces/Library");
-            var list=JsonUtility.FromJson<Catalogue>(json.text).players;
+            var list=JsonUtility.FromJson<Catalog>(json.text).players;
             if(list.Length!=Count || Array.Exists(list,p=>p.rings.Length!=24))
                 throw new InvalidOperationException("Incomplete player library.");
             library=list;
@@ -57,11 +57,11 @@ public static class PlayerLibrary
         player.identity.part=face.groom.z;
         player.boots=new Color32(234,232,224,255);
         player.accent=new Color32(231,82,19,255);
-        player.hair=Colour(face.hair);
-        player.iris=Colour(face.iris);
+        player.hair=ColorOf(face.hair);
+        player.iris=ColorOf(face.iris);
     }
     internal static Vector3 Balance(Vector4 tone)=>new Vector3(tone.x/.705f,tone.y/.493f,tone.z/.385f);
-    internal static Color Colour(Vector4 rgb)=>new Color(rgb.x,rgb.y,rgb.z);
+    internal static Color ColorOf(Vector4 rgb)=>new Color(rgb.x,rgb.y,rgb.z);
     internal static void Bind(MaterialPropertyBlock block,FaceBlend blend)
     {
         block.SetVector("_SourceIds",new Vector4(blend.sources.x,blend.sources.y,blend.sources.z,0));
@@ -76,7 +76,7 @@ public static class PlayerLibrary
             eye+=data.socket*blend.eyes[i];
             block.SetTexture("_Portrait"+i,plates[index]);
             block.SetVector("_Mark"+i,data.mark);
-            block.SetVector("_Centre"+i,data.centre);
+            block.SetVector("_Centre"+i,data.center);
             block.SetVector("_Span"+i,data.span);
             block.SetVector("_Relief"+i,data.relief);
             block.SetVector("_Tone"+i,data.tone);

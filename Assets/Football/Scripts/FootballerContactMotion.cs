@@ -842,7 +842,7 @@ public sealed partial class FootballerVisual
             approachIn<plannedIn-.042f && contactLocal.sqrMagnitude>1.18f;
         if(!receivingSoon && Mathf.Abs(predicted.x)>.13f) return predicted.x<0?0:1;
 
-        // On a centred ball, prefer the foot already in swing. A long reach
+        // On a centered ball, prefer the foot already in swing. A long reach
         // can favor the other instep even when both feet have time to arrive.
         Vector3 leftHip=new Vector3(-.054f,.873f,.018f);
         Vector3 rightHip=new Vector3(.054f,.873f,.018f);
@@ -1206,9 +1206,9 @@ public sealed partial class FootballerVisual
     float ContactGap(Vector3 hip,Vector3 ankle,Vector3 ball,float footYaw,float pitch,int side)
     {
         Vector3 capped=hip+Vector3.ClampMagnitude(ankle+Vector3.up*BootRock(pitch)-hip,Femur+Tibia-.0005f);
-        Vector3 centre=Quaternion.Inverse(Quaternion.Euler(pitch,footYaw,0))*(ball-capped);
+        Vector3 center=Quaternion.Inverse(Quaternion.Euler(pitch,footYaw,0))*(ball-capped);
         float best=float.PositiveInfinity;
-        foreach(var vertex in BootContactSamples[(side+1)/2]) best=Mathf.Min(best,(vertex-centre).sqrMagnitude);
+        foreach(var vertex in BootContactSamples[(side+1)/2]) best=Mathf.Min(best,(vertex-center).sqrMagnitude);
         return Mathf.Abs(Mathf.Sqrt(best)-.11f/scale);
     }
 

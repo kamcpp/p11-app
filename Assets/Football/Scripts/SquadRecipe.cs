@@ -17,14 +17,14 @@ public sealed partial class SquadRecipe
     public void UpgradeAppearance() => version=Version;
     public SquadRecipe(int seed) { this.seed=seed; }
 
-    public enum Position { Keeper, Defence, Midfield, Attack }
+    public enum Position { Keeper, Defense, Midfield, Attack }
     public static Position Role(int number)
     {
         Check(number);
         switch(number)
         {
             case 1: case 12: return Position.Keeper;
-            case 2: case 3: case 4: case 5: case 13: case 14: case 15: case 16: return Position.Defence;
+            case 2: case 3: case 4: case 5: case 13: case 14: case 15: case 16: return Position.Defense;
             case 6: case 8: case 10: case 17: case 18: case 19: return Position.Midfield;
             default: return Position.Attack;
         }
@@ -100,8 +100,8 @@ public sealed partial class SquadRecipe
         p.generatedNumber=number;
         p.awayKit=false;
         p.spectator=spectator;
-        int min=role==Position.Keeper?184:role==Position.Defence?175:role==Position.Midfield?167:169;
-        int max=role==Position.Keeper?199:role==Position.Defence?195:role==Position.Midfield?189:194;
+        int min=role==Position.Keeper?184:role==Position.Defense?175:role==Position.Midfield?167:169;
+        int max=role==Position.Keeper?199:role==Position.Defense?195:role==Position.Midfield?189:194;
         p.heightCm=min+r.Pick(max-min+1);
         // Keep muscle groups and garment fit coherent, with room for
         // variation within a build. Roles influence height, never ability.

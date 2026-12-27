@@ -27,7 +27,7 @@ public static class TeamLook
         teamId != null && crestsById.TryGetValue(teamId, out var c) ? c : null;
 
     /// <summary>A `#RRGGBB` color, or null.</summary>
-    public static Color? Colour(string hex) =>
+    public static Color? ColorOf(string hex) =>
         hex != null && ColorUtility.TryParseHtmlString(hex.StartsWith("#") ? hex : "#" + hex, out var c) ? c : (Color?)null;
 
     /// <summary>Asks for a Team's crest once, naming it as the screen shows it.</summary>

@@ -94,7 +94,7 @@ public sealed partial class FootballerVisual
             if(Mathf.Abs(lateral)>bias) sprintFoot=lateral<0?0:1;
             else if(!control)
             {
-                // For a centred ball, let the foot expected to bear weight at
+                // For a centered ball, let the foot expected to bear weight at
                 // contact keep its step and use the other boot for the touch.
                 float atTouch=Mathf.Repeat(phase+cadence*remaining-.14f,1f);
                 sprintFoot=atTouch<.25f || atTouch>=.75f ? 1 : 0;

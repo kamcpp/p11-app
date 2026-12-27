@@ -111,9 +111,9 @@ internal sealed partial class SerranoMesh
     {
         if(s.identity.style==Style.TopKnot)
         {
-            var centre=HeadPoint(PI,201,false,0,out _)+new Vector3(0,.009f,-.012f);
+            var center=HeadPoint(PI,201,false,0,out _)+new Vector3(0,.009f,-.012f);
             bool library=s.identity.blend.sources.x>0;
-            if(library) centre+=new Vector3(.003f,.014f,.004f);
+            if(library) center+=new Vector3(.003f,.014f,.004f);
             int sides=s.spectator?18:library?106:48,rows=s.spectator?11:library?50:25;
             Grid(sides,rows,(i,j)=>{
                 float a=Tau*i/sides,t=PI*(j/(rows-1f)-.5f);
@@ -122,11 +122,11 @@ internal sealed partial class SerranoMesh
                 {
                     float rope=Sin(15*a+7*t+.7f*Sin(6*t))+.37f*Sin(37*a+21*t);
                     r*=.87f+.074f*rope;
-                    Add(head,centre+new Vector3(r*Sin(a),.023f*Sin(t),r*Cos(a)),Hair,
+                    Add(head,center+new Vector3(r*Sin(a),.023f*Sin(t),r*Cos(a)),Hair,
                         new Vector3(.46f+.32f*rope,t/PI+.5f,.25f));
                     return;
                 }
-                Add(head,centre+new Vector3(r*Sin(a),.026f*Sin(t),r*Cos(a)),Hair,
+                Add(head,center+new Vector3(r*Sin(a),.026f*Sin(t),r*Cos(a)),Hair,
                     new Vector3(.38f+.25f*Cos(13*a+5*t),.5f,0));
             });
         }
@@ -144,10 +144,10 @@ internal sealed partial class SerranoMesh
                 float t=j/(steps-1f),phi=Tau*i/around;
                 var axis=radial*length+Vector3.up*(.052f-.089f*t);
                 var cross=Vector3.Cross(tangent,axis.normalized);
-                var centre=root+radial*(length*t-.003f)+Vector3.up*(.052f*t-.0445f*t*t-.006f)
+                var center=root+radial*(length*t-.003f)+Vector3.up*(.052f*t-.0445f*t*t-.006f)
                     +tangent*(.007f*t*Sin(k+.8f*t));
                 float r=(.0053f+.00054f*Sin(3*phi+28*t+k))*(1-.98f*F(.78f,1,t));
-                Add(head,centre+r*(tangent*Cos(phi)+cross*Sin(phi)),Hair,
+                Add(head,center+r*(tangent*Cos(phi)+cross*Sin(phi)),Hair,
                     new Vector3(.39f+.19f*Sin(2*phi+32*t),t,0));
             });
         }

@@ -331,9 +331,9 @@ public static class PlayerStudioReplay
             // camera has rendered. Do not advance the simulation or audio.
             if(legs && i>=195 && i<255)
             {
-                var centre=hip.position+Vector3.down*.24f;
+                var center=hip.position+Vector3.down*.24f;
                 var view=new Vector3(-3.52f,.84f,1.68f);
-                camera.transform.SetPositionAndRotation(centre+view,Quaternion.LookRotation(-view));
+                camera.transform.SetPositionAndRotation(center+view,Quaternion.LookRotation(-view));
                 camera.fieldOfView=14.75f;
                 camera.GetComponent<PresentationLens>().Focus(view.magnitude,true,false);
                 FootballerAppearanceReview.Save(camera,1440,1080,output,"Legs"+(i-195).ToString("D3"));

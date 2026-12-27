@@ -61,15 +61,15 @@ internal sealed class BowlMesh
         return new Vector2(phase, Mathf.Clamp01(weight) * amplitude);
     }
 
-    static Vector2 Swatch(int colour) => new Vector2(((colour & 15) + .5f) / 16f, ((colour >> 4) + .5f) / 16f);
+    static Vector2 Swatch(int color) => new Vector2(((color & 15) + .5f) / 16f, ((color >> 4) + .5f) / 16f);
 
-    public void AppendFixture(Mesh mesh,Matrix4x4 matrix,int colour,bool preserveLensUV=false)
+    public void AppendFixture(Mesh mesh,Matrix4x4 matrix,int color,bool preserveLensUV=false)
     {
         var points=mesh.vertices;
         var surfaceNormals=mesh.normals;
         var coordinates=preserveLensUV ? mesh.uv : null;
         int start=positions.Count;
-        var swatch=Swatch(colour);
+        var swatch=Swatch(color);
         for (int i=0; i<points.Length; i++)
         {
             positions.Add(matrix.MultiplyPoint3x4(points[i]));
@@ -79,9 +79,9 @@ internal sealed class BowlMesh
         foreach (int index in mesh.triangles) triangles.Add(start+index);
     }
 
-    public void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 outward, int colour)
+    public void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 outward, int color)
     {
-        var p = Swatch(colour);
+        var p = Swatch(color);
         Face(a, b, c, d, outward, p, p, p, p);
     }
 
@@ -108,10 +108,10 @@ internal sealed class BowlMesh
 
     // Contiguous sections of clothing and skin use the same endpoint normals
     // on neighboring faces. Reuse the existing vertices and packed layout.
-    public void RoundQuad(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Vector3 left,Vector3 right,int colour)
+    public void RoundQuad(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Vector3 left,Vector3 right,int color)
     {
         int start=positions.Count;
-        Quad(a,b,c,d,left+right,colour);
+        Quad(a,b,c,d,left+right,color);
         normals[start]=normals[start+3]=left.normalized;
         normals[start+1]=normals[start+2]=right.normalized;
     }
@@ -130,19 +130,19 @@ internal sealed class BowlMesh
         normals[start+1]=normals[start+2]=right.normalized;
     }
 
-    public void Beam(Vector3 a, Vector3 b, float radius, int colour)
+    public void Beam(Vector3 a, Vector3 b, float radius, int color)
     {
         var axis = (b - a).normalized;
         var refAxis = Mathf.Abs(axis.y) > .9f ? Vector3.forward : Vector3.up;
         var x = Vector3.Cross(axis, refAxis).normalized * radius;
         var z = Vector3.Cross(axis, x).normalized * radius;
-        Quad(a - x - z, b - x - z, b + x - z, a + x - z, -z, colour);
-        Quad(a + x - z, b + x - z, b + x + z, a + x + z, x, colour);
-        Quad(a + x + z, b + x + z, b - x + z, a - x + z, z, colour);
-        Quad(a - x + z, b - x + z, b - x - z, a - x - z, -x, colour);
+        Quad(a - x - z, b - x - z, b + x - z, a + x - z, -z, color);
+        Quad(a + x - z, b + x - z, b + x + z, a + x + z, x, color);
+        Quad(a + x + z, b + x + z, b - x + z, a - x + z, z, color);
+        Quad(a - x + z, b - x + z, b - x - z, a - x - z, -x, color);
     }
 
-    public void Tube(Vector3 a, Vector3 b, float radius, int colour)
+    public void Tube(Vector3 a, Vector3 b, float radius, int color)
     {
         var axis = (b - a).normalized;
         var along = Mathf.Abs(axis.y) > .9f ? Vector3.forward : Vector3.up;
@@ -153,7 +153,7 @@ internal sealed class BowlMesh
         {
             float angle = i * Mathf.PI * .25f;
             Vector3 next = x * Mathf.Cos(angle) + z * Mathf.Sin(angle);
-            Quad(a + previous,b + previous,b + next,a + next,previous+next,colour);
+            Quad(a + previous,b + previous,b + next,a + next,previous+next,color);
             previous = next;
         }
     }

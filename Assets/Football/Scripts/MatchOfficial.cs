@@ -4,7 +4,7 @@ using UnityEngine.Rendering;
 
 public sealed partial class FootballerVisual
 {
-    internal enum OfficialRole { Centre, Near, Far }
+    internal enum OfficialRole { Center, Near, Far }
     static Material officialsKit;
     Transform officialGrip;
 
@@ -13,8 +13,8 @@ public sealed partial class FootballerVisual
     internal void InitializeOfficial(OfficialRole role)
     {
         if (hips) return;
-        bool centre = role == OfficialRole.Centre;
-        SetupRig(centre ? 44 : role == OfficialRole.Near ? 42 : 43,
+        bool center = role == OfficialRole.Center;
+        SetupRig(center ? 44 : role == OfficialRole.Near ? 42 : 43,
             role != OfficialRole.Far, false, 0, true, 0);
         string path = "Officials/" + role;
         var asset = Resources.Load<TextAsset>(path);
@@ -43,7 +43,7 @@ public sealed partial class FootballerVisual
             arm.end = Joint(arm.lower, label+"wrist", Vector3.down*forearmLength);
         }
         var wrist = arms[1].end;
-        officialGrip = Joint(wrist, centre ? "Whistle loop" : "Assistant's flag",
+        officialGrip = Joint(wrist, center ? "Whistle loop" : "Assistant's flag",
             wrist.InverseTransformPoint(transform.TransformPoint(handle)));
         Transform[] bones = {
             hips, chest, neck, head,

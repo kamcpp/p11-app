@@ -373,7 +373,7 @@ public sealed class AccountPage : VisualElement
         if (m.DeletionEffectiveAt == null)
             actions.Add(Kit.Busy("Delete the account", () => Act.Run(api, () => api.RequestDeletion(), "Deletion requested: 30 days to cancel", () => loaded.Reload()), outline: true));
         else
-            actions.Add(Kit.Busy("Cancel the deletion", () => Act.Run(api, () => api.CancelDeletion(), "Deletion cancelled", () => loaded.Reload()), outline: true));
+            actions.Add(Kit.Busy("Cancel the deletion", () => Act.Run(api, () => api.CancelDeletion(), "Deletion canceled", () => loaded.Reload()), outline: true));
         page.Add(actions);
         return page;
     }

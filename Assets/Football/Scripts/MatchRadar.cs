@@ -50,19 +50,19 @@ internal static class MatchRadar
         var surround = new Rect(pitch.x - padX, pitch.y - padY, pitch.width + 2 * padX, pitch.height + 2 * padY);
         paint.Rounded(surround, 0f, Panel); // (square: no rounded corners in P11's UI)
 
-        float metre = pitch.width / length;
+        float meter = pitch.width / length;
         float stroke = Mathf.Max(.7f, scale);
-        Vector2 centre = pitch.center;
+        Vector2 center = pitch.center;
         paint.Stroke(pitch, stroke, Line);
-        paint.Fill(new Rect(centre.x - stroke * .5f, pitch.y, stroke, pitch.height), Line);
-        paint.Circle(centre, 9.15f * metre, Line, stroke);
-        paint.Circle(centre, .9f * scale, Line);
+        paint.Fill(new Rect(center.x - stroke * .5f, pitch.y, stroke, pitch.height), Line);
+        paint.Circle(center, 9.15f * meter, Line, stroke);
+        paint.Circle(center, .9f * scale, Line);
         for (int side = -1; side <= 1; side += 2)
         {
             float goalX = side < 0 ? pitch.xMin : pitch.xMax;
-            Area(paint, goalX, centre.y, side, 16.5f * metre, 40.32f * metre, stroke);
-            Area(paint, goalX, centre.y, side, 5.5f * metre, 18.32f * metre, stroke);
-            Area(paint, goalX, centre.y, -side, 2.2f * metre, 7.32f * metre, stroke);
+            Area(paint, goalX, center.y, side, 16.5f * meter, 40.32f * meter, stroke);
+            Area(paint, goalX, center.y, side, 5.5f * meter, 18.32f * meter, stroke);
+            Area(paint, goalX, center.y, -side, 2.2f * meter, 7.32f * meter, stroke);
         }
 
         // Keep the ends of the keeper bar visible around a carried ball.
@@ -136,10 +136,10 @@ internal static class MatchRadar
             paint.Circle(point, radius, tint);
             return;
         }
-        paint.Rounded(Centred(point, size + 2 * outline), radius + outline, Ink);
-        paint.Rounded(Centred(point, size), radius, tint);
+        paint.Rounded(Centered(point, size + 2 * outline), radius + outline, Ink);
+        paint.Rounded(Centered(point, size), radius, tint);
     }
 
-    static Rect Centred(Vector2 point, float size) =>
+    static Rect Centered(Vector2 point, float size) =>
         new Rect(point.x - size * .5f, point.y - size * .5f, size, size);
 }

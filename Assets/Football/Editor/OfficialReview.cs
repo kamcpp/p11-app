@@ -11,7 +11,7 @@ public static class OfficialReview
 {
     const string Key = "Football.OfficialReview";
     static readonly string[] Names = { "Referee", "Near assistant referee", "Far assistant referee" };
-    static readonly string[] Roles = { "Centre", "Near", "Far" };
+    static readonly string[] Roles = { "Center", "Near", "Far" };
 
     static OfficialReview()
     {

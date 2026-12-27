@@ -477,8 +477,8 @@ public sealed class FacePortrait : VisualElement
     static readonly string[] HairStyles = { "shaved", "buzz cut", "short", "crew cut", "side part", "quiff", "curly", "afro", "long", "man bun", "mohawk", "braids" };
     static readonly string[] Beards = { "none", "stubble", "moustache", "goatee", "full beard" };
     static readonly string[] SkinNames = { "very light", "light", "medium", "tan", "brown", "dark" };
-    static readonly string[] HairColorNames = { "black", "dark brown", "brown", "light brown", "blond", "red", "grey", "white" };
-    static readonly string[] EyeNames = { "dark brown", "brown", "green", "blue", "grey", "hazel" };
+    static readonly string[] HairColorNames = { "black", "dark brown", "brown", "light brown", "blond", "red", "gray", "white" };
+    static readonly string[] EyeNames = { "dark brown", "brown", "green", "blue", "gray", "hazel" };
     static readonly float[] HairTop = { 0f, .12f, .2f, .16f, .24f, .3f, .28f, .2f, .26f, .22f, .18f, .24f };
 
     static Color Hex(int rgb) => new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 0xFF);

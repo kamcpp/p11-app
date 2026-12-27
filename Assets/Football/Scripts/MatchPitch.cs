@@ -12,11 +12,11 @@ public static class MatchPitch
         var grassShader = Resources.Load<Shader>("FootballGrass");
         var grass = new Material(grassShader) { name = "Stadium ryegrass & paint" };
         grass.SetVector("_PitchSize", new Vector4(length, width, 0, 0));
-        var fibres = Resources.Load<Texture2D>("TurfFibres");
-        fibres.anisoLevel = 8;
-        fibres.filterMode = FilterMode.Trilinear;
-        fibres.wrapMode = TextureWrapMode.Repeat;
-        grass.SetTexture("_TurfTex", fibres);
+        var fibers = Resources.Load<Texture2D>("TurfFibres");
+        fibers.anisoLevel = 8;
+        fibers.filterMode = FilterMode.Trilinear;
+        fibers.wrapMode = TextureWrapMode.Repeat;
+        grass.SetTexture("_TurfTex", fibers);
         var ryegrass = Resources.Load<Texture2D>("MatchMaterials/RyegrassCut");
         if (ryegrass)
         {
@@ -267,12 +267,12 @@ public static class MatchPitch
             rails.Rod(new Vector3(-end,.37f,2.53f),new Vector3(end,.37f,2.53f),.05f,8);
             for (int seat = 0; seat < 9; seat++)
             {
-                float centre = (seat-4)*.74f;
-                var basePoint = new Vector3(centre,TouchlineCast.TechnicalPadHeight,2.55f);
+                float center = (seat-4)*.74f;
+                var basePoint = new Vector3(center,TouchlineCast.TechnicalPadHeight,2.55f);
                 rails.Rod(basePoint,basePoint + Vector3.up*.41f,.045f,8);
                 if (model!=null) continue;
                 // Bucket cushion, tilted lumbar panel, tapered headrest and raised side bolsters.
-                Vector3 P(float dx, float h, float z) => new Vector3(centre+dx,h,z);
+                Vector3 P(float dx, float h, float z) => new Vector3(center+dx,h,z);
                 pads.DoublePanel(P(-.265f,.46f,2.22f),P(.265f,.46f,2.22f),P(.24f,.43f,2.63f),P(-.24f,.43f,2.63f));
                 pads.DoublePanel(P(-.24f,.43f,2.63f),P(.24f,.43f,2.63f),P(.26f,1.02f,2.77f),P(-.26f,1.02f,2.77f));
                 pads.DoublePanel(P(-.26f,1.02f,2.77f),P(.26f,1.02f,2.77f),P(.15f,1.25f,2.79f),P(-.15f,1.25f,2.79f));
@@ -314,9 +314,9 @@ public static class MatchPitch
         material.SetFloat("_PowderCoat",powderCoat?1f:0f);
     }
 
-    internal static Material Finish(string name, Color32 colour, float gloss, float metal)
+    internal static Material Finish(string name, Color32 color, float gloss, float metal)
     {
-        var mat = new Material(Shader.Find("Standard")) { name = name, color = colour };
+        var mat = new Material(Shader.Find("Standard")) { name = name, color = color };
         mat.SetFloat("_Glossiness",gloss);
         mat.SetFloat("_Metallic",metal);
         return mat;
