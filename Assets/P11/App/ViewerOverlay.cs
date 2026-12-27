@@ -13,7 +13,7 @@ public sealed class ViewerOverlay : VisualElement
     readonly Func<P11Source> source;
     readonly VisualElement board, replayBar, settings, eventsPanel;
     readonly ScrollView eventsList;
-    int eventsShown = -1;
+    long eventsShown = -1;
     readonly Label score, clock, how, homeName, awayName, homeScorers, awayScorers, homeCards, awayCards;
     readonly VisualElement homeFlag, awayFlag, scorersRow;
     readonly Label loading, buffering;
@@ -180,6 +180,8 @@ public sealed class ViewerOverlay : VisualElement
         awayFlag.Add(TeamFlag.Of(m.AwayCountry, m.AwayFlag, m.AwayTeamId == null));
         replayBar.style.display = isReplay ? DisplayStyle.Flex : DisplayStyle.None;
         seekAt = -1;
+        // (a Match opened: its events listed afresh, a replay's key moments links)
+        eventsShown = -1;
     }
 
     /// <summary>The settings menu, its three switches bound to the viewer and kept for the account.</summary>
@@ -214,8 +216,10 @@ public sealed class ViewerOverlay : VisualElement
         var f = s?.Latest;
         if (eventsPanel.style.display != DisplayStyle.Flex || s == null || f == null) return;
         var events = s.Events();
-        if (events.Length == eventsShown) return;
-        eventsShown = events.Length;
+        // (redrawn when more came, or a seek changed them: their count and the newest one's tick)
+        long shown = events.Length * 100000L + (events.Length > 0 ? events[events.Length - 1].Tick : 0);
+        if (shown == eventsShown) return;
+        eventsShown = shown;
         eventsList.Clear();
         for (int i = events.Length - 1; i >= 0 && i >= events.Length - 200; i--)
         {
@@ -225,6 +229,17 @@ public sealed class ViewerOverlay : VisualElement
             string side = e.Kind == EventKind.PhaseChanged ? "" : (e.Side == Side.Home ? info?.HomeName : info?.AwayName) ?? "";
             var row = new Label($"{e.Tick / 600}:{e.Tick / 10 % 60:00}  {side}  {words}");
             row.AddToClassList("events-row");
+            // in a replay, a goal, card or save jumps the replay to 3 seconds before it (P11 ADR-0365, ADR-0371)
+            if (replay && EventWords.KeyMoment(e))
+            {
+                row.AddToClassList("events-moment");
+                long at = EventWords.MomentStart(e) * 100L;
+                row.RegisterCallback<ClickEvent>(_ =>
+                {
+                    seekAt = at;
+                    seekWhen = Time.realtimeSinceStartupAsDouble;
+                });
+            }
             eventsList.Add(row);
         }
     }

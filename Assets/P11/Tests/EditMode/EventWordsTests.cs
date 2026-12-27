@@ -31,5 +31,15 @@ namespace P11.Tests
                 "tackle: Ben Cole on Ada Stone, won the ball",
             }, words);
         }
+
+        [Test]
+        public void AGoalCardOrSaveIsAKeyMomentItsReplayThreeSecondsBefore()
+        {
+            // P11 ADR-0365: in a replay's list, a link to 3 seconds before it
+            Assert.IsTrue(EventWords.KeyMoment(new MatchEvent { Kind = EventKind.Goal }));
+            Assert.IsTrue(EventWords.KeyMoment(new MatchEvent { Kind = EventKind.Save }));
+            Assert.IsFalse(EventWords.KeyMoment(new MatchEvent { Kind = EventKind.Offside }));
+            Assert.AreEqual((1170u, 0u), (EventWords.MomentStart(new MatchEvent { Tick = 1200 }), EventWords.MomentStart(new MatchEvent { Tick = 10 })));
+        }
     }
 }

@@ -42,6 +42,12 @@ namespace P11.Protocol
             _ => "",
         };
 
+        /// <summary>Whether an event is a key moment, a link in a replay's list (P11 ADR-0365): a goal, a card, a save.</summary>
+        public static bool KeyMoment(MatchEvent e) => e.Kind is EventKind.Goal or EventKind.Card or EventKind.Save;
+
+        /// <summary>Where a key moment's replay starts, a tick: 3 seconds (30 ticks) before it.</summary>
+        public static uint MomentStart(MatchEvent e) => e.Tick < 30 ? 0 : e.Tick - 30;
+
         static string Restart(string kind) => kind switch
         {
             "throw_in" => "throw-in",
