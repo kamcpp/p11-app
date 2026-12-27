@@ -3,7 +3,7 @@ Shader "Hidden/FootballPrompt/MatchHud"
     Properties
     {
         _MainTex ("HUD image", 2D) = "white" {}
-        _ImageColour ("Use texture colour",Float) = 0
+        _ImageColor ("Use texture color",Float) = 0
     }
     SubShader
     {
@@ -16,7 +16,7 @@ Shader "Hidden/FootballPrompt/MatchHud"
             #pragma fragment frag
             #include "UnityCG.cginc"
             sampler2D _MainTex;
-            fixed _ImageColour;
+            fixed _ImageColor;
 
             struct Vertex
             {
@@ -41,7 +41,7 @@ Shader "Hidden/FootballPrompt/MatchHud"
             fixed4 frag(Fragment i) : SV_Target
             {
                 fixed4 image=tex2D(_MainTex,i.uv);
-                return fixed4(i.color.rgb*lerp(fixed3(1,1,1),image.rgb,_ImageColour),i.color.a*image.a);
+                return fixed4(i.color.rgb*lerp(fixed3(1,1,1),image.rgb,_ImageColor),i.color.a*image.a);
             }
             ENDCG
         }

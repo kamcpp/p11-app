@@ -15,7 +15,7 @@ internal sealed class MatchHudPainter
     }
 
     static readonly Vector2[] Ring = MakeRing();
-    static readonly int ImageColor = Shader.PropertyToID("_ImageColour");
+    static readonly int ImageColor = Shader.PropertyToID("_ImageColor");
     readonly List<TextEntry> entries = new List<TextEntry>(40);
     readonly List<(Rect bounds,Texture2D texture)> images = new List<(Rect,Texture2D)>(2);
     Material material;

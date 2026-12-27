@@ -22,19 +22,19 @@ Shader "FootballPrompt/Serrano"
         _Relief0 ("Local scale 0",Vector)=(1,1,1,1)
         _Mark0 ("Face landmarks 0",Vector)=(0,0,0,0)
         _Span0 ("Feature widths 0",Vector)=(0,0,0,0)
-        _Centre0 ("Centreline 0",Vector)=(0,0,0,0)
+        _Center0 ("Centerline 0",Vector)=(0,0,0,0)
         _Tone0 ("Midtone 0",Vector)=(1,1,1,1)
         _Portrait1 ("Portrait 1",2D)="white"{}
         _Relief1 ("Local scale 1",Vector)=(1,1,1,1)
         _Mark1 ("Face landmarks 1",Vector)=(0,0,0,0)
         _Span1 ("Feature widths 1",Vector)=(0,0,0,0)
-        _Centre1 ("Centreline 1",Vector)=(0,0,0,0)
+        _Center1 ("Centerline 1",Vector)=(0,0,0,0)
         _Tone1 ("Midtone 1",Vector)=(1,1,1,1)
         _Portrait2 ("Portrait 2",2D)="white"{}
         _Relief2 ("Local scale 2",Vector)=(1,1,1,1)
         _Mark2 ("Face landmarks 2",Vector)=(0,0,0,0)
         _Span2 ("Feature widths 2",Vector)=(0,0,0,0)
-        _Centre2 ("Centreline 2",Vector)=(0,0,0,0)
+        _Center2 ("Centerline 2",Vector)=(0,0,0,0)
         _Tone2 ("Midtone 2",Vector)=(1,1,1,1)
         _HeadForms ("Registered heads A-D",2D)="white"{}
         _SkullMix ("Cranium and cheek blend",Vector)=(0,0,0,0)
@@ -65,7 +65,7 @@ Shader "FootballPrompt/Serrano"
         sampler2D _Portrait0,_Portrait1,_Portrait2;
         float4 _SocketFit,_SourceIds,_Mark0,_Mark1,_Mark2,_Span0,_Span1,_Span2;
         float4 _Relief0,_Relief1,_Relief2;
-        float4 _Centre0,_Centre1,_Centre2,_Tone0,_Tone1,_Tone2;
+        float4 _Center0,_Center1,_Center2,_Tone0,_Tone1,_Tone2;
         float4 _OrbitMix,_LipMix,_SkullMix,_NoseMix;
         float4 _SquadKit,_Identity,_SkinBalance,_BrowShape;
         sampler2D _Sheet,_Skull,_Kit,_Jersey,_Dermis,_Arm,_LowerKit;
@@ -274,10 +274,10 @@ Shader "FootballPrompt/Serrano"
                 // One face supplies continuous skin, pores and undertones.
                 // Transfer contrast at the donor's features without importing
                 // its studio lighting into a different complexion.
-                float3 baseSkin=originalDetail(_Portrait0,uv,_Mark0,_Centre0,_Span0,_Tone0,_Relief0);
+                float3 baseSkin=originalDetail(_Portrait0,uv,_Mark0,_Center0,_Span0,_Tone0,_Relief0);
                 if(_SourceIds.x==_SourceIds.y) return baseSkin;
-                float3 second=originalDetail(_Portrait1,uv,_Mark1,_Centre1,_Span1,_Tone1,_Relief1);
-                float3 third=originalDetail(_Portrait2,uv,_Mark2,_Centre2,_Span2,_Tone2,_Relief2);
+                float3 second=originalDetail(_Portrait1,uv,_Mark1,_Center1,_Span1,_Tone1,_Relief1);
+                float3 third=originalDetail(_Portrait2,uv,_Mark2,_Center2,_Span2,_Tone2,_Relief2);
                 float3 donor=(second*w.y+third*w.z)/max(w.y+w.z,.001);
                 float3 luma=float3(.38,.47,.15);
                 float primary=dot(baseSkin,luma), grey=dot(donor,luma);

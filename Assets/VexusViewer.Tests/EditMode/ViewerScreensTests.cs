@@ -36,7 +36,7 @@ namespace Vexus.Viewer.Tests
               {""id"": ""m0"", ""entrants"": []}]");
             var instances = new Dictionary<string, JArray>
             {
-                ["m2"] = JArray.Parse(@"[{""id"": ""i20"", ""status"": ""cancelled""}, {""id"": ""i21"", ""status"": ""running""}]"),
+                ["m2"] = JArray.Parse(@"[{""id"": ""i20"", ""status"": ""canceled""}, {""id"": ""i21"", ""status"": ""running""}]"),
                 ["m1"] = JArray.Parse(@"[{""id"": ""i10"", ""status"": ""finished""}, {""id"": ""i11"", ""status"": ""open""}]"),
             };
             var names = new Dictionary<string, string> { ["t1"] = "Bloodaxe Athletic", ["t2"] = "Gondival United" };

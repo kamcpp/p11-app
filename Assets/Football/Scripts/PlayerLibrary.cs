@@ -76,7 +76,7 @@ public static class PlayerLibrary
             eye+=data.socket*blend.eyes[i];
             block.SetTexture("_Portrait"+i,plates[index]);
             block.SetVector("_Mark"+i,data.mark);
-            block.SetVector("_Centre"+i,data.center);
+            block.SetVector("_Center"+i,data.center);
             block.SetVector("_Span"+i,data.span);
             block.SetVector("_Relief"+i,data.relief);
             block.SetVector("_Tone"+i,data.tone);

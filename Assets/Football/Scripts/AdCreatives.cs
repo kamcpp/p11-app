@@ -72,7 +72,7 @@ public sealed class AdCreatives : MonoBehaviour
 
     IEnumerator LoadCatalog()
     {
-        using var request = UnityWebRequest.Get(baseUrl + "catalogue.json");
+        using var request = UnityWebRequest.Get(baseUrl + "catalog.json");
         yield return request.SendWebRequest();
         if (request.result != UnityWebRequest.Result.Success)
         {

@@ -284,7 +284,7 @@ namespace P11.Protocol
             this.http = http ?? Shared.Http;
         }
 
-        public async Task<string> Catalog() => System.Text.Encoding.UTF8.GetString(await HttpJson.Bytes(http, server + "/stadium/ads/catalogue.json", null));
+        public async Task<string> Catalog() => System.Text.Encoding.UTF8.GetString(await HttpJson.Bytes(http, server + "/stadium/ads/catalog.json", null));
         public async Task<string> Spots() => System.Text.Encoding.UTF8.GetString(await HttpJson.Bytes(http, server + "/stadium/ads/spots.json", null));
         public Task<byte[]> Creative(string name) => HttpJson.Bytes(http, server + "/stadium/ads/" + Uri.EscapeDataString(name), null);
     }
