@@ -66,24 +66,24 @@ Shader "FootballPrompt/Supporters"
             float2 cell = floor(input.uv_MainTex*16.0);
             float swatch = cell.x + cell.y*16.0;
             half seat = step(84.0,swatch) * (1.0 - step(92.0,swatch));
-            half3 colour = tex2D(_MainTex,input.uv_MainTex).rgb;
+            half3 color = tex2D(_MainTex,input.uv_MainTex).rgb;
             if (swatch>=128. && swatch<192.)
             {
                 float portrait=floor((swatch-128.)/8.);
                 float2 tile=float2(fmod(portrait,4.),floor(portrait/4.));
                 float2 local=saturate((frac(input.uv_MainTex*16.)-.02)/.96);
                 half3 face=tex2D(_CrowdFaces,(tile+.025+.95*local)/float2(4.,2.)).rgb*2.;
-                colour *= lerp(1.,face,_PortraitBlend);
+                color *= lerp(1.,face,_PortraitBlend);
             }
-            output.Albedo = colour * input.standShade * lerp(1.,.62,_MatchBlueHour);
+            output.Albedo = color * input.standShade * lerp(1.,.62,_MatchBlueHour);
             // Preserve bright clothing in the shade while deepening recesses between seats.
             if (_MatchRealisticDaylight > .5)
             {
-                half luma = dot(colour,half3(.2126,.7152,.0722));
+                half luma = dot(color,half3(.2126,.7152,.0722));
                 output.Albedo *= lerp(.27,2.1,smoothstep(.115,.47,luma)) * lerp(1.,.4,seat);
                 // Keep low-poly faces and stewards legible in a shaded stand.
                 half skin = (step(64.,swatch)-step(72.,swatch)) + step(128.,swatch);
-                output.Albedo = lerp(output.Albedo,colour*input.standShade*1.28,skin);
+                output.Albedo = lerp(output.Albedo,color*input.standShade*1.28,skin);
                 output.Emission = (1.-step(.5,abs(swatch-106.)))*half3(.48,.068,.004);
             }
             output.Occlusion = lerp(.80,.89,seat);

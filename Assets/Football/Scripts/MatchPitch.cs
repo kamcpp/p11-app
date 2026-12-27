@@ -12,7 +12,7 @@ public static class MatchPitch
         var grassShader = Resources.Load<Shader>("FootballGrass");
         var grass = new Material(grassShader) { name = "Stadium ryegrass & paint" };
         grass.SetVector("_PitchSize", new Vector4(length, width, 0, 0));
-        var fibers = Resources.Load<Texture2D>("TurfFibres");
+        var fibers = Resources.Load<Texture2D>("TurfFibers");
         fibers.anisoLevel = 8;
         fibers.filterMode = FilterMode.Trilinear;
         fibers.wrapMode = TextureWrapMode.Repeat;

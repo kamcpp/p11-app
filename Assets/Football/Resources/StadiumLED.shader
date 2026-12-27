@@ -4,7 +4,7 @@ Shader "FootballPrompt/Stadium LED"
     {
         _MainTex ("Panel artwork",2D)="white" {}
         _LightOutput ("Panel brightness",Range(0,2))=1
-        _DiodePitch ("Diode pitch in metres",Float)=.013
+        _DiodePitch ("Diode pitch in meters",Float)=.013
     }
     SubShader
     {
@@ -53,9 +53,9 @@ Shader "FootballPrompt/Stadium LED"
                 half fill=(1.-smoothstep(.27,.53,spot.x))*(1.-smoothstep(.29,.52,spot.y));
                 half footprint=1.-smoothstep(.28,.85,max(fwidth(pitches.x),fwidth(pitches.y)));
                 half brightness=_LightOutput*lerp(1.0,1.19,_MatchNight)*lerp(.76,1.,facing);
-                half3 colour=art*brightness*(1.+footprint*(fill-.64)*.19);
-                colour+=art*art*lerp(.040,.065,_MatchNight);
-                half4 result=half4(colour,1.);
+                half3 color=art*brightness*(1.+footprint*(fill-.64)*.19);
+                color+=art*art*lerp(.040,.065,_MatchNight);
+                half4 result=half4(color,1.);
                 UNITY_APPLY_FOG(pixel.fogCoord,result);
                 return result;
             }

@@ -12,8 +12,8 @@ Shader "FootballPrompt/Athlete Kit"
         [HideInInspector] _StudioGaze ("Eye direction", Vector) = (0,0,0,0)
         [HideInInspector] _StudioIris ("Eye controls", Vector) = (0,0,0,0)
         _DoruvaSkin ("Doruva UV skin", 2D) = "white" {}
-        _DoruvaNeck ("Doruva neck colour", 2D) = "white" {}
-        _DoruvaIris ("Doruva cornea colour", 2D) = "white" {}
+        _DoruvaNeck ("Doruva neck color", 2D) = "white" {}
+        _DoruvaIris ("Doruva cornea color", 2D) = "white" {}
         _DoruvaLimbDetail ("Doruva limb pigment and relief", 2D) = "gray" {}
         _DoruvaLikeness ("Doruva likeness", Float) = 0
         _SquadLimbDetails ("Registered limb pigment and relief", 2D) = "gray" {}
@@ -23,8 +23,8 @@ Shader "FootballPrompt/Athlete Kit"
         _DarkKitNumber ("Dark kit number", Float) = 0
         _AtlasCrest ("Atlas embroidered crest", 2D) = "white" {}
         _NovaCrest ("Nova embroidered crest", 2D) = "white" {}
-        _KnitSurface ("Knit colour, slopes and roughness", 2D) = "gray" {}
-        _LeatherSurface ("Leather colour, slopes and roughness", 2D) = "gray" {}
+        _KnitSurface ("Knit color, slopes and roughness", 2D) = "gray" {}
+        _LeatherSurface ("Leather color, slopes and roughness", 2D) = "gray" {}
         _SkinSurface ("Skin pore response", 2D) = "gray" {}
         _CurlSurface ("Hair coil grain", 2D) = "gray" {}
         _ClubPrints ("Atlas contours and Nova trails",2D) = "black" {}
@@ -54,7 +54,7 @@ Shader "FootballPrompt/Athlete Kit"
         half _MatchBlueHour, _MatchRealisticDaylight;
         // (v6 Phase 5, the web build: WebGL 2 and WebGPU allow 16 textures a pass, and this pass's 13
         // with the shadow map and the reflection probes went past them; on the web the three fine
-        // surface details, leather grain, skin pores and hair coils, read as their neutral grey,
+        // surface details, leather grain, skin pores and hair coils, read as their neutral gray,
         // relief seen only at close range; macOS keeps them. vexus-player's f32a357 shares one sampler
         // between the two crests, kept on both)
         #if defined(SHADER_API_GLES3) || defined(SHADER_API_WEBGPU)
@@ -235,7 +235,7 @@ Shader "FootballPrompt/Athlete Kit"
             {
                 bool shorts=mat>17.5 && mat<18.5;
                 bool rib=mat>18.5;
-                half4 fibre=tubeSample(_KnitSurface,p,rib?5.6:shorts?10.4:4.8,
+                half4 fiber=tubeSample(_KnitSurface,p,rib?5.6:shorts?10.4:4.8,
                     rib?11.4:shorts?14.7:8.1,0.);
                 float rate=shorts?1.65:1.;
                 float2 yarn=float2((p.x+.42*p.z)*248.,p.y*271.)*rate;
@@ -244,11 +244,11 @@ Shader "FootballPrompt/Athlete Kit"
                 float twill=textileWave((yarn.x-yarn.y)/3.);
                 float weave=shorts? .58*twill+.42*warp*weft : .82*warp*weft+.18*warp;
                 float coarse=textileWave(p.y*62.+p.z*38.)*textileWave(p.x*60.-p.z*36.);
-                c*=1.+.034*coarse+(fibre.r-.5)*(shorts?.28:rib?.64:.62)*_KnitBlend+
+                c*=1.+.034*coarse+(fiber.r-.5)*(shorts?.28:rib?.64:.62)*_KnitBlend+
                     (shorts?.021:.038)*weave;
-                slopes=(fibre.gb-.5)*(shorts?.37:rib?.88:.87)*_KnitBlend+
+                slopes=(fiber.gb-.5)*(shorts?.37:rib?.88:.87)*_KnitBlend+
                     (shorts?.021:.039)*float2(weft,warp);
-                gloss=(rib?.16:shorts?.21:.25)+(1.-fibre.a)*.15*_KnitBlend+.022*weave;
+                gloss=(rib?.16:shorts?.21:.25)+(1.-fiber.a)*.15*_KnitBlend+.022*weave;
             }
             else if (mat > 15.5)
             {
@@ -298,7 +298,7 @@ Shader "FootballPrompt/Athlete Kit"
                 }
                 if (doruva)
                 {
-                    // Show the modelled scalp between the last curls.
+                    // Show the modeled scalp between the last curls.
                     if (scalp) clip(IN.portrait.y-(studio?.24:.36)+.11*grain+.19*(coils.r-.5));
                     float finer=DETAIL_SAMPLE(_CurlSurface,float2(p.x-.24*p.z,p.y+.19*p.z)*38.).r;
                     half curlTone=1.+.52*(finer-.5)+.22*grain;
@@ -306,9 +306,9 @@ Shader "FootballPrompt/Athlete Kit"
                     if(studio)
                     {
                         float curl=stubbleNoise(p*185.);
-                        float fibre=stubbleNoise(p*890.);
-                        shade*=_StudioHair.rgb/half3(.091,.075,.064)*(.23+curl*.95+fibre*.65);
-                        if(scalp) shade+=.037*(curl+.45*fibre);
+                        float fiber=stubbleNoise(p*890.);
+                        shade*=_StudioHair.rgb/half3(.091,.075,.064)*(.23+curl*.95+fiber*.65);
+                        if(scalp) shade+=.037*(curl+.45*fiber);
                     }
                     density=1.;
                 }
@@ -477,8 +477,8 @@ Shader "FootballPrompt/Athlete Kit"
                     gloss=iris ? .62 : .18;
                     if (textureBaked && iris)
                     {
-                        float centre=localUv.x+localUv.y<1. ? .301 : .701;
-                        float limbus=length(localUv-centre)/.457;
+                        float center=localUv.x+localUv.y<1. ? .301 : .701;
+                        float limbus=length(localUv-center)/.457;
                         o.Occlusion=lerp(.21,.71,smoothstep(.21,.35,limbus));
                         gloss=lerp(.16,.35,smoothstep(.18,.42,limbus));
                     }
@@ -495,11 +495,11 @@ Shader "FootballPrompt/Athlete Kit"
                             float2 q=(IN.portrait.xy-_StudioGaze.xy-float2(.5-.048*sign(p.x),.491))*.898;
                             float r=length(q);
                             float pupil=smoothstep(.085,.103,r);
-                            half3 colour=_StudioIris.rgb*(.74+.12*textileWave(r*12.));
-                            colour*=.85+.24*sin(atan2(q.y,q.x)*73.+r*29.);
-                            colour*=1.-.78*smoothstep(.192,.24,r);
+                            half3 color=_StudioIris.rgb*(.74+.12*textileWave(r*12.));
+                            color*=.85+.24*sin(atan2(q.y,q.x)*73.+r*29.);
+                            color*=1.-.78*smoothstep(.192,.24,r);
                             half3 sclera=lerp(half3(.56,.48,.43),half3(.38,.29,.26),smoothstep(.26,.55,abs(IN.portrait.x-.5)));
-                            c=lerp(lerp(half3(.035,.025,.02),colour,pupil),sclera,smoothstep(.232,.25,r));
+                            c=lerp(lerp(half3(.035,.025,.02),color,pupil),sclera,smoothstep(.232,.25,r));
                             c*=half3(1.02,.96,.93)*(.94-.48*smoothstep(-.065,.13,q.y));
                             c*=1.-.33*smoothstep(.07,.17,abs(q.y));
                             c*=1.-.4*smoothstep(.31,.52,abs(q.x));

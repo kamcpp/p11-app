@@ -2,7 +2,7 @@ Shader "FootballPrompt/Shelter upholstery"
 {
     Properties
     {
-        _Color ("Seat colour",Color)=(.31,.51,.47,1)
+        _Color ("Seat color",Color)=(.31,.51,.47,1)
         _KnitTexture ("Seat weave and roughness",2D)="gray" {}
     }
     SubShader

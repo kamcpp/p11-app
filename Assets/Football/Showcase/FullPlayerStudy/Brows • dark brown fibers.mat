@@ -7,7 +7,7 @@ Material:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_Name: "Brows \u2022 dark brown fibres"
+  m_Name: "Brows \u2022 dark brown fibers"
   m_Shader: {fileID: 4800000, guid: 6c70a09b79cf6490884c28ef23a88656, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0

@@ -42,7 +42,7 @@ Shader "FootballPrompt/Stadium Surfaces"
             float3 p = input.worldPos;
             float3 weights = abs(input.worldNormal);
             // Choose a planar projection by face orientation. On the sloped
-            // roof and long risers this keeps the finish pattern in metres.
+            // roof and long risers this keeps the finish pattern in meters.
             float first = lerp(p.z,p.x,step(weights.x,weights.z + weights.y));
             float second = lerp(p.y,p.z,step(.57,weights.y));
             float2 surface = float2(first,second);

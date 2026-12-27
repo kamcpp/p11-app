@@ -1,6 +1,6 @@
 Shader "FootballPrompt/Match floodlights"
 {
-    Properties { _MainTex ("Lamp colour", 2D) = "white" {} }
+    Properties { _MainTex ("Lamp color", 2D) = "white" {} }
     SubShader
     {
         Tags { "RenderType"="Opaque" }

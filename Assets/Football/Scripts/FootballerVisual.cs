@@ -127,7 +127,7 @@ public sealed partial class FootballerVisual : MonoBehaviour
         var knit=Resources.Load<Texture2D>("MatchMaterials/JerseyKnit");
         var leather=Resources.Load<Texture2D>("MatchMaterials/SyntheticLeather");
         var skin=Resources.Load<Texture2D>("MatchMaterials/SkinPores");
-        var curls=Resources.Load<Texture2D>("MatchMaterials/CurlFibres");
+        var curls=Resources.Load<Texture2D>("MatchMaterials/CurlFibers");
         var prints=Resources.Load<Texture2D>("MatchMaterials/ClubPrints");
         if (knit)
         {

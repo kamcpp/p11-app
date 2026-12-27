@@ -80,7 +80,7 @@ public sealed partial class SquadRecipe
             c=opposite+(slot+shift)%eleven+Count*(1-revision/2%2);
         }
         // Keep the new complexion close to the skin carrying most of its
-        // detail. Extreme recolouring exaggerates baked portrait lighting.
+        // detail. Extreme recoloring exaggerates baked portrait lighting.
         var source=PlayerLibrary.Balance(PlayerLibrary.Get(deck[a]).tone);
         player.identity.tone=Vector3.Lerp(player.identity.tone,source,.83f);
         player.identity.blend=new FaceBlend {

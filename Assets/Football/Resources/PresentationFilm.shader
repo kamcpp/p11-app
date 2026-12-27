@@ -71,7 +71,7 @@ Shader "Hidden/Football/Broadcast film"
                 c *= lerp(half3(.76,.80,.85),half3(.99,.97,.935),openSky);
                 c *= 1. - .12*smoothstep(.42,1.3,sceneLuma);
             }
-            // Compress highlights without distorting hue or desaturating team colours.
+            // Compress highlights without distorting hue or desaturating team colors.
             half peak = max(max(c.r,c.g),c.b);
             half shoulder = max(peak-.65,0.);
             c *= (min(peak,.65) + .42*shoulder/(shoulder+.42)) / max(peak,.0001);
@@ -145,7 +145,7 @@ Shader "Hidden/Football/Broadcast film"
                 [unroll] for (int k=0; k<8; k++)
                 {
                     float2 uv = i.uv + aperture[k]*pixel;
-                    // Focused foreground silhouettes must never contribute their kit colour
+                    // Focused foreground silhouettes must never contribute their kit color
                     // to a far-away row of seats or to the grass immediately behind them.
                     float sampleZ = subjectDepth(uv);
                     half keep = nearRadius > .28 ? smoothstep(depth-.35,depth-.04,sampleZ) :

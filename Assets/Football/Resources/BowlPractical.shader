@@ -1,6 +1,6 @@
 Shader "Football/Stadium aisle lamps"
 {
-    Properties { _MainTex ("Fixture colours",2D)="white" {} }
+    Properties { _MainTex ("Fixture colors",2D)="white" {} }
     SubShader
     {
         Tags { "RenderType"="Opaque" }

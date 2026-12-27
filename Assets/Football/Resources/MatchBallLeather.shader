@@ -3,8 +3,8 @@ Shader "FootballPrompt/Match Ball Leather"
     Properties
     {
         _PanelPrint ("Panel artwork", 2D) = "white" {}
-        _LeatherSurface ("Microfibre finish", 2D) = "gray" {}
-        _LeatherBlend ("Microfibre strength", Range(0,1)) = 0
+        _LeatherSurface ("Microfiber finish", 2D) = "gray" {}
+        _LeatherBlend ("Microfiber strength", Range(0,1)) = 0
     }
     SubShader
     {

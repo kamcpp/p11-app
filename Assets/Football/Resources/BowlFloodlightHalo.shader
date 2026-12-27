@@ -32,7 +32,7 @@ Shader "FootballPrompt/Night floodlight diffusion"
             {
                 float2 uv=i.uv*2.-1.;
                 // Distance to the bank of emitters. A tight luminous core
-                // fades within a metre outside the housing on each side.
+                // fades within a meter outside the housing on each side.
                 float2 edge=float2(max(abs(uv.x)-.50,0.)*2.15,uv.y);
                 float dist=dot(edge,edge);
                 float halo=exp2(-6.5*dist)*saturate(1.-dist);

@@ -5,8 +5,8 @@ Shader "FootballPrompt/Goal Net Response"
         _Color ("Twine", Color) = (.80,.83,.78,1)
         _Glossiness ("Smoothness", Range(0,1)) = .16
         _Metallic ("Metallic", Range(0,1)) = 0
-        _Braid ("Braided fibre", 2D) = "gray" {}
-        _BraidStrength ("Fibre variation", Range(0,1)) = 0
+        _Braid ("Braided fiber", 2D) = "gray" {}
+        _BraidStrength ("Fiber variation", Range(0,1)) = 0
         [HideInInspector] _NetHit ("Contact and amplitude", Vector) = (0,0,0,0)
         [HideInInspector] _NetPulse ("Direction and age", Vector) = (0,0,0,-1)
         [HideInInspector] _NetExtent ("Side, half width, height, depth", Vector) = (1,3.714,2.44,2.18)
@@ -44,7 +44,7 @@ Shader "FootballPrompt/Goal Net Response"
             float ring = sin(phase) * exp(-6.2 * age);
             float amplitude = _NetHit.w * free * exp(-1.55 * r);
             v.vertex.xyz += _NetPulse.xyz * ring * amplitude;
-            // Reorient the cylinder normals with the travelling bend, so the
+            // Reorient the cylinder normals with the traveling bend, so the
             // narrow highlight follows the disturbed cords and returns to rest.
             float slope = amplitude * exp(-6.2 * age) *
                 ((-1.55 + 6.2 / 8.5) * sin(phase) - (18.5 / 8.5) * cos(phase));

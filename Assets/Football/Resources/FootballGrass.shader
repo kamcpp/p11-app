@@ -2,9 +2,9 @@ Shader "FootballPrompt/Match Grass"
 {
     Properties
     {
-        _TurfTex ("Cut grass fibres", 2D) = "white" {}
-        _RyegrassTex ("Ryegrass colour", 2D) = "white" {}
-        _RyegrassBlend ("Ryegrass colour blend", Range(0,1)) = 0
+        _TurfTex ("Cut grass fibers", 2D) = "white" {}
+        _RyegrassTex ("Ryegrass color", 2D) = "white" {}
+        _RyegrassBlend ("Ryegrass color blend", Range(0,1)) = 0
         _PitchSize ("Pitch length and width", Vector) = (105,68,0,0)
         _PaintColor ("Chalk", Color) = (.89,.92,.94,1)
     }
@@ -24,7 +24,7 @@ Shader "FootballPrompt/Match Grass"
         float4 _MatchdayBall;
         float _MatchBlueHour, _MatchRealisticDaylight;
         struct Input { float3 worldPos; float fibreHeight; };
-        // One mower lane per six and a half metres of the full-size field. A gently
+        // One mower lane per six and a half meters of the full-size field. A gently
         // wandering edge gives the successive passes slightly different widths.
         float mowerLane(float2 p)
         {
@@ -73,7 +73,7 @@ Shader "FootballPrompt/Match Grass"
             float2 ba = b-a;
             return length(p-a-ba*saturate(dot(p-a,ba)/dot(ba,ba)));
         }
-        // Mirror one quadrant's paint about both axes. Distances are in metres.
+        // Mirror one quadrant's paint about both axes. Distances are in meters.
         float paintDistance(float2 p, float2 h)
         {
             float2 q = abs(p);
@@ -129,9 +129,9 @@ Shader "FootballPrompt/Match Grass"
             float swardDetail = 1-smoothstep(.095,.33,footprint);
             float2 tile = p*.56;
             float2 secondCut = float2(.112*p.x+.337*p.y,.337*p.x-.112*p.y);
-            float3 fibre = tex2D(_TurfTex,tile).rgb;
-            float3 sampledTurf = lerp(fibre,tex2D(_TurfTex,secondCut).rgb,.46);
-            float2 fibreTilt = fibre.g-float2(tex2D(_TurfTex,tile+float2(.003,0)).g,
+            float3 fiber = tex2D(_TurfTex,tile).rgb;
+            float3 sampledTurf = lerp(fiber,tex2D(_TurfTex,secondCut).rgb,.46);
+            float2 fibreTilt = fiber.g-float2(tex2D(_TurfTex,tile+float2(.003,0)).g,
                                              tex2D(_TurfTex,tile+float2(0,.003)).g);
 
             // Grass density and mixture vary on a different scale to the clipped leaves.
@@ -225,7 +225,7 @@ Shader "FootballPrompt/Match Grass"
             // Keep the far markings continuous at the lower broadcast angle.
             paintEdge = max(paintEdge,_MatchBlueHour*.60*fwidth(d));
             float coverage = saturate((paintEdge+aa-d)/(2*aa)) - saturate((-paintEdge+aa-d)/(2*aa));
-            // Filled spot centres have a negative distance, unlike the line centre curves.
+            // Filled spot centers have a negative distance, unlike the line center curves.
             if (d < 0) coverage = saturate((paintEdge+aa-d)/(2*aa));
             // The chalk picks up the tuft texture at boot level and averages to a solid line at distance.
             float fibreGrain = saturate(dot(sampledTurf,float3(.3,.6,.1))*3.6);

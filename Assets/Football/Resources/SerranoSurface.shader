@@ -136,7 +136,7 @@ Shader "FootballPrompt/Serrano"
             half3 spec=0;
             if(s.Specular>1.5)
             {
-                // Reflection follows the fibre even as the head rotates.
+                // Reflection follows the fiber even as the head rotates.
                 half tangent=dot(s.strand,normalize(L+V));
                 half grazing=saturate(1.-tangent*tangent);
                 diffuse=.29+.38*abs(nl);
@@ -173,19 +173,19 @@ Shader "FootballPrompt/Serrano"
             if(_Identity.x>.5) c*=_SkinBalance.rgb;
             return c*_StudioSkin.x*(1+_StudioSkin.y*float3(.074,0,-.099));
         }
-        // Map the bind-space eye centres, alar folds, mouth corners
+        // Map the bind-space eye centers, alar folds, mouth corners
         // and chin onto each neutral plate independently before mixing.
-        float3 headPlate(float2 uv,float4 centre,float4 scale,float3 midtone)
+        float3 headPlate(float2 uv,float4 center,float4 scale,float3 midtone)
         {
             float x=abs(uv.x),y=uv.y;
             float dx=scale.x+(scale.y-scale.x)*smoothstep(396.,461.,y)
                 +(scale.z-scale.y)*smoothstep(471.,524.,y);
             dx=lerp(dx,scale.w,smoothstep(42.,132.,x));
-            float py=centre.y+(y-376.)*.91;
-            py+=max(y-376.,0.)*((centre.z-centre.y)/91.-.91);
-            py+=max(y-467.,0.)*((centre.w-centre.z)/65.-(centre.z-centre.y)/91.);
-            py+=max(y-532.,0.)*(.92-(centre.w-centre.z)/65.);
-            float2 px=float2(centre.x-uv.x*dx,py);
+            float py=center.y+(y-376.)*.91;
+            py+=max(y-376.,0.)*((center.z-center.y)/91.-.91);
+            py+=max(y-467.,0.)*((center.w-center.z)/65.-(center.z-center.y)/91.);
+            py+=max(y-532.,0.)*(.92-(center.w-center.z)/65.);
+            float2 px=float2(center.x-uv.x*dx,py);
             float3 plate=gammaSample(_HeadForms,px/float2(1187.,1325.));
             float3 ratio=clamp(plate/midtone,.19,1.48);
             // Compress broad highlights already present in the portrait. Unity
@@ -203,7 +203,7 @@ Shader "FootballPrompt/Serrano"
         {
             float y=p.y,x=abs(p.x);
             float e=smoothstep(399.,457.,y),n=smoothstep(471.,523.,y);
-            float centre=lerp(lerp(mark.x,mid.x,e),mid.y,n);
+            float center=lerp(lerp(mark.x,mid.x,e),mid.y,n);
             float width=lerp(lerp(span.x,span.y,e),span.z,n);
             width=lerp(width,span.w,smoothstep(39.,120.,x));
             float a=(mark.z-mark.y)/91.,b=(mark.w-mark.z)/65.,c=(mid.z-mark.w)/128.;
@@ -242,7 +242,7 @@ Shader "FootballPrompt/Serrano"
             }
             // Keep the contour monotonic when the lower lip is deep.
             py=lerp(py,vLip,(1.-smoothstep(42.,66.,x))*smoothstep(492.,519.,y)*.78);
-            float2 local=clamp(float2(centre-u,py)*.001,.025,.975);
+            float2 local=clamp(float2(center-u,py)*.001,.025,.975);
             float2 atlas=.5*(tile+local);
             float3 photo=gammaSample(tex,atlas);
             // Recover pores and brow hairs lost to the low-frequency blend.
@@ -254,7 +254,7 @@ Shader "FootballPrompt/Serrano"
             photo+=amount*clamp(photo-soft,-.083,.083);
             float3 ratio=clamp(photo/max(tone.rgb,.12),.14,1.56+lip*.62);
             // Source lights can be cooler than the skin. Retain the luminance
-            // detail but reduce their colour cast, especially on the forehead.
+            // detail but reduce their color cast, especially on the forehead.
             float diffuse=dot(ratio,float3(.48,.37,.15));
             float skin=(1.-smoothstep(278.,324.,y))+smoothstep(65.,108.,x);
             ratio=lerp(ratio,diffuse.xxx,.045+.47*saturate(skin));
@@ -280,16 +280,16 @@ Shader "FootballPrompt/Serrano"
                 float3 third=originalDetail(_Portrait2,uv,_Mark2,_Center2,_Span2,_Tone2,_Relief2);
                 float3 donor=(second*w.y+third*w.z)/max(w.y+w.z,.001);
                 float3 luma=float3(.38,.47,.15);
-                float primary=dot(baseSkin,luma), grey=dot(donor,luma);
+                float primary=dot(baseSkin,luma), gray=dot(donor,luma);
                 float brow=gauss(x-68.,52.)*gauss(y-343.,22.);
                 float eye=gauss(x-67.,42.)*gauss(y-380.,26.);
                 float nostril=gauss(x-22.,24.)*gauss(y-464.,17.);
                 float lip=gauss(x,55.)*gauss(y-532.,23.);
                 float strength=saturate(.07+.80*brow+.44*eye+.91*nostril+.61*lip);
                 float transfer=strength*(1.-w.x);
-                float value=lerp(primary,clamp(grey,.18,1.12),transfer);
+                float value=lerp(primary,clamp(gray,.18,1.12),transfer);
                 float3 chroma=baseSkin-primary;
-                chroma=lerp(chroma,clamp(donor-grey,-.12,.12),.31*transfer);
+                chroma=lerp(chroma,clamp(donor-gray,-.12,.12),.31*transfer);
                 return max(.10,value+chroma);
             }
             return w.x*headPlate(uv,float4(302,216,324,385),float4(.97,1.07,1.01,.92),float3(.75,.55,.44))
@@ -431,7 +431,7 @@ Shader "FootballPrompt/Serrano"
                 if(blended)
                 {
                     // Use the common skin map only for fine texture. Build the
-                    // colour and occlusion from the four registered plates.
+                    // color and occlusion from the four registered plates.
                     float variation=noise(p*.072+_OrbitMix.xyz*15.)-.5;
                     float sockets=orbit*gauss(d,43.)*gauss(y-371.,24.);
                     float nostril=gauss(x-24.,8.)*gauss(y-467.,4.7)*orbit;
@@ -472,7 +472,7 @@ Shader "FootballPrompt/Serrano"
                     float3 mapped=baseTone*plate*(.97+.069*pores+.062*(grain-.5)+.058*pores2);
                     c=lerp(c,mapped,influence);
                     // Keep the lid crease, mouth corners and whisker shadow
-                    // continuous where two neighbouring regions meet.
+                    // continuous where two neighboring regions meet.
                     float canthus=gauss(abs(d)-31.,5.)*gauss(y-380.,3.)*orbit;
                     float lipCorner=gauss(x-53.,8.)*gauss(y-536.,5.)*orbit;
                     if(_SourceIds.x<.5) c*=1.-.066*trough-.065*sockets-.064*gauss(y-563.,10.)*lipMask
@@ -578,8 +578,8 @@ Shader "FootballPrompt/Serrano"
                 float speck=noise(p*.34+_BrowShape.w*17.);
                 c*=1.-_SkinBalance.w*.36*smoothstep(.71,.86,speck)*(cheek+.51*nose);
                 c=skinTone(c);
-                float3 fibre=_StudioHair.rgb*(.65+.54*stubble+.21*grain);
-                float3 browColour=min(fibre*.84,skinTone(baseTone)*.60);
+                float3 fiber=_StudioHair.rgb*(.65+.54*stubble+.21*grain);
+                float3 browColour=min(fiber*.84,skinTone(baseTone)*.60);
                 c=lerp(c,browColour,saturate(arch*(.96+.49*stubble)));
                 // Fade the whiskers into the measured skin. Keep a bare rim
                 // around the lips and carry the sideburn behind the jaw.
@@ -593,7 +593,7 @@ Shader "FootballPrompt/Serrano"
                     *(1.-gauss(y-534.,26.)*gauss(x,72.));
                 float beard=_Identity.z<1.5?0.:_Identity.z<2.5?moustache:
                     _Identity.z<3.5?max(moustache,goatee):max(moustache,box);
-                float3 beardPigment=min(fibre*.84,c*.68);
+                float3 beardPigment=min(fiber*.84,c*.68);
                 c=lerp(c,beardPigment,saturate(beard*(.59+.42*beardNoise)));
                 // Track the temple recession of the geometric cap in bind space.
                 float cosine=z<34.?(z-34.)/202.:pow(saturate((z-34.)/185.),1.28);
@@ -674,7 +674,7 @@ Shader "FootballPrompt/Serrano"
                         edge=max(edge,shortEdge*(.37+.58*smoothstep(.35,.76,stubble)));
                     }
                 }
-                float3 groom=fibre*(.59+.64*clumps+.11*comb);
+                float3 groom=fiber*(.59+.64*clumps+.11*comb);
                 if(_MatchRealisticDaylight>.5)
                 {
                     groom*=.89+.14*wave(.21*p.x+.087*z+.37*clumps);
@@ -701,15 +701,15 @@ Shader "FootballPrompt/Serrano"
                 if(nicoOriginal()) q.y+=.75;
             }
             float r=length(q),ray=atan2(q.y,q.x);
-            float fibre=noise(float3(normalize(q+.0001)*17.,r*.21));
-            float ring=.56+.47*smoothstep(4.,8.,r)+.70*(fibre-.5);
+            float fiber=noise(float3(normalize(q+.0001)*17.,r*.21));
+            float ring=.56+.47*smoothstep(4.,8.,r)+.70*(fiber-.5);
             ring*=.92-.24*smoothstep(0.,8.,q.y)+.08*wave(ray*16.+r*.019);
-            // Reflect the lower iris fibres across the horizontal meridian,
+            // Reflect the lower iris fibers across the horizontal meridian,
             // excluding the source glint so that the cornea stays independent.
             float2 irisUV=float2(569.-165.*p.z-q.x*2.15,610.+min(abs(q.y),10.)*2.01);
-            float3 fibres=dermis(irisUV);
+            float3 fibers=dermis(irisUV);
             float3 iris=_StudioIris.rgb*float3(.951,.895,1.11)*ring;
-            iris=lerp(iris,_StudioIris.rgb*clamp(fibres/float3(.423,.389,.220),.38,1.24),.46);
+            iris=lerp(iris,_StudioIris.rgb*clamp(fibers/float3(.423,.389,.220),.38,1.24),.46);
             iris*=float3(1.005,1.046,.925);
             iris*=1.-.50*smoothstep(9.9,13.6,r);
             iris=lerp(float3(.063,.039,.037),iris,smoothstep(3.6,5.25,r));
@@ -749,7 +749,7 @@ Shader "FootballPrompt/Serrano"
                 float sclera=smoothstep(11.,16.,r);
                 c*=1.-float3(.20,.29,.31)*sclera;
                 c+=(nicoOriginal()?float3(.095,.049,.015):.12*_StudioIris.rgb)*gauss(r-8.,3.8)*smoothstep(-2.,6.,-q.y);
-                c*=1.+.47*(fibre-.5)*gauss(r-9.,4.);
+                c*=1.+.47*(fiber-.5)*gauss(r-9.,4.);
                 occlusion*=.82+.18*smoothstep(0.,6.,above);
                 occlusion=lerp(occlusion,max(.45,occlusion),sclera);
             }
@@ -923,8 +923,8 @@ Shader "FootballPrompt/Serrano"
             // strip across the front and back to avoid mirrored hair whorls.
             float outer=smoothstep(-.88,.43,p.z);
             float edge=1.-smoothstep(.08,.72,abs(p.z));
-            float centre=439.+21.*smoothstep(471.,640.,p.y)+99.*smoothstep(693.,1126.,p.y);
-            float2 strip=float2(centre+68.*p.z,clamp(p.y+31.,121.,1280.));
+            float center=439.+21.*smoothstep(471.,640.,p.y)+99.*smoothstep(693.,1126.,p.y);
+            float2 strip=float2(center+68.*p.z,clamp(p.y+31.,121.,1280.));
             float3 crossTone=gammaSample(_Arm,strip/float2(1024.,1536.));
             source=lerp(source,crossTone,.83*edge);
             detail*=1.-edge*.91;
@@ -980,9 +980,9 @@ Shader "FootballPrompt/Serrano"
             float2 hairUV=float2(488.-.75*clamp(y,-60.,151.)+12.*z,626.+118.*p.x*side+19.*z);
             hairUV+=float2(6.*pigment,3.*sin(y*.092+2.*p.x));
             hairUV/=float2(1024.,1536.);
-            float3 fibre=gammaSample(_Arm,hairUV)
+            float3 fiber=gammaSample(_Arm,hairUV)
                 -.5*(gammaSample(_Arm,hairUV+float2(.003,.002))+gammaSample(_Arm,hairUV-float2(.003,.002)));
-            tone+=.265*residual+fibre*(.12+.32*smoothstep(12.,88.,h));
+            tone+=.265*residual+fiber*(.12+.32*smoothstep(12.,88.,h));
             tone*=1.-.057*gauss(y-4.,12.)*(1.-smoothstep(-.86,-.35,z));
             float freckle=smoothstep(.86,.99,noise(local*.58+side*7.));
             tone*=1.+.112*pore+.086*pigment-.155*freckle;
@@ -1000,10 +1000,10 @@ Shader "FootballPrompt/Serrano"
             float u=sin(outer*1.570796);
             float rise=saturate(v/254.);
             float width=119.+9.*rise;
-            float centre=side>0.?282.+34.*rise:619.-34.*rise;
+            float center=side>0.?282.+34.*rise:619.-34.*rise;
             float rear=side>0.?1501.-32.*rise:1146.+31.*rise;
             float y=501.-371.*rise-11.*outer;
-            float3 face=lowerKit(float2(centre-side*u*width,y));
+            float3 face=lowerKit(float2(center-side*u*width,y));
             float3 back=lowerKit(float2(rear+side*u*width,y));
             float3 fabric=lerp(face,back,smoothstep(-.055,.055,p.x));
             float2 mm=float2(289.*p.x,v);

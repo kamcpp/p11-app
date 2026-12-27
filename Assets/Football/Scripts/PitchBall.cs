@@ -29,7 +29,7 @@ internal static class PitchBall
         if (shader && shader.isSupported)
         {
             var print = Resources.Load<Texture2D>("MatchMaterials/BallPrint");
-            var leather = new Material(shader) { name = "Match ball · printed microfibre" };
+            var leather = new Material(shader) { name = "Match ball · printed microfiber" };
             filter.sharedMesh = (print ? LoadBlenderMesh() : null) ?? MakeShell().FinishLeather();
             if (print) leather.SetTexture("_PanelPrint",print);
             var grain = Resources.Load<Texture2D>("MatchMaterials/SyntheticLeather");

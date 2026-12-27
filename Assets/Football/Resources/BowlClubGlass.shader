@@ -35,7 +35,7 @@ Shader "FootballPrompt/Club enclosure glass"
                 // and warm ceiling strips lie at different depths behind it.
                 half stripe = 1.0 - smoothstep(.03,.16,abs(r.y-.015));
                 reflection = lerp(reflection,half3(.11,.16,.19),stripe*.44);
-                half4 colour = half4(reflection,.18 + grazing * .54 + gradient * .07);
+                half4 color = half4(reflection,.18 + grazing * .54 + gradient * .07);
                 // The night sky's reflection recedes against warm occupied suites.
                 // Each suite keeps a dark lower sill below its pool of ceiling light.
                 float room=floor(i.uv.x);
@@ -45,10 +45,10 @@ Shader "FootballPrompt/Club enclosure glass"
                 half3 sky=lerp(half3(.039,.068,.115),half3(.14,.22,.32),gradient);
                 half occupied=smoothstep(.24,.75,occupancy);
                 half3 night=lerp(sky,half3(.69,.44,.25),occupied*wash*.82);
-                colour.rgb=lerp(colour.rgb,night,saturate(_MatchNight));
-                colour.a=lerp(colour.a,.18+.34*grazing+.15*occupied*wash,saturate(_MatchNight));
-                UNITY_APPLY_FOG(i.fogCoord,colour);
-                return colour;
+                color.rgb=lerp(color.rgb,night,saturate(_MatchNight));
+                color.a=lerp(color.a,.18+.34*grazing+.15*occupied*wash,saturate(_MatchNight));
+                UNITY_APPLY_FOG(i.fogCoord,color);
+                return color;
             }
             ENDCG
         }
