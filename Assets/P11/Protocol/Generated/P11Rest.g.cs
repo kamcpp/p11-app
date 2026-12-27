@@ -1291,7 +1291,8 @@ namespace P11.Protocol.Rest
     public sealed class PlayerOut
     {
         /// <summary>
-        /// Each Ability's value (1 to 100) and points toward the next step (ADR-0204).
+        /// Each Ability's value (1 to 100, as a string of billionths: "67000000000" is 67, ADR-0367) and points toward
+        /// the next step (ADR-0204).
         /// </summary>
         public JToken Abilities;
         /// <summary>
@@ -1304,9 +1305,9 @@ namespace P11.Protocol.Rest
         public string BestRoleId;
         public string ClubId;
         /// <summary>
-        /// 0 to 1 (F-1030).
+        /// 0 to 1 (F-1030), as a string of billionths: "1000000000" full (ADR-0367).
         /// </summary>
-        public double? Condition;
+        public string Condition;
         public JToken Face;
         public string FirstName;
         public long? HeightCm;
@@ -1329,7 +1330,7 @@ namespace P11.Protocol.Rest
                 Age = (double?)j["age"],
                 BestRoleId = (string)j["best_role_id"],
                 ClubId = (string)j["club_id"],
-                Condition = (double?)j["condition"],
+                Condition = (string)j["condition"],
                 Face = j["face"],
                 FirstName = (string)j["first_name"],
                 HeightCm = (long?)j["height_cm"],
@@ -1352,7 +1353,7 @@ namespace P11.Protocol.Rest
             if (Age != null) o["age"] = Age.Value;
             if (BestRoleId != null) o["best_role_id"] = BestRoleId;
             if (ClubId != null) o["club_id"] = ClubId;
-            if (Condition != null) o["condition"] = Condition.Value;
+            if (Condition != null) o["condition"] = Condition;
             if (Face != null) o["face"] = Face;
             if (FirstName != null) o["first_name"] = FirstName;
             if (HeightCm != null) o["height_cm"] = HeightCm.Value;

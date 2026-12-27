@@ -2,6 +2,7 @@
 // every outcome a notification, a saga followed to its end, a wait always shown (kam: "whatever that pends on the
 // back must show proper loading"), the creation dialog, the notification cards and the bell, the payment section.
 // Nothing here waits on the app's thread: the calls are the protocol layer's, off it.
+using Newtonsoft.Json.Linq;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -16,6 +17,17 @@ public static class Fmt
 {
     public static string Tokens(long n) => n.ToString("#,0", System.Globalization.CultureInfo.InvariantCulture) + " Tokens";
     public static string Pct(double x) => $"{Math.Round(x * 100)}%";
+    /// <summary>A measure carried as a string of billionths (P11 ADR-0367: "823000000" is 0.823, "67000000000" is
+    /// 67), as a number; what is not one reads as 0.</summary>
+    public static double Billionths(object carried) => carried switch
+    {
+        string s when long.TryParse(s.Trim(), System.Globalization.NumberStyles.Integer,
+            System.Globalization.CultureInfo.InvariantCulture, out var n) => n / 1e9,
+        JValue v when v.Type == JTokenType.String => Billionths((string)v),
+        JValue v when v.Type is JTokenType.Integer or JTokenType.Float => (double)v,
+        double d => d,
+        _ => 0,
+    };
     public static string Short(string id) => id == null ? "" : id.Length > 8 ? id.Substring(id.Length - 8) : id;
     /// <summary>A configuration id as words: <c>central_midfielder</c> as "central midfielder".</summary>
     public static string Words(string id) => (id ?? "").Replace('_', ' ');

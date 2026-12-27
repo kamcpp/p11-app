@@ -96,7 +96,7 @@ public sealed class TeamPage : VisualElement
             var flag = TeamFlag.Of(p.Nationality, null, false);
             flag.style.width = 17;
             flag.style.height = 13;
-            text.Add(Kit.Row(flag, Kit.Text($"{Countries.Name(p.Nationality)}, {Fmt.Words(p.RoleId)}, {Fmt.Years(p.Age ?? 0)}, {p.HeightCm} cm; Condition {Fmt.Pct(p.Condition ?? 0)}, XP {p.XpTotal}", "muted")));
+            text.Add(Kit.Row(flag, Kit.Text($"{Countries.Name(p.Nationality)}, {Fmt.Words(p.RoleId)}, {Fmt.Years(p.Age ?? 0)}, {p.HeightCm} cm; Condition {Fmt.Pct(Fmt.Billionths(p.Condition))}, XP {p.XpTotal}", "muted")));
             row.Add(text);
             row.Add(Kit.Text($"{p.TotalScore}", "player-score"));
             string id = p.Id;
@@ -268,7 +268,7 @@ public sealed class DrillPanel : VisualElement
         this.api = api;
         this.teamId = teamId;
         this.players = players;
-        chosen = new HashSet<string>(players.Take(11).Where(p => (p.Condition ?? 0) >= 0.1).Select(p => p.Id));
+        chosen = new HashSet<string>(players.Take(11).Where(p => Fmt.Billionths(p.Condition) >= 0.1).Select(p => p.Id));
         style.flexGrow = 1;
         Add(new Loaded<JToken>(async () => config = await api.ConfigDrills(), _ => Build(), "Loading the Drills…"));
     }
@@ -297,7 +297,7 @@ public sealed class DrillPanel : VisualElement
         page.Add(Kit.Heading($"Players ({chosen.Count})"));
         foreach (var p in players)
         {
-            var box = new Toggle($"{p.FirstName} {p.LastName}  ·  {Fmt.Words(p.RoleId)}, Condition {Fmt.Pct(p.Condition ?? 0)}") { value = chosen.Contains(p.Id) };
+            var box = new Toggle($"{p.FirstName} {p.LastName}  ·  {Fmt.Words(p.RoleId)}, Condition {Fmt.Pct(Fmt.Billionths(p.Condition))}") { value = chosen.Contains(p.Id) };
             box.AddToClassList("choice-box");
             string id = p.Id;
             box.RegisterValueChangedCallback(e => { if (e.newValue) chosen.Add(id); else chosen.Remove(id); Redraw(); });
@@ -371,7 +371,8 @@ public sealed class PlayerPage : VisualElement
     static int Ability(JToken abilities, string id)
     {
         var v = abilities?[id];
-        return (int)Math.Round((double?)(v is JObject o ? o["value"] : v) ?? 0);
+        // a string of billionths (P11 ADR-0367), shown whole, rounded down (kam: "Whole number, as now")
+        return (int)Math.Floor(Fmt.Billionths(v is JObject o ? o["value"] : v));
     }
 
     VisualElement Build((PlayerOut p, ClubOut club, JToken config) d)
@@ -400,7 +401,7 @@ public sealed class PlayerPage : VisualElement
         page.Add(Kit.Heading("Physical"));
         page.Add(Detail("Age", $"{Fmt.Years(p.Age ?? 0)} years"));
         page.Add(Detail("Height", $"{p.HeightCm} cm"));
-        page.Add(Bar("Condition", (int)Math.Round((p.Condition ?? 0) * 100), null));
+        page.Add(Bar("Condition", (int)Math.Round(Fmt.Billionths(p.Condition) * 100), null));
         foreach (var (id, name) in categories.Where(c => c.Item1 == "Physical").SelectMany(c => c.Item2))
             page.Add(Bar(name, Ability(p.Abilities, id), CategoryColors[2]));
         page.Add(Kit.Heading("Abilities"));
