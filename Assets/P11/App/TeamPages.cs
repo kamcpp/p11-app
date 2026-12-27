@@ -338,7 +338,7 @@ public sealed class DrillPanel : VisualElement
 /// <summary>A Player: Abilities, Condition, XP; moving between the Club's Teams, releasing, listing on the market.</summary>
 public sealed class PlayerPage : VisualElement
 {
-    static readonly Color[] CategoryColors =
+    internal static readonly Color[] CategoryColors =
     {
         new Color32(0x66, 0xBB, 0x6A, 0xFF), new Color32(0x42, 0xA5, 0xF5, 0xFF), new Color32(0xFF, 0xA7, 0x26, 0xFF),
         new Color32(0xAB, 0x47, 0xBC, 0xFF), new Color32(0x26, 0xC6, 0xDA, 0xFF),

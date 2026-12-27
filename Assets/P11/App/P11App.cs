@@ -512,10 +512,18 @@ public sealed class P11App : MonoBehaviour
         {
             var info = await Info.Info(m.MatchId);
             overlay.Open(info, !m.Live);
+            // the Ability categories, for the inspector's Ability Diagram (P11 ADR-0343)
+            var config = await Session.Api.ConfigAbilities();
+            overlay.Categories = (config?["categories"] as Newtonsoft.Json.Linq.JArray ?? new Newtonsoft.Json.Linq.JArray())
+                .Select(c => ((string)c["name"], (c["abilities"] as Newtonsoft.Json.Linq.JArray ?? new Newtonsoft.Json.Linq.JArray())
+                    .Select(a => ((string)a["id"], (string)a["name"])).ToList()))
+                .ToList();
             foreach (var team in new[] { info.HomeTeamId, info.AwayTeamId })
             {
                 if (string.IsNullOrEmpty(team)) continue;
                 var people = await Info.People(team);
+                // the Players' Abilities, for the inspector's Ability Diagram (P11 ADR-0343)
+                foreach (var kv in people.Abilities) overlay.Abilities[kv.Key] = kv.Value;
                 if (feed.Source != null)
                 {
                     foreach (var kv in people.Names) feed.Source.Names[kv.Key] = kv.Value;

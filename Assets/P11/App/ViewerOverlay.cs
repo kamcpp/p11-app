@@ -11,7 +11,19 @@ using UnityEngine.UIElements;
 public sealed class ViewerOverlay : VisualElement
 {
     readonly Func<P11Source> source;
-    readonly VisualElement board, replayBar, settings, eventsPanel, statsPanel, statsRows;
+    readonly VisualElement board, replayBar, settings, eventsPanel, statsPanel, statsRows, inspector, inspectorRows, inspectorRadar;
+    readonly Label inspectorTitle;
+    string inspectorFor;
+    /// <summary>Each Player's place at the last frame seen, and its tick, for an inspected Player's speed.</summary>
+    readonly System.Collections.Generic.Dictionary<string, (float x, float y, uint tick)> lastPlaces =
+        new System.Collections.Generic.Dictionary<string, (float, float, uint)>();
+    float inspectedSpeed = -1f;
+    /// <summary>The sides' Players' Abilities, and the Ability categories, for the inspector's Ability Diagram (P11
+    /// ADR-0343).</summary>
+    public readonly System.Collections.Generic.Dictionary<string, System.Collections.Generic.Dictionary<string, int>> Abilities =
+        new System.Collections.Generic.Dictionary<string, System.Collections.Generic.Dictionary<string, int>>();
+    public System.Collections.Generic.List<(string, System.Collections.Generic.List<(string, string)>)> Categories =
+        new System.Collections.Generic.List<(string, System.Collections.Generic.List<(string, string)>)>();
     readonly Label statsHome, statsAway;
     bool statsShownAtFullTime;
     double statsBuilt;
@@ -153,6 +165,25 @@ public sealed class ViewerOverlay : VisualElement
         statsPanel.Add(statsRows);
         Add(statsPanel);
 
+        // a Player's inspector (P11 ADR-0343): clicked on, a see-through card with a close button
+        inspector = new VisualElement();
+        inspector.AddToClassList("inspector-panel");
+        inspector.style.display = DisplayStyle.None;
+        var inspectorHead = new VisualElement();
+        inspectorHead.AddToClassList("events-head");
+        inspectorTitle = new Label();
+        inspectorTitle.AddToClassList("events-title");
+        inspectorHead.Add(inspectorTitle);
+        var closeInspector = new Button(() => ViewerContext.Inspected = null) { text = "×" };
+        closeInspector.AddToClassList("events-close");
+        inspectorHead.Add(closeInspector);
+        inspector.Add(inspectorHead);
+        inspectorRows = new VisualElement();
+        inspector.Add(inspectorRows);
+        inspectorRadar = new VisualElement();
+        inspector.Add(inspectorRadar);
+        Add(inspector);
+
         settings = new VisualElement();
         settings.AddToClassList("settings-menu");
         settings.style.display = DisplayStyle.None;
@@ -233,6 +264,73 @@ public sealed class ViewerOverlay : VisualElement
         for (; e != null; e = e.parent)
             if (e == panel || e.ClassListContains("unity-base-dropdown")) return true;
         return false;
+    }
+
+    /// <summary>The inspected Player's card (P11 ADR-0343): what it is doing, its speed against its limits, its
+    /// Stamina, Condition, reaction and last call, who it sees, the touches it saw, its Ability Diagram (a Bot's Player
+    /// none); hidden when none is inspected.</summary>
+    void ShowInspector()
+    {
+        var s = source();
+        var f = s?.Latest;
+        if (f == null) return;
+        foreach (var q in f.Players)
+        {
+            if (q.PlayerId == ViewerContext.Inspected && lastPlaces.TryGetValue(q.PlayerId, out var was) && f.Tick > was.tick)
+                inspectedSpeed = (float)Math.Sqrt((q.X - was.x) * (q.X - was.x) + (q.Y - was.y) * (q.Y - was.y)) /
+                                 ((f.Tick - was.tick) * .1f);
+            lastPlaces[q.PlayerId] = (q.X, q.Y, f.Tick);
+        }
+        var p = f.Players.FirstOrDefault(q => q.PlayerId == ViewerContext.Inspected);
+        if (p == null)
+        {
+            inspector.style.display = DisplayStyle.None;
+            return;
+        }
+        inspector.style.display = DisplayStyle.Flex;
+        inspectorTitle.text = $"#{p.ShirtNumber} {Name(s, p.PlayerId, f)}";
+        string Speed(float v) => v > 0 ? $"{v:0.0} m/s" : "–";
+        // (a viewer behind gets neither, both 0: none shown)
+        bool stripped = p.Stamina <= 0f && p.Condition <= 0f;
+        string Share(float v) => stripped ? "–" : $"{Math.Round(v * 100)}%";
+        var seen = Inspector.SeenBy(f, p);
+        int mates = seen.Count(q => q.Side == p.Side);
+        string Clock(uint t) => $"{t / 600}:{t / 10 % 60:00}";
+        var lines = new[]
+        {
+            $"Doing: {Inspector.Doing(p.Doing)}",
+            $"Speed: {(inspectedSpeed >= 0 ? $"{inspectedSpeed:0.0} m/s" : "–")}  ·  sprint {Speed(p.TopSpeed)}  ·  carry {Speed(p.CarrySpeed)}",
+            $"Stamina: {Share(p.Stamina)}  ·  Condition: {Share(p.Condition)}",
+            $"Reaction: {(p.ReactionMs > 0 ? $"{p.ReactionMs} ms" : "–")}",
+            $"Last call: {(string.IsNullOrEmpty(p.Call) ? "–" : p.Call)}",
+            $"Sees: {seen.Count} Players ({mates} teammates, {seen.Count - mates} opponents)",
+            "Touches it saw: " + (p.TouchesSeen.Count == 0 ? "–" : string.Join(", ", p.TouchesSeen.Select(t => $"{Name(s, t.PlayerId, f)} {Clock(t.Tick)}"))),
+        };
+        inspectorRows.Clear();
+        foreach (var line in lines)
+        {
+            var l = new Label(line);
+            l.AddToClassList("events-row");
+            inspectorRows.Add(l);
+        }
+        if (inspectorFor == p.PlayerId) return;
+        inspectorFor = p.PlayerId;
+        inspectedSpeed = -1f;
+        inspectorRadar.Clear();
+        if (Abilities.TryGetValue(p.PlayerId, out var held) && Categories.Count > 0)
+        {
+            var axes = new System.Collections.Generic.List<(string, int, Color)>();
+            for (int i = 0; i < Categories.Count; i++)
+                foreach (var (id, name) in Categories[i].Item2)
+                    axes.Add((name, held.TryGetValue(id, out var v) ? v : 0, PlayerPage.CategoryColors[i % PlayerPage.CategoryColors.Length]));
+            inspectorRadar.Add(new AbilityRadar(axes, 240));
+        }
+        else
+        {
+            var none = new Label("No Ability Diagram for a Bot's Player");
+            none.AddToClassList("events-row");
+            inspectorRadar.Add(none);
+        }
     }
 
     /// <summary>The Match Statistics opened, or closed again (P11 todo 1.5.36).</summary>
@@ -389,6 +487,7 @@ public sealed class ViewerOverlay : VisualElement
     {
         ShowEvents();
         ShowStatistics();
+        ShowInspector();
         var s = source();
         var f = s?.Latest;
         loading.style.display = f == null ? DisplayStyle.Flex : DisplayStyle.None;

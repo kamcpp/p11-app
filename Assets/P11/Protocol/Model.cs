@@ -45,6 +45,13 @@ namespace P11.Protocol
         public string Tag = "";
         /// <summary>It sits on the grass: after the final whistle, its Stamina under a third (P11 ADR-0370).</summary>
         public bool Sitting;
+        /// <summary>For its inspector (P11 ADR-0343): what it is doing (`keep`, `hold`, `run`, `chase`, `wait`, `kick`,
+        /// `catch`, `shift`; empty unknown), its top speed now and its carry speed (m/s; 0 for a viewer behind), its
+        /// reaction (ms; 0 likewise), and the last touches it saw, the newest first (who, the tick).</summary>
+        public string Doing = "";
+        public float TopSpeed, CarrySpeed;
+        public int ReactionMs;
+        public List<(string PlayerId, uint Tick)> TouchesSeen = new List<(string, uint)>();
     }
 
     /// <summary>A side's statistics so far (P11 todo 1.5.36): seconds in control, shots and those on target, passes
@@ -179,6 +186,8 @@ namespace P11.Protocol
     public sealed class TeamPeople
     {
         public readonly Dictionary<string, string> Names = new Dictionary<string, string>();
+        /// <summary>Each Player's Abilities by id, 1 to 100, for its inspector's Ability Diagram (P11 ADR-0343).</summary>
+        public readonly Dictionary<string, Dictionary<string, int>> Abilities = new Dictionary<string, Dictionary<string, int>>();
         public string CaptainId;
         /// <summary>Its tactics as the REST API gives them (JSON), for its User's commands.</summary>
         public string TacticsJson;

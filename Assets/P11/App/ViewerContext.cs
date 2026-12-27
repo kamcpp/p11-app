@@ -19,6 +19,8 @@ public static class ViewerContext
     public static bool Scoreboard = true;
     public static bool Decisions = true;
     public static bool Radar = true;
+    /// <summary>The Player inspected, by id (P11 ADR-0343): its card and sight cone shown; null none.</summary>
+    public static string Inspected;
     public static bool Stamina = true;
     /// <summary>Each Player's Condition bar, blue under its Stamina bar (P11 ADR-0318), shown by default.</summary>
     public static bool Condition = true;

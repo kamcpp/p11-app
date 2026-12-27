@@ -218,7 +218,16 @@ namespace P11.Protocol
             var people = new TeamPeople();
             var players = await session.Call(t => HttpJson.Send(http, HttpMethod.Get, session.Server + "/api/v1/teams/" + Uri.EscapeDataString(teamId) + "/players", t));
             foreach (var p in players as JArray ?? new JArray())
-                people.Names[(string)p["id"] ?? ""] = $"{(string)p["first_name"]} {(string)p["last_name"]}".Trim();
+            {
+                string id = (string)p["id"] ?? "";
+                people.Names[id] = $"{(string)p["first_name"]} {(string)p["last_name"]}".Trim();
+                // its Abilities, each `{value, points}` (P11 ADR-0343's Ability Diagram)
+                var abilities = new System.Collections.Generic.Dictionary<string, int>();
+                if (p["abilities"] is JObject held)
+                    foreach (var kv in held)
+                        abilities[kv.Key] = (int?)(kv.Value is JObject o ? o["value"] : kv.Value) ?? 0;
+                people.Abilities[id] = abilities;
+            }
             var team = await session.Call(t => HttpJson.Send(http, HttpMethod.Get, session.Server + "/api/v1/teams/" + Uri.EscapeDataString(teamId), t));
             if (team["tactics"] is JObject tactics)
             {

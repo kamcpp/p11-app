@@ -59,6 +59,11 @@ namespace P11.Protocol
                 Look = p.HasLook ? p.Look : (float?)null,
                 Tag = p.Tag ?? "",
                 Sitting = p.Sitting,
+                Doing = Name(p.Doing),
+                TopSpeed = p.TopSpeed,
+                CarrySpeed = p.CarrySpeed,
+                ReactionMs = (int)p.ReactionMs,
+                TouchesSeen = p.TouchesSeen.Select(t => (t.PlayerId, t.Tick)).ToList(),
             }));
             foreach (var e in f.Events)
             {
@@ -205,6 +210,19 @@ namespace P11.Protocol
             Pb.StopCause.SecondTouch => "second_touch",
             Pb.StopCause.KeeperHandling => "keeper_handling",
             Pb.StopCause.KeeperHolding => "keeper_holding",
+            _ => "",
+        };
+
+        static string Name(Pb.PlayerDoing d) => d switch
+        {
+            Pb.PlayerDoing.Keep => "keep",
+            Pb.PlayerDoing.Hold => "hold",
+            Pb.PlayerDoing.Run => "run",
+            Pb.PlayerDoing.Chase => "chase",
+            Pb.PlayerDoing.Wait => "wait",
+            Pb.PlayerDoing.Kick => "kick",
+            Pb.PlayerDoing.Catch => "catch",
+            Pb.PlayerDoing.Shift => "shift",
             _ => "",
         };
 

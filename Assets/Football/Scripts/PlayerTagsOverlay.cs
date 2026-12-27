@@ -86,6 +86,7 @@ public sealed class PlayerTagsOverlay : MonoBehaviour
         if (matchCamera == null) return;
         var f = frame();
         Circles(f);
+        Inspect(f);
         string ringed = ViewerContext.Ringed;
         int at = -1;
         if (!hidden() && f != null && f.players != null && !string.IsNullOrEmpty(ringed))
@@ -102,6 +103,72 @@ public sealed class PlayerTagsOverlay : MonoBehaviour
         Vector3 feet = body != null ? body.position : f.players[at].position;
         ring.transform.position = new Vector3(feet.x, feet.y + RingLift, feet.z);
         ring.SetActive(true);
+    }
+
+    /// <summary>Where the left button went down, to tell a click from a drag of the camera.</summary>
+    Vector2 pressedAt;
+    /// <summary>The inspected Player's sight cone on the grass (P11 ADR-0343).</summary>
+    GameObject cone;
+
+    /// <summary>A click on a Player inspects it (P11 ADR-0343): pressed and let go within 4 pixels, not over the app's
+    /// panels, the nearest Player within reach of the pointer; its 120 degree sight cone out to 40 m follows it.</summary>
+    void Inspect(MatchFeed.Frame f)
+    {
+        if (Input.GetMouseButtonDown(0)) pressedAt = Input.mousePosition;
+        if (Input.GetMouseButtonUp(0) && ((Vector2)Input.mousePosition - pressedAt).magnitude < 4f && ViewerContext.PointerFree &&
+            f?.players != null)
+        {
+            Vector2 mouse = Input.mousePosition;
+            float scale = Mathf.Clamp(Mathf.Min(Screen.width / 1440f, Screen.height / 810f), .75f, 1.8f);
+            int picked = PointerPick.Nearest(bodies, mouse.x, Screen.height - mouse.y, PickRadius * scale);
+            if (picked >= 0 && picked < f.players.Length) ViewerContext.Inspected = f.players[picked].id;
+        }
+        int at = -1;
+        if (!hidden() && f?.players != null && !string.IsNullOrEmpty(ViewerContext.Inspected))
+            for (int i = 0; i < f.players.Length; i++)
+                if (f.players[i].id == ViewerContext.Inspected) { at = i; break; }
+        if (at < 0)
+        {
+            if (cone != null) cone.SetActive(false);
+            return;
+        }
+        if (cone == null) cone = MakeCone();
+        var shown = players();
+        var body = shown != null && at < shown.Length && shown[at] != null ? shown[at].transform : null;
+        Vector3 feet = body != null ? body.position : f.players[at].position;
+        var facing = body != null ? body.forward : f.players[at].facing;
+        facing.y = 0f;
+        cone.transform.position = new Vector3(feet.x, feet.y + RingLift * .6f, feet.z);
+        if (facing.sqrMagnitude > 1e-4f) cone.transform.rotation = Quaternion.LookRotation(facing.normalized, Vector3.up);
+        cone.SetActive(true);
+    }
+
+    /// <summary>A flat fan on the grass, 120 degrees out to 40 m along its +z, see-through.</summary>
+    GameObject MakeCone()
+    {
+        const int segments = 24;
+        var vertices = new Vector3[segments + 2];
+        var triangles = new int[segments * 3];
+        vertices[0] = Vector3.zero;
+        for (int i = 0; i <= segments; i++)
+        {
+            float a = Mathf.Lerp(-60f, 60f, i / (float)segments) * Mathf.Deg2Rad;
+            vertices[i + 1] = new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a)) * 40f;
+        }
+        for (int i = 0; i < segments; i++)
+        {
+            triangles[i * 3] = 0; triangles[i * 3 + 1] = i + 1; triangles[i * 3 + 2] = i + 2;
+        }
+        var mesh = new Mesh { name = "sight-cone", vertices = vertices, triangles = triangles };
+        mesh.RecalculateBounds();
+        var go = new GameObject("SightCone");
+        go.AddComponent<MeshFilter>().sharedMesh = mesh;
+        var shader = Shader.Find("Sprites/Default") ?? Shader.Find("UI/Default");
+        var r = go.AddComponent<MeshRenderer>();
+        r.sharedMaterial = new Material(shader) { color = new Color(1f, 1f, 1f, .16f), renderQueue = 3090 };
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        r.receiveShadows = false;
+        return go;
     }
 
     /// <summary>Each player's circle moved to its feet, or all hidden.</summary>
