@@ -50,6 +50,9 @@ namespace P11.Protocol
         public EventKind Kind;
         /// <summary>A goal's scorer; a card's Player.</summary>
         public string PlayerId = "";
+        /// <summary>A goal's assist (none: empty), and whether it was an own goal (P11 ADR-0329).</summary>
+        public string Assist = "";
+        public bool OwnGoal;
         public CardColor Card;
         /// <summary>A substitution's Players.</summary>
         public string PlayerOn = "", PlayerOff = "";

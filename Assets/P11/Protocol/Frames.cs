@@ -57,6 +57,8 @@ namespace P11.Protocol
                     case Pb.MatchEvent.KindOneofCase.Goal:
                         ev.Kind = EventKind.Goal;
                         ev.PlayerId = e.Goal.ScorerPlayerId;
+                        ev.Assist = e.Goal.AssistPlayerId ?? "";
+                        ev.OwnGoal = e.Goal.OwnGoal;
                         break;
                     case Pb.MatchEvent.KindOneofCase.Card:
                         ev.Kind = EventKind.Card;

@@ -267,7 +267,8 @@ public sealed class ViewerOverlay : VisualElement
         }
         how.text = replay ? "REPLAY" : $"real {Clock(Math.Max(0, (int)(DateTime.UtcNow - info.StartedAt).TotalMilliseconds))}";
         string Scorers(Side side) => string.Join(", ",
-            s.Goals.Where(g => g.Side == side).Select(g => $"{Name(s, g.PlayerId, f)} {g.Tick / 600 + 1}'"));
+            // an own goal marked (P11 ADR-0329)
+            s.Goals.Where(g => g.Side == side).Select(g => $"{Name(s, g.PlayerId, f)}{(g.OwnGoal ? " (og)" : "")} {g.Tick / 600 + 1}'"));
         homeScorers.text = Scorers(Side.Home);
         awayScorers.text = Scorers(Side.Away);
         scorersRow.style.display = homeScorers.text.Length + awayScorers.text.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
