@@ -316,3 +316,17 @@ TextField > .unity-text-field__input, .unity-base-text-field__input { background
 
 /* the text caret white (kam); it blinks by Caret in Kit.cs */
 .unity-base-text-field__input { --unity-cursor-color: #F5F7FC; }
+/* the Club Finder (P11 todo 1.5.67) */
+.finder { width: 720px; height: 80%; }
+.finder-tags { flex-direction: row; flex-wrap: wrap; margin: 8px 0; }
+.finder-tag { margin-right: 6px; margin-bottom: 4px; }
+.finder-header { border-bottom-width: 1px; border-color: var(--line); }
+.finder-header > Label { color: var(--muted); }
+.finder-grid { flex-grow: 1; }
+.finder-row { flex-direction: row; align-items: center; padding: 6px 4px; }
+.finder-pick:hover { background-color: var(--line); }
+.finder-flag { margin-right: 10px; }
+.finder-club { width: 260px; color: var(--off-white); }
+.finder-city { width: 160px; }
+.finder-country { width: 80px; }
+.finder-level { width: 60px; -unity-text-align: middle-right; }

@@ -112,9 +112,6 @@ public sealed class TeamPage : VisualElement
         page.Add(Kit.Heading("Friendlies (60 Tokens each)"));
         var buttons = Kit.Row(Kit.Button("Play a Bot now", () => PlayBot(team, players)), Kit.Button("Invite a Team", () => Invite(team), outline: true));
         page.Add(buttons);
-        var id = new TextField { value = team.Id, isReadOnly = true };
-        id.AddToClassList("team-id");
-        page.Add(Kit.Row(Kit.Text("This Team's id:", "muted"), id));
         page.Add(Kit.Heading("Matches"));
         foreach (var m in fixtures)
         {
@@ -164,15 +161,25 @@ public sealed class TeamPage : VisualElement
 
     void Invite(TeamOut team)
     {
-        var other = Kit.Field("The other Team's id");
+        // the opponent chosen in the Club Finder, never a typed id (P11 todo 1.5.67)
+        FinderRow other = null;
+        Button choose = null;
+        choose = Kit.Button("Choose a Club", async () =>
+        {
+            var picked = await ClubFinderDialog.Show(api, team.Id);
+            if (picked == null) return;
+            other = picked;
+            choose.text = $"Against {picked.Name} ({picked.City})";
+        }, outline: true);
         // its kick-off: a time, or as soon as both confirm (P11 todo 1.5.63, ADR-0382)
         var (asap, at, read) = KickoffFields();
         var pay = new Payment(api, new[] { ("A friendly against another Team", 60L) }, team.ClubId);
-        PaymentDialog.Show("Invite a Team", new VisualElement[] { asap, at, other }, pay, async () =>
+        PaymentDialog.Show("Invite a Team", new VisualElement[] { asap, at, choose }, pay, async () =>
         {
+            if (other == null) throw new P11.Protocol.ApiException(400, "no_opponent", "Choose a Club in the Club Finder");
             var (kickoff, soon) = read();
             return await api.CreateFriendly(new FriendlyIn
-                { TeamId = team.Id, Opponent = "team", OpponentTeamId = other.value.Trim(), KickoffAt = kickoff, Asap = soon });
+                { TeamId = team.Id, Opponent = "team", OpponentTeamId = other.TeamId, KickoffAt = kickoff, Asap = soon });
         }, api, Reload);
     }
 

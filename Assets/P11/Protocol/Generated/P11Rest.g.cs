@@ -659,6 +659,55 @@ namespace P11.Protocol.Rest
     }
 
     /// <summary>
+    /// A Club in the Club Finder: its Team of the kind asked (its id hidden behind the choice), its name, place and League
+    /// level.
+    /// </summary>
+    public sealed class FinderRow
+    {
+        public string City;
+        public string ClubId;
+        public string Country;
+        /// <summary>
+        /// Its League level; none for a youth team.
+        /// </summary>
+        public long? Level;
+        /// <summary>
+        /// One of the caller's own Clubs.
+        /// </summary>
+        public bool? Mine;
+        public string Name;
+        public string TeamId;
+
+        public static FinderRow FromJson(JToken j)
+        {
+            if (Rest.Of(j) == null) return null;
+            return new FinderRow
+            {
+                City = (string)j["city"],
+                ClubId = (string)j["club_id"],
+                Country = (string)j["country"],
+                Level = (long?)j["level"],
+                Mine = (bool?)j["mine"],
+                Name = (string)j["name"],
+                TeamId = (string)j["team_id"],
+            };
+        }
+
+        public JObject ToJson()
+        {
+            var o = new JObject();
+            if (City != null) o["city"] = City;
+            if (ClubId != null) o["club_id"] = ClubId;
+            if (Country != null) o["country"] = Country;
+            if (Level != null) o["level"] = Level.Value;
+            if (Mine != null) o["mine"] = Mine.Value;
+            if (Name != null) o["name"] = Name;
+            if (TeamId != null) o["team_id"] = TeamId;
+            return o;
+        }
+    }
+
+    /// <summary>
     /// A flow's answer when it is not done at once: `pending` with its saga, to look again later.
     /// </summary>
     public sealed class Flow
@@ -2410,6 +2459,18 @@ namespace P11.Protocol.Rest
         {
             var a = await Send("GET", $"/api/v1/club-balances/{Uri.EscapeDataString(clubId.ToString())}", null, null).ConfigureAwait(false);
             return global::P11.Protocol.Rest.BalanceOut.FromJson(a.Body);
+        }
+
+        /// <summary>
+        /// The Club Finder (todo 1.5.67, ADR-0388, ADR-0389): Clubs with a Team of the kind of the caller's playing Team (main with
+        /// main, youth with youth), other than that Team; by a tag (mine, recent, the caller's country, its League level) and a
+        /// search of a name or city; its own Clubs first, then by name. A Club with no User (a released one) is not offered.
+        /// GET /api/v1/club-finder (competition-service).
+        /// </summary>
+        public async Task<List<FinderRow>> ClubFinder(string team, string q = null, string tag = null, long? limit = null)
+        {
+            var a = await Send("GET", $"/api/v1/club-finder", new Dictionary<string, object> { ["team"] = team, ["q"] = q, ["tag"] = tag, ["limit"] = limit }, null).ConfigureAwait(false);
+            return Rest.List(a.Body, e => global::P11.Protocol.Rest.FinderRow.FromJson(e));
         }
 
         /// <summary>
