@@ -111,7 +111,8 @@ public sealed class PlayerTagsOverlay : MonoBehaviour
     GameObject cone;
 
     /// <summary>A click on a Player inspects it (P11 ADR-0343): pressed and let go within 4 pixels, not over the app's
-    /// panels, the nearest Player within reach of the pointer; its 120 degree sight cone out to 40 m follows it.</summary>
+    /// panels, the nearest Player within reach of the pointer; its 120 degree sight cone out to 40 m follows it. With
+    /// one open, a click anywhere but on it closes it (P11 todo 1.5.59).</summary>
     void Inspect(MatchFeed.Frame f)
     {
         if (Input.GetMouseButtonDown(0)) pressedAt = Input.mousePosition;
@@ -121,7 +122,8 @@ public sealed class PlayerTagsOverlay : MonoBehaviour
             Vector2 mouse = Input.mousePosition;
             float scale = Mathf.Clamp(Mathf.Min(Screen.width / 1440f, Screen.height / 810f), .75f, 1.8f);
             int picked = PointerPick.Nearest(bodies, mouse.x, Screen.height - mouse.y, PickRadius * scale);
-            if (picked >= 0 && picked < f.players.Length) ViewerContext.Inspected = f.players[picked].id;
+            string clicked = picked >= 0 && picked < f.players.Length ? f.players[picked].id : null;
+            ViewerContext.Inspected = P11.Protocol.Inspector.Next(ViewerContext.Inspected, clicked);
         }
         int at = -1;
         if (!hidden() && f?.players != null && !string.IsNullOrEmpty(ViewerContext.Inspected))

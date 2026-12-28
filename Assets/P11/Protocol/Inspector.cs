@@ -24,6 +24,12 @@ namespace P11.Protocol
         public static List<PlayerFrame> SeenBy(MatchFrame f, PlayerFrame me) =>
             f.Players.Where(p => p.PlayerId != me.PlayerId && Sees(me, p.X, p.Y)).ToList();
 
+        /// <summary>The Player inspected after a click on the pitch (P11 todo 1.5.59, kam: "when user clicks anywhere
+        /// except the same player, the player info is closed"): with none open, the Player clicked (none for a miss);
+        /// with one open, it stays only for a click on itself, any other click closing it as its close button does.</summary>
+        public static string Next(string current, string clicked) =>
+            current == null ? clicked : clicked == current ? current : null;
+
         /// <summary>What a Player is doing, in words.</summary>
         public static string Doing(string doing) => doing switch
         {

@@ -36,5 +36,16 @@ namespace P11.Tests
             Assert.AreEqual(("a", 1250u), m.TouchesSeen[0]);
             Assert.AreEqual("going for the ball", Inspector.Doing(m.Doing));
         }
+
+        [Test]
+        public void AClickElsewhereClosesTheInspectorAClickOnItsPlayerKeepsIt()
+        {
+            // P11 todo 1.5.59
+            Assert.AreEqual("a", Inspector.Next(null, "a"), "none open: the Player clicked");
+            Assert.IsNull(Inspector.Next(null, null), "none open, a miss: none");
+            Assert.AreEqual("a", Inspector.Next("a", "a"), "its own Player: kept");
+            Assert.IsNull(Inspector.Next("a", "b"), "another Player: closed");
+            Assert.IsNull(Inspector.Next("a", null), "the grass: closed");
+        }
     }
 }
