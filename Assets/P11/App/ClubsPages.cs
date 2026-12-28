@@ -80,7 +80,7 @@ public sealed class ClubsPage : VisualElement
         create.SetEnabled(taken.Count < d.countries.Count);
         head.Add(create);
         page.Add(head);
-        if (d.clubs.Count == 0) page.Add(Kit.Text("No Club yet: create one (7,000 Tokens, its first Team 3,500).", "muted"));
+        if (d.clubs.Count == 0) page.Add(Kit.Text("No Club yet: create one.", "muted"));
         var cards = new VisualElement();
         cards.AddToClassList("cards");
         foreach (var c in d.clubs) cards.Add(ClubCard(c, () => app.Open($"/clubs/{c.Id}")));

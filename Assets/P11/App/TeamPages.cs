@@ -122,7 +122,8 @@ public sealed class TeamPage : VisualElement
     {
         var page = Kit.Page();
         if (FitWarning(team) is VisualElement warn) page.Add(warn);
-        page.Add(Kit.Heading("Friendlies (60 Tokens each)"));
+        // no price in a heading: the Pay dialog shows it (P11 todo 1.5.76)
+        page.Add(Kit.Heading("Friendlies"));
         var buttons = Kit.Row(Kit.Button("Play a Bot now", () => PlayBot(team, players)), Kit.Button("Invite a Team", () => Invite(team), outline: true));
         page.Add(buttons);
         page.Add(Kit.Heading("Matches"));
