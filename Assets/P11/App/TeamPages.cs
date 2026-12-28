@@ -65,7 +65,7 @@ public sealed class TeamPage : VisualElement
             {
                 0 => Players(d.players),
                 1 => new TacticsEditor(api, d.team, d.players, d.config, Reload),
-                2 => Matches(d.team, d.fixtures),
+                2 => Matches(d.team, d.fixtures, d.players),
                 _ => new DrillPanel(api, d.team.Id, d.players),
             });
         }
@@ -106,11 +106,11 @@ public sealed class TeamPage : VisualElement
         return list;
     }
 
-    VisualElement Matches(TeamOut team, List<MatchOut> fixtures)
+    VisualElement Matches(TeamOut team, List<MatchOut> fixtures, List<PlayerOut> players)
     {
         var page = Kit.Page();
         page.Add(Kit.Heading("Friendlies (2 free a day for a main Team, 1 for a youth team; then 60 Tokens)"));
-        var buttons = Kit.Row(Kit.Button("Play a Bot now", () => PlayBot(team)), Kit.Button("Invite a Team", () => Invite(team), outline: true));
+        var buttons = Kit.Row(Kit.Button("Play a Bot now", () => PlayBot(team, players)), Kit.Button("Invite a Team", () => Invite(team), outline: true));
         page.Add(buttons);
         var id = new TextField { value = team.Id, isReadOnly = true };
         id.AddToClassList("team-id");
@@ -141,15 +141,22 @@ public sealed class TeamPage : VisualElement
         return page;
     }
 
-    void PlayBot(TeamOut team)
+    void PlayBot(TeamOut team, List<PlayerOut> players)
     {
         // the same payment section as every payment (kam): free while the day's free ones last
         var pay = new Payment(api, null, team.ClubId, "free while today's free friendlies last, then 60 Tokens");
-        FormDialog.Show("Play a Bot now", new VisualElement[] { Kit.Text("A friendly against a Bot, a minute from now."), new PaymentSection(pay) },
+        // the Bot's mean Condition, the Team's own by default, 10% to 100% (P11 todo 1.5.62, ADR-0376)
+        var condition = new TextField("The Bot's mean Condition (%)")
+            { value = P11.Protocol.BotCondition.MeanPercent(players.Select(p => p.Condition)).ToString(System.Globalization.CultureInfo.InvariantCulture) };
+        condition.AddToClassList("form-field");
+        FormDialog.Show("Play a Bot now", new VisualElement[] { Kit.Text("A friendly against a Bot, a minute from now."), condition,
+                Kit.Text("From 10% to 100%; your Team's mean by default.", "muted"), new PaymentSection(pay) },
             "Play", async () =>
             {
+                var mean = P11.Protocol.BotCondition.Of(condition.value)
+                    ?? throw new P11.Protocol.ApiException(400, "invalid_condition", "The Bot's mean Condition is from 10% to 100%");
                 await pay.Settle();
-                var r = await api.CreateFriendly(new FriendlyIn { TeamId = team.Id, Opponent = "bot" });
+                var r = await api.CreateFriendly(new FriendlyIn { TeamId = team.Id, Opponent = "bot", BotCondition = mean });
                 // its notification opens its viewer for the minute before the kick-off (kam)
                 if (r.Status == 201 && MatchOut.FromJson(r.Body) is MatchOut m)
                     Notices.Add("Friendly against a Bot made: kick-off in a minute", $"/matches/{m.Id}/live?team={team.Id}");

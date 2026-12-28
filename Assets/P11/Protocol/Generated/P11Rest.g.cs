@@ -691,6 +691,11 @@ namespace P11.Protocol.Rest
     public sealed class FriendlyIn
     {
         /// <summary>
+        /// Against a Bot: the mean Condition its Players start at, a string of billionths from 10% to 100% (todo 1.5.62,
+        /// ADR-0376, each Player drawn around it); none for fresh Players.
+        /// </summary>
+        public string BotCondition;
+        /// <summary>
         /// `bot` (at once) or `team` (an invitation the other User accepts).
         /// </summary>
         public string Opponent;
@@ -705,6 +710,7 @@ namespace P11.Protocol.Rest
             if (Rest.Of(j) == null) return null;
             return new FriendlyIn
             {
+                BotCondition = (string)j["bot_condition"],
                 Opponent = (string)j["opponent"],
                 OpponentTeamId = (string)j["opponent_team_id"],
                 TeamId = (string)j["team_id"],
@@ -714,6 +720,7 @@ namespace P11.Protocol.Rest
         public JObject ToJson()
         {
             var o = new JObject();
+            if (BotCondition != null) o["bot_condition"] = BotCondition;
             if (Opponent != null) o["opponent"] = Opponent;
             if (OpponentTeamId != null) o["opponent_team_id"] = OpponentTeamId;
             if (TeamId != null) o["team_id"] = TeamId;
