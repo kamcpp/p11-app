@@ -2773,7 +2773,8 @@ namespace P11.Protocol.Rest
         }
 
         /// <summary>
-        /// The local stack only (`P11_PAYMENTS_FAKE=1`): pays a checkout or this month's plan as Stripe would,
+        /// With fake payments only (`P11_PAYMENTS_FAKE=1`: the local stack, and for now the plane, todo 1.5.79): pays a
+        /// checkout or this month's plan as Stripe would,
         /// through the same crediting code as the webhook.
         /// POST /api/v1/investments/fake-pay (finance-service).
         /// </summary>
