@@ -215,19 +215,8 @@ namespace P11.Protocol
 
         public async Task<TeamPeople> People(string teamId)
         {
-            var people = new TeamPeople();
             var players = await session.Call(t => HttpJson.Send(http, HttpMethod.Get, session.Server + "/api/v1/teams/" + Uri.EscapeDataString(teamId) + "/players", t));
-            foreach (var p in players as JArray ?? new JArray())
-            {
-                string id = (string)p["id"] ?? "";
-                people.Names[id] = $"{(string)p["first_name"]} {(string)p["last_name"]}".Trim();
-                // its Abilities, each `{value, points}` (P11 ADR-0343's Ability Diagram)
-                var abilities = new System.Collections.Generic.Dictionary<string, int>();
-                if (p["abilities"] is JObject held)
-                    foreach (var kv in held)
-                        abilities[kv.Key] = (int?)(kv.Value is JObject o ? o["value"] : kv.Value) ?? 0;
-                people.Abilities[id] = abilities;
-            }
+            var people = PeopleOf(players);
             var team = await session.Call(t => HttpJson.Send(http, HttpMethod.Get, session.Server + "/api/v1/teams/" + Uri.EscapeDataString(teamId), t));
             if (team["tactics"] is JObject tactics)
             {
@@ -236,6 +225,39 @@ namespace P11.Protocol
                 people.CaptainId = string.IsNullOrEmpty(captain) ? null : captain;
             }
             return people;
+        }
+
+        /// <summary>A Team's Players' names and Abilities from its players' list (P11 todo 1.5.60): each Ability a
+        /// string of billionths (ADR-0367: "67000000000" is 67), whole, rounded down; one not read is left out, never
+        /// costing the names.</summary>
+        public static TeamPeople PeopleOf(JToken players)
+        {
+            var people = new TeamPeople();
+            foreach (var p in players as JArray ?? new JArray())
+            {
+                string id = (string)p["id"] ?? "";
+                people.Names[id] = $"{(string)p["first_name"]} {(string)p["last_name"]}".Trim();
+                // its Abilities, each `{value, points}` or a value (P11 ADR-0343's Ability Diagram)
+                var abilities = new System.Collections.Generic.Dictionary<string, int>();
+                if (p["abilities"] is JObject held)
+                    foreach (var kv in held)
+                        if (Whole(kv.Value is JObject o ? o["value"] : kv.Value) is int v)
+                            abilities[kv.Key] = v;
+                people.Abilities[id] = abilities;
+            }
+            return people;
+        }
+
+        /// <summary>A measure carried as a string of billionths, or a plain number, as a whole number (rounded down);
+        /// null if it is neither.</summary>
+        static int? Whole(JToken v)
+        {
+            if (v is JValue { Type: JTokenType.String } s &&
+                long.TryParse(((string)s).Trim(), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var n))
+                return (int)Math.Floor(n / 1e9);
+            if (v is JValue { Type: JTokenType.Integer or JTokenType.Float } d)
+                return (int)Math.Floor((double)d);
+            return null;
         }
     }
 

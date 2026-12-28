@@ -512,12 +512,16 @@ public sealed class P11App : MonoBehaviour
         {
             var info = await Info.Info(m.MatchId);
             overlay.Open(info, !m.Live);
-            // the Ability categories, for the inspector's Ability Diagram (P11 ADR-0343)
-            var config = await Session.Api.ConfigAbilities();
-            overlay.Categories = (config?["categories"] as Newtonsoft.Json.Linq.JArray ?? new Newtonsoft.Json.Linq.JArray())
-                .Select(c => ((string)c["name"], (c["abilities"] as Newtonsoft.Json.Linq.JArray ?? new Newtonsoft.Json.Linq.JArray())
-                    .Select(a => ((string)a["id"], (string)a["name"])).ToList()))
-                .ToList();
+            // the Ability categories, for the inspector's Ability Diagram (P11 ADR-0343); not read, the names still are
+            try
+            {
+                var config = await Session.Api.ConfigAbilities();
+                overlay.Categories = (config?["categories"] as Newtonsoft.Json.Linq.JArray ?? new Newtonsoft.Json.Linq.JArray())
+                    .Select(c => ((string)c["name"], (c["abilities"] as Newtonsoft.Json.Linq.JArray ?? new Newtonsoft.Json.Linq.JArray())
+                        .Select(a => ((string)a["id"], (string)a["name"])).ToList()))
+                    .ToList();
+            }
+            catch (System.Exception e) { Debug.Log($"[p11] the Ability categories not read: {e.Message}"); }
             foreach (var team in new[] { info.HomeTeamId, info.AwayTeamId })
             {
                 if (string.IsNullOrEmpty(team)) continue;
