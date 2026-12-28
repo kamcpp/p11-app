@@ -327,7 +327,8 @@ public sealed class ViewerOverlay : VisualElement
             for (int i = 0; i < Categories.Count; i++)
                 foreach (var (id, name) in Categories[i].Item2)
                     axes.Add((name, held.TryGetValue(id, out var v) ? v : 0, PlayerPage.CategoryColors[i % PlayerPage.CategoryColors.Length]));
-            inspectorRadar.Add(new AbilityRadar(axes, 240));
+            // big enough that its labels do not overlap one another or the wheel (P11 todo 1.5.70)
+            inspectorRadar.Add(new AbilityRadar(axes, 440));
         }
         else
         {

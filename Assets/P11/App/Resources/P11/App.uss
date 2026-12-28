@@ -310,7 +310,7 @@ TextField > .unity-text-field__input, .unity-base-text-field__input { background
 .stats-away { color: var(--off-white); font-size: 12px; width: 80px; -unity-text-align: middle-right; }
 .stats-bar { flex-direction: row; height: 3px; margin-top: 1px; }
 /* a Player's inspector (P11 ADR-0343): see-through, square corners */
-.inspector-panel { position: absolute; top: 52px; left: 12px; width: 320px; max-height: 85%; padding: 8px 10px; background-color: rgba(16, 20, 24, 0.55); border-width: 1px; border-color: rgba(255, 255, 255, 0.18); }
+.inspector-panel { position: absolute; top: 52px; left: 12px; width: 460px; max-height: 85%; padding: 8px 10px; background-color: rgba(16, 20, 24, 0.55); border-width: 1px; border-color: rgba(255, 255, 255, 0.18); }
 .commands-title { color: var(--off-white); -unity-font-style: bold; font-size: 16px; margin-bottom: 8px; }
 .commands .row > Button { margin: 0 6px 8px 0; }
 
