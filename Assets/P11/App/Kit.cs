@@ -565,8 +565,8 @@ public sealed class Payment
     }
 }
 
-/// <summary>The invoice, as the web's: each item and its Tokens, the total, what the Club's balance and the Wallet pay;
-/// the numbers large, bold and lavender as on the Wallet page (P11 todo 1.5.65).</summary>
+/// <summary>The invoice, as the web's: each item and its Tokens, the total, large, bold and lavender as on the Wallet page
+/// (P11 todo 1.5.65); then the Club's balance and the User's balance, green and smaller (P11 todo 1.5.66).</summary>
 public sealed class PaymentInvoice : VisualElement
 {
     readonly Payment p;
@@ -604,10 +604,10 @@ public sealed class PaymentInvoice : VisualElement
         {
             await p.Load();
             split.Clear();
-            var (club, wallet) = p.Split;
-            if (p.ClubId != null)
-                split.Add(Row($"From the Club's balance (it has {Fmt.Tokens(p.Club?.Total ?? 0)})", club, "payment-number", "muted"));
-            split.Add(Row($"From your Wallet (it has {Fmt.Tokens(p.Wallet?.Total ?? 0)})", wallet, "payment-number", "muted"));
+            // the balances, their numbers green and smaller (P11 todo 1.5.66, kam: "just show Club's balance and User's balance
+            // and the numbers in Green font and in smaller fonts")
+            if (p.ClubId != null) split.Add(Row("Club's balance", p.Club?.Total ?? 0, "payment-balance", "muted"));
+            split.Add(Row("User's balance", p.Wallet?.Total ?? 0, "payment-balance", "muted"));
             if (!p.Affordable) split.Add(Kit.Text("Not enough Tokens: buy Tokens in the Wallet.", "error"));
         }
         catch (Exception e)

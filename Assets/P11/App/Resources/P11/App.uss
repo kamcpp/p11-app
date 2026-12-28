@@ -263,6 +263,7 @@ TextField > .unity-text-field__input, .unity-base-text-field__input { background
 .payment-total-words { color: var(--off-white); font-size: 16px; -unity-font-style: bold; }
 .payment-number { color: var(--lavender); font-size: 20px; -unity-font-style: bold; }
 .payment-total { color: var(--lavender); font-size: 28px; -unity-font-style: bold; }
+.payment-balance { color: #3FB950; font-size: 14px; -unity-font-style: bold; }
 .payment-rule { height: 1px; background-color: var(--line); margin: 6px 0; }
 .dialog-small { max-width: 420px; }
 .move-club { width: 180px; color: var(--off-white); }
