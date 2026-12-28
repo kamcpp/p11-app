@@ -691,17 +691,25 @@ namespace P11.Protocol.Rest
     public sealed class FriendlyIn
     {
         /// <summary>
+        /// Against another Team: the Match as soon as both sides confirm.
+        /// </summary>
+        public bool? Asap;
+        /// <summary>
         /// Against a Bot: the mean Condition its Players start at, a string of billionths from 10% to 100% (todo 1.5.62,
         /// ADR-0376, each Player drawn around it); none for fresh Players.
         /// </summary>
         public string BotCondition;
+        /// <summary>
+        /// Against another Team: its proposed kick-off (RFC 3339), unless `asap` (todo 1.5.63, ADR-0382).
+        /// </summary>
+        public string KickoffAt;
         /// <summary>
         /// `bot` (at once) or `team` (an invitation the other User accepts).
         /// </summary>
         public string Opponent;
         public string OpponentTeamId;
         /// <summary>
-        /// The caller's Team: main (2 free a day) or youth (1 free a day).
+        /// The caller's Team, paying 60 Tokens (ADR-0380: no free friendlies).
         /// </summary>
         public string TeamId;
 
@@ -710,7 +718,9 @@ namespace P11.Protocol.Rest
             if (Rest.Of(j) == null) return null;
             return new FriendlyIn
             {
+                Asap = (bool?)j["asap"],
                 BotCondition = (string)j["bot_condition"],
+                KickoffAt = (string)j["kickoff_at"],
                 Opponent = (string)j["opponent"],
                 OpponentTeamId = (string)j["opponent_team_id"],
                 TeamId = (string)j["team_id"],
@@ -720,10 +730,39 @@ namespace P11.Protocol.Rest
         public JObject ToJson()
         {
             var o = new JObject();
+            if (Asap != null) o["asap"] = Asap.Value;
             if (BotCondition != null) o["bot_condition"] = BotCondition;
+            if (KickoffAt != null) o["kickoff_at"] = KickoffAt;
             if (Opponent != null) o["opponent"] = Opponent;
             if (OpponentTeamId != null) o["opponent_team_id"] = OpponentTeamId;
             if (TeamId != null) o["team_id"] = TeamId;
+            return o;
+        }
+    }
+
+    /// <summary>
+    /// A friendly's new kick-off: a time (RFC 3339), or as soon as both confirm (todo 1.5.63).
+    /// </summary>
+    public sealed class KickoffIn
+    {
+        public bool? Asap;
+        public string KickoffAt;
+
+        public static KickoffIn FromJson(JToken j)
+        {
+            if (Rest.Of(j) == null) return null;
+            return new KickoffIn
+            {
+                Asap = (bool?)j["asap"],
+                KickoffAt = (string)j["kickoff_at"],
+            };
+        }
+
+        public JObject ToJson()
+        {
+            var o = new JObject();
+            if (Asap != null) o["asap"] = Asap.Value;
+            if (KickoffAt != null) o["kickoff_at"] = KickoffAt;
             return o;
         }
     }
@@ -1010,6 +1049,8 @@ namespace P11.Protocol.Rest
     /// </summary>
     public sealed class MatchOut
     {
+        public bool? Asap;
+        public bool? AwayConfirmed;
         public string AwayCountry;
         public long? AwayGoals;
         public string AwayName;
@@ -1018,6 +1059,11 @@ namespace P11.Protocol.Rest
         /// Both Clubs of the same city (ADR-0180).
         /// </summary>
         public bool? Derby;
+        /// <summary>
+        /// A friendly between Clubs (todo 1.5.63): each side's confirmation, whether it starts as soon as both confirm, the
+        /// Team that withdrew (none for an unconfirmed side at its kick-off).
+        /// </summary>
+        public bool? HomeConfirmed;
         /// <summary>
         /// Each side's Club's country, for its flag; none for a Bot (ADR-0286).
         /// </summary>
@@ -1036,17 +1082,21 @@ namespace P11.Protocol.Rest
         /// `invited`, `scheduled`, `live`, `finished`, `canceled` or `declined`.
         /// </summary>
         public string Status;
+        public string WithdrawnBy;
 
         public static MatchOut FromJson(JToken j)
         {
             if (Rest.Of(j) == null) return null;
             return new MatchOut
             {
+                Asap = (bool?)j["asap"],
+                AwayConfirmed = (bool?)j["away_confirmed"],
                 AwayCountry = (string)j["away_country"],
                 AwayGoals = (long?)j["away_goals"],
                 AwayName = (string)j["away_name"],
                 AwayTeamId = (string)j["away_team_id"],
                 Derby = (bool?)j["derby"],
+                HomeConfirmed = (bool?)j["home_confirmed"],
                 HomeCountry = (string)j["home_country"],
                 HomeGoals = (long?)j["home_goals"],
                 HomeName = (string)j["home_name"],
@@ -1056,17 +1106,21 @@ namespace P11.Protocol.Rest
                 Kind = (string)j["kind"],
                 Round = (long?)j["round"],
                 Status = (string)j["status"],
+                WithdrawnBy = (string)j["withdrawn_by"],
             };
         }
 
         public JObject ToJson()
         {
             var o = new JObject();
+            if (Asap != null) o["asap"] = Asap.Value;
+            if (AwayConfirmed != null) o["away_confirmed"] = AwayConfirmed.Value;
             if (AwayCountry != null) o["away_country"] = AwayCountry;
             if (AwayGoals != null) o["away_goals"] = AwayGoals.Value;
             if (AwayName != null) o["away_name"] = AwayName;
             if (AwayTeamId != null) o["away_team_id"] = AwayTeamId;
             if (Derby != null) o["derby"] = Derby.Value;
+            if (HomeConfirmed != null) o["home_confirmed"] = HomeConfirmed.Value;
             if (HomeCountry != null) o["home_country"] = HomeCountry;
             if (HomeGoals != null) o["home_goals"] = HomeGoals.Value;
             if (HomeName != null) o["home_name"] = HomeName;
@@ -1076,6 +1130,7 @@ namespace P11.Protocol.Rest
             if (Kind != null) o["kind"] = Kind;
             if (Round != null) o["round"] = Round.Value;
             if (Status != null) o["status"] = Status;
+            if (WithdrawnBy != null) o["withdrawn_by"] = WithdrawnBy;
             return o;
         }
     }
@@ -2561,8 +2616,8 @@ namespace P11.Protocol.Rest
         }
 
         /// <summary>
-        /// A friendly: against a Bot at once, or an invitation to another User's Team. The day's free ones
-        /// first; beyond them each costs 60 Tokens from the Club (`p11_friendly_extra`).
+        /// A friendly: against a Bot at once, or an invitation to another User's Team; each costs 60 Tokens from the
+        /// Club (`p11_friendly_extra`), no free ones (todo 1.5.64, ADR-0380).
         /// POST /api/v1/friendlies (competition-service).
         /// </summary>
         public async Task<RestAnswer> CreateFriendly(FriendlyIn body)
@@ -2581,11 +2636,42 @@ namespace P11.Protocol.Rest
         }
 
         /// <summary>
+        /// A side confirms a friendly between Clubs (todo 1.5.63): the invitee's 60 Tokens taken at its first confirmation;
+        /// both confirmed, the Match scheduled (at once for an ASAP one).
+        /// POST /api/v1/friendlies/{id}/confirm (competition-service).
+        /// </summary>
+        public async Task<RestAnswer> ConfirmFriendly(string id)
+        {
+            var a = await Send("POST", $"/api/v1/friendlies/{Uri.EscapeDataString(id.ToString())}/confirm", null, new JObject()).ConfigureAwait(false);
+            return a;
+        }
+
+        /// <summary>
         /// POST /api/v1/friendlies/{id}/decline (competition-service).
         /// </summary>
         public async Task<MatchOut> DeclineFriendly(string id)
         {
             var a = await Send("POST", $"/api/v1/friendlies/{Uri.EscapeDataString(id.ToString())}/decline", null, new JObject()).ConfigureAwait(false);
+            return global::P11.Protocol.Rest.MatchOut.FromJson(a.Body);
+        }
+
+        /// <summary>
+        /// A friendly's kick-off changed by either side (todo 1.5.63): both sides confirm again.
+        /// POST /api/v1/friendlies/{id}/kickoff (competition-service).
+        /// </summary>
+        public async Task<MatchOut> ChangeFriendlyKickoff(string id, KickoffIn body)
+        {
+            var a = await Send("POST", $"/api/v1/friendlies/{Uri.EscapeDataString(id.ToString())}/kickoff", null, body?.ToJson()).ConfigureAwait(false);
+            return global::P11.Protocol.Rest.MatchOut.FromJson(a.Body);
+        }
+
+        /// <summary>
+        /// A side withdraws from a friendly before its Match (todo 1.5.63): it gets nothing back, the other side all it paid.
+        /// POST /api/v1/friendlies/{id}/withdraw (competition-service).
+        /// </summary>
+        public async Task<MatchOut> WithdrawFriendly(string id)
+        {
+            var a = await Send("POST", $"/api/v1/friendlies/{Uri.EscapeDataString(id.ToString())}/withdraw", null, new JObject()).ConfigureAwait(false);
             return global::P11.Protocol.Rest.MatchOut.FromJson(a.Body);
         }
 
