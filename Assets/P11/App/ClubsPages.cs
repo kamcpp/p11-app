@@ -92,7 +92,7 @@ public sealed class ClubsPage : VisualElement
         }
         var cards = new VisualElement();
         cards.AddToClassList("cards");
-        foreach (var c in d.clubs) cards.Add(ClubCard(c, () => app.Open($"/clubs/{c.Id}")));
+        foreach (var c in d.clubs) cards.Add(ClubCard(c, () => app.Open($"/clubs/{c.Id}"), api));
         page.Add(cards);
         return page;
     }
@@ -127,14 +127,19 @@ public sealed class ClubsPage : VisualElement
     }
 
     /// <summary>A Club as a card: its flag, name, city and country, its Teams, and Manage Club.</summary>
-    public static VisualElement ClubCard(ClubOut club, Action manage)
+    public static VisualElement ClubCard(ClubOut club, Action manage, P11Rest api = null)
     {
         var card = Kit.Card();
         card.AddToClassList("club-card");
         card.Add(Kit.Row(Flag(club, 24), Kit.Text(club.Name, "card-title")));
         card.Add(Kit.Text($"{club.City}, {Countries.Name(club.Country)}"));
         foreach (var t in club.Teams ?? new List<TeamSummary>())
-            card.Add(Kit.Row(Flag(club, 12), Kit.Text($"{t.Name}: {(t.Kind == "youth" ? "youth team" : "Team")}, {Countries.Count(t.Players ?? 0, "Player")}")));
+        {
+            var line = Kit.Row(Flag(club, 12), Kit.Text($"{t.Name}: {(t.Kind == "youth" ? "youth team" : "Team")}, {Countries.Count(t.Players ?? 0, "Player")}"));
+            // its invitations waiting for an answer (P11 todo 1.5.71, ADR-0397)
+            if (api != null) line.Add(InvitationsPage.Count(api, t.Id));
+            card.Add(line);
+        }
         // a Club without a Team says so (kam: "when no team, it must show No Team with a caution sign")
         if ((club.Teams?.Count ?? 0) == 0)
         {

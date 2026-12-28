@@ -129,6 +129,8 @@ public sealed class TeamPage : VisualElement
         var buttons = Kit.Row(Kit.Button("Play a Bot now", () => FriendlyDialogs.PlayBot(api, own, Reload)),
             Kit.Button("Invite a Team", () => FriendlyDialogs.Invite(api, own, Reload), outline: true));
         page.Add(buttons);
+        // its open invitations first, received then sent (P11 todo 1.5.71, ADR-0397)
+        if (InvitationsPage.Section(api, team, fixtures, Reload) is VisualElement invitations) page.Add(invitations);
         page.Add(Kit.Heading("Matches"));
         foreach (var m in fixtures)
         {
@@ -148,7 +150,7 @@ public sealed class TeamPage : VisualElement
                 // a live Match in the Stadium Viewer (kam: "the player always opens the Stadium Viewer")
                 row.Add(Kit.Button("Watch", () => app.Open($"/matches/{matchId}/live?team={team.Id}")));
             else if (P11.Protocol.Friendlies.BetweenClubs(m))
-                FriendlyActions(row, m, team);
+                FriendlyActions(api, Reload, row, m, team);
             page.Add(row);
         }
         return page;
@@ -176,18 +178,18 @@ public sealed class TeamPage : VisualElement
     /// <summary>The actions this Team's side has on a friendly between Clubs (P11 todo 1.5.63, ADR-0377): accept or decline
     /// an invitation; confirm (the invitee's first confirmation paying its 60 in the payment dialog); change the kick-off;
     /// withdraw (each asked first).</summary>
-    void FriendlyActions(VisualElement row, MatchOut m, TeamOut team)
+    internal static void FriendlyActions(P11Rest api, Action reload, VisualElement row, MatchOut m, TeamOut team)
     {
         string id = m.Id;
         bool home = m.HomeTeamId == team.Id;
         bool mine = home ? m.HomeConfirmed == true : m.AwayConfirmed == true;
         async void Asked(string question, string detail, Func<Task<object>> call, string done)
         {
-            if (await ConfirmDialog.Ask(question, detail)) await Act.Run(api, call, done, Reload);
+            if (await ConfirmDialog.Ask(question, detail)) await Act.Run(api, call, done, reload);
         }
         if (m.Status == "invited" && !home)
         {
-            row.Add(Kit.Busy("Accept", () => Act.Run(api, () => api.AcceptFriendly(id), "Invitation accepted", Reload), outline: true));
+            row.Add(Kit.Busy("Accept", () => Act.Run(api, () => api.AcceptFriendly(id), "Invitation accepted", reload), outline: true));
             row.Add(Kit.Button("Decline", () => Asked("Decline this friendly?", "The inviter gets its Tokens back.",
                 async () => await api.DeclineFriendly(id), "Invitation declined"), outline: true));
         }
@@ -198,7 +200,7 @@ public sealed class TeamPage : VisualElement
                     // the invitee's first confirmation pays its 60 (ADR-0377), in the payment dialog
                     PaymentDialog.Show($"Confirm the friendly against {m.HomeName}", null,
                         new Payment(api, new[] { ($"Your side of the friendly against {m.HomeName}", 60L) }, team.ClubId),
-                        async () => await api.ConfirmFriendly(id), api, Reload);
+                        async () => await api.ConfirmFriendly(id), api, reload);
                 else
                     Asked("Confirm this friendly?", $"Kick-off {P11.Protocol.Friendlies.KickoffWords(m.Asap == true, m.KickoffAt)}.",
                         async () => await api.ConfirmFriendly(id), "Friendly confirmed");
@@ -213,7 +215,7 @@ public sealed class TeamPage : VisualElement
                 {
                     var (kickoff, soon) = read();
                     return await api.ChangeFriendlyKickoff(id, new KickoffIn { KickoffAt = kickoff, Asap = soon });
-                }, api, Reload);
+                }, api, reload);
             }, outline: true));
             row.Add(Kit.Button("Withdraw", () => Asked("Withdraw from this friendly?",
                 "You get nothing back; the other side gets back all it paid.", async () => await api.WithdrawFriendly(id), "Withdrawn"), outline: true));

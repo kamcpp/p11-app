@@ -354,3 +354,6 @@ TextField > .unity-text-field__input, .unity-base-text-field__input { background
 .subs-row { align-items: flex-start; margin-top: 4px; }
 .subs-side { width: 10px; height: 10px; margin: 4px 8px 0 0; flex-shrink: 0; }
 .subs-line { color: var(--off-white); font-size: 13px; white-space: normal; flex-shrink: 1; }
+
+/* a Team's invitations waiting for an answer, on its Club card (P11 ADR-0397): a square, no rounded corners */
+.invitation-count { margin-left: 8px; padding: 1px 6px; background-color: var(--cyan); color: var(--ink); font-size: 12px; }

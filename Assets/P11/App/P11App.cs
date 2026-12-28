@@ -423,13 +423,13 @@ public sealed class P11App : MonoBehaviour
     }
 
     /// <summary>The web's home addresses, in the menu's order.</summary>
-    static readonly string[] Tabs = { "watch", "clubs", "wallet", "leagues", "market", "account" };
+    static readonly string[] Tabs = { "watch", "invitations", "clubs", "wallet", "leagues", "market", "account" };
 
     /// <summary>The pages opened by an id (a Club, a Team, a Player), each lighting its home tab.</summary>
     public readonly System.Collections.Generic.Dictionary<string, System.Func<string, VisualElement>> Pages =
         new System.Collections.Generic.Dictionary<string, System.Func<string, VisualElement>>();
 
-    static int TabOf(string kind) => kind == "clubs" || kind == "teams" || kind == "players" ? 1 : 0;
+    static int TabOf(string kind) => kind == "clubs" || kind == "teams" || kind == "players" ? System.Array.IndexOf(Tabs, "clubs") : 0;
 
     /// <summary>A page in the app's frame, its home tab lit.</summary>
     public void ShowPage(int tab, VisualElement page)
@@ -446,10 +446,12 @@ public sealed class P11App : MonoBehaviour
         VisualElement page = tab switch
         {
             0 => new WatchPage(this),
-            1 => new ClubsPage(this),
-            2 => new WalletPage(this),
-            3 => new LeaguesPage(this),
-            4 => new MarketPage(this),
+            // a Team's invitations, after Watch and before Clubs (P11 todo 1.5.71, ADR-0397)
+            1 => new InvitationsPage(this),
+            2 => new ClubsPage(this),
+            3 => new WalletPage(this),
+            4 => new LeaguesPage(this),
+            5 => new MarketPage(this),
             _ => new AccountPage(this),
         };
         ShowPage(tab, page);
@@ -632,7 +634,7 @@ public sealed class P11App : MonoBehaviour
 public static class P11Icons
 {
     public const char Watch = '\ue387', Clubs = '\ue596', Wallet = '\ue041', Leagues = '\ue22c', Market = '\ue625',
-        Account = '\ue491', Bell = '\ue451', Close = '\ue16a', Error = '\ue238';
+        Account = '\ue491', Bell = '\ue451', Close = '\ue16a', Error = '\ue238', Invitations = '\ue3c4';
 
     /// <summary>More of the web's icons, by Flutter's codepoints (some past the 16-bit range).</summary>
     public const int Warning = 0xf02a0, Refresh = 0xe514, Add = 0xe047, Youth = 0xe559, Groups = 0xe2ee, PersonAdd = 0xe492;
@@ -660,7 +662,7 @@ public sealed class AppFrame : VisualElement
     /// <summary>The web's destinations, in its order (Watch first, kam).</summary>
     public static readonly (char icon, string name)[] Destinations =
     {
-        (P11Icons.Watch, "Watch"), (P11Icons.Clubs, "Clubs"), (P11Icons.Wallet, "Wallet"),
+        (P11Icons.Watch, "Watch"), (P11Icons.Invitations, "Invitations"), (P11Icons.Clubs, "Clubs"), (P11Icons.Wallet, "Wallet"),
         (P11Icons.Leagues, "Leagues and Cups"), (P11Icons.Market, "Market"), (P11Icons.Account, "Account"),
     };
 
