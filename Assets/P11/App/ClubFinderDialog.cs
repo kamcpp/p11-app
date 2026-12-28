@@ -105,6 +105,12 @@ public sealed class ClubFinderDialog : VisualElement
             var rows = await api.ClubFinder(team, query.value.Trim(), tag, 100);
             if (n != asked) return;
             grid.Clear();
+            // the server refused (an older server without the Club Finder answers 404): said, not a crash
+            if (rows == null)
+            {
+                grid.Add(Kit.Text("The server did not answer the Club Finder; try again later.", "error"));
+                return;
+            }
             if (rows.Count == 0) grid.Add(Kit.Text("No Club found", "muted"));
             foreach (var r in rows)
             {
