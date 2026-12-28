@@ -1113,6 +1113,10 @@ namespace P11.Protocol.Rest
         /// </summary>
         public bool? Derby;
         /// <summary>
+        /// A League or Cup Match not played, a side short of fit Players (ADR-0395): `home`, `away` or `both`.
+        /// </summary>
+        public string ForfeitedBy;
+        /// <summary>
         /// A friendly between Clubs (todo 1.5.63): each side's confirmation, whether it starts as soon as both confirm, the
         /// Team that withdrew (none for an unconfirmed side at its kick-off).
         /// </summary>
@@ -1150,6 +1154,7 @@ namespace P11.Protocol.Rest
                 AwayPaid = (bool?)j["away_paid"],
                 AwayTeamId = (string)j["away_team_id"],
                 Derby = (bool?)j["derby"],
+                ForfeitedBy = (string)j["forfeited_by"],
                 HomeConfirmed = (bool?)j["home_confirmed"],
                 HomeCountry = (string)j["home_country"],
                 HomeGoals = (long?)j["home_goals"],
@@ -1175,6 +1180,7 @@ namespace P11.Protocol.Rest
             if (AwayPaid != null) o["away_paid"] = AwayPaid.Value;
             if (AwayTeamId != null) o["away_team_id"] = AwayTeamId;
             if (Derby != null) o["derby"] = Derby.Value;
+            if (ForfeitedBy != null) o["forfeited_by"] = ForfeitedBy;
             if (HomeConfirmed != null) o["home_confirmed"] = HomeConfirmed.Value;
             if (HomeCountry != null) o["home_country"] = HomeCountry;
             if (HomeGoals != null) o["home_goals"] = HomeGoals.Value;
@@ -1941,10 +1947,19 @@ namespace P11.Protocol.Rest
     public sealed class TeamOut
     {
         public string ClubId;
+        /// <summary>
+        /// How many of its Players are fit to play now (10% condition or more, ADR-0031): under 16 its User is warned
+        /// (ADR-0396), under 11 its Match is forfeited or its friendly withdrawn (ADR-0395).
+        /// </summary>
+        public long? Fit;
         public string Id;
         public string Kind;
         public bool? Mine;
         public string Name;
+        /// <summary>
+        /// How many Players it has.
+        /// </summary>
+        public long? Squad;
         /// <summary>
         /// The Team's tactics preset (ADR-0209), in the live API's shape.
         /// </summary>
@@ -1956,10 +1971,12 @@ namespace P11.Protocol.Rest
             return new TeamOut
             {
                 ClubId = (string)j["club_id"],
+                Fit = (long?)j["fit"],
                 Id = (string)j["id"],
                 Kind = (string)j["kind"],
                 Mine = (bool?)j["mine"],
                 Name = (string)j["name"],
+                Squad = (long?)j["squad"],
                 Tactics = j["tactics"],
             };
         }
@@ -1968,10 +1985,12 @@ namespace P11.Protocol.Rest
         {
             var o = new JObject();
             if (ClubId != null) o["club_id"] = ClubId;
+            if (Fit != null) o["fit"] = Fit.Value;
             if (Id != null) o["id"] = Id;
             if (Kind != null) o["kind"] = Kind;
             if (Mine != null) o["mine"] = Mine.Value;
             if (Name != null) o["name"] = Name;
+            if (Squad != null) o["squad"] = Squad.Value;
             if (Tactics != null) o["tactics"] = Tactics;
             return o;
         }

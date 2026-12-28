@@ -63,7 +63,7 @@ public sealed class TeamPage : VisualElement
             for (int k = 0; k < tabs.childCount; k++) tabs[k].EnableInClassList("on", k == i);
             body.Add(i switch
             {
-                0 => Players(d.players),
+                0 => Players(d.team, d.players),
                 1 => new TacticsEditor(api, d.team, d.players, d.config, Reload),
                 2 => Matches(d.team, d.fixtures, d.players),
                 _ => new DrillPanel(api, d.team.Id, d.players),
@@ -82,9 +82,21 @@ public sealed class TeamPage : VisualElement
         return page;
     }
 
-    VisualElement Players(List<PlayerOut> players)
+    /// <summary>The warning at the top of a Team's pages while its fit Players are low (P11 ADR-0396); null otherwise.</summary>
+    static VisualElement FitWarning(TeamOut team)
+    {
+        var w = P11.Protocol.Fitness.Warning(team.Name, team.Fit ?? 0, team.Squad ?? 0);
+        if (w == null) return null;
+        var box = Kit.Text(w, "fit-warning");
+        box.name = "fit-warning";
+        if ((team.Fit ?? 0) < P11.Protocol.Fitness.FieldNeeds) box.AddToClassList("fit-short");
+        return box;
+    }
+
+    VisualElement Players(TeamOut team, List<PlayerOut> players)
     {
         var list = Kit.Page();
+        if (FitWarning(team) is VisualElement warn) list.Add(warn);
         foreach (var p in players)
         {
             var row = new VisualElement();
@@ -109,6 +121,7 @@ public sealed class TeamPage : VisualElement
     VisualElement Matches(TeamOut team, List<MatchOut> fixtures, List<PlayerOut> players)
     {
         var page = Kit.Page();
+        if (FitWarning(team) is VisualElement warn) page.Add(warn);
         page.Add(Kit.Heading("Friendlies (60 Tokens each)"));
         var buttons = Kit.Row(Kit.Button("Play a Bot now", () => PlayBot(team, players)), Kit.Button("Invite a Team", () => Invite(team), outline: true));
         page.Add(buttons);
@@ -124,7 +137,7 @@ public sealed class TeamPage : VisualElement
             text.Add(Kit.Row(home, Kit.Text($"{m.HomeName} {m.HomeGoals?.ToString() ?? ""} – {m.AwayGoals?.ToString() ?? ""} "), away, Kit.Text(m.AwayName)));
             // a friendly between Clubs: where it stands from this side (P11 todo 1.5.63)
             text.Add(Kit.Text(P11.Protocol.Friendlies.BetweenClubs(m) ? $"friendly: {P11.Protocol.Friendlies.State(m, team.Id)}"
-                : $"{m.Kind}{(m.Round == null ? "" : $", round {m.Round}")}, {m.KickoffAt}, {m.Status}{(m.Derby == true ? ", derby" : "")}", "muted"));
+                : $"{m.Kind}{(m.Round == null ? "" : $", round {m.Round}")}, {m.KickoffAt}, {m.Status}{P11.Protocol.Fitness.ForfeitNote(m)}{(m.Derby == true ? ", derby" : "")}", "muted"));
             row.Add(text);
             string matchId = m.Id;
             if (m.Status == "live")

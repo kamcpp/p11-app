@@ -31,6 +31,28 @@ public sealed class FriendlyWatcher : VisualElement
 
     static string Key(string account) => $"seen friendlies {account}";
 
+    /// <summary>Each of the User's Teams whose fit Players drop under 16: one notification, until it has 16 again (P11
+    /// ADR-0396), as the web's.</summary>
+    static async Task LookAtFitness(P11Session session, string me)
+    {
+        string key = $"warned fitness {me}";
+        var kept = await Task.Run(() => ViewerSettings.Store.Load(key));
+        var warned = string.IsNullOrEmpty(kept) ? new HashSet<string>() : JsonConvert.DeserializeObject<HashSet<string>>(kept);
+        var now = new HashSet<string>();
+        foreach (var club in await session.Api.MyClubs() ?? new List<P11.Protocol.Rest.ClubOut>())
+            foreach (var t in club.Teams ?? new List<P11.Protocol.Rest.TeamSummary>())
+            {
+                var team = await session.Api.GetTeam(t.Id);
+                if (team == null) continue;
+                var w = Fitness.Warning(team.Name, team.Fit ?? 0, team.Squad ?? 0);
+                if (w == null) continue;
+                now.Add(team.Id);
+                if (!warned.Contains(team.Id)) Notices.Add(w, $"/teams/{team.Id}", error: (team.Fit ?? 0) < Fitness.FieldNeeds);
+            }
+        var keep = JsonConvert.SerializeObject(now);
+        await Task.Run(() => ViewerSettings.Store.Save(key, keep));
+    }
+
     async void Look()
     {
         var session = app.Session;
@@ -59,6 +81,7 @@ public sealed class FriendlyWatcher : VisualElement
             seen = now;
             var keep = JsonConvert.SerializeObject(now);
             await Task.Run(() => ViewerSettings.Store.Save(Key(me), keep));
+            await LookAtFitness(session, me);
         }
         catch (Exception)
         {

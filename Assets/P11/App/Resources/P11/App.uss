@@ -330,3 +330,17 @@ TextField > .unity-text-field__input, .unity-base-text-field__input { background
 .finder-city { width: 160px; }
 .finder-country { width: 80px; }
 .finder-level { width: 60px; -unity-text-align: middle-right; }
+
+/* a Team low on fit Players warned (P11 ADR-0396); fewer than 11, red */
+.fit-warning {
+    padding: 12px;
+    margin-bottom: 12px;
+    background-color: #4D3A00;
+    color: #FFD866;
+    white-space: normal;
+}
+
+.fit-warning.fit-short {
+    background-color: #5C1A1A;
+    color: #FFB4AB;
+}
