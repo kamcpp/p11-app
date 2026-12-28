@@ -257,6 +257,14 @@ TextField > .unity-text-field__input, .unity-base-text-field__input { background
 .balance-name { color: var(--off-white); font-size: 16px; }
 .balance-total-big { color: var(--lavender); font-size: 34px; -unity-font-style: bold; }
 .balance-total { color: var(--lavender); font-size: 24px; -unity-font-style: bold; }
+/* the payment dialog's invoice (P11 todo 1.5.65): its numbers large, bold and lavender as on the Wallet page */
+.payment-row { flex-direction: row; align-items: center; padding: 4px 0; }
+.payment-words { color: var(--off-white); }
+.payment-total-words { color: var(--off-white); font-size: 16px; -unity-font-style: bold; }
+.payment-number { color: var(--lavender); font-size: 20px; -unity-font-style: bold; }
+.payment-total { color: var(--lavender); font-size: 28px; -unity-font-style: bold; }
+.payment-rule { height: 1px; background-color: var(--line); margin: 6px 0; }
+.dialog-small { max-width: 420px; }
 .move-club { width: 180px; color: var(--off-white); }
 .ledger { padding: 4px 0; border-bottom-width: 1px; border-color: var(--line); max-width: 900px; }
 .ledger Label { color: var(--off-white); }

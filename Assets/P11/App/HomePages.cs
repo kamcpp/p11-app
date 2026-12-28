@@ -236,25 +236,22 @@ public sealed class LeaguesPage : VisualElement
         var labels = teams.Select(x => $"{x.club.Name}: {x.team.Name}").ToList();
         var which = new DropdownField("Team", labels, 0);
         which.AddToClassList("form-field");
-        var section = new VisualElement();
-        async void Pay()
+        // the payment dialog (P11 todo 1.5.65): the chosen Team's Club pays the fee, the Wallet helping
+        PaymentDialog dialog = null;
+        async void Use()
         {
-            section.Clear();
             int i = Math.Max(0, labels.IndexOf(which.value));
             var prices = await api.Prices();
-            // the same payment section as every payment (kam): the Team's Club pays the fee
-            section.Add(new PaymentSection(new Payment(api, (long?)prices?.Prices?[cup.FeeItem ?? ""], teams[i].club.Id, "the entry fee")));
+            dialog?.Use(new Payment(api, new[] { ($"The entry fee for {cup.Name}", (long?)prices?.Prices?[cup.FeeItem ?? ""] ?? 0) }, teams[i].club.Id));
         }
-        which.RegisterValueChangedCallback(_ => Pay());
-        Pay();
-        FormDialog.Show($"Enter {cup.Name}", new VisualElement[] { which, section }, "Enter", async () =>
-        {
-            int i = Math.Max(0, labels.IndexOf(which.value));
-            var prices = await api.Prices();
-            var pay = new Payment(api, (long?)prices?.Prices?[cup.FeeItem ?? ""], teams[i].club.Id);
-            await pay.Settle();
-            return await api.EnterCup(cup.Id, new CupEntryIn { TeamId = teams[i].team.Id });
-        }, api, Reload);
+        which.RegisterValueChangedCallback(_ => Use());
+        dialog = PaymentDialog.Show($"Enter {cup.Name}", new VisualElement[] { which },
+            new Payment(api, new[] { ($"The entry fee for {cup.Name}", 0L) }, teams.Count > 0 ? teams[0].club.Id : null), async () =>
+            {
+                int i = Math.Max(0, labels.IndexOf(which.value));
+                return await api.EnterCup(cup.Id, new CupEntryIn { TeamId = teams[i].team.Id });
+            }, api, Reload);
+        Use();
     }
 }
 
@@ -337,7 +334,12 @@ public sealed class MarketPage : VisualElement
         var labels = clubs.Select(c => $"from {c.Name}").ToList();
         var which = new DropdownField("Club", labels, 0);
         which.AddToClassList("form-field");
-        FormDialog.Show($"Offer for {l.PlayerName}", new VisualElement[] { Kit.Text($"The asking price, {Fmt.Tokens(l.Price ?? 0)}."), which }, "Offer", async () =>
+        // the payment dialog (P11 todo 1.5.65): the chosen Club pays the asking price, the Wallet helping
+        Payment PaymentFor(int i) =>
+            new Payment(api, new[] { ($"{(l.Kind == "loan" ? "Loaning" : "Buying")} {l.PlayerName}", l.Price ?? 0) }, clubs[Math.Max(0, i)].Id);
+        PaymentDialog dialog = null;
+        which.RegisterValueChangedCallback(_ => dialog?.Use(PaymentFor(labels.IndexOf(which.value))));
+        dialog = PaymentDialog.Show($"Offer for {l.PlayerName}", new VisualElement[] { which }, PaymentFor(0), async () =>
         {
             int i = Math.Max(0, labels.IndexOf(which.value));
             var o = await api.MakeOffer(l.Id, new OfferIn { ClubId = clubs[i].Id, Price = l.Price });

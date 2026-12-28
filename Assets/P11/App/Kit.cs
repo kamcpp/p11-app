@@ -503,34 +503,41 @@ public sealed class Bell : VisualElement
 }
 
 /// <summary>How a payment is met, as the web's (kam: "when doing anything that has a payment ... a section in the
-/// creation dialog, that allows user to move funds or tick a checkbox that a tranfer must be made from the user's
-/// wallet"): the price, the balance paying it (a Club's, else the Wallet), and the shortfall moved before paying if
-/// ticked.</summary>
+/// creation dialog"): what is bought, its price, the balance paying it (a Club's, else the Wallet), and before paying what
+/// that balance lacks moved from the Wallet, always (P11 todo 1.5.65, kam: "no chekcbox, if the club has no money, we
+/// always take it from user's wallet. do not change the sagaor flow, we only provide true for that option").</summary>
 public sealed class Payment
 {
     readonly P11Rest api;
-    public readonly long? Price;
-    public readonly string ClubId, Note;
-    public bool FromWallet = true;
+    /// <summary>What is bought: each line's words and its Tokens (the invoice's rows).</summary>
+    public readonly List<(string words, long tokens)> Items;
+    public readonly string ClubId;
     public BalanceOut Club, Wallet;
 
-    public Payment(P11Rest api, long? price, string clubId = null, string note = null)
+    public Payment(P11Rest api, IEnumerable<(string, long)> items, string clubId = null)
     {
         this.api = api;
-        Price = price;
+        Items = items.ToList();
         ClubId = clubId;
-        Note = note;
     }
+
+    /// <summary>The price: the invoice's total.</summary>
+    public long Price => Invoice.Total(Items);
 
     public long Shortfall
     {
         get
         {
-            if (Price is not long p) return 0;
             var has = ClubId == null ? Wallet?.Total : Club?.Total;
-            return has is long h ? Math.Max(0, p - h) : 0;
+            return has is long h ? Math.Max(0, Price - h) : 0;
         }
     }
+
+    /// <summary>What the Club's balance pays and what the Wallet pays (all of it when no Club pays).</summary>
+    public (long club, long wallet) Split => Invoice.Split(Price, ClubId != null, Club?.Total ?? 0);
+
+    /// <summary>Whether the Club and the Wallet together hold the price.</summary>
+    public bool Affordable => Invoice.Affordable(Split.wallet, Wallet?.Total ?? 0);
 
     public async Task Load()
     {
@@ -546,72 +553,49 @@ public sealed class Payment
         long earned = Math.Min(amount, Wallet.Earned ?? 0);
         long bought = Math.Min(amount - earned, Wallet.Bought ?? 0);
         await api.Transfer(new TransferIn { ClubId = ClubId, To = "club", Earned = earned > 0 ? earned : null, Bought = bought > 0 ? bought : null });
-        Notices.Add($"{Fmt.Tokens(earned + bought)} moved from the Wallet to the Club");
         await Load();
         return earned + bought;
     }
 
-    /// <summary>Before paying: the shortfall moved from the Wallet, if ticked.</summary>
+    /// <summary>Before paying: what the Club lacks moved from the Wallet (always, P11 todo 1.5.65).</summary>
     public async Task Settle()
     {
         await Load();
-        if (FromWallet && ClubId != null && Shortfall > 0) await Move(Shortfall);
+        if (ClubId != null && Shortfall > 0) await Move(Shortfall);
     }
 }
 
-/// <summary>The payment section, the same in every dialog that costs Tokens, as the web's: the price, the balance
-/// paying it, moving funds from the Wallet now, the box to take the shortfall from the Wallet when paying.</summary>
-public sealed class PaymentSection : VisualElement
+/// <summary>The invoice, as the web's: each item and its Tokens, the total, what the Club's balance and the Wallet pay;
+/// the numbers large, bold and lavender as on the Wallet page (P11 todo 1.5.65).</summary>
+public sealed class PaymentInvoice : VisualElement
 {
     readonly Payment p;
-    readonly Label summary, wallet, shortfall, error, moved;
-    readonly VisualElement byClub;
+    readonly VisualElement split;
 
-    public PaymentSection(Payment payment)
+    public PaymentInvoice(Payment payment)
     {
         p = payment;
         AddToClassList("payment");
-        Add(Kit.Text("Payment", "payment-title"));
-        summary = Kit.Text("Loading the balances…", "payment-line");
-        Add(summary);
-        wallet = Kit.Text("", "muted");
-        Add(wallet);
-        error = Kit.Text("", "error");
-        Add(error);
-        shortfall = Kit.Text("", "warning");
-        Add(shortfall);
-        byClub = new VisualElement();
-        var box = new Toggle("Take what the Club lacks from my Wallet when paying") { value = p.FromWallet };
-        box.AddToClassList("payment-box");
-        box.RegisterValueChangedCallback(e => p.FromWallet = e.newValue);
-        byClub.Add(box);
-        var amount = Kit.Field("Move funds from my Wallet now (Tokens)", "", number: true);
-        byClub.Add(Kit.FieldRow(amount, Kit.Busy("Move", async () =>
-        {
-            long n = Kit.Number(amount);
-            if (n <= 0) { error.text = "Name how many Tokens to move."; return; }
-            error.text = "";
-            moved.text = "";
-            Notices.Add($"Moving {Fmt.Tokens(n)} from the Wallet to the Club: sent");
-            try
-            {
-                var done = await p.Move(n);
-                amount.value = "";
-                moved.text = $"Moved {Fmt.Tokens(done)}: the Club has {Fmt.Tokens(p.Club?.Total ?? 0)}";
-                Draw();
-            }
-            catch (Exception e)
-            {
-                var why = e is ApiException a ? a.Message : e.Message;
-                Notices.Add($"Moving {Fmt.Tokens(n)} failed: {why}", error: true);
-                error.text = why;
-            }
-        })));
-        moved = Kit.Text("", "ok");
-        byClub.Add(moved);
-        Add(byClub);
-        byClub.style.display = p.ClubId != null ? DisplayStyle.Flex : DisplayStyle.None;
+        foreach (var (words, tokens) in p.Items) Add(Row(words, tokens, "payment-number"));
+        var line = new VisualElement();
+        line.AddToClassList("payment-rule");
+        Add(line);
+        Add(Row("Total", p.Price, "payment-total", "payment-total-words"));
+        split = new VisualElement();
+        split.Add(Kit.Text("Reading the balances…", "muted"));
+        Add(split);
         Start();
+    }
+
+    static VisualElement Row(string words, long tokens, string numberClass, string wordsClass = null)
+    {
+        var row = new VisualElement();
+        row.AddToClassList("payment-row");
+        var w = Kit.Text(words, wordsClass ?? "payment-words");
+        w.style.flexGrow = 1;
+        row.Add(w);
+        row.Add(Kit.Text(Fmt.Tokens(tokens), numberClass));
+        return row;
     }
 
     async void Start()
@@ -619,28 +603,127 @@ public sealed class PaymentSection : VisualElement
         try
         {
             await p.Load();
-            Draw();
+            split.Clear();
+            var (club, wallet) = p.Split;
+            if (p.ClubId != null)
+                split.Add(Row($"From the Club's balance (it has {Fmt.Tokens(p.Club?.Total ?? 0)})", club, "payment-number", "muted"));
+            split.Add(Row($"From your Wallet (it has {Fmt.Tokens(p.Wallet?.Total ?? 0)})", wallet, "payment-number", "muted"));
+            if (!p.Affordable) split.Add(Kit.Text("Not enough Tokens: buy Tokens in the Wallet.", "error"));
         }
         catch (Exception e)
         {
-            summary.text = "";
-            error.text = e is ApiException a ? a.Message : e.Message;
+            split.Clear();
+            split.Add(Kit.Text(e is ApiException a ? a.Message : e.Message, "error"));
         }
     }
+}
 
-    void Draw()
+/// <summary>A yes-or-no question over the app (P11 todo 1.5.65: a payment's Pay and Cancel each confirmed).</summary>
+public sealed class ConfirmDialog : VisualElement
+{
+    ConfirmDialog(string question, string detail, Action<bool> answer)
     {
-        bool club = p.ClubId != null;
-        var paying = club ? p.Club : p.Wallet;
-        var parts = new List<string>();
-        if (p.Price is long price) parts.Add(Fmt.Tokens(price));
-        if (p.Note != null) parts.Add(p.Note);
-        parts.Add($"from {(club ? "the Club's balance" : "your Wallet")} ({Fmt.Tokens(paying?.Total ?? 0)})");
-        summary.text = string.Join(", ", parts);
-        wallet.text = club ? $"Your Wallet: {Fmt.Tokens(p.Wallet?.Total ?? 0)}" : "";
-        shortfall.text = p.Shortfall > 0
-            ? club ? $"The Club is {Fmt.Tokens(p.Shortfall)} short." : $"Your Wallet is {Fmt.Tokens(p.Shortfall)} short: buy Tokens in the Wallet."
-            : "";
+        AddToClassList("dialog-dim");
+        var box = new VisualElement();
+        box.AddToClassList("dialog");
+        box.AddToClassList("dialog-small");
+        box.Add(Kit.Text(question, "dialog-title"));
+        box.Add(Kit.Text(detail, "muted"));
+        var actions = new VisualElement();
+        actions.AddToClassList("dialog-actions");
+        actions.Add(Kit.Button("No", () => { RemoveFromHierarchy(); answer(false); }, outline: true));
+        actions.Add(Kit.Button("Yes", () => { RemoveFromHierarchy(); answer(true); }));
+        box.Add(actions);
+        Add(box);
+    }
+
+    /// <summary>The User's answer: yes or no.</summary>
+    public static Task<bool> Ask(string question, string detail)
+    {
+        var answered = new TaskCompletionSource<bool>();
+        if (FormDialog.Host == null) answered.SetResult(false);
+        else FormDialog.Host.Add(new ConfirmDialog(question, detail, a => answered.TrySetResult(a)));
+        return answered.Task;
+    }
+}
+
+/// <summary>The payment dialog, the same for every Token payment, as the web's (P11 todo 1.5.65, kam: "1) the payment has
+/// a title "Play a Bot now" 2) a table like an inovice ... 3) ... Pay Cancel buttons, clicking outside wont close the
+/// dialog. 4) both Cancel and Pay must ask for confirmation. 5) This must become the theme for anywhere we have token
+/// payment"): titled by what is bought, its own fields first, the invoice, Pay and Cancel each confirmed; no close icon,
+/// a click outside does nothing.</summary>
+public sealed class PaymentDialog : VisualElement
+{
+    readonly VisualElement invoice;
+    readonly Label error;
+    Payment payment;
+
+    PaymentDialog(string title, IEnumerable<VisualElement> fields, Payment first, Func<Task<object>> onPay, P11Rest api, Action onDone)
+    {
+        AddToClassList("dialog-dim");
+        var box = new VisualElement();
+        box.AddToClassList("dialog");
+        var head = new VisualElement();
+        head.AddToClassList("dialog-head");
+        head.Add(Kit.Text(title, "dialog-title"));
+        box.Add(head);
+        var body = new ScrollView();
+        body.AddToClassList("dialog-body");
+        foreach (var f in fields ?? Enumerable.Empty<VisualElement>()) body.Add(f);
+        invoice = new VisualElement();
+        body.Add(invoice);
+        error = Kit.Text("", "error");
+        body.Add(error);
+        box.Add(body);
+        var actions = new VisualElement();
+        actions.AddToClassList("dialog-actions");
+        actions.Add(Kit.Button("Cancel", async () =>
+        {
+            if (await ConfirmDialog.Ask("Cancel this payment?", "Nothing is paid.")) RemoveFromHierarchy();
+        }, outline: true));
+        actions.Add(Kit.Busy("Pay", async () =>
+        {
+            if (!await ConfirmDialog.Ask($"Pay {Fmt.Tokens(payment.Price)}?", title)) return;
+            error.text = "";
+            Notices.Add($"{title}: sent");
+            try
+            {
+                await payment.Settle();
+                var r = await onPay();
+                if (Sagas.Of(r) is string saga) Sagas.Follow(api, title, saga, onDone);
+                else
+                {
+                    Notices.Add($"{title}: done");
+                    onDone?.Invoke();
+                }
+                RemoveFromHierarchy();
+            }
+            catch (Exception e)
+            {
+                var why = e is ApiException a ? a.Message : e.Message;
+                Notices.Add($"{title}: {why}", error: true);
+                error.text = why;
+            }
+        }));
+        box.Add(actions);
+        Add(box);
+        Use(first);
+        // (no close on a click outside: P11 todo 1.5.65)
+    }
+
+    /// <summary>The payment shown and paid: another when what is bought changes (a Cup entry's Team and its Club).</summary>
+    public void Use(Payment p)
+    {
+        payment = p;
+        invoice.Clear();
+        invoice.Add(new PaymentInvoice(p));
+    }
+
+    public static PaymentDialog Show(string title, IEnumerable<VisualElement> fields, Payment payment, Func<Task<object>> onPay, P11Rest api, Action onDone = null)
+    {
+        var dialog = new PaymentDialog(title, fields, payment, onPay, api, onDone);
+        FormDialog.Host?.Add(dialog);
+        return dialog;
     }
 }
 

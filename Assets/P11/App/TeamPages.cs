@@ -143,19 +143,18 @@ public sealed class TeamPage : VisualElement
 
     void PlayBot(TeamOut team, List<PlayerOut> players)
     {
-        // the same payment section as every payment (kam); every friendly 60 Tokens (P11 ADR-0380)
-        var pay = new Payment(api, 60, team.ClubId, "a friendly, 60 Tokens");
+        // the payment dialog (P11 todo 1.5.65); every friendly 60 Tokens (P11 ADR-0380)
+        var pay = new Payment(api, new[] { ("A friendly against a Bot", 60L) }, team.ClubId);
         // the Bot's mean Condition, the Team's own by default, 10% to 100% (P11 todo 1.5.62, ADR-0376)
         var condition = new TextField("The Bot's mean Condition (%)")
             { value = P11.Protocol.BotCondition.MeanPercent(players.Select(p => p.Condition)).ToString(System.Globalization.CultureInfo.InvariantCulture) };
         condition.AddToClassList("form-field");
-        FormDialog.Show("Play a Bot now", new VisualElement[] { Kit.Text("A friendly against a Bot, a minute from now."), condition,
-                Kit.Text("From 10% to 100%; your Team's mean by default.", "muted"), new PaymentSection(pay) },
-            "Play", async () =>
+        PaymentDialog.Show("Play a Bot now", new VisualElement[] { Kit.Text("A friendly against a Bot, a minute from now."), condition,
+                Kit.Text("From 10% to 100%; your Team's mean by default.", "muted") },
+            pay, async () =>
             {
                 var mean = P11.Protocol.BotCondition.Of(condition.value)
                     ?? throw new P11.Protocol.ApiException(400, "invalid_condition", "The Bot's mean Condition is from 10% to 100%");
-                await pay.Settle();
                 var r = await api.CreateFriendly(new FriendlyIn { TeamId = team.Id, Opponent = "bot", BotCondition = mean });
                 // its notification opens its viewer for the minute before the kick-off (kam)
                 if (r.Status == 201 && MatchOut.FromJson(r.Body) is MatchOut m)
@@ -167,12 +166,9 @@ public sealed class TeamPage : VisualElement
     void Invite(TeamOut team)
     {
         var other = Kit.Field("The other Team's id");
-        var pay = new Payment(api, 60, team.ClubId, "a friendly, 60 Tokens");
-        FormDialog.Show("Invite a Team", new VisualElement[] { new PaymentSection(pay), other }, "Send the invitation", async () =>
-        {
-            await pay.Settle();
-            return await api.CreateFriendly(new FriendlyIn { TeamId = team.Id, Opponent = "team", OpponentTeamId = other.value.Trim() });
-        }, api, Reload);
+        var pay = new Payment(api, new[] { ("A friendly against another Team", 60L) }, team.ClubId);
+        PaymentDialog.Show("Invite a Team", new VisualElement[] { other }, pay,
+            async () => await api.CreateFriendly(new FriendlyIn { TeamId = team.Id, Opponent = "team", OpponentTeamId = other.value.Trim() }), api, Reload);
     }
 }
 

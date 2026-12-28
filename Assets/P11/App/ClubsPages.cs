@@ -103,12 +103,12 @@ public sealed class ClubsPage : VisualElement
             int i = labels.IndexOf(e.newValue);
             pick.text = i >= 0 && taken.Contains(countries[i].Code) ? "You have a Club in that country already." : "";
         });
-        // the same payment section as every payment (kam): the Wallet pays a Club and its first Team
-        var pay = new Payment(api, 10500, note: "a Club 7,000 and its first Team 3,500");
-        FormDialog.Show("Create Club", new VisualElement[]
+        // the payment dialog (P11 todo 1.5.65): the Wallet pays a Club and its first Team
+        var pay = new Payment(api, new (string, long)[] { ("A Club", 7000), ("Its first Team of 22 Players", 3500) });
+        PaymentDialog.Show("Create Club", new VisualElement[]
         {
-            Kit.Text("A Club, and its first Team of 22 Players."), new PaymentSection(pay), name, country, pick, city,
-        }, "Create Club", async () =>
+            Kit.Text("A Club, and its first Team of 22 Players."), name, country, pick, city,
+        }, pay, async () =>
         {
             int i = labels.IndexOf(country.value);
             if (i < 0) throw new P11.Protocol.ApiException(400, "no_country", "Choose the Club's country.");
@@ -205,7 +205,7 @@ public sealed class ClubPage : VisualElement
         cards.AddToClassList("cards");
         foreach (var t in club.Teams ?? new List<TeamSummary>()) cards.Add(TeamCard(t, club, () => app.Open($"/teams/{t.Id}")));
         page.Add(cards);
-        page.Add(Offers(club, d.offers));
+        page.Add(Offers(club, d.offers, d.prices));
         return page;
     }
 
@@ -228,21 +228,16 @@ public sealed class ClubPage : VisualElement
     {
         string what = youth ? "youth team" : "Team";
         long? price = (long?)prices?.Prices?[youth ? "youth_team" : "team"];
-        // the same payment section as every payment (kam): the Club's balance pays, the Wallet helping
-        var pay = new Payment(api, price, club.Id);
-        FormDialog.Show($"Create {what}", new VisualElement[]
+        // the payment dialog (P11 todo 1.5.65): the Club's balance pays, the Wallet helping
+        var pay = new Payment(api, new[] { (youth ? "A youth team of 13 Players" : "A Team of 22 Players", price ?? 0) }, club.Id);
+        PaymentDialog.Show($"Create {what}", new VisualElement[]
         {
             Kit.Text(youth ? $"A youth team of 13 Players aged 13 to 17, for {club.Name}." : $"Another Team of 22 Players for {club.Name}."),
-            new PaymentSection(pay),
-        }, $"Create {what}", async () =>
-        {
-            await pay.Settle();
-            return youth ? await api.BuyYouthTeam(club.Id) : await api.BuyTeam(club.Id);
-        }, api, Reload); // (the page shows the new Team once the saga is done, kam: "or when")
+        }, pay, async () => youth ? await api.BuyYouthTeam(club.Id) : await api.BuyTeam(club.Id), api, Reload); // (the page shows the new Team once the saga is done, kam: "or when")
     }
 
     /// <summary>Today's Players to sign, closed until opened (kam, 2026-12-23).</summary>
-    VisualElement Offers(ClubOut club, JToken offers)
+    VisualElement Offers(ClubOut club, JToken offers, PricesOut prices)
     {
         var list = offers?["offers"] as JArray ?? new JArray();
         var box = new Foldout { text = $"Signing offers ({list.Count})  ·  Today's Players to sign", value = false };
@@ -261,7 +256,11 @@ public sealed class ClubPage : VisualElement
             row.Add(flag);
             row.Add(text);
             string offerId = (string)o["offer_id"];
-            row.Add(Kit.Busy("Sign", () => Act.Run(api, () => api.Sign(club.Id, new SigningIn { OfferId = offerId }), "Signing", Reload)));
+            // the payment dialog (P11 todo 1.5.65): the signing's price from the Club, the Wallet helping
+            string who = $"{p?["first_name"]} {p?["last_name"]}";
+            row.Add(Kit.Button("Sign", () => PaymentDialog.Show($"Sign {who}", null,
+                new Payment(api, new[] { ($"Signing {who}", (long?)prices?.Prices?["signing"] ?? 0) }, club.Id),
+                async () => await api.Sign(club.Id, new SigningIn { OfferId = offerId }), api, Reload)));
             box.Add(row);
         }
         return box;
