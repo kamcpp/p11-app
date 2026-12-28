@@ -124,7 +124,10 @@ public sealed class TeamPage : VisualElement
         if (FitWarning(team) is VisualElement warn) page.Add(warn);
         // no price in a heading: the Pay dialog shows it (P11 todo 1.5.76)
         page.Add(Kit.Heading("Friendlies"));
-        var buttons = Kit.Row(Kit.Button("Play a Bot now", () => PlayBot(team, players)), Kit.Button("Invite a Team", () => Invite(team), outline: true));
+        // the shared friendly dialogs, for this Team (P11 todo 1.5.74)
+        var own = new List<OwnTeam> { OwnTeam.Of(team) };
+        var buttons = Kit.Row(Kit.Button("Play a Bot now", () => FriendlyDialogs.PlayBot(api, own, Reload)),
+            Kit.Button("Invite a Team", () => FriendlyDialogs.Invite(api, own, Reload), outline: true));
         page.Add(buttons);
         page.Add(Kit.Heading("Matches"));
         foreach (var m in fixtures)
@@ -151,55 +154,9 @@ public sealed class TeamPage : VisualElement
         return page;
     }
 
-    void PlayBot(TeamOut team, List<PlayerOut> players)
-    {
-        // the payment dialog (P11 todo 1.5.65); every friendly 60 Tokens (P11 ADR-0380)
-        var pay = new Payment(api, new[] { ("A friendly against a Bot", 60L) }, team.ClubId);
-        // the Bot's mean Condition, the Team's own by default, 10% to 100% (P11 todo 1.5.62, ADR-0376)
-        var condition = new TextField("The Bot's mean Condition (%)")
-            { value = P11.Protocol.BotCondition.MeanPercent(players.Select(p => p.Condition)).ToString(System.Globalization.CultureInfo.InvariantCulture) };
-        condition.AddToClassList("form-field");
-        PaymentDialog.Show("Play a Bot now", new VisualElement[] { Kit.Text("A friendly against a Bot, a minute from now."), condition,
-                Kit.Text("From 10% to 100%; your Team's mean by default.", "muted") },
-            pay, async () =>
-            {
-                var mean = P11.Protocol.BotCondition.Of(condition.value)
-                    ?? throw new P11.Protocol.ApiException(400, "invalid_condition", "The Bot's mean Condition is from 10% to 100%");
-                var r = await api.CreateFriendly(new FriendlyIn { TeamId = team.Id, Opponent = "bot", BotCondition = mean });
-                // its notification opens its viewer for the minute before the kick-off (kam)
-                if (r.Status == 201 && MatchOut.FromJson(r.Body) is MatchOut m)
-                    Notices.Add("Friendly against a Bot made: kick-off in a minute", $"/matches/{m.Id}/live?team={team.Id}");
-                return r;
-            }, api, Reload);
-    }
-
-    void Invite(TeamOut team)
-    {
-        // the opponent chosen in the Club Finder, never a typed id (P11 todo 1.5.67)
-        FinderRow other = null;
-        Button choose = null;
-        choose = Kit.Button("Choose a Club", async () =>
-        {
-            var picked = await ClubFinderDialog.Show(api, team.Id);
-            if (picked == null) return;
-            other = picked;
-            choose.text = $"Against {picked.Name} ({picked.City})";
-        }, outline: true);
-        // its kick-off: a time, or as soon as both confirm (P11 todo 1.5.63, ADR-0382)
-        var (asap, at, read) = KickoffFields();
-        var pay = new Payment(api, new[] { ("A friendly against another Team", 60L) }, team.ClubId);
-        PaymentDialog.Show("Invite a Team", new VisualElement[] { asap, at, choose }, pay, async () =>
-        {
-            if (other == null) throw new P11.Protocol.ApiException(400, "no_opponent", "Choose a Club in the Club Finder");
-            var (kickoff, soon) = read();
-            return await api.CreateFriendly(new FriendlyIn
-                { TeamId = team.Id, Opponent = "team", OpponentTeamId = other.TeamId, KickoffAt = kickoff, Asap = soon });
-        }, api, Reload);
-    }
-
     /// <summary>The kick-off's fields (P11 todo 1.5.63): as soon as both confirm, or a typed local time; and their reading
     /// (a bad request's error for a time not in the future).</summary>
-    static (Toggle asap, TextField at, Func<(string, bool)> read) KickoffFields()
+    internal static (Toggle asap, TextField at, Func<(string, bool)> read) KickoffFields()
     {
         // the box on the left of its text, on its line (P11 todo 1.5.75)
         var asap = new Toggle { text = "As soon as both confirm" };

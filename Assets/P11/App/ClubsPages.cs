@@ -81,6 +81,15 @@ public sealed class ClubsPage : VisualElement
         head.Add(create);
         page.Add(head);
         if (d.clubs.Count == 0) page.Add(Kit.Text("No Club yet: create one.", "muted"));
+        // a friendly from any of the User's own Teams, chosen first in its dialog (P11 todo 1.5.74)
+        if (d.clubs.Count > 0)
+        {
+            var own = FriendlyDialogs.OwnTeams(d.clubs);
+            var friendly = Kit.Row(Kit.Button("Invite For Friendly", () => FriendlyDialogs.Invite(api, own, Reload)),
+                Kit.Button("Play Against Bot", () => FriendlyDialogs.PlayBot(api, own, Reload), outline: true));
+            friendly.name = "clubs-friendly";
+            page.Add(friendly);
+        }
         var cards = new VisualElement();
         cards.AddToClassList("cards");
         foreach (var c in d.clubs) cards.Add(ClubCard(c, () => app.Open($"/clubs/{c.Id}")));
