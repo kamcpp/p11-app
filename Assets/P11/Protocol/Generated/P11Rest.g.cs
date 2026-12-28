@@ -1054,6 +1054,10 @@ namespace P11.Protocol.Rest
         public string AwayCountry;
         public long? AwayGoals;
         public string AwayName;
+        /// <summary>
+        /// Whether the invitee has paid its 60 (taken at its first confirmation; none to pay again).
+        /// </summary>
+        public bool? AwayPaid;
         public string AwayTeamId;
         /// <summary>
         /// Both Clubs of the same city (ADR-0180).
@@ -1094,6 +1098,7 @@ namespace P11.Protocol.Rest
                 AwayCountry = (string)j["away_country"],
                 AwayGoals = (long?)j["away_goals"],
                 AwayName = (string)j["away_name"],
+                AwayPaid = (bool?)j["away_paid"],
                 AwayTeamId = (string)j["away_team_id"],
                 Derby = (bool?)j["derby"],
                 HomeConfirmed = (bool?)j["home_confirmed"],
@@ -1118,6 +1123,7 @@ namespace P11.Protocol.Rest
             if (AwayCountry != null) o["away_country"] = AwayCountry;
             if (AwayGoals != null) o["away_goals"] = AwayGoals.Value;
             if (AwayName != null) o["away_name"] = AwayName;
+            if (AwayPaid != null) o["away_paid"] = AwayPaid.Value;
             if (AwayTeamId != null) o["away_team_id"] = AwayTeamId;
             if (Derby != null) o["derby"] = Derby.Value;
             if (HomeConfirmed != null) o["home_confirmed"] = HomeConfirmed.Value;
