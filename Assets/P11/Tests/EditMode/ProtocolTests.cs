@@ -128,6 +128,36 @@ namespace P11.Tests
         }
 
         [Test]
+        public async Task CallsRefusedTogetherShareOneRenewalAndARefusedOneSignsOut()
+        {
+            // P11 todo 1.5.85: a refresh token is single-use; two renewals with it, the second refused, signed the User out
+            int renewals = 0;
+            var refused = false;
+            var p11 = new FakeP11((r, body) => r.RequestUri.AbsolutePath switch
+            {
+                "/api/v1/sessions" => FakeP11.Json(HttpStatusCode.OK, "{\"access_token\":\"a1\",\"refresh_token\":\"r1\"}"),
+                "/api/v1/sessions/refresh" => ++renewals == 1 && !refused
+                    ? FakeP11.Json(HttpStatusCode.OK, "{\"access_token\":\"a2\",\"refresh_token\":\"r2\"}")
+                    : FakeP11.Json(HttpStatusCode.Unauthorized, "{\"error\":{\"code\":\"invalid_refresh\",\"message\":\"sign in again\"}}"),
+                "/api/v1/me" => FakeP11.Json(HttpStatusCode.OK, "{\"id\":\"u1\",\"username\":\"kam\"}"),
+                _ => FakeP11.Json(HttpStatusCode.NotFound, "{\"error\":{\"code\":\"not_found\",\"message\":\"no\"}}"),
+            });
+            var store = new MemoryTokenStore();
+            var session = new P11Session(Server, store, new HttpClient(p11));
+            await session.SignIn("kam", "secret");
+            int signedOut = 0;
+            session.SignedOut += () => signedOut++;
+            var together = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => session.Refresh()));
+            Assert.IsTrue(together.All(ok => ok), "all renewed");
+            Assert.AreEqual(1, renewals, "one renewal for the five");
+            Assert.AreEqual(("a2", "r2", 0), (session.AccessToken, store.Load(Server), signedOut));
+            // a renewal refused: signed out, and said so
+            refused = true;
+            Assert.IsFalse(await session.Refresh());
+            Assert.AreEqual(((string)null, (string)null, 1), (session.AccessToken, store.Load(Server), signedOut));
+        }
+
+        [Test]
         public async Task TheGeneratedRestClientReadsSendsAndRenewsAsTheWebs()
         {
             int wallets = 0;

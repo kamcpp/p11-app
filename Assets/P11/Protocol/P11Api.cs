@@ -63,19 +63,39 @@ namespace P11.Protocol
         /// the User for leave first, and the app must not hang meanwhile.</summary>
         Task<string> Stored() => Task.Run(() => store.Load(Server));
 
-        public async Task<bool> Refresh()
+        readonly object renewing = new object();
+        Task<bool> renewal;
+
+        /// <summary>Raised, on any thread, when a refused renewal has signed the User out (P11 todo 1.5.85): the app opens
+        /// its sign-in page.</summary>
+        public event Action SignedOut;
+
+        /// <summary>The access token renewed: one renewal at a time, every call refused meanwhile waiting for it (P11 todo
+        /// 1.5.85: a refresh token is single-use, and calls refused together each renewed with it, the second refused
+        /// and the User signed out).</summary>
+        public Task<bool> Refresh()
         {
-            var refresh = await Stored();
+            lock (renewing)
+            {
+                if (renewal == null || renewal.IsCompleted) renewal = Renew();
+                return renewal;
+            }
+        }
+
+        async Task<bool> Renew()
+        {
+            var refresh = await Stored().ConfigureAwait(false);
             if (refresh == null) return false;
             try
             {
-                await Keep(await HttpJson.Send(http, HttpMethod.Post, Url("/api/v1/sessions/refresh"), null, new JObject { ["refresh_token"] = refresh }));
+                await Keep(await HttpJson.Send(http, HttpMethod.Post, Url("/api/v1/sessions/refresh"), null, new JObject { ["refresh_token"] = refresh }).ConfigureAwait(false)).ConfigureAwait(false);
                 return true;
             }
             catch (ApiException)
             {
-                // a refused renewal signs out (as on the web)
-                await Forget();
+                // a refused renewal signs out (as on the web), and says so
+                await Forget().ConfigureAwait(false);
+                SignedOut?.Invoke();
                 return false;
             }
         }

@@ -234,6 +234,8 @@ public sealed class P11App : MonoBehaviour
     public void Use(string server)
     {
         Session = new P11Session(server, Tokens);
+        // a refused renewal signs out: the sign-in page, opened on the app's own thread (P11 todo 1.5.85)
+        Session.SignedOut += () => signedOut = true;
         Watch = new P11Watch(Session);
         Live = new P11Live(Session);
         Info = new P11MatchInfo(Session);
@@ -286,8 +288,25 @@ public sealed class P11App : MonoBehaviour
         root.Query<Bell>().ForEach(bell => { if (!bell.Holds(target)) bell.Close(); });
     }
 
+    volatile bool signedOut;
+
+    /// <summary>Signed out by a refused renewal (P11 todo 1.5.85): whatever was open closed, the sign-in page, and why.</summary>
+    void SignedOutByTheServer()
+    {
+        CloseMatch();
+        watcher?.Forget();
+        friendlies?.Forget();
+        ShowSignIn(Session?.Server ?? DefaultServer);
+        Notices.Add("Your session has ended: sign in again.", error: true);
+    }
+
     void Update()
     {
+        if (signedOut)
+        {
+            signedOut = false;
+            SignedOutByTheServer();
+        }
         // the lab's labels (drawn over everything) only once the Match's first frame is here: never over "Loading the
         // Match…" (kam's screenshot)
         if (stadiumShown && stadiumScripts.Length > 3 && stadiumScripts[3] != null)
