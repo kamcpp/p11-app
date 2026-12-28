@@ -129,6 +129,18 @@ namespace P11.Protocol
         /// <summary>The Match's statistics so far, each side's (P11 todo 1.5.36); null when the frame carries none.</summary>
         public SideStats HomeStats, AwayStats;
         public List<MatchEvent> Events = new List<MatchEvent>();
+        /// <summary>The substitutions waiting for the next stoppage, both sides', in the order they came (P11 todo
+        /// 1.5.81, ADR-0398).</summary>
+        public List<WaitingSub> Waiting = new List<WaitingSub>();
+    }
+
+    /// <summary>A substitution waiting for the next stoppage (P11 ADR-0398): a coach's, or the sim's for a Player gone
+    /// at 0 condition; no Player coming on when the sim finds none left.</summary>
+    public sealed class WaitingSub
+    {
+        public Side Side;
+        public string OffId = "", OnId = "";
+        public uint OffShirt, OnShirt;
     }
 
     /// <summary>A Match on the Watch list (the web app's card).</summary>

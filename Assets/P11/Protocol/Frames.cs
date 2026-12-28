@@ -36,6 +36,15 @@ namespace P11.Protocol
                     Vz = f.Ball?.Velocity?.Z ?? 0,
                 },
             };
+            // the substitutions waiting for the next stoppage (P11 todo 1.5.81)
+            m.Waiting.AddRange(f.Waiting.Select(w => new WaitingSub
+            {
+                Side = SideOf(w.Side),
+                OffId = w.PlayerOffId,
+                OffShirt = w.OffShirtNumber,
+                OnId = w.PlayerOnId,
+                OnShirt = w.OnShirtNumber,
+            }));
             m.Players.AddRange(f.Players.Select(p => new PlayerFrame
             {
                 PlayerId = p.PlayerId,

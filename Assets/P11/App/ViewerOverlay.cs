@@ -11,7 +11,7 @@ using UnityEngine.UIElements;
 public sealed class ViewerOverlay : VisualElement
 {
     readonly Func<P11Source> source;
-    readonly VisualElement board, replayBar, settings, eventsPanel, statsPanel, statsRows, inspector, inspectorRows, inspectorRadar;
+    readonly VisualElement board, replayBar, settings, eventsPanel, statsPanel, statsRows, inspector, inspectorRows, inspectorRadar, subsBoard;
     readonly Label inspectorTitle;
     string inspectorFor;
     bool radarDrawn;
@@ -184,6 +184,12 @@ public sealed class ViewerOverlay : VisualElement
         inspectorRadar = new VisualElement();
         inspector.Add(inspectorRadar);
         Add(inspector);
+        // the substitutions waiting for the next stoppage, stacked at the bottom left until made (P11 todo 1.5.81)
+        subsBoard = new VisualElement();
+        subsBoard.AddToClassList("subs-board");
+        subsBoard.name = "subs-board";
+        subsBoard.style.display = DisplayStyle.None;
+        Add(subsBoard);
 
         settings = new VisualElement();
         settings.AddToClassList("settings-menu");
@@ -494,6 +500,7 @@ public sealed class ViewerOverlay : VisualElement
         ShowEvents();
         ShowStatistics();
         ShowInspector();
+        ShowSubstitutions();
         var s = source();
         var f = s?.Latest;
         loading.style.display = f == null ? DisplayStyle.Flex : DisplayStyle.None;
@@ -552,6 +559,32 @@ public sealed class ViewerOverlay : VisualElement
                 seekAt = -1;
             }
             else if (seekAt < 0) scrubber.SetValueWithoutNotify(s.AtMs);
+        }
+    }
+
+    /// <summary>The waiting substitutions, each side's kit color, its Team and who goes off and comes on, shown to every
+    /// viewer until made (P11 ADR-0398); none waiting, hidden.</summary>
+    void ShowSubstitutions()
+    {
+        var s = source();
+        var lines = P11.Protocol.SubstitutionsBoard.Lines(s?.Latest, s?.Names);
+        subsBoard.style.display = lines.Count == 0 ? DisplayStyle.None : DisplayStyle.Flex;
+        string shown = string.Join("\n", lines.Select(l => $"{l.side}:{l.line}"));
+        if (lines.Count == 0 || subsBoard.userData as string == shown) return;
+        subsBoard.userData = shown;
+        subsBoard.Clear();
+        subsBoard.Add(Kit.Text("Substitutions", "subs-title"));
+        foreach (var (side, line) in lines)
+        {
+            var mark = new VisualElement();
+            mark.AddToClassList("subs-side");
+            // its side's shirt, as the statistics' (no rounded corners)
+            string hex = side == Side.Home ? info?.HomeShirt : info?.AwayShirt;
+            mark.style.backgroundColor = ColorUtility.TryParseHtmlString(string.IsNullOrEmpty(hex) ? (side == Side.Home ? "#1E63D6" : "#E0262B") : hex, out var c) ? c : Color.white;
+            string team = (side == Side.Home ? info?.HomeName : info?.AwayName) ?? (side == Side.Home ? "Home" : "Away");
+            var row = Kit.Row(mark, Kit.Text($"{team}: {line}", "subs-line"));
+            row.AddToClassList("subs-row");
+            subsBoard.Add(row);
         }
     }
 
