@@ -25,6 +25,38 @@ namespace P11.Tests
         };
 
         [Test]
+        public void EachStoppageAndEachKickOffTakenIsTheRefereesCallItsAgeOnTheViewersClock()
+        {
+            // P11 todo 1.5.57: the minute before the kick-off stands its tick, the viewer's clock running on; a
+            // restart's age and the referee's calls read on that clock, each new, so every one is whistled
+            var snapshots = new P11Snapshots();
+            Vexus.Viewer.World.StadiumSnapshot s = null;
+            for (int i = 0; i < 600; i++)
+            {
+                var wait = Frame(0, 52.5f, 0f, Phase.PreMatch);
+                wait.Restart = new RestartFrame { Kind = "kick_off", Side = Side.Home, StoppedTick = 0 };
+                s = snapshots.From(wait);
+            }
+            Assert.IsNull(s.LastCall, "the opening kick-off's set-up is not a call");
+            s = snapshots.From(Frame(1, 52.5f, 5f));
+            Assert.AreEqual(("kick_off", (long?)s.SimMs), (s.LastCall, s.LastCallAtMs), "the kick-off taken");
+            long viewerAhead = s.SimMs - 100;
+            Assert.Greater(viewerAhead, 50_000, "the viewer's clock ran on through the minute");
+            var foul = Frame(80, 60f, 0f);
+            foul.Restart = new RestartFrame { Kind = "free_kick", Cause = "foul", Side = Side.Away, StoppedTick = 80 };
+            for (uint t = 2; t < 80; t++) snapshots.From(Frame(t, 55f, 5f));
+            s = snapshots.From(foul);
+            Assert.AreEqual(("foul", (long?)s.SimMs, (long?)s.SimMs), (s.LastCall, s.LastCallAtMs, s.RestartStoppedMs),
+                "a new stoppage: called and aged from now, not a minute ago");
+            long called = s.SimMs;
+            s = snapshots.From(foul);
+            Assert.AreEqual(((long?)called, (long?)called), (s.LastCallAtMs, s.RestartStoppedMs), "its tick standing: the same call");
+            var joined = new P11Snapshots();
+            joined.From(foul);
+            Assert.IsNull(joined.From(foul).LastCall, "a viewer joining the stoppage under way hears no old whistle");
+        }
+
+        [Test]
         public void AStandingTickStillMovesTheViewersTime()
         {
             // the minute before the kick-off and the half-time pause send frames whose tick stands: none dropped

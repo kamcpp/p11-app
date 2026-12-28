@@ -41,6 +41,15 @@ namespace P11.Viewer
         readonly Dictionary<string, (long at, float power, float dir)> kicks = new Dictionary<string, (long, float, float)>();
         /// <summary>Whether the stream carries the Players' actions (P11 ADR-0368): then nothing is guessed.</summary>
         bool actionsCarried;
+        /// <summary>The restart under way: the tick play stopped at, and when this snapshot's time first saw it (its
+        /// age read on this snapshot's clock, which runs on while a tick stands: P11 todo 1.5.57).</summary>
+        uint? restartStopped;
+        long restartSeenMs;
+        /// <summary>The referee's last call, as the lab's World carries it: each new stoppage, each kick-off taken;
+        /// whistled once each (P11 todo 1.5.57).</summary>
+        string call;
+        long callAtMs = -1;
+        bool kickOffWaiting;
 
         /// <summary>The snapshot of a frame, the one before it giving velocities and kicks.</summary>
         public StadiumSnapshot From(MatchFrame f)
@@ -83,9 +92,36 @@ namespace P11.Viewer
                 s.RestartMode = f.Restart.Kind;
                 s.RestartTeam = f.Restart.Side == Side.Home ? "A" : "B";
                 s.RestartCause = f.Restart.Cause;
-                s.RestartStoppedMs = f.Restart.StoppedTick * 100L;
+                if (restartStopped != f.Restart.StoppedTick)
+                {
+                    // a new stoppage: seen now, so long ago as its tick says; the referee's call, but for the
+                    // opening kick-off's set-up, and none for a viewer that joins with it under way
+                    restartStopped = f.Restart.StoppedTick;
+                    restartSeenMs = simMs - Math.Max(0L, (long)f.Tick - f.Restart.StoppedTick) * 100L;
+                    bool opening = f.Restart.Kind == "kick_off" && string.IsNullOrEmpty(f.Restart.Cause);
+                    if (previous != null && !opening)
+                    {
+                        call = string.IsNullOrEmpty(f.Restart.Cause) ? f.Restart.Kind : f.Restart.Cause;
+                        callAtMs = restartSeenMs;
+                    }
+                }
+                s.RestartStoppedMs = restartSeenMs;
+                kickOffWaiting = f.Restart.Kind == "kick_off";
                 if (s.PlayMode == "play_on") s.PlayMode = f.Restart.Kind;
             }
+            else
+            {
+                // the kick-off taken: the referee's whistle starts play
+                if (kickOffWaiting && previous != null && (f.Phase == Phase.FirstHalf || f.Phase == Phase.SecondHalf))
+                {
+                    call = "kick_off";
+                    callAtMs = simMs;
+                }
+                kickOffWaiting = false;
+                restartStopped = null;
+            }
+            s.LastCall = call;
+            s.LastCallAtMs = callAtMs >= 0 ? callAtMs : (long?)null;
             actionsCarried |= f.Players.Exists(p => !string.IsNullOrEmpty(p.Action));
             var kicker = actionsCarried ? null : Kicker(f);
             if (kicker != null)
