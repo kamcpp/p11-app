@@ -1,6 +1,7 @@
 // The interfaces as P11 answers them (ADR-0289): REST for signing in, the Watch list and the ads; gRPC-web for
 // the live API. One P11 at a time, its address chosen on the sign-in page (ADR-0293).
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Net;
 using System.Net.Http;
@@ -210,7 +211,27 @@ namespace P11.Protocol
                 AwayTrim = (string)j["away_kit"]?["trim"],
                 StartedAt = DateTime.TryParse((string)j["started_at"], CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var at) ? at : DateTime.UtcNow,
                 State = (string)j["state"] ?? "",
+                HomeAbilities = AbilitiesOf(j["home_abilities"]),
+                AwayAbilities = AbilitiesOf(j["away_abilities"]),
             };
+        }
+
+        /// <summary>A side's Players' Abilities by Player and Ability, each billionths read whole (P11 todo 1.5.58); one
+        /// not read left out; empty for none.</summary>
+        public static Dictionary<string, Dictionary<string, int>> AbilitiesOf(JToken side)
+        {
+            var by = new Dictionary<string, Dictionary<string, int>>();
+            if (side is JObject players)
+                foreach (var p in players)
+                {
+                    var held = new Dictionary<string, int>();
+                    if (p.Value is JObject abilities)
+                        foreach (var a in abilities)
+                            if (Whole(a.Value) is int v)
+                                held[a.Key] = v;
+                    by[p.Key] = held;
+                }
+            return by;
         }
 
         public async Task<TeamPeople> People(string teamId)

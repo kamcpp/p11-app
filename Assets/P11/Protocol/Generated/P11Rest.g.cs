@@ -898,6 +898,10 @@ namespace P11.Protocol.Rest
     public sealed class LiveOut
     {
         /// <summary>
+        /// The away side's Players' Abilities.
+        /// </summary>
+        public JToken AwayAbilities;
+        /// <summary>
         /// The away side's Club's country.
         /// </summary>
         public string AwayCountry;
@@ -915,6 +919,11 @@ namespace P11.Protocol.Rest
         /// The gRPC-web service to watch it on, at the same origin (ADR-0186).
         /// </summary>
         public string GrpcWebService;
+        /// <summary>
+        /// The home side's Players' Abilities, by Player and Ability, in billionths, as the engine plays them (todo 1.5.58:
+        /// every Player's Ability Diagram, a Club's or a Bot's).
+        /// </summary>
+        public JToken HomeAbilities;
         /// <summary>
         /// The home side's Club's country, for its flag; none for a Bot.
         /// </summary>
@@ -945,12 +954,14 @@ namespace P11.Protocol.Rest
             if (Rest.Of(j) == null) return null;
             return new LiveOut
             {
+                AwayAbilities = j["away_abilities"],
                 AwayCountry = (string)j["away_country"],
                 AwayFlag = j["away_flag"],
                 AwayKit = global::P11.Protocol.Rest.Worn.FromJson(j["away_kit"]),
                 AwayName = (string)j["away_name"],
                 AwayTeamId = (string)j["away_team_id"],
                 GrpcWebService = (string)j["grpc_web_service"],
+                HomeAbilities = j["home_abilities"],
                 HomeCountry = (string)j["home_country"],
                 HomeFlag = j["home_flag"],
                 HomeKit = global::P11.Protocol.Rest.Worn.FromJson(j["home_kit"]),
@@ -966,12 +977,14 @@ namespace P11.Protocol.Rest
         public JObject ToJson()
         {
             var o = new JObject();
+            if (AwayAbilities != null) o["away_abilities"] = AwayAbilities;
             if (AwayCountry != null) o["away_country"] = AwayCountry;
             if (AwayFlag != null) o["away_flag"] = AwayFlag;
             if (AwayKit != null) o["away_kit"] = AwayKit?.ToJson();
             if (AwayName != null) o["away_name"] = AwayName;
             if (AwayTeamId != null) o["away_team_id"] = AwayTeamId;
             if (GrpcWebService != null) o["grpc_web_service"] = GrpcWebService;
+            if (HomeAbilities != null) o["home_abilities"] = HomeAbilities;
             if (HomeCountry != null) o["home_country"] = HomeCountry;
             if (HomeFlag != null) o["home_flag"] = HomeFlag;
             if (HomeKit != null) o["home_kit"] = HomeKit?.ToJson();

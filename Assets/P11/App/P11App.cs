@@ -522,6 +522,10 @@ public sealed class P11App : MonoBehaviour
                     .ToList();
             }
             catch (System.Exception e) { Debug.Log($"[p11] the Ability categories not read: {e.Message}"); }
+            // every Player's Abilities, both sides, a Club's or a Bot's, as the engine plays them (P11 todo 1.5.58)
+            foreach (var side in new[] { info.HomeAbilities, info.AwayAbilities })
+                foreach (var kv in side)
+                    overlay.Abilities[kv.Key] = kv.Value;
             foreach (var team in new[] { info.HomeTeamId, info.AwayTeamId })
             {
                 if (string.IsNullOrEmpty(team)) continue;

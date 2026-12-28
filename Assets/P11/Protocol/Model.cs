@@ -172,6 +172,10 @@ namespace P11.Protocol
         public string HomeName = "", AwayName = "";
         /// <summary>Each side's Team; null for a Bot.</summary>
         public string HomeTeamId, AwayTeamId;
+        /// <summary>Each side's Players' Abilities by Player and Ability, whole, as the engine plays them (P11 todo 1.5.58:
+        /// every Player's Ability Diagram, a Club's or a Bot's).</summary>
+        public Dictionary<string, Dictionary<string, int>> HomeAbilities = new Dictionary<string, Dictionary<string, int>>(),
+            AwayAbilities = new Dictionary<string, Dictionary<string, int>>();
         public string HomeCountry, AwayCountry;
         /// <summary>Each side's Club's own flag (its design as JSON), if set.</summary>
         public string HomeFlag, AwayFlag;

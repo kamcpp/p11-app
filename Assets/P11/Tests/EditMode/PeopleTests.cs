@@ -23,5 +23,15 @@ namespace P11.Tests
             Assert.IsFalse(people.Abilities["a"].ContainsKey("odd"), "one not read is left out");
             Assert.AreEqual(0, people.Abilities["b"].Count);
         }
+
+        [Test]
+        public void EachSidesPlayersAbilitiesAreReadWhole()
+        {
+            // P11 todo 1.5.58: every Player's Ability Diagram, a Club's or a Bot's, from the live Match
+            var by = P11MatchInfo.AbilitiesOf(JObject.Parse(@"{""u1"": {""pace"": ""71500000000""}, ""b1"": {""pace"": ""63000000000"", ""odd"": true}}"));
+            Assert.AreEqual((71, 63), (by["u1"]["pace"], by["b1"]["pace"]));
+            Assert.IsFalse(by["b1"].ContainsKey("odd"), "one not read is left out");
+            Assert.IsEmpty(P11MatchInfo.AbilitiesOf(null));
+        }
     }
 }

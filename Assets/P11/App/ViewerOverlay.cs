@@ -14,6 +14,7 @@ public sealed class ViewerOverlay : VisualElement
     readonly VisualElement board, replayBar, settings, eventsPanel, statsPanel, statsRows, inspector, inspectorRows, inspectorRadar;
     readonly Label inspectorTitle;
     string inspectorFor;
+    bool radarDrawn;
     /// <summary>Each Player's place at the last frame seen, and its tick, for an inspected Player's speed.</summary>
     readonly System.Collections.Generic.Dictionary<string, (float x, float y, uint tick)> lastPlaces =
         new System.Collections.Generic.Dictionary<string, (float, float, uint)>();
@@ -313,11 +314,14 @@ public sealed class ViewerOverlay : VisualElement
             l.AddToClassList("events-row");
             inspectorRows.Add(l);
         }
-        if (inspectorFor == p.PlayerId) return;
+        // (its Ability Diagram drawn once its Abilities are read, a Bot's Players' too: P11 todo 1.5.58)
+        bool known = Abilities.TryGetValue(p.PlayerId, out var held) && Categories.Count > 0;
+        if (inspectorFor == p.PlayerId && (radarDrawn || !known)) return;
+        if (inspectorFor != p.PlayerId) inspectedSpeed = -1f;
         inspectorFor = p.PlayerId;
-        inspectedSpeed = -1f;
+        radarDrawn = known;
         inspectorRadar.Clear();
-        if (Abilities.TryGetValue(p.PlayerId, out var held) && Categories.Count > 0)
+        if (known)
         {
             var axes = new System.Collections.Generic.List<(string, int, Color)>();
             for (int i = 0; i < Categories.Count; i++)
@@ -327,7 +331,7 @@ public sealed class ViewerOverlay : VisualElement
         }
         else
         {
-            var none = new Label("No Ability Diagram for a Bot's Player");
+            var none = new Label("Reading its Abilities…");
             none.AddToClassList("events-row");
             inspectorRadar.Add(none);
         }
