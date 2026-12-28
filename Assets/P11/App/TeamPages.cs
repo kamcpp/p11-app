@@ -125,17 +125,16 @@ public sealed class TeamPage : VisualElement
             var away = TeamFlag.Of(m.AwayCountry, null, m.AwayTeamId == null);
             foreach (var f in new[] { home, away }) { f.style.width = 17; f.style.height = 13; }
             text.Add(Kit.Row(home, Kit.Text($"{m.HomeName} {m.HomeGoals?.ToString() ?? ""} – {m.AwayGoals?.ToString() ?? ""} "), away, Kit.Text(m.AwayName)));
-            text.Add(Kit.Text($"{m.Kind}{(m.Round == null ? "" : $", round {m.Round}")}, {m.KickoffAt}, {m.Status}{(m.Derby == true ? ", derby" : "")}", "muted"));
+            // a friendly between Clubs: where it stands from this side (P11 todo 1.5.63)
+            text.Add(Kit.Text(P11.Protocol.Friendlies.BetweenClubs(m) ? $"friendly: {P11.Protocol.Friendlies.State(m, team.Id)}"
+                : $"{m.Kind}{(m.Round == null ? "" : $", round {m.Round}")}, {m.KickoffAt}, {m.Status}{(m.Derby == true ? ", derby" : "")}", "muted"));
             row.Add(text);
             string matchId = m.Id;
             if (m.Status == "live")
                 // a live Match in the Stadium Viewer (kam: "the player always opens the Stadium Viewer")
                 row.Add(Kit.Button("Watch", () => app.Open($"/matches/{matchId}/live?team={team.Id}")));
-            else if (m.Status == "invited" && m.AwayTeamId == team.Id)
-            {
-                row.Add(Kit.Busy("Accept", () => Act.Run(api, () => api.AcceptFriendly(matchId), "Invitation accepted", Reload), outline: true));
-                row.Add(Kit.Busy("Decline", () => Act.Run(api, () => api.DeclineFriendly(matchId), "Invitation declined", Reload), outline: true));
-            }
+            else if (P11.Protocol.Friendlies.BetweenClubs(m))
+                FriendlyActions(row, m, team);
             page.Add(row);
         }
         return page;
@@ -166,9 +165,80 @@ public sealed class TeamPage : VisualElement
     void Invite(TeamOut team)
     {
         var other = Kit.Field("The other Team's id");
+        // its kick-off: a time, or as soon as both confirm (P11 todo 1.5.63, ADR-0382)
+        var (asap, at, read) = KickoffFields();
         var pay = new Payment(api, new[] { ("A friendly against another Team", 60L) }, team.ClubId);
-        PaymentDialog.Show("Invite a Team", new VisualElement[] { other }, pay,
-            async () => await api.CreateFriendly(new FriendlyIn { TeamId = team.Id, Opponent = "team", OpponentTeamId = other.value.Trim() }), api, Reload);
+        PaymentDialog.Show("Invite a Team", new VisualElement[] { asap, at, other }, pay, async () =>
+        {
+            var (kickoff, soon) = read();
+            return await api.CreateFriendly(new FriendlyIn
+                { TeamId = team.Id, Opponent = "team", OpponentTeamId = other.value.Trim(), KickoffAt = kickoff, Asap = soon });
+        }, api, Reload);
+    }
+
+    /// <summary>The kick-off's fields (P11 todo 1.5.63): as soon as both confirm, or a typed local time; and their reading
+    /// (a bad request's error for a time not in the future).</summary>
+    static (Toggle asap, TextField at, Func<(string, bool)> read) KickoffFields()
+    {
+        var asap = new Toggle("As soon as both confirm");
+        asap.AddToClassList("form-field");
+        var at = Kit.Field("Kick-off (YYYY-MM-DD HH:MM, your time)");
+        asap.RegisterValueChangedCallback(e => at.style.display = e.newValue ? DisplayStyle.None : DisplayStyle.Flex);
+        (string, bool) Read()
+        {
+            if (asap.value) return (null, true);
+            var k = P11.Protocol.Friendlies.KickoffOf(at.value, DateTime.Now)
+                ?? throw new P11.Protocol.ApiException(400, "invalid_kickoff", "The kick-off is a future time, YYYY-MM-DD HH:MM");
+            return (k, false);
+        }
+        return (asap, at, Read);
+    }
+
+    /// <summary>The actions this Team's side has on a friendly between Clubs (P11 todo 1.5.63, ADR-0377): accept or decline
+    /// an invitation; confirm (the invitee's first confirmation paying its 60 in the payment dialog); change the kick-off;
+    /// withdraw (each asked first).</summary>
+    void FriendlyActions(VisualElement row, MatchOut m, TeamOut team)
+    {
+        string id = m.Id;
+        bool home = m.HomeTeamId == team.Id;
+        bool mine = home ? m.HomeConfirmed == true : m.AwayConfirmed == true;
+        async void Asked(string question, string detail, Func<Task<object>> call, string done)
+        {
+            if (await ConfirmDialog.Ask(question, detail)) await Act.Run(api, call, done, Reload);
+        }
+        if (m.Status == "invited" && !home)
+        {
+            row.Add(Kit.Busy("Accept", () => Act.Run(api, () => api.AcceptFriendly(id), "Invitation accepted", Reload), outline: true));
+            row.Add(Kit.Button("Decline", () => Asked("Decline this friendly?", "The inviter gets its Tokens back.",
+                async () => await api.DeclineFriendly(id), "Invitation declined"), outline: true));
+        }
+        if (m.Status == "accepted" && !mine)
+            row.Add(Kit.Button("Confirm", () =>
+            {
+                if (!home && m.AwayPaid != true)
+                    // the invitee's first confirmation pays its 60 (ADR-0377), in the payment dialog
+                    PaymentDialog.Show($"Confirm the friendly against {m.HomeName}", null,
+                        new Payment(api, new[] { ($"Your side of the friendly against {m.HomeName}", 60L) }, team.ClubId),
+                        async () => await api.ConfirmFriendly(id), api, Reload);
+                else
+                    Asked("Confirm this friendly?", $"Kick-off {P11.Protocol.Friendlies.KickoffWords(m.Asap == true, m.KickoffAt)}.",
+                        async () => await api.ConfirmFriendly(id), "Friendly confirmed");
+            }));
+        bool open = m.Status == "invited" || m.Status == "accepted" || m.Status == "scheduled";
+        if (open && !(m.Status == "invited" && !home))
+        {
+            row.Add(Kit.Button("Change kick-off", () =>
+            {
+                var (asap, at, read) = KickoffFields();
+                FormDialog.Show("Change the kick-off", new VisualElement[] { Kit.Text("Both sides confirm again."), asap, at }, "Change", async () =>
+                {
+                    var (kickoff, soon) = read();
+                    return await api.ChangeFriendlyKickoff(id, new KickoffIn { KickoffAt = kickoff, Asap = soon });
+                }, api, Reload);
+            }, outline: true));
+            row.Add(Kit.Button("Withdraw", () => Asked("Withdraw from this friendly?",
+                "You get nothing back; the other side gets back all it paid.", async () => await api.WithdrawFriendly(id), "Withdrawn"), outline: true));
+        }
     }
 }
 

@@ -151,6 +151,9 @@ public sealed class P11App : MonoBehaviour
         // the User's live Matches told while not watched (step 1.6.6d)
         watcher = new MatchWatcher(this);
         root.Add(watcher);
+        // each step of a friendly between Clubs told (P11 todo 1.5.63)
+        friendlies = new FriendlyWatcher(this);
+        root.Add(friendlies);
         // the app starting: P11's loading page at once, after the splash (kam)
         ShowLoading("Loading P11…");
     }
@@ -260,6 +263,7 @@ public sealed class P11App : MonoBehaviour
     {
         CloseMatch();
         watcher?.Forget();
+        friendlies?.Forget();
         if (Session != null) await Session.SignOut();
         ShowSignIn(Session?.Server ?? DefaultServer);
     }
@@ -466,6 +470,7 @@ public sealed class P11App : MonoBehaviour
     Button commandsButton;
     CommandsPanel commands;
     MatchWatcher watcher;
+    FriendlyWatcher friendlies;
 
     void ToggleCommands()
     {
