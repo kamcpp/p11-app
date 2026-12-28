@@ -22,6 +22,8 @@ public sealed class CommandsPanel : VisualElement
     List<PlayerOut> squad = new List<PlayerOut>();
     JObject tactics = new JObject();
     int sent;
+    /// <summary>The Players on the pitch the lists were drawn for (P11 todo 1.5.61).</summary>
+    string drawnFor;
 
     public CommandsPanel(ICommandApi commands, P11Rest api, Func<P11Source> source, string matchId, string teamId)
     {
@@ -45,6 +47,8 @@ public sealed class CommandsPanel : VisualElement
             squad = await api.TeamPlayers(teamId) ?? new List<PlayerOut>();
             tactics = (await api.GetTeam(teamId))?.Tactics as JObject ?? new JObject();
             Draw();
+            // the lists follow the pitch: drawn again once the frames show it, and as it changes (P11 todo 1.5.61)
+            schedule.Execute(() => { if (Lineup.Key(OnPitch()) != drawnFor) Draw(); }).Every(1000);
         }
         catch (Exception e)
         {
@@ -63,13 +67,7 @@ public sealed class CommandsPanel : VisualElement
     }
 
     /// <summary>The User's Players on the pitch now, by the newest frame (its side the one its squad plays on).</summary>
-    HashSet<string> OnPitch()
-    {
-        var mine = new HashSet<string>(squad.Select(p => p.Id));
-        var players = source()?.Latest?.Players ?? new List<PlayerFrame>();
-        var side = players.FirstOrDefault(p => mine.Contains(p.PlayerId))?.Side;
-        return new HashSet<string>(players.Where(p => side != null && p.Side == side).Select(p => p.PlayerId));
-    }
+    HashSet<string> OnPitch() => Lineup.OnPitch(source()?.Latest?.Players, squad.Select(p => p.Id));
 
     void Draw()
     {
@@ -86,6 +84,7 @@ public sealed class CommandsPanel : VisualElement
         }
         body.Add(row);
         var onPitch = OnPitch();
+        drawnFor = Lineup.Key(onPitch);
         string Label(PlayerOut p) => $"{p.FirstName} {p.LastName} ({Fmt.Words(p.RoleId)})";
         var on = squad.Where(p => onPitch.Contains(p.Id)).ToList();
         var bench = squad.Where(p => !onPitch.Contains(p.Id)).ToList();
