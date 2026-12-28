@@ -109,7 +109,7 @@ public sealed class TeamPage : VisualElement
     VisualElement Matches(TeamOut team, List<MatchOut> fixtures, List<PlayerOut> players)
     {
         var page = Kit.Page();
-        page.Add(Kit.Heading("Friendlies (2 free a day for a main Team, 1 for a youth team; then 60 Tokens)"));
+        page.Add(Kit.Heading("Friendlies (60 Tokens each)"));
         var buttons = Kit.Row(Kit.Button("Play a Bot now", () => PlayBot(team, players)), Kit.Button("Invite a Team", () => Invite(team), outline: true));
         page.Add(buttons);
         var id = new TextField { value = team.Id, isReadOnly = true };
@@ -143,8 +143,8 @@ public sealed class TeamPage : VisualElement
 
     void PlayBot(TeamOut team, List<PlayerOut> players)
     {
-        // the same payment section as every payment (kam): free while the day's free ones last
-        var pay = new Payment(api, null, team.ClubId, "free while today's free friendlies last, then 60 Tokens");
+        // the same payment section as every payment (kam); every friendly 60 Tokens (P11 ADR-0380)
+        var pay = new Payment(api, 60, team.ClubId, "a friendly, 60 Tokens");
         // the Bot's mean Condition, the Team's own by default, 10% to 100% (P11 todo 1.5.62, ADR-0376)
         var condition = new TextField("The Bot's mean Condition (%)")
             { value = P11.Protocol.BotCondition.MeanPercent(players.Select(p => p.Condition)).ToString(System.Globalization.CultureInfo.InvariantCulture) };
@@ -167,7 +167,7 @@ public sealed class TeamPage : VisualElement
     void Invite(TeamOut team)
     {
         var other = Kit.Field("The other Team's id");
-        var pay = new Payment(api, null, team.ClubId, "free while today's free friendlies last, then 60 Tokens");
+        var pay = new Payment(api, 60, team.ClubId, "a friendly, 60 Tokens");
         FormDialog.Show("Invite a Team", new VisualElement[] { new PaymentSection(pay), other }, "Send the invitation", async () =>
         {
             await pay.Settle();
