@@ -201,7 +201,8 @@ public sealed class TeamPage : VisualElement
     /// (a bad request's error for a time not in the future).</summary>
     static (Toggle asap, TextField at, Func<(string, bool)> read) KickoffFields()
     {
-        var asap = new Toggle("As soon as both confirm");
+        // the box on the left of its text, on its line (P11 todo 1.5.75)
+        var asap = new Toggle { text = "As soon as both confirm" };
         asap.AddToClassList("form-field");
         var at = Kit.Field("Kick-off (YYYY-MM-DD HH:MM, your time)");
         asap.RegisterValueChangedCallback(e => at.style.display = e.newValue ? DisplayStyle.None : DisplayStyle.Flex);
@@ -391,7 +392,7 @@ public sealed class DrillPanel : VisualElement
         page.Add(Kit.Heading($"Players ({chosen.Count})"));
         foreach (var p in players)
         {
-            var box = new Toggle($"{p.FirstName} {p.LastName}  ·  {Fmt.Words(p.RoleId)}, Condition {Fmt.Pct(Fmt.Billionths(p.Condition))}") { value = chosen.Contains(p.Id) };
+            var box = new Toggle { text = $"{p.FirstName} {p.LastName}  ·  {Fmt.Words(p.RoleId)}, Condition {Fmt.Pct(Fmt.Billionths(p.Condition))}", value = chosen.Contains(p.Id) };
             box.AddToClassList("choice-box");
             string id = p.Id;
             box.RegisterValueChangedCallback(e => { if (e.newValue) chosen.Add(id); else chosen.Remove(id); Redraw(); });

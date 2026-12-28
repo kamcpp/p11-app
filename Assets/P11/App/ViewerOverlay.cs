@@ -450,7 +450,8 @@ public sealed class ViewerOverlay : VisualElement
         settings.Clear();
         void Switch(string label, string key, bool now)
         {
-            var t = new Toggle(label) { value = now };
+            // the box on the left of its text, on its line (P11 todo 1.5.75)
+            var t = new Toggle { text = label, value = now };
             t.AddToClassList("settings-toggle");
             t.RegisterValueChangedCallback(e => ViewerSettings.Set(account, key, e.newValue));
             settings.Add(t);

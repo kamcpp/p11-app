@@ -344,3 +344,6 @@ TextField > .unity-text-field__input, .unity-base-text-field__input { background
     background-color: #5C1A1A;
     color: #FFB4AB;
 }
+
+/* a toggle's text after its box, on its line (P11 todo 1.5.75) */
+.unity-toggle__text { color: var(--off-white); margin-left: 6px; white-space: nowrap; }
