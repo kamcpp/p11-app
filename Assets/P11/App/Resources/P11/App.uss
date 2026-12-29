@@ -162,7 +162,8 @@ TextField > .unity-text-field__input, .unity-base-text-field__input { background
 
 .dialog-host { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
 .dialog-dim { position: absolute; left: 0; right: 0; top: 0; bottom: 0; background-color: rgba(0, 0, 0, 0.6); align-items: center; justify-content: center; }
-.dialog { width: 468px; max-height: 85%; background-color: var(--surface); border-width: 1px; border-color: var(--line); padding: 16px 24px; }
+/* its text the pages': a dialog is no part of a page, so it takes no color from one (kam: "why are the text in club finder black") */
+.dialog { color: var(--off-white); font-size: 15px; width: 468px; max-height: 85%; background-color: var(--surface); border-width: 1px; border-color: var(--line); padding: 16px 24px; }
 .dialog-head { flex-direction: row; align-items: center; margin-bottom: 12px; }
 .dialog-title { flex-grow: 1; color: var(--off-white); font-size: 20px; }
 .dialog-close { color: var(--muted); }
