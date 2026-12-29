@@ -20,6 +20,16 @@ namespace P11.Protocol
         };
     }
 
+    /// <summary>A Team's line on its Club's card: its kind and its Players, its name only when it is not the Club's.</summary>
+    public static class TeamLine
+    {
+        public static string Of(string club, string team, string kind, string players)
+        {
+            string what = kind == "youth" ? "youth team" : "Team";
+            return team == club ? $"{char.ToUpperInvariant(what[0])}{what.Substring(1)}, {players}" : $"{team}: {what}, {players}";
+        }
+    }
+
     public static class Friendlies
     {
         /// <summary>Whether a Match is a friendly between Clubs (both sides a Team).</summary>

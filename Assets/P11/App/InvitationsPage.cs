@@ -12,32 +12,41 @@ using UnityEngine.UIElements;
 public sealed class InvitationsPage : VisualElement
 {
     readonly P11Rest api;
-    readonly Loaded<List<(TeamOut team, List<MatchOut> fixtures)>> loaded;
+    readonly Loaded<(List<OwnTeam> own, List<(TeamOut team, List<MatchOut> fixtures)> teams)> loaded;
 
     public InvitationsPage(P11App app)
     {
         api = app.Session.Api;
         style.flexGrow = 1;
-        loaded = new Loaded<List<(TeamOut, List<MatchOut>)>>(Load, Build, "Loading the invitations…");
+        loaded = new Loaded<(List<OwnTeam>, List<(TeamOut, List<MatchOut>)>)>(Load, Build, "Loading the invitations…");
         Add(loaded);
     }
 
-    async Task<List<(TeamOut, List<MatchOut>)>> Load()
+    async Task<(List<OwnTeam>, List<(TeamOut, List<MatchOut>)>)> Load()
     {
         var all = new List<(TeamOut, List<MatchOut>)>();
-        foreach (var club in await api.MyClubs() ?? new List<ClubOut>())
+        var clubs = await api.MyClubs() ?? new List<ClubOut>();
+        foreach (var club in clubs)
             foreach (var t in club.Teams ?? new List<TeamSummary>())
                 if (await api.GetTeam(t.Id) is TeamOut team)
                     all.Add((team, await api.Fixtures(t.Id, 100) ?? new List<MatchOut>()));
-        return all;
+        return (FriendlyDialogs.OwnTeams(clubs), all);
     }
 
     void Reload() => loaded.Reload("Loading the invitations…");
 
-    VisualElement Build(List<(TeamOut team, List<MatchOut> fixtures)> teams)
+    VisualElement Build((List<OwnTeam> own, List<(TeamOut team, List<MatchOut> fixtures)> teams) d)
     {
+        var (own, teams) = d;
         var page = Kit.Page();
         page.Add(Kit.Heading("Invitations"));
+        // a friendly invited from here too, as on the Clubs page (kam, 2026-12-30)
+        if (own.Count > 0)
+        {
+            var invite = Kit.Row(Kit.Button("Invite For Friendly", () => FriendlyDialogs.Invite(api, own, Reload)));
+            invite.name = "invitations-friendly";
+            page.Add(invite);
+        }
         if (teams.All(t => Invitations.Open(t.fixtures, t.team.Id).Count == 0))
             page.Add(Kit.Text("No invitations: none sent, none received.", "muted"));
         foreach (var (team, fixtures) in teams)

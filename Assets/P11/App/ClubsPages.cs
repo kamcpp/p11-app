@@ -135,7 +135,8 @@ public sealed class ClubsPage : VisualElement
         card.Add(Kit.Text($"{club.City}, {Countries.Name(club.Country)}"));
         foreach (var t in club.Teams ?? new List<TeamSummary>())
         {
-            var line = Kit.Row(Flag(club, 12), Kit.Text($"{t.Name}: {(t.Kind == "youth" ? "youth team" : "Team")}, {Countries.Count(t.Players ?? 0, "Player")}"));
+            // the Club's flag and name are the card's already, not said again (kam, 2026-12-30)
+            var line = Kit.Row(Kit.Text(P11.Protocol.TeamLine.Of(club.Name, t.Name, t.Kind, Countries.Count(t.Players ?? 0, "Player"))));
             // its invitations waiting for an answer (P11 todo 1.5.71, ADR-0397)
             if (api != null) line.Add(InvitationsPage.Count(api, t.Id));
             card.Add(line);

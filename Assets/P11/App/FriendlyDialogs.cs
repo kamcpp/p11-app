@@ -33,11 +33,13 @@ public static class FriendlyDialogs
             ClubName = c.Name,
         })).ToList();
 
-    /// <summary>The chooser on top of a friendly's dialog: one of the User's own Teams, never another User's.</summary>
-    static DropdownField Chooser(List<OwnTeam> teams, Action<OwnTeam> chosen)
+    /// <summary>The chooser on top of a friendly's dialog: one of the User's own Teams, never another User's; locked when
+    /// there is only one it can be.</summary>
+    static DropdownField Chooser(List<OwnTeam> teams, Action<OwnTeam> chosen, string label = "Your Team")
     {
-        var d = new DropdownField("Your Team", teams.Select(t => t.Label).ToList(), 0) { name = "own-team" };
+        var d = new DropdownField(label, teams.Select(t => t.Label).ToList(), 0) { name = "own-team" };
         d.AddToClassList("form-field");
+        d.SetEnabled(teams.Count > 1);
         d.RegisterValueChangedCallback(_ => { if (d.index >= 0 && d.index < teams.Count) chosen(teams[d.index]); });
         return d;
     }
@@ -83,7 +85,8 @@ public static class FriendlyDialogs
     }
 
     /// <summary>"Invite For Friendly": another Club's Team of the same kind, chosen in the Club Finder for the chosen Team
-    /// (never a typed id), at a time or as soon as both confirm (P11 ADR-0382). With one Team given no chooser shows.</summary>
+    /// (never a typed id), at a time or as soon as both confirm (P11 ADR-0382). Both sides always show: the home Club,
+    /// the inviter, is locked when it is known (one Team given), else chosen (kam, 2026-12-30).</summary>
     public static void Invite(P11Rest api, List<OwnTeam> teams, Action done)
     {
         if (teams == null || teams.Count == 0) return;
@@ -95,24 +98,27 @@ public static class FriendlyDialogs
             var picked = await ClubFinderDialog.Show(api, team.Id);
             if (picked == null) return;
             other = picked;
-            choose.text = $"Against {picked.Name} ({picked.City})";
+            choose.text = $"{picked.Name} ({picked.City})";
         }, outline: true);
         var (asap, at, read) = TeamPage.KickoffFields();
         PaymentDialog dialog = null;
         var fields = new List<VisualElement>();
-        if (teams.Count > 1)
-            fields.Add(Chooser(teams, t =>
-            {
-                team = t;
-                dialog?.Use(Pay(api, "A friendly against another Team", t));
-                // the opponent is chosen for a Team's kind: chosen again
-                other = null;
-                choose.text = "Choose a Club";
-            }));
-        fields.AddRange(new VisualElement[] { asap, at, choose });
+        fields.Add(Chooser(teams, t =>
+        {
+            team = t;
+            dialog?.Use(Pay(api, "A friendly against another Team", t));
+            // the opponent is chosen for a Team's kind: chosen again
+            other = null;
+            choose.text = "Choose a Club";
+        }, "Home Club (inviter)"));
+        var away = new VisualElement { name = "away-club" };
+        away.AddToClassList("form-field");
+        away.Add(new Label("Away Club"));
+        away.Add(choose);
+        fields.AddRange(new VisualElement[] { away, asap, at });
         dialog = PaymentDialog.Show("Invite For Friendly", fields, Pay(api, "A friendly against another Team", team), async () =>
         {
-            if (other == null) throw new ApiException(400, "no_opponent", "Choose a Club in the Club Finder");
+            if (other == null) throw new ApiException(400, "no_opponent", "Choose the away Club in the Club Finder");
             var (kickoff, soon) = read();
             return await api.CreateFriendly(new FriendlyIn
                 { TeamId = team.Id, Opponent = "team", OpponentTeamId = other.TeamId, KickoffAt = kickoff, Asap = soon });
