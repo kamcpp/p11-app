@@ -452,7 +452,7 @@ Shader "FootballPrompt/Serrano"
                     c*=1.-.49*seam-.20*gauss(x-54.,6.)*gauss(y-536.,6.)*orbit;
                     c=lerp(c,float3(.715,.479,.445),.58*water);
                     float shadow=saturate(bearded)*smoothstep(6.,100.,z)*smoothstep(492.,595.,y+.31*x);
-                    // Recolour in relative space to keep complexion independent of
+                    // Recolor in relative space to keep complexion independent of
                     // the source. Never project a photographed iris onto a lid.
                     float ocular=(1.-smoothstep(29.,46.,abs(d)))*(1.-smoothstep(12.,23.,abs(y-376.)));
                     float fit=smoothstep(81.,164.,z)*(1.-smoothstep(103.,141.,x))
@@ -579,8 +579,8 @@ Shader "FootballPrompt/Serrano"
                 c*=1.-_SkinBalance.w*.36*smoothstep(.71,.86,speck)*(cheek+.51*nose);
                 c=skinTone(c);
                 float3 fiber=_StudioHair.rgb*(.65+.54*stubble+.21*grain);
-                float3 browColour=min(fiber*.84,skinTone(baseTone)*.60);
-                c=lerp(c,browColour,saturate(arch*(.96+.49*stubble)));
+                float3 browColor=min(fiber*.84,skinTone(baseTone)*.60);
+                c=lerp(c,browColor,saturate(arch*(.96+.49*stubble)));
                 // Fade the whiskers into the measured skin. Keep a bare rim
                 // around the lips and carry the sideburn behind the jaw.
                 float beardNoise=stubble-.5+.69*(speck-.5);

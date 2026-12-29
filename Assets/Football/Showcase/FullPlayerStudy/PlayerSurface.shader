@@ -43,7 +43,7 @@ Shader "Football/Full player surface"
                 }
                 if (_FrontSquadNumber > .5 && _Number > .5 && _SquadNumber > .5) {
                     // Sample the same number sheet as the back. Source UVs make
-                    // this smaller centre-chest transfer follow the cloth.
+                    // this smaller center-chest transfer follow the cloth.
                     float2 panel=(i.dressUV.xy-float2(.1128,.503))/float2(.070,.126);
                     float2 tile=float2(fmod(_SquadNumber,10),9-floor(_SquadNumber/10));
                     float2 edge=min(panel,1-panel);

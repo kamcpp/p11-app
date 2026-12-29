@@ -1,6 +1,6 @@
 Shader "Football/Athlete skin"
 {
- Properties { _MainTex("Limb colour",2D)="white" {} _BumpMap("Limb microrelief",2D)="bump" {} _Rough("Limb roughness",2D)="gray" {} }
+ Properties { _MainTex("Limb color",2D)="white" {} _BumpMap("Limb microrelief",2D)="bump" {} _Rough("Limb roughness",2D)="gray" {} }
  SubShader {
   Tags {"RenderType"="Opaque"}
   CGPROGRAM
