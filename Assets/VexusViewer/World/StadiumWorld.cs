@@ -55,6 +55,8 @@ namespace Vexus.Viewer.World
         /// (radians from +x) while it looks away from the ball, and the short word over it (how its tackle ended,
         /// "exhausted"); null or empty for none.</summary>
         public long? ParriedAtMs;
+        // P11 can report a hand event without a preceding holder packet.
+        public (float x, float y, float height, float vx, float vy)? HandMark;
         public bool Slid;
         /// <summary>It sits on the grass (after the final whistle, P11 ADR-0370).</summary>
         public bool Sitting;
@@ -289,6 +291,7 @@ namespace Vexus.Viewer.World
             {
                 var p = next.Players[i];
                 if (!before.TryGetValue(p.Id, out var q)) continue;
+                if (p.ReleasedAtMs.HasValue && p.HandMark.HasValue) continue;
                 if (q.Holds && !p.Holds)
                 {
                     p.ReleasedAtMs = next.SimMs;

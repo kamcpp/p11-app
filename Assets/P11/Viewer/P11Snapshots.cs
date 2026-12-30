@@ -54,6 +54,7 @@ namespace P11.Viewer
         // The wire repeats the latest action. Remember its original presentation
         // time and launch trajectory, including through a stopped clock.
         readonly Dictionary<string, (uint tick, long at, bool lofted, bool corner, (float, float, float)? origin)> launches = new();
+        readonly Dictionary<string, (uint tick, long at, (float, float, float, float, float) mark)> hands = new();
         long lastSim = -1;
         long changeEndsStart;
         long foulPlacementStart;
@@ -313,13 +314,27 @@ namespace P11.Viewer
                     b.TackleDir = p.ActionDirection;
                     b.Slid = p.Action == "slide";
                     break;
-                case "parry":
-                    b.ParriedAtMs = at;
-                    b.KickDir = p.ActionDirection;
-                    break;
-                case "throw": case "throw_in":
-                    b.ReleasedAtMs = at;
-                    b.ReleasedThrowIn = p.Action == "throw_in";
+                case "parry": case "throw": case "throw_in":
+                    // The first packet already contains the deflected or released
+                    // ball, sometimes a tick before the nominal action. Keep that
+                    // sample on the presentation clock across repeated ticks.
+                    if (!hands.TryGetValue(p.PlayerId, out var touch) || touch.tick != p.ActionTick)
+                    {
+                        if (Math.Abs((long)frame.Tick - p.ActionTick) > 1) break;
+                        hands[p.PlayerId] = touch = (p.ActionTick, simMs,
+                            (frame.Ball.X - HalfLength, frame.Ball.Y - HalfWidth, frame.Ball.Z, frame.Ball.Vx, frame.Ball.Vy));
+                    }
+                    b.HandMark = touch.mark;
+                    if (p.Action == "parry")
+                    {
+                        b.ParriedAtMs = touch.at;
+                        b.KickDir = p.ActionDirection;
+                    }
+                    else
+                    {
+                        b.ReleasedAtMs = touch.at;
+                        b.ReleasedThrowIn = p.Action == "throw_in";
+                    }
                     break;
             }
         }
@@ -489,6 +504,7 @@ namespace P11.Viewer
             lastSim = -1;
             kicks.Clear();
             launches.Clear();
+            hands.Clear();
             returning.Clear();
             actionsCarried = false;
         }

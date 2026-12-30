@@ -619,8 +619,79 @@ public sealed class MatchFeed : MonoBehaviour
                 }
             }
         }
-        if (vexus != null) PreviewWorldContacts(s, vexus.BufferedFrames);
+        if (vexus != null)
+        {
+            PreviewWorldHands(s, vexus.BufferedFrames);
+            PreviewWorldContacts(s, vexus.BufferedFrames);
+        }
         return sampled;
+    }
+
+    // Keep launch marks in world space. The feed already advances the
+    // ball on the release tick, so it is too late to start a wind-up there.
+    void PreviewWorldHands(StadiumSnapshot now, IReadOnlyList<StadiumSnapshot> buffer)
+    {
+        bool restart = now.RestartMode == "throw_in";
+        for (int i = 0; i < now.Players.Count; i++)
+        {
+            var body = now.Players[i];
+            ref var pose = ref sampled.players[i];
+            if (body.HandMark is { } mark &&
+                (pose.contactKind == ContactKind.HandParry || pose.contactKind == ContactKind.ThrowIn ||
+                 pose.contactKind == ContactKind.HandRelease))
+            {
+                pose.contactPoint = LaunchPoint((mark.x,mark.y,mark.height));
+                pose.kickDirection = new Vector3(mark.vx,0,mark.vy).normalized;
+            }
+            if (!body.Keeper && !restart) continue;
+            for (int j = 0; j < buffer.Count; j++)
+            {
+                var next = buffer[j];
+                long ms = next.SimMs - now.SimMs;
+                if (ms <= 0) continue;
+                if (ms > (body.Keeper ? 360 : 1350)) break;
+                int index = WorldIndex(next,i,body.Id);
+                if (index < 0) break;
+                var future = next.Players[index];
+                var kind = future.ParriedAtMs == next.SimMs ? ContactKind.HandParry :
+                    future.ReleasedAtMs == next.SimMs && future.ReleasedThrowIn ? ContactKind.ThrowIn :
+                    future.Holds && !body.Holds ? ContactKind.HandHold :
+                    body.Holds && !future.Holds && future.HandMark.HasValue ? ContactKind.HandRelease :
+                    ContactKind.None;
+                if (kind == ContactKind.None) continue;
+                pose.handIn = ms * .001f;
+                pose.upcomingHand = kind;
+                pose.handPoint = new Vector3(next.BallX,Mathf.Max(.11f,next.BallZ),next.BallY);
+                if (kind == ContactKind.ThrowIn)
+                {
+                    Vector3 lane = new Vector3(next.BallVx,0,next.BallVy).normalized;
+                    if (lane.sqrMagnitude < .5f) lane = next.BallY < 0 ? Vector3.forward : Vector3.back;
+                    pose.kickDirection = lane;
+                    var stance = new Vector3(future.X,0,future.Y);
+                    pose.handPoint = stance;
+                    // Coast into the mark and brake over the final step.
+                    // A fixed-time blend compounds the runner's incoming speed.
+                    float remaining = Mathf.Max(0f,pose.handIn-.355f);
+                    float travel = 10.6f*(remaining < .18f ? remaining*remaining/.36f : remaining-.09f);
+                    var toStart = pose.position-stance;
+                    // Bound the extra ground covered if a late packet only
+                    // gives us part of the approach.
+                    float lead = Mathf.Min(toStart.magnitude, 3.3f*(1.35f-pose.handIn));
+                    pose.position = stance+Vector3.ClampMagnitude(toStart,Mathf.Max(travel,toStart.magnitude-lead));
+                    float blend = Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(.89f,.40f,pose.handIn));
+                    pose.facing = Vector3.Slerp(pose.facing,lane,blend);
+                    pose.velocity *= 1f-blend;
+                    if (pose.handIn <= .45f)
+                    {
+                        pose.contactKind = ContactKind.ThrowSetup;
+                        pose.contactAge = .45f-pose.handIn;
+                        pose.contactPoint = stance;
+                        pose.possession = true;
+                    }
+                }
+                break;
+            }
+        }
     }
 
     static Vector3 LaunchPoint((float x, float y, float height) mark) =>

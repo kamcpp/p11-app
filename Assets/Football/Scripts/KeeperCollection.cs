@@ -223,6 +223,7 @@ internal sealed class KeeperCollection
         if (adjusted.players == null || adjusted.players.Length != frame.players.Length)
             adjusted.players = new MatchFeed.PlayerPose[frame.players.Length];
         Array.Copy(frame.players,adjusted.players,frame.players.Length);
+        adjusted.livePose = frame.livePose;
         adjusted.ball = ball;
         adjusted.matchSeconds = now;
         adjusted.clockSeconds = frame.clockSeconds;

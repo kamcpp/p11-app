@@ -61,6 +61,48 @@ namespace P11.Tests
             Assert.AreEqual(31.5f - P11Snapshots.HalfLength, last);
         }
 
+        [TestCase("throw_in", "throw_in")]
+        [TestCase("throw", "hand_release")]
+        [TestCase("parry", "parry")]
+        public void HandEventsUseFirstVisiblePacketAfterClockPause(string action, string kind)
+        {
+            var snapshots = new P11Snapshots();
+            for (int i = 0; i < 10; i++) snapshots.From(Frame(10, 4, 0, Phase.HalfTime));
+            var before = snapshots.From(Frame(11, 4, 0, Phase.SecondHalf));
+            var first = Frame(12, 5, 6, Phase.SecondHalf);
+            first.Players[0].Action = action;
+            first.Players[0].ActionTick = 13;
+            var hit = snapshots.From(first);
+            Vexus.Viewer.World.StadiumWorld.MarkReleases(before, hit);
+            var midway = Vexus.Viewer.World.StadiumWorld.Between(before, hit, hit.SimMs - 50);
+            Assert.IsNull(Vexus.Viewer.World.StadiumWorld.ContactOf(midway.Players[0], midway.SimMs).kind);
+            var touch = Vexus.Viewer.World.StadiumWorld.ContactOf(hit.Players[0], hit.SimMs);
+            Assert.AreEqual(kind, touch.kind);
+            Assert.AreEqual(0, touch.age);
+            var later = Frame(13, 6, 6, Phase.SecondHalf);
+            later.Players[0].Action = action;
+            later.Players[0].ActionTick = 13;
+            var next = snapshots.From(later);
+            Vexus.Viewer.World.StadiumWorld.MarkReleases(hit, next);
+            Assert.AreEqual(.1f, Vexus.Viewer.World.StadiumWorld.ContactOf(next.Players[0], next.SimMs).age, .001f);
+            Assert.AreEqual(5 - P11Snapshots.HalfLength, next.Players[0].HandMark.Value.x);
+        }
+
+        [Test]
+        public void ASeekDoesNotReanimateAnOldThrow()
+        {
+            var snapshots = new P11Snapshots();
+            var f = Frame(12, 4, 0);
+            f.Players[0].Action = "throw_in";
+            f.Players[0].ActionTick = 12;
+            Assert.IsNotNull(snapshots.From(f).Players[0].ReleasedAtMs);
+            snapshots.Reset();
+            f.Tick = 50;
+            var late = snapshots.From(f);
+            Assert.IsNull(late.Players[0].ReleasedAtMs);
+            Assert.IsNull(late.Players[0].HandMark);
+        }
+
         [Test]
         public void AStaleFoulDoesNotEaseAnUnrelatedPlacement()
         {

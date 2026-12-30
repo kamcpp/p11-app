@@ -762,6 +762,7 @@ public sealed partial class FootballerVisual : MonoBehaviour
         PlantSprintSupport();
         CarryThroughStride(cadence,reset);
         FitActionReach();
+        if(livePose) LoadLiveThrow();
         if(livePose && !official && !AtlasFootwork) ResolveLiveBoots(dt,reset);
         for(int i=0;i<2;i++)
         {

@@ -595,6 +595,7 @@ public sealed class MatchDirector : MonoBehaviour
             players[i].SetMatchContext(play, i);
             players[i].SetBallContext(play.ball, p.contactKind, p.contactPoint, p.contactAge, p.placed);
             PosePlayer(i, p, p.position, p.velocity, dt);
+            players[i].PresentHandBall(p, play.ball);
         }
         ResolveContests(play, dt, false);
         poseTime = play.matchSeconds;
@@ -788,6 +789,7 @@ public sealed class MatchDirector : MonoBehaviour
                 point+=pivot.Offset(Mathf.Round(tick-p.contactAge*30f));
             players[i].SetBallContext(redirect?visibleBall:frame.ball, p.contactKind, point, p.contactAge, (cut && !keepStride) || p.placed);
             PosePlayer(i, p, position, strideVelocity, playerDt);
+            if (feed.IsLive) visibleBall = players[i].PresentHandBall(p, visibleBall);
             if (p.contactKind == MatchFeed.ContactKind.ThrowSetup ||
                 (p.contactKind == MatchFeed.ContactKind.HandHold && p.possession))
             {
