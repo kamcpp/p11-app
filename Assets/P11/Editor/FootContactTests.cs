@@ -173,4 +173,31 @@ public class FootContactTests
             .1f, .45f, .84f, 1f / 60f);
         Assert.That(Vector3.Distance(hip, next), Is.EqualTo(.84f).Within(.0001f));
     }
+
+    [TestCase(30)]
+    [TestCase(60)]
+    public void LowKickOpensBeforeReleaseWithoutChangingOrdinaryPasses(int fps)
+    {
+        float previous = 0f;
+        for (int frame = fps / 4; frame >= 0; frame--)
+        {
+            float remaining = frame / (float)fps;
+            float kick = FootballerVisual.LowKickReach(1.37f, remaining, false);
+            float goalKick = FootballerVisual.LowKickReach(1.37f, remaining, true);
+            Assert.That(FootballerVisual.LowKickReach(1.22f, remaining, false), Is.Zero);
+            Assert.That(kick, Is.InRange(previous, 1f));
+            Assert.That(goalKick, Is.InRange(kick, 1f));
+            if (remaining >= .22f) Assert.That(goalKick, Is.Zero);
+            if (remaining <= .05f) Assert.That(kick, Is.EqualTo(1f));
+            previous = kick;
+        }
+    }
+
+    [Test]
+    public void LongGoalKickLeadsTheOutfieldSwing()
+    {
+        float kick = FootballerVisual.LowKickReach(1.37f, .15f, false);
+        Assert.That(FootballerVisual.LowKickReach(1.37f, .15f, true), Is.GreaterThan(kick));
+        Assert.That(FootballerVisual.LowKickReach(1.30f, .02f, false), Is.InRange(.1f, .9f));
+    }
 }

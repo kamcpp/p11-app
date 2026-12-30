@@ -729,6 +729,19 @@ public sealed partial class FootballerVisual
         return Vector3.Lerp(ankle,target,weight);
     }
 
+    // A longer approach to a stationary goal kick needs more lead
+    // time than a first-time pass. Leave in-stride releases alone.
+    public static float LowKickReach(float distance,float remaining,bool keeper)
+    {
+        float lead=keeper ? .22f : .215f;
+        return Ease(1.24f,1.36f,distance)*(1f-Ease(keeper ? .08f : .065f,lead,remaining));
+    }
+
+    readonly Quaternion[] previousBootRotation=new Quaternion[2];
+    bool ballOutForThrow;
+    float tapTransferUntil;
+    int tapSupport;
+
     void ResolveLiveBoots(float dt,bool reset)
     {
         // PoseHeader owns the boots through landing. Feeding the airborne
@@ -738,7 +751,7 @@ public sealed partial class FootballerVisual
         bool continuous=!reset && dt>.0001f && dt<.075f;
         // A second pass can follow the first by just one feed tick.
         // Carry both feet through the redirect and the support landing.
-        if(!continuous) redirectUntil=-1f;
+        if(!continuous) redirectUntil=tapTransferUntil=-1f;
         if(preparing && plannedKick==MatchFeed.ContactKind.FootRelease &&
             cue==plannedKick && cueAge>=0f && cueAge+plannedIn<.15f)
             redirectUntil=matchSampleTime+plannedIn+.11f;
@@ -871,6 +884,22 @@ public sealed partial class FootballerVisual
                 var instep=mark-line*radius-boot*new Vector3(0,-.04f,.17f);
                 ankle=Vector3.Lerp(ankle,instep,volley);
                 strike=Mathf.Max(strike,volley);
+            }
+            float kickReach=0f;
+            // For a low pass at the edge of the stride, start opening
+            // the striking knee on approach, before the launch sample.
+            if(preparing && plannedKick==MatchFeed.ContactKind.FootRelease && passFoot==i &&
+                plannedPoint.y<.2f && plannedIn<.22f && plannedFacing.sqrMagnitude>.01f)
+            {
+                float distance=Vector3.ProjectOnPlane(plannedPoint-plannedRoot,Vector3.up).magnitude;
+                kickReach=LowKickReach(distance,plannedIn,keeper);
+                if(kickReach>0f)
+                {
+                    var impact=transform.InverseTransformPoint(plannedPoint);
+                    var toe=impact-boot*new Vector3(0f,-.045f,.18f);
+                    var extended=hip+Vector3.ClampMagnitude(toe-hip,maxLength);
+                    ankle=Vector3.Lerp(ankle,extended,kickReach);
+                }
             }
             if(strike>0f && (mark.y<.85f || highPass && mark.y<1.22f))
             {
@@ -1205,7 +1234,9 @@ public sealed partial class FootballerVisual
                 bool reception=highFoot==i && highTouchTime>0 && controlAge>-.23f && controlAge<-.058f;
                 bool sprint=move>9f && !preparing && passWeight<.01f && cue==MatchFeed.ContactKind.None;
                 bool landing=preparing && passFoot!=i && passWeight>.2f && passClock<0f && passClock>-.12f;
-                float limit=volley ? 13f : reception ? 15f : sprint ? 15f : landing ? 16f : 0f;
+                // Keep the longer forward swing on the same bounded arc
+                // as the support landing as it crosses under the hip.
+                float limit=volley ? 13f : reception ? 15f : sprint ? 15f : landing ? 16f : kickReach>0f ? 19f : 0f;
                 // Above-hip volleys still need their upward follow-through.
                 bool recovering=volley && !preparing && passClock>.065f && passClock<.27f &&
                     from.y>floor+.08f && contactPoint.y<legs[i].upper.position.y &&
@@ -1341,12 +1372,88 @@ public sealed partial class FootballerVisual
             }
             goal.ankle=ankle;
         }
+        if(continuous && !keeper) FinishLiveTap(dt,radius);
         // Correct at impact only. Chasing an outgoing pass on the next
         // sample makes the ankle double back during follow-through.
         bool released=cue==MatchFeed.ContactKind.FootRelease && cueAge>=dt-.0001f;
         if(continuous && (cue==MatchFeed.ContactKind.DribbleTap || cue==MatchFeed.ContactKind.FootRelease) &&
             cueAge>=0 && cueAge<.018f && !preparing && !released)
             SettleLiveTouch(radius);
+    }
+
+    // Finish the touch with the boot already beside the ball. A
+    // following pass may have taken ownership of the swing this frame.
+    void FinishLiveTap(float dt,float radius)
+    {
+        bool impact=cue==MatchFeed.ContactKind.DribbleTap && cueAge>=0f && cueAge<dt-.0001f;
+        // A falling ball behind the hip can lose its boot even before
+        // the next feed tick. Only follow an existing close contact.
+        bool dropping=plannedKick==MatchFeed.ContactKind.None && plannedIn>0 && plannedIn<.07f &&
+            cue==MatchFeed.ContactKind.DribbleTap && contactLocal.z<0f && worldBall.y>.17f &&
+            previousBall.y>worldBall.y;
+        if(!previousBallAvailable || (!impact && !dropping && matchSampleTime>tapTransferUntil)) return;
+        if(impact || dropping)
+        {
+            tapTransferUntil=-1f;
+            if((worldBall-previousBall).sqrMagnitude>dt*dt*100f) return;
+            float best=.06f/scale;
+            int foot=-1;
+            for(int i=0;i<2;i++)
+            {
+                ref var goal=ref legGoals[i];
+                if(LeatherOffset(i,goal.ankle,goal.boot,contactLocal).magnitude<=radius+.04f/scale) return;
+                var from=transform.InverseTransformPoint(previousWorldBoot[i]);
+                var boot=Quaternion.Inverse(transform.rotation)*previousBootRotation[i];
+                float gap=LeatherOffset(i,from,boot,transform.InverseTransformPoint(previousBall)).magnitude-radius;
+                if(gap<best){best=gap;foot=i;}
+            }
+            if(foot<0) return;
+            tapSupport=foot;
+            // Give the other foot time to clear a ball going out of play.
+            tapTransferUntil=matchSampleTime+(ballOutForThrow?.16f:.10f);
+        }
+        for(int i=0;i<2;i++)
+        {
+            ref var goal=ref legGoals[i];
+            var from=transform.InverseTransformPoint(previousWorldBoot[i]);
+            var hip=transform.InverseTransformPoint(legs[i].upper.position);
+            float lower=ReachAtBend(Mathf.Min(155f,priorBend[i]+dt*800f));
+            float upper=ReachAtBend(Mathf.Max(16f,priorBend[i]-dt*800f));
+            var boot=goal.boot;
+            Vector3 step;
+            if(i==tapSupport && (impact || dropping))
+            {
+                boot=Quaternion.RotateTowards(Quaternion.Inverse(transform.rotation)*previousBootRotation[i],boot,dt*240f);
+                step=from+transform.InverseTransformVector(worldBall-previousBall);
+                step=TouchTarget(i,hip,step,boot,radius,lower,upper,4);
+                if((step-from).sqrMagnitude>dt*dt*144f/(scale*scale)) continue;
+            }
+            else
+            {
+                if(preparing && plannedIn<.035f) continue;
+                float speed=i==tapSupport && preparing ? Mathf.Lerp(9f,5f,Ease(.10f,.18f,plannedIn)) : 9f;
+                float limit=dt*speed/scale;
+                if((goal.ankle-from).sqrMagnitude<limit*limit) continue;
+                step=FollowSupportArc(hip,from,goal.ankle,-BootSoleHeight(boot)/scale+.021f,lower,upper,limit);
+            }
+            if(LeatherOffset(i,step,boot,contactLocal).magnitude>=radius-.001f)
+            {
+                goal.ankle=step;
+                goal.boot=boot;
+            }
+        }
+    }
+
+    Vector3 TouchTarget(int i,Vector3 hip,Vector3 ankle,Quaternion boot,float radius,float lower,float upper,int iterations)
+    {
+        float floor=-BootSoleHeight(boot)/scale;
+        for(int n=0;n<iterations;n++)
+        {
+            var delta=LeatherOffset(i,ankle,boot,contactLocal);
+            var axis=ankle+delta.normalized*(delta.magnitude-radius-.001f)-hip;
+            ankle=RespectTurf(hip,hip+axis.normalized*Mathf.Clamp(axis.magnitude,lower,upper),floor,lower);
+        }
+        return ankle;
     }
 
     Vector3 WithdrawBoot(int i, Vector3 hip, Vector3 from, Vector3 ankle, Quaternion boot,
@@ -1391,15 +1498,9 @@ public sealed partial class FootballerVisual
         if(gap<.04f || gap>.22f) return;
         ref var goal=ref legGoals[foot];
         var hip=transform.InverseTransformPoint(legs[foot].upper.position);
-        float floor=-BootSoleHeight(goal.boot)/scale;
         float reach=ReachAtBend(Mathf.Max(16f,priorBend[foot]-12f));
         float near=ReachAtBend(Mathf.Min(155f,priorBend[foot]+12f));
-        for(int n=0;n<3;n++)
-        {
-            var delta=LeatherOffset(foot,goal.ankle,goal.boot,contactLocal);
-            var axis=goal.ankle+delta.normalized*(delta.magnitude-radius-.001f)-hip;
-            goal.ankle=RespectTurf(hip,hip+axis.normalized*Mathf.Clamp(axis.magnitude,near,reach),floor,near);
-        }
+        goal.ankle=TouchTarget(foot,hip,goal.ankle,goal.boot,radius,near,reach,3);
     }
 
     // A gather or a dive poses the skeleton after the normal gait. Keep

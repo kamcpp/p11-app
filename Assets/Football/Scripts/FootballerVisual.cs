@@ -829,6 +829,7 @@ public sealed partial class FootballerVisual : MonoBehaviour
             priorSwing[i]=reset || dt<=.0001f ? Vector3.zero : (ankle-priorAnkle[i])/dt;
             priorAnkle[i]=ankle;
             previousWorldBoot[i]=chain.end.position;
+            previousBootRotation[i]=chain.end.rotation;
             bendHistory[i]=Vector3.ProjectOnPlane(chain.lower.position-chain.upper.position,
                 chain.end.position-chain.upper.position).normalized;
             priorBoot[i]=Quaternion.Inverse(transform.rotation)*legs[i].end.rotation;
