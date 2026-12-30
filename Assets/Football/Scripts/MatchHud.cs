@@ -96,7 +96,9 @@ internal sealed class MatchHud
                 // 2026-12-09, "but | LIVE will be hidden. show it bottom left")
                 // (its bottom on the mini pitch's and the app's scoreboard's: kam, "also LIVE must be aligned from bottom")
                 if (!showScore && state != null)
-                    Tag(safe.xMin + 32f * scale, height - MatchRadar.BottomGap(safe) - 26f * scale, scale, state, Muted);
+                    Tag(safe.xMin + 32f * scale, height - MatchRadar.BottomGap(safe) - 26f * scale, scale,
+                        // (on a phone a paused replay's tag no longer than a playing one's: the scoreboard is beside it)
+                        Phone.On && state.EndsWith("PAUSED") ? "● PAUSED" : state, Muted);
             }
         }
         finally
@@ -245,9 +247,16 @@ internal sealed class MatchHud
         paint.Text(cell,label,17f*scale,Ivory);
     }
 
+    public const string Replay = "● REPLAY";
+
+    static float TagWidth(string label) => 24f + label.Length * 8.5f;
+
+    /// <summary>The state tag's right edge, pixels from the safe area's left: a phone's scoreboard stands after it.</summary>
+    public static float TagRight(Rect safe, string label) => (32f + TagWidth(label)) * BarStack.Scale(safe);
+
     void Tag(float x, float y, float scale, string label, Color accent)
     {
-        Rect tag = new Rect(x, y, (24f + label.Length * 8.5f) * scale, 26f * scale);
+        Rect tag = new Rect(x, y, TagWidth(label) * scale, 26f * scale);
         paint.Rounded(tag, 0f, Panel); // (square: no rounded corners in P11's UI)
         paint.Fill(new Rect(x + 5f * scale, y + 5f * scale, 2f * scale, 16f * scale), accent);
         paint.Text(tag, label, 13f * scale, Ivory);

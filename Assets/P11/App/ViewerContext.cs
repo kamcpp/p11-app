@@ -31,7 +31,7 @@ public static class ViewerContext
     public static bool SoundButton = false;
     public static bool ClickableAdSpots = true;
     public static bool Labels;
-    public static bool Clouds = true;
+    public static bool Clouds = false;
     public static bool Names;
     public static bool Numbers = true;
 

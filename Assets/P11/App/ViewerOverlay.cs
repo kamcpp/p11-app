@@ -179,10 +179,14 @@ public sealed class ViewerOverlay : VisualElement
         closeInspector.AddToClassList("events-close");
         inspectorHead.Add(closeInspector);
         inspector.Add(inspectorHead);
+        // (scrolled where the screen is lower than the panel, a phone's)
+        var inspectorScroll = new ScrollView(ScrollViewMode.Vertical);
+        inspectorScroll.AddToClassList("panel-scroll");
         inspectorRows = new VisualElement();
-        inspector.Add(inspectorRows);
+        inspectorScroll.Add(inspectorRows);
         inspectorRadar = new VisualElement();
-        inspector.Add(inspectorRadar);
+        inspectorScroll.Add(inspectorRadar);
+        inspector.Add(inspectorScroll);
         Add(inspector);
         // the substitutions waiting for the next stoppage, stacked at the bottom left until made (P11 todo 1.5.81)
         subsBoard = new VisualElement();
@@ -455,13 +459,17 @@ public sealed class ViewerOverlay : VisualElement
             return;
         }
         settings.Clear();
+        // (scrolled where the screen is lower than the menu, a phone's: kam)
+        var list = new ScrollView(ScrollViewMode.Vertical);
+        list.AddToClassList("panel-scroll");
+        settings.Add(list);
         void Switch(string label, string key, bool now)
         {
             // the box on the left of its text, on its line (P11 todo 1.5.75)
             var t = new Toggle { text = label, value = now };
             t.AddToClassList("settings-toggle");
             t.RegisterValueChangedCallback(e => ViewerSettings.Set(account, key, e.newValue));
-            settings.Add(t);
+            list.Add(t);
         }
         Switch("Stamina bars", "stamina", ViewerContext.Stamina);
         Switch("Condition bars", "condition", ViewerContext.Condition);
@@ -485,7 +493,7 @@ public sealed class ViewerOverlay : VisualElement
             var d = new DropdownField(label, new System.Collections.Generic.List<string>(names), at < 0 ? 0 : at);
             d.AddToClassList("settings-choice");
             d.RegisterValueChangedCallback(e => ViewerSettings.Set(account, key, values[d.index]));
-            settings.Add(d);
+            list.Add(d);
         }
         Choice("Camera", "camera", new[] { "Broadcast", "Pitch-side", "High corner", "Goal line", "A Player's lens" },
             new[] { "0", "1", "2", "3", "4" }, ViewerContext.CameraView.ToString());
@@ -493,6 +501,19 @@ public sealed class ViewerOverlay : VisualElement
         Choice("Look", "look", new[] { "Daylight", "Original", "Blue hour", "Night" },
             new[] { "daylight", "original", "blue-hour", "night" }, ViewerContext.Look);
         settings.style.display = DisplayStyle.Flex;
+    }
+
+    /// <summary>A phone's scoreboard between the LIVE or REPLAY tag and the mini pitch, with room on both sides (kam: "make some
+    /// room between them"): both are drawn in the screen's pixels, larger on a larger phone.</summary>
+    void PlaceBoard(float perPoint)
+    {
+        const float room = 12f;
+        Rect safe = Screen.safeArea;
+        float left = MatchHud.TagRight(safe, replay ? MatchHud.Replay : "LIVE") / perPoint + room;
+        Rect pitch = MatchRadar.Layout(safe, Screen.height, 105f, 68f, out float scale);
+        float right = (pitch.x - 11f * scale - safe.xMin) / perPoint - room;
+        board.style.left = left;
+        board.style.width = Mathf.Clamp(right - left, 120f, 230f);
     }
 
     void Refresh()
@@ -513,6 +534,7 @@ public sealed class ViewerOverlay : VisualElement
         if (root != null && Screen.height > 0 && root.layout.height > 0)
             // (on a phone this layer is already above the home bar)
             board.style.bottom = (MatchRadar.BottomGap(Screen.safeArea) - (Phone.On ? Screen.safeArea.yMin : 0f)) * root.layout.height / Screen.height;
+        if (Phone.On && root != null && root.layout.width > 0) PlaceBoard(Screen.width / root.layout.width);
         if (f == null || info == null) return;
         score.text = $"{f.HomeGoals} – {f.AwayGoals}";
         // the minute before the kick-off and half-time counted down; else the Match's clock and phase
@@ -625,7 +647,7 @@ public static class ViewerSettings
 
     static readonly (string name, bool fallback)[] Options =
     {
-        ("stamina", true), ("condition", true), ("calls", true), ("numbers", true), ("names", false), ("board", true),
+        ("stamina", true), ("condition", true), ("calls", false), ("numbers", true), ("names", false), ("board", true),
         ("board-clear", true), ("sound", true), ("director", false),
         // the switches the lab had with no menu (P11 ADR-0342), as they were (kam: "the circles are off by default")
         ("circles", false), ("radar", true), ("decisions", true), ("ball-height", true), ("labels", false),
@@ -696,7 +718,7 @@ public static class ViewerSettings
             }, System.Threading.Tasks.TaskScheduler.Default);
     }
 
-    /// <summary>The account's kept set, else the defaults (kam: Stamina and numbers shown, names not; the scoreboard
+    /// <summary>The account's kept set, else the defaults (kam: Stamina and numbers shown, names and calls not; the scoreboard
     /// shown, see-through: "default the scoreboard is transparent unless user turns it off"); read off the app's
     /// thread, shown on it.</summary>
     public static async System.Threading.Tasks.Task LoadAsync(string account)

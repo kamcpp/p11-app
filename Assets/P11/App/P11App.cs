@@ -212,6 +212,7 @@ public sealed class P11App : MonoBehaviour
                 if (Arg("-p11Match") is string match)
                 {
                     await OpenMatchById(match);
+                    if (Arg("-p11Settings") != null) overlay.ToggleSettings(Session?.Me?.Id);
                     // the side's commands opened, and a mentality sent, for a test run
                     if (Arg("-p11Commands") != null && commands != null)
                     {
@@ -412,6 +413,13 @@ public sealed class P11App : MonoBehaviour
         foreach (var c in cameras) if (c != null) c.enabled = shown;
         foreach (var b in stadiumScripts) if (b != null) b.enabled = shown;
         AudioListener.pause = !shown;
+        if (shown) Phone.HeardInSilentMode();
+    }
+
+    void OnApplicationPause(bool paused)
+    {
+        // (iOS or Unity may put the sound's kind back while the app is away)
+        if (!paused && stadiumShown && stadium != null) Phone.HeardInSilentMode();
     }
 
     /// <summary>A wait as a page: the wordmark and what is being done (never a hang, kam).</summary>

@@ -23,7 +23,31 @@ public static class Phone
         panel = settings;
         panel.scaleMode = PanelScaleMode.ConstantPixelSize;
         root.AddToClassList("phone");
+        OnlyTouched(root);
         Tick();
+    }
+
+    /// <summary>A text box takes the focus, and so opens the keyboard, only by a touch (kam: "from time to time the keyboard
+    /// show up on my phone"): Unity's own moves of the focus, a game controller's, are not taken, and a focus with no
+    /// touch just before it is given back.</summary>
+    static void OnlyTouched(VisualElement root)
+    {
+        float touched = float.NegativeInfinity;
+        root.RegisterCallback<PointerDownEvent>(_ => touched = Time.unscaledTime, TrickleDown.TrickleDown);
+        root.RegisterCallback<PointerUpEvent>(_ => touched = Time.unscaledTime, TrickleDown.TrickleDown);
+        root.RegisterCallback<NavigationMoveEvent>(e =>
+        {
+            root.focusController?.IgnoreEvent(e);
+            e.StopImmediatePropagation();
+        }, TrickleDown.TrickleDown);
+        root.RegisterCallback<FocusInEvent>(e =>
+        {
+            var at = e.target as VisualElement;
+            var box = at as TextField ?? at?.GetFirstAncestorOfType<TextField>();
+            if (box == null || Time.unscaledTime - touched < 1f) return;
+            Debug.Log("[p11] a text box took the focus with no touch: given back");
+            box.schedule.Execute(() => box.Blur());
+        }, TrickleDown.TrickleDown);
     }
 
     /// <summary>The screen's pixels a point: a phone's 3 or 2 by its density, never so many that the narrow side has under
@@ -72,6 +96,21 @@ public static class Phone
         screen = new Vector2Int(Screen.width, Screen.height);
         panel.scale = Scale(screen.x, screen.y, Application.isMobilePlatform ? Screen.dpi : 0);
         foreach (var e in padded) Apply(e);
+    }
+
+#if UNITY_IOS && !UNITY_EDITOR
+    [System.Runtime.InteropServices.DllImport("__Internal")]
+    static extern int p11_audio_playback();
+#endif
+
+    /// <summary>The Match heard even in Silent Mode (kam: "play the sound even in silent mode"), beside the User's music:
+    /// Unity's own sound on iOS is the kind the phone mutes. Set as a Match opens, and again when the app comes back.</summary>
+    public static void HeardInSilentMode()
+    {
+#if UNITY_IOS && !UNITY_EDITOR
+        int refused = p11_audio_playback();
+        Debug.Log(refused == 0 ? "[p11] the sound plays in Silent Mode too" : $"[p11] the sound's category refused: {refused}");
+#endif
     }
 
     static bool? sideways;

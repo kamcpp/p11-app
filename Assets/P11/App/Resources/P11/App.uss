@@ -118,6 +118,7 @@ TextField > .unity-text-field__input, .unity-base-text-field__input { background
 .replay-scrubber { margin-left: 8px; }
 
 .settings-menu { position: absolute; top: 52px; right: 12px; width: 220px; padding: 10px 14px; background-color: var(--surface); border-width: 1px; border-color: var(--line); }
+.panel-scroll { flex-shrink: 1; }
 .settings-toggle { color: var(--off-white); margin: 4px 0; }
 .settings-toggle Label { color: var(--off-white); }
 .settings-choice { color: var(--off-white); margin: 4px 0; }
@@ -286,6 +287,8 @@ TextField > .unity-text-field__input, .unity-base-text-field__input { background
 .unity-base-popup-field__arrow { -unity-background-image-tint-color: var(--muted); }
 .unity-base-field > .unity-base-field__label { color: var(--muted); }
 .unity-toggle__checkmark { background-color: var(--ink); border-color: var(--line); }
+/* (its tick seen on the dark box) */
+.unity-toggle__input:checked > .unity-toggle__checkmark, .unity-toggle:checked .unity-toggle__checkmark { -unity-background-image-tint-color: var(--cyan); }
 
 /* a side's commands over the stadium (step 1.6.6c) */
 .commands { position: absolute; top: 120px; right: 12px; width: 340px; padding: 12px 14px; background-color: rgba(30, 30, 44, 0.95); border-width: 1px; border-color: var(--line); }
@@ -456,4 +459,7 @@ TextField > .unity-text-field__input, .unity-base-text-field__input { background
 .phone .replay-button { min-width: 54px; }
 .phone .events-panel, .phone .stats-panel, .phone .inspector-panel, .phone .commands, .phone .settings-menu { top: 38px; max-height: 80%; }
 .phone .events-close { min-width: 44px; height: 40px; }
+.phone .settings-menu { padding: 4px 14px; }
+.phone .settings-toggle, .phone .settings-choice { min-height: 36px; margin: 0; }
+.phone .commands { max-height: 85%; }
 .phone .viewer-loading { left: -100px; right: -100px; top: -100px; bottom: -100px; }

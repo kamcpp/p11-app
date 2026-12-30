@@ -45,7 +45,7 @@ public class AppPageTests
         // the defaults (kam): Stamina, Condition, the calls and numbers shown, names not
         ViewerSettings.Load(account);
         Assert.AreEqual((true, true, false), (ViewerContext.Stamina, ViewerContext.Numbers, ViewerContext.Names));
-        Assert.AreEqual((true, true), (ViewerContext.Condition, ViewerContext.Clouds), "the Condition bars and calls shown");
+        Assert.AreEqual((true, false), (ViewerContext.Condition, ViewerContext.Clouds), "the Condition bars shown, the calls not (kam)");
         var overlay = new ViewerOverlay(() => null);
         overlay.Open(new P11.Protocol.MatchInfo { HomeName = "Kam FC", AwayName = "Bot", HomeCountry = "NL" }, true);
         overlay.ToggleSettings(account);

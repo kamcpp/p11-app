@@ -36,7 +36,11 @@ public sealed class CommandsPanel : VisualElement
         Add(Kit.Text("Commands", "commands-title"));
         body = new VisualElement();
         body.Add(Kit.Wait("Loading the squad…"));
-        Add(body);
+        // (scrolled where the screen is lower than the panel, a phone's)
+        var scroll = new ScrollView(ScrollViewMode.Vertical);
+        scroll.AddToClassList("panel-scroll");
+        scroll.Add(body);
+        Add(scroll);
         Load();
     }
 
