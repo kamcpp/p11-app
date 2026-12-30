@@ -686,6 +686,8 @@ public sealed partial class FootballerVisual
     Vector3 liveThrowStance,liveThrowLane;
     float redirectUntil;
     bool braceHighPass;
+    Vector3 braceToe;
+    int braceSide=-1;
 
     void ResolveLiveBoots(float dt,bool reset)
     {
@@ -729,6 +731,7 @@ public sealed partial class FootballerVisual
             braceHighPass=false;
         else if(passClock<-.15f)
             braceHighPass=move<.8f;
+        if(!braceHighPass || passFoot==braceSide) braceSide=-1;
         float braceWeight=highPass && braceHighPass
             ? Ease(-.22f,-.104f,passClock)*(1f-Ease(.05f,.24f,passClock))
             : 0f;
@@ -811,12 +814,12 @@ public sealed partial class FootballerVisual
             // Lift the instep before a first-time volley. The incoming
             // mark can be higher than a ground kick or on the other side
             // of the running player's current stance.
-            if(highPass && i==passFoot && passClock>-.21f && passClock<.12f && mark.y>.45f)
+            if(highPass && i==passFoot && passClock>-.235f && passClock<.16f && mark.y>.45f)
             {
                 var line=Vector3.ProjectOnPlane(mark-hip,Vector3.up).normalized;
                 if(line.sqrMagnitude<.1f) line=Vector3.forward;
                 var angle=Quaternion.LookRotation(line)*Quaternion.Euler(-22f,12f*(i*2-1),0f);
-                float volley=Ease(-.205f,-.015f,passClock)*(1f-Ease(0f,.115f,passClock));
+                float volley=Ease(-.235f,-.012f,passClock)*(1f-Ease(0f,.125f,passClock));
                 boot=goal.boot=Quaternion.Slerp(boot,angle,volley);
                 floor=-BootSoleHeight(boot)/scale;
                 var instep=mark-line*radius-boot*new Vector3(0,-.04f,.17f);
@@ -831,6 +834,19 @@ public sealed partial class FootballerVisual
                     ankle+=delta.normalized*(strike*Mathf.Min(.52f,gap));
             }
 
+            // Below sprint speed, start bringing the free boot forward
+            // early when changing feet after a long touch.
+            if(!preparing && dribbleTap.valid && i==dribbleTap.foot && i!=longStepFoot &&
+                age>.08f && age<.24f && longStepRun>.5f && move<6.45f && cue==MatchFeed.ContactKind.DribbleTap)
+            {
+                float next=dribbleTap.Age(matchSampleTime);
+                if(next>-.11f && next<0f)
+                {
+                    var offset=LeatherOffset(i,ankle,boot,contactLocal);
+                    float gap=offset.magnitude-radius;
+                    if(gap>0f) ankle+=offset.normalized*Mathf.Min(.24f,gap)*Ease(-.11f,-.02f,next);
+                }
+            }
             // Establish a split stance before bending over the throw-in.
             // Keep the boots on the turf as the hands take the ball.
             float pickup=liveThrowIn>0f ? 1f-Ease(.52f,.67f,liveThrowIn) :
@@ -875,8 +891,11 @@ public sealed partial class FootballerVisual
                 // the planted boot. Roll around the loaded forefoot instead
                 // of rotating both studs about the middle of the sole.
                 bool pivoting=false;
-                if(move<.5f && goal.contactLock>.9f && plant.lastToe.y-transform.position.y<.016f &&
-                    strike<.01f && contactLocal.sqrMagnitude>4f && ankle.y-floor<.085f)
+                bool beforeTrap=dribbleTap.valid && dribbleTap.foot!=i && goal.contactLock<.9f &&
+                    (longStepTime<=0f || Mathf.Abs(age)>.22f) &&
+                    dribbleTap.Age(matchSampleTime)>-.23f && dribbleTap.Age(matchSampleTime)<0f;
+                if(((move<1.6f && goal.contactLock>.9f && contactLocal.sqrMagnitude>4f) || (beforeTrap && move<3f)) &&
+                    plant.lastToe.y-transform.position.y<.016f && strike<.01f && ankle.y-floor<.085f)
                 {
                     var forward=transform.InverseTransformDirection(plant.lastToe-plant.lastHeel);
                     var turn=Vector3.SignedAngle(forward,boot*Vector3.forward,Vector3.up);
@@ -917,6 +936,10 @@ public sealed partial class FootballerVisual
                 float sprintTap=nextTap ? Ease(6.25f,6.65f,previousVelocity.magnitude) : 0f;
                 if(tapAge>-.085f && tapAge<0f)
                     flex=Mathf.Lerp(flex,Mathf.Max(flex,710f),sprintTap);
+                // A folded high pass should ease out of flexion after
+                // impact instead of instantly reversing the knee.
+                if(highPass && passFoot==i && passClock>=0f && passClock<.055f && priorBend[i]>102f)
+                    extend=Mathf.Min(extend,375f);
                 float lower=ReachAtBend(Mathf.Min(155f,priorBend[i]+dt*flex));
                 float upper=ReachAtBend(Mathf.Max(16f,priorBend[i]-dt*extend));
                 // Ease through the turning point instead of switching
@@ -1056,6 +1079,13 @@ public sealed partial class FootballerVisual
                 float release=Ease(0f,.038f,cueAge)*(1f-Ease(.085f,.12f,cueAge));
                 ankle=RespectTurf(hip,ankle,floor+.038f*release,flexLimit);
             }
+            // Clear the grass after a standing poke. Only lift the free
+            // boot if its recovery would otherwise scrape along the turf.
+            if(tackleWeight>.5f && tackleFoot==i && tackleAge>0f && tackleAge<.09f)
+            {
+                float lift=Ease(0f,.033f,tackleAge)*(1f-Ease(.04f,.09f,tackleAge));
+                ankle=RespectTurf(hip,ankle,floor+.022f*lift,minReach);
+            }
             if((ankle-contactLocal).sqrMagnitude<.43f*.43f)
             {
                 for(int n=0;n<12;n++)
@@ -1113,10 +1143,56 @@ public sealed partial class FootballerVisual
                         ankle=WithdrawBoot(i,hip,from,ankle,boot,floor,minReach,extensionLimit,radius,dt,false);
                 }
             }
+            if(continuous && !keeper && minReach>0f)
+            {
+                // Distribute the lift and return over the free part of
+                // the swing. Reserve the middle of the arc for ball contact.
+                bool volley=highPass && passFoot==i && (passClock<0f ? plannedPoint.y : contactPoint.y)>.45f &&
+                    (passClock<-.042f || passClock>.043f);
+                bool reception=highFoot==i && highTouchTime>0 && controlAge>-.23f && controlAge<-.058f;
+                bool sprint=move>9f && !preparing && passWeight<.01f && cue==MatchFeed.ContactKind.None;
+                bool landing=preparing && passFoot!=i && passWeight>.2f && passClock<0f && passClock>-.12f;
+                float limit=volley ? 13f : reception ? 15f : sprint ? 15f : landing ? 16f : 0f;
+                if(limit>0f && (ankle-from).sqrMagnitude>dt*dt*limit*limit/(scale*scale))
+                {
+                    var path=FollowSupportArc(hip,from,ankle,floor,minReach,extensionLimit,dt*limit/scale);
+                    if(reception && path.y>floor+.10f)
+                    {
+                        // The shortest chord can double back over the knee
+                        // when the approaching boot passes under the hip.
+                        var axis=Vector3.RotateTowards(from-hip,ankle-hip,dt*18f,dt*5f);
+                        axis=axis.normalized*Mathf.Clamp(axis.magnitude,minReach,extensionLimit);
+                        path=RespectTurf(hip,hip+axis,floor,minReach);
+                    }
+                    if(LeatherOffset(i,path,boot,contactLocal).magnitude>=radius-.001f)
+                        ankle=path;
+                }
+            }
             if(stance>0f)
             {
                 if(cue==MatchFeed.ContactKind.ThrowIn && liveThrowIn<0f)
                     supportMark.y+=.078f*Mathf.Sin(Mathf.PI*stance);
+                // Keep the planted forefoot on the pitch while the torso
+                // turns into a stationary kick. A local mark rotates with it.
+                if(brace>.01f && pickup<=0f)
+                {
+                    if(braceSide<0 && brace>.65f)
+                    {
+                        braceToe=transform.TransformPoint(supportMark+boot*ForefootStud);
+                        if(plants[i].hasSoleSample && plants[i].lastToe.y-transform.position.y<.015f &&
+                            (plants[i].lastToe-braceToe).sqrMagnitude<.13f*.13f)
+                            braceToe=plants[i].lastToe;
+                        braceSide=i;
+                    }
+                    if(braceSide==i)
+                    {
+                        var held=transform.InverseTransformPoint(braceToe)-boot*ForefootStud;
+                        held.y=supportMark.y;
+                        float length=(held-hip).magnitude;
+                        if(length>=minReach && length<=extensionLimit)
+                            supportMark=held;
+                    }
+                }
                 ankle=Vector3.Lerp(ankle,supportMark,stance);
                 ankle=hip+Vector3.ClampMagnitude(ankle-hip,maxLength);
             }
@@ -1160,6 +1236,12 @@ public sealed partial class FootballerVisual
                     ankle=RespectTurf(hip,ankle,floor,minReach);
                     ankle=hip+Vector3.ClampMagnitude(ankle-hip,extensionLimit);
                 }
+            }
+            if(continuous && pickup>0f && liveThrowIn>.51f && minReach>0f)
+            {
+                var path=FollowSupportArc(hip,from,ankle,floor,minReach,extensionLimit,dt*17f/scale);
+                var pickupBall=transform.InverseTransformPoint(ThrowPickupMark(liveThrowStance,liveThrowLane));
+                if(LeatherOffset(i,path,boot,pickupBall).magnitude>=radius-.001f) ankle=path;
             }
             goal.ankle=ankle;
         }

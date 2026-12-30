@@ -774,7 +774,7 @@ public sealed partial class FootballerVisual : MonoBehaviour
                 float minimumBend=reset ? 16f : Mathf.Max(16f,priorBend[i]-dt*750f);
                 goal.ankle=hip+Vector3.ClampMagnitude(goal.ankle-hip,ReachAtBend(minimumBend));
             }
-            SolveLegAim(i,goal.ankle,goal.boot,mocap:goal.mocapWeight);
+            SolveLegAim(i,goal.ankle,goal.boot,mocap:goal.mocapWeight,stepTime:reset ? 0f : dt);
         }
         // Both boot targets must be settled before the shoulders follow.
         float carryArmWeight=CarryArmWeight(reset,dt);
@@ -824,6 +824,8 @@ public sealed partial class FootballerVisual : MonoBehaviour
             priorSwing[i]=reset || dt<=.0001f ? Vector3.zero : (ankle-priorAnkle[i])/dt;
             priorAnkle[i]=ankle;
             previousWorldBoot[i]=chain.end.position;
+            bendHistory[i]=Vector3.ProjectOnPlane(chain.lower.position-chain.upper.position,
+                chain.end.position-chain.upper.position).normalized;
             priorBoot[i]=Quaternion.Inverse(transform.rotation)*legs[i].end.rotation;
             GetSolePoints(i,out plant.lastHeel,out plant.lastToe);
             plant.hasSoleSample=true;
@@ -1299,7 +1301,23 @@ public sealed partial class FootballerVisual : MonoBehaviour
         }
     }
 
-    void SolveLegAim(int i,Vector3 goal,Quaternion bootRotation,Vector3 kneePole=default,float mocap=0f)
+    readonly Vector3[] bendHistory=new Vector3[2];
+
+    // A volley can put the ankle directly in front of the hip. Projecting
+    // a forward pole then changes sign as the leg passes through horizontal.
+    // Turn the previous pole in the new bend plane without moving the boot.
+    public static Vector3 ContinuousKneePole(Vector3 axis,Vector3 previous,Vector3 desired,float maxDegrees)
+    {
+        Vector3 start=Vector3.ProjectOnPlane(previous,axis);
+        if(start.sqrMagnitude<.0001f) return desired;
+        start.Normalize();
+        if(desired.sqrMagnitude<.0001f) return start;
+        float angle=Vector3.SignedAngle(start,desired,axis);
+        return Mathf.Abs(angle)<=maxDegrees ? desired :
+            Quaternion.AngleAxis(Mathf.Clamp(angle,-maxDegrees,maxDegrees),axis)*start;
+    }
+
+    void SolveLegAim(int i,Vector3 goal,Quaternion bootRotation,Vector3 kneePole=default,float mocap=0f,float stepTime=0f)
     {
         var leg=legs[i];
         int side=i*2-1;
@@ -1330,6 +1348,10 @@ public sealed partial class FootballerVisual : MonoBehaviour
             kneeForward=Vector3.Slerp(kneeForward,captured.knee,mocap);
         }
         Vector3 forward=Vector3.ProjectOnPlane(kneeForward,axis).normalized;
+        if(livePose && !keeper && !official && !AtlasFootwork && !foulPose && slideGround<=0f &&
+            stepTime>.0001f && stepTime<.075f && passWeight>.01f && passFoot==i &&
+            (passClock<0f ? plannedPoint.y : contactPoint.y)>.45f)
+            forward=ContinuousKneePole(axis,transform.InverseTransformDirection(bendHistory[i]),forward,stepTime*870f);
         float hipToBend=(femur*femur-tibia*tibia+d*d)/(2*d);
         float across=Mathf.Sqrt(Mathf.Max(0,femur*femur-hipToBend*hipToBend));
         if(foulPose) forward=GroundedBend(forward,axis,hip+axis*hipToBend,across,.081f);
