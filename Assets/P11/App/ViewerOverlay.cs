@@ -581,7 +581,7 @@ public sealed class ViewerOverlay : VisualElement
         subsBoard.style.display = cards.Count == 0 ? DisplayStyle.None : DisplayStyle.Flex;
         if (cards.Count == 0) return;
         // from the top left down, under the bars, and beside a panel open there
-        subsBoard.style.top = replayBar.resolvedStyle.display == DisplayStyle.Flex ? replayBar.layout.yMax + 8 : 56;
+        subsBoard.style.top = replayBar.resolvedStyle.display == DisplayStyle.Flex ? replayBar.layout.yMax + (Phone.On ? 4 : 8) : Phone.On ? 40 : 56;
         float left = 12;
         foreach (var open in new[] { eventsPanel, inspector })
             if (open.resolvedStyle.display == DisplayStyle.Flex) left = Mathf.Max(left, open.layout.xMax + 8);
