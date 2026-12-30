@@ -53,8 +53,9 @@ namespace P11.Viewer
         readonly Dictionary<string, (float x, float y)> returning = new();
         // The wire repeats the latest action. Remember its original presentation
         // time and launch trajectory, including through a stopped clock.
-        readonly Dictionary<string, (uint tick, long at, bool lofted, bool corner, (float, float, float)? origin)> launches = new();
+        readonly Dictionary<string, (uint tick, string kind, long at, bool lofted, bool corner, (float, float, float)? origin)> launches = new();
         readonly Dictionary<string, (uint tick, long at, (float, float, float, float, float) mark)> hands = new();
+        readonly Dictionary<string, (uint tick, string kind, long at)> challenges = new();
         long lastSim = -1;
         long changeEndsStart;
         long foulPlacementStart;
@@ -165,7 +166,13 @@ namespace P11.Viewer
                 retiringSide = foul.Side;
                 foulPlacementStart = simMs;
             }
-            if (freeKick) foulPlacementStart = restartSeenMs;
+            if (freeKick)
+            {
+                // A short restart can be taken before the defenders reach
+                // their marks. Continue just those runs into live play.
+                retiringSide = f.Restart.Side == Side.Home ? Side.Away : Side.Home;
+                foulPlacementStart = restartSeenMs;
+            }
             bool changingEnds = f.Phase == Phase.HalfTime && sincePrevious == 100 &&
                 (previous.Phase == Phase.FirstHalf || previous.Phase == Phase.HalfTime);
             if (changingEnds && previous.Phase == Phase.FirstHalf) changeEndsStart = simMs;
@@ -245,11 +252,15 @@ namespace P11.Viewer
         /// dribble's tap, a header, a punt), a tackle or a slide, a parry, a keeper's throw or a throw-in.</summary>
         void Act(ref StadiumBody b, PlayerFrame p, MatchFrame frame, long simMs)
         {
-            long at = p.ActionTick * 100L;
+            // A paused tick advances the viewer but not the match clock.
+            // Convert once per action, then keep the stamp as packets repeat.
+            long at = simMs + ((long)p.ActionTick - frame.Tick) * 100L;
             switch (p.Action)
             {
                 case "pass": case "shot": case "dribble": case "header": case "punt":
-                    if (!launches.TryGetValue(p.PlayerId, out var launch) || launch.tick != p.ActionTick)
+                    // A dribble can announce the same tick as a subsequent shot.
+                    if (!launches.TryGetValue(p.PlayerId, out var launch) ||
+                        launch.tick != p.ActionTick || launch.kind != p.Action)
                     {
                         // The wire can announce the next tick's action in the frame that
                         // already contains its outgoing velocity. The first sighting owns
@@ -258,8 +269,6 @@ namespace P11.Viewer
                         bool pass = recent && p.Action == "pass";
                         bool continuous = previous != null && previous.Tick + 1 == frame.Tick;
                         bool strike = pass || p.Action == "shot" || p.Action == "punt";
-                        if (strike || p.Action == "dribble")
-                            at = simMs + ((long)p.ActionTick - frame.Tick) * 100L;
                         bool corner = pass && continuous && previous.Restart?.Kind == "corner_kick" &&
                             previous.Restart.Side == p.Side && frame.Restart == null;
                         // Measure upward speed on release. A ball arriving high or
@@ -268,7 +277,22 @@ namespace P11.Viewer
                         // Between() starts moving the ball at the earlier sample. Anchor the
                         // kicking foot there only across one continuous, reachable interval.
                         (float, float, float)? origin = null;
-                        if (recent && continuous && (strike || p.Action == "dribble"))
+                        if (recent && continuous && p.Action == "header")
+                        {
+                            // The action packet may already show the ball in flight.
+                            // Use the last reachable head-height sample on departure.
+                            var runner = previous.Players.Find(q => q.PlayerId == p.PlayerId);
+                            var mark = previous.Ball;
+                            if (runner != null && mark.Z >= 1.45f && mark.Z <= 2.45f &&
+                                Speed(p.X - runner.X, p.Y - runner.Y) <= FastestRun * .1f &&
+                                Speed(mark.X - runner.X, mark.Y - runner.Y) <= .6f &&
+                                Speed(frame.Ball.X - p.X, frame.Ball.Y - p.Y) > .6f)
+                            {
+                                at = simMs - 100;
+                                origin = (mark.X - HalfLength, mark.Y - HalfWidth, mark.Z);
+                            }
+                        }
+                        else if (recent && continuous && (strike || p.Action == "dribble"))
                         {
                             var runner = previous.Players.Find(q => q.PlayerId == p.PlayerId);
                             if (runner != null && Speed(p.X - runner.X, p.Y - runner.Y) <= KickReach)
@@ -292,7 +316,7 @@ namespace P11.Viewer
                                 }
                             }
                         }
-                        launches[p.PlayerId] = launch = (p.ActionTick, at, lofted, corner, origin);
+                        launches[p.PlayerId] = launch = (p.ActionTick, p.Action, at, lofted, corner, origin);
                     }
                     b.KickOrigin = launch.origin;
                     b.KickLofted = launch.lofted;
@@ -303,14 +327,16 @@ namespace P11.Viewer
                     b.KickKind = p.Action;
                     break;
                 case "tackle": case "slide":
-                    // A repeated source tick shifts the presentation clock.
-                    // Schedule the standing challenge on that same timeline.
-                    b.TackledAtMs = p.Action == "tackle" ? simMs + ((long)p.ActionTick - frame.Tick) * 100L : at;
-                    // The foul is announced on the last contested sample,
-                    // one tick before the referee moves the offender.
-                    if (p.Action == "tackle" && frame.Restart?.Cause == "foul" &&
-                        p.ActionTick == frame.Restart.StoppedTick)
-                        b.TackledAtMs = restartSeenMs;
+                    if (!challenges.TryGetValue(p.PlayerId, out var challenge) ||
+                        challenge.tick != p.ActionTick || challenge.kind != p.Action)
+                    {
+                        // The whistle can precede the nominal tackle by one tick.
+                        if (p.Action == "tackle" && frame.Restart?.Cause == "foul" &&
+                            p.ActionTick == frame.Restart.StoppedTick)
+                            at = restartSeenMs;
+                        challenges[p.PlayerId] = challenge = (p.ActionTick, p.Action, at);
+                    }
+                    b.TackledAtMs = challenge.at;
                     b.TackleDir = p.ActionDirection;
                     b.Slid = p.Action == "slide";
                     break;
@@ -500,10 +526,15 @@ namespace P11.Viewer
         public void Reset()
         {
             previous = null;
+            restartStopped = null;
+            kickOffWaiting = false;
+            call = null;
+            callAtMs = -1;
             retiringSide = null;
             lastSim = -1;
             kicks.Clear();
             launches.Clear();
+            challenges.Clear();
             hands.Clear();
             returning.Clear();
             actionsCarried = false;

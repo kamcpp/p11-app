@@ -576,7 +576,7 @@ public sealed class MatchFeed : MonoBehaviour
                 pose.contactAge = age;
                 pose.contactPoint = hands ? sampled.ball : pose.position + line * .35f;
                 if (p.KickOrigin is { } origin &&
-                    (contact == "kick" || contact == "tap" || contact == "shot"))
+                    (contact == "kick" || contact == "tap" || contact == "shot" || contact == "header"))
                     pose.contactPoint = LaunchPoint(origin);
                 if (hands) pose.handPoint = sampled.ball;
                 pose.kickDirection = line;
@@ -757,7 +757,8 @@ public sealed class MatchFeed : MonoBehaviour
                     if (kind == "header" && lead <= .35f && pose.headerIn == 0f)
                     {
                         pose.headerIn = lead;
-                        pose.headerPoint = root + line * .15f + Vector3.up *
+                        pose.headerPoint = body.KickOrigin is { } header ? LaunchPoint(header) :
+                            root + line * .15f + Vector3.up *
                             (next.BallHeightKnown ? Mathf.Clamp(next.BallZ, 1.45f, 2.45f) : 1.85f);
                         PreviewAerialContest(null, null, index, 0, lead, pose.headerPoint, next);
                     }

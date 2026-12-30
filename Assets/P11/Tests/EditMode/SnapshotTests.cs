@@ -61,6 +61,28 @@ namespace P11.Tests
             Assert.AreEqual(31.5f - P11Snapshots.HalfLength, last);
         }
 
+        [TestCase("direct_free_kick")]
+        [TestCase("indirect_free_kick")]
+        public void RetreatContinuesWhenTheFreeKickLastsJustOneFrame(string kind)
+        {
+            var snapshots = new P11Snapshots();
+            var live = GoalKick(10, 40);
+            live.Restart = null;
+            float last = snapshots.From(live).Players[0].X;
+            for (uint tick = 11; tick <= 33; tick++)
+            {
+                var frame = GoalKick(tick, 31.5f);
+                frame.Restart = tick == 11
+                    ? new RestartFrame { Kind = kind, Cause = "foul", Side = Side.Away, StoppedTick = tick }
+                    : null;
+                var runner = snapshots.From(frame).Players[0];
+                Assert.That(last - runner.X, Is.InRange(0f, .651f), $"tick {tick}");
+                Assert.AreEqual((runner.X - last) * 10, runner.Vx, .001f);
+                last = runner.X;
+            }
+            Assert.AreEqual(31.5f - P11Snapshots.HalfLength, last);
+        }
+
         [TestCase("throw_in", "throw_in")]
         [TestCase("throw", "hand_release")]
         [TestCase("parry", "parry")]
@@ -301,6 +323,90 @@ namespace P11.Tests
             frame.Players[0].Action = "shot";
             frame.Players[0].ActionTick = 15;
             Assert.IsNull(snapshots.From(frame).Players[0].KickOrigin);
+        }
+
+        [Test]
+        public void AShotCanReplaceADribbleWithTheSameActionTick()
+        {
+            var snapshots = new P11Snapshots();
+            var approach = snapshots.From(Frame(10, 50, 3));
+            var tap = Frame(11, 50.3f, 3);
+            tap.Players[0].Action = "dribble";
+            tap.Players[0].ActionTick = 12;
+            var mark = snapshots.From(tap);
+            var shot = Frame(12, 52.3f, 20);
+            shot.Players[0].X = tap.Players[0].X + .3f;
+            shot.Players[0].Action = "shot";
+            shot.Players[0].ActionTick = 12;
+            var flight = snapshots.From(shot);
+            var preview = P11Snapshots.PreviewKicks(approach, new[] { approach, mark, flight });
+            Assert.AreEqual("shot", preview.Players[0].NextKickKind);
+            Assert.AreEqual(mark.SimMs, flight.Players[0].KickedAtMs);
+            Assert.AreEqual(mark.BallX, flight.Players[0].KickOrigin.Value.Item1);
+        }
+
+        [TestCase(1.76f, 1.2f, true)]
+        [TestCase(.11f, 1.2f, false)]
+        [TestCase(1.76f, .3f, false)]
+        public void AHeaderUsesTheLastReachableMarkOnlyOnDeparture(float height, float distance, bool departed)
+        {
+            var snapshots = new P11Snapshots();
+            snapshots.From(Frame(10, 52, 0, Phase.HalfTime));
+            var before = Frame(10, 52, 0, Phase.SecondHalf);
+            before.Ball.Z = height;
+            var mark = snapshots.From(before);
+            var next = Frame(11, 51.5f + distance, 7, Phase.SecondHalf);
+            next.Ball.Z = 1.97f;
+            next.Players[0].X = 51.5f;
+            next.Players[0].Action = "header";
+            next.Players[0].ActionTick = 11;
+            var flight = snapshots.From(next);
+            var header = flight.Players[0];
+            Assert.AreEqual(departed ? mark.SimMs : flight.SimMs, header.KickedAtMs);
+            Assert.AreEqual(departed, header.KickOrigin.HasValue);
+            if (departed) Assert.AreEqual(height, header.KickOrigin.Value.Item3);
+        }
+
+        [TestCase("header")]
+        [TestCase("slide")]
+        [TestCase("tackle")]
+        public void SecondHalfContactsUseThePresentationClock(string action)
+        {
+            var snapshots = new P11Snapshots();
+            snapshots.From(Frame(10, 52, 0));
+            for (int i = 0; i < 15; i++) snapshots.From(Frame(10, 52, 0, Phase.HalfTime));
+            var frame = Frame(11, 52, 0, Phase.SecondHalf);
+            frame.Players[0].Action = action;
+            frame.Players[0].ActionTick = 11;
+            var contact = snapshots.From(frame);
+            var cue = Vexus.Viewer.World.StadiumWorld.ContactOf(contact.Players[0], contact.SimMs);
+            Assert.AreEqual(action, cue.kind);
+            Assert.AreEqual(0f, cue.age);
+        }
+
+        [TestCase("slide")]
+        [TestCase("tackle")]
+        public void RepeatedTicksDoNotRenewAChallenge(string action)
+        {
+            var snapshots = new P11Snapshots();
+            var frame = Frame(10, 52, 0);
+            frame.Players[0].Action = action;
+            frame.Players[0].ActionTick = 10;
+            var first = snapshots.From(frame);
+            for (int i = 0; i < 15; i++)
+            {
+                var paused = Frame(10, 52, 0, Phase.HalfTime);
+                paused.Players[0].Action = action;
+                paused.Players[0].ActionTick = 10;
+                var next = snapshots.From(paused);
+                Assert.AreEqual(first.SimMs, next.Players[0].TackledAtMs);
+                if (i == 14)
+                    Assert.IsNull(Vexus.Viewer.World.StadiumWorld.ContactOf(next.Players[0], next.SimMs).kind);
+            }
+            snapshots.Reset();
+            snapshots.From(Frame(10, 52, 0, Phase.HalfTime));
+            var replay = snapshots.From(frame);
+            Assert.AreEqual(replay.SimMs, replay.Players[0].TackledAtMs);
         }
 
         [Test]
@@ -639,8 +745,9 @@ namespace P11.Tests
             Assert.AreEqual((false, true), (p9.Sitting, k1.Sitting), "after the final whistle the tired sit (P11 ADR-0370)");
             Assert.AreEqual(("corner_kick", "B", "ball_out", (long?)1800, "corner_kick"),
                 (s.RestartMode, s.RestartTeam, s.RestartCause, s.RestartStoppedMs, s.PlayMode));
-            Assert.AreEqual("slide", Vexus.Viewer.World.StadiumWorld.ContactOf(k1, 2100).kind == null ? null : "slide",
-                "a fresh slide drawn");
+            Assert.AreEqual("hold", Vexus.Viewer.World.StadiumWorld.ContactOf(k1, 2100).kind);
+            k1.Holds = false;
+            Assert.AreEqual("slide", Vexus.Viewer.World.StadiumWorld.ContactOf(k1, 2100).kind);
         }
 
         [Test]

@@ -743,7 +743,6 @@ public sealed class MatchDirector : MonoBehaviour
         float tick=frame.matchSeconds*30f;
         ReadPivot(tick,cut);
         Vector3 visibleBall=PivotBall(tick);
-        Vector3 roll=visibleBall-ball.position;
         float animDt = cut ? 1f / 30f : Mathf.Clamp(elapsed, 0f, .15f);
         bool continuousLive = feed.IsLive && lastLive && lastTime >= 0f && frame.epoch == lastEpoch &&
             elapsed >= 0f && elapsed <= .12f;
@@ -815,6 +814,8 @@ public sealed class MatchDirector : MonoBehaviour
         ResolveContests(frame, feed.IsLive ? playerDt : animDt, cut);
         for (int i = 0; i < players.Length; i++)
             if (atlasPlayers[i]) atlasPlayers[i].Pose(frame, i, animDt, cut || frame.players[i].placed);
+        // Both endpoints must include the final glove or throw-in correction.
+        Vector3 roll = visibleBall - ball.position;
         ball.position = visibleBall;
         Shader.SetGlobalVector(BallShaderPosition, new Vector4(visibleBall.x, visibleBall.y, visibleBall.z, 1));
         // The close camera holds the passer through follow-through. A loose ball between
