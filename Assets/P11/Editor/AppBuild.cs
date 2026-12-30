@@ -1,4 +1,4 @@
-// The p11-app's builds (ADR-0297): run by p11's `make app-macos` in Unity's batch mode.
+// The p11-app's builds (ADR-0297): run by p11's `make app-macos` and `make app-ios` in Unity's batch mode.
 using UnityEditor;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
@@ -30,6 +30,37 @@ public static class AppBuild
             options = development ? BuildOptions.Development : BuildOptions.None,
         });
         Debug.Log($"[p11] the macOS build: {report.summary.result}, {report.summary.totalSize / (1024 * 1024)} MB, {report.summary.totalErrors} errors");
+        EditorApplication.Exit(report.summary.result == BuildResult.Succeeded ? 0 : 1);
+    }
+
+    /// <summary>The iOS app as an Xcode project, Builds/iOS (phase 1.7); a development build with <c>-p11Development</c>; for the
+    /// simulator, Builds/iOS-simulator, with <c>-p11Simulator</c>. Xcode builds and signs it (`make app-ios`), so no signing team is kept here.</summary>
+    public static void IOS()
+    {
+        bool development = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-p11Development") >= 0;
+        bool simulator = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-p11Simulator") >= 0;
+        var ios = UnityEditor.Build.NamedBuildTarget.iOS;
+        PlayerSettings.productName = "P11";
+        PlayerSettings.companyName = "DeKrypt BV";
+        PlayerSettings.SetApplicationIdentifier(ios, "nl.dekrypt.p11");
+        PlayerSettings.SetScriptingBackend(ios, ScriptingImplementation.IL2CPP);
+        // protobuf and the JSON models are reached by reflection: only Unity's and .NET's own unused code is stripped
+        PlayerSettings.SetManagedStrippingLevel(ios, ManagedStrippingLevel.Minimal);
+        PlayerSettings.iOS.sdkVersion = simulator ? iOSSdkVersion.SimulatorSDK : iOSSdkVersion.DeviceSDK;
+        PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
+        PlayerSettings.iOS.simulatorSdkArchitecture = AppleMobileArchitectureSimulator.ARM64;
+        PlayerSettings.iOS.appleEnableAutomaticSigning = true;
+        Splash();
+        Icon();
+        var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+        {
+            scenes = new[] { Scene },
+            target = BuildTarget.iOS,
+            targetGroup = BuildTargetGroup.iOS,
+            locationPathName = simulator ? "Builds/iOS-simulator" : "Builds/iOS",
+            options = development ? BuildOptions.Development : BuildOptions.None,
+        });
+        Debug.Log($"[p11] the iOS build: {report.summary.result}, {report.summary.totalErrors} errors");
         EditorApplication.Exit(report.summary.result == BuildResult.Succeeded ? 0 : 1);
     }
 

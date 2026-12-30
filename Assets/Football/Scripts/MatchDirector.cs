@@ -223,6 +223,34 @@ public sealed class MatchDirector : MonoBehaviour
         Ready = true;
     }
 
+    float pinchSpread;
+    Vector2 pinchAt;
+    bool pinched;
+
+    /// <summary>Two fingers on the stadium: their spread zooms, their move pans; true while they are down, and until the
+    /// last one lifts, so the camera does not swing after a pinch.</summary>
+    bool TwoFingers(bool free)
+    {
+        if (Input.touchCount < 2)
+        {
+            pinchSpread = 0f;
+            return pinched && (pinched = Input.touchCount > 0);
+        }
+        if (!pinched && !free && !dragging) return false;
+        Vector2 a = Input.GetTouch(0).position, b = Input.GetTouch(1).position;
+        float spread = Mathf.Max(1f, Vector2.Distance(a, b));
+        Vector2 at = (a + b) * .5f;
+        if (pinchSpread > 0f)
+        {
+            presentation.ZoomBy(pinchSpread / spread);
+            presentation.Pan(at - pinchAt);
+        }
+        pinchSpread = spread;
+        pinchAt = at;
+        dragging = false;
+        return pinched = true;
+    }
+
     void Update()
     {
         if (ManualPlayback || !Ready) return;
@@ -253,7 +281,9 @@ public sealed class MatchDirector : MonoBehaviour
         if (Key(KeyCode.S)) showStamina = !showStamina;
         // (the ball's height for the eye on and off: UP28, "Bounded, with a switch")
         if (Key(KeyCode.B)) feed.BallHeightOn = !feed.BallHeightOn;
-        if (Input.GetMouseButtonDown(0))
+        // (on a phone two fingers pinch and move the camera; one finger is the left button)
+        if (TwoFingers(free)) { }
+        else if (Input.GetMouseButtonDown(0))
         {
             lastMouse = Input.mousePosition;
             dragging = free;
@@ -266,7 +296,8 @@ public sealed class MatchDirector : MonoBehaviour
         }
         // (dragging with the right button moves the camera the way the pointer goes: kam, "holding the right click
         // (drag) must drag the camera to the side user drags")
-        if (Input.GetMouseButtonDown(1))
+        if (Input.touchCount > 0) panning = false;
+        else if (Input.GetMouseButtonDown(1))
         {
             lastPan = Input.mousePosition;
             panning = free;

@@ -288,6 +288,7 @@ public sealed class FormDialog : VisualElement
     FormDialog(string title, IEnumerable<VisualElement> fields, string action, Func<Task<object>> onAction, P11Rest api, Action onDone)
     {
         AddToClassList("dialog-dim");
+        Phone.Pad(this);
         var box = new VisualElement();
         box.AddToClassList("dialog");
         var head = new VisualElement();
@@ -453,7 +454,7 @@ public sealed class Bell : VisualElement
             // under the bell, its right edge at the bell's, never past the window's (P11 todo 1.5.78)
             var at = menu.parent.WorldToLocal(new Vector2(worldBound.xMax, worldBound.yMax));
             menu.style.top = at.y + 8;
-            menu.style.left = P11.Protocol.MenuPlace.Left(at.x, 380, menu.parent.layout.width);
+            menu.style.left = P11.Protocol.MenuPlace.Left(at.x, Phone.On ? 361 : 380, menu.parent.layout.width);
         }
         menu.style.display = opening ? DisplayStyle.Flex : DisplayStyle.None;
         if (opening)
@@ -624,6 +625,7 @@ public sealed class ConfirmDialog : VisualElement
     ConfirmDialog(string question, string detail, Action<bool> answer)
     {
         AddToClassList("dialog-dim");
+        Phone.Pad(this);
         var box = new VisualElement();
         box.AddToClassList("dialog");
         box.AddToClassList("dialog-small");
@@ -661,6 +663,7 @@ public sealed class PaymentDialog : VisualElement
     PaymentDialog(string title, IEnumerable<VisualElement> fields, Payment first, Func<Task<object>> onPay, P11Rest api, Action onDone)
     {
         AddToClassList("dialog-dim");
+        Phone.Pad(this);
         var box = new VisualElement();
         box.AddToClassList("dialog");
         var head = new VisualElement();

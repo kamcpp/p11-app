@@ -90,6 +90,12 @@ public sealed class P11App : MonoBehaviour
         var doc = gameObject.AddComponent<UIDocument>();
         doc.panelSettings = panel;
         root = doc.rootVisualElement;
+        // on a phone: its own scale and look (ADR-0428)
+        bool asPhone = false;
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+        asPhone = Arg("-p11Phone") != null;
+#endif
+        Phone.Use(panel, root, asPhone);
         // the root and the full-screen layers let the pointer through; the controls on them do not
         root.pickingMode = PickingMode.Ignore;
         // every text box's caret white and blinking (kam)
@@ -106,9 +112,11 @@ public sealed class P11App : MonoBehaviour
         root.style.flexGrow = 1;
         pages = new VisualElement();
         pages.AddToClassList("page");
+        Phone.Pad(pages);
         root.Add(pages);
         viewerBar = new VisualElement();
         viewerBar.AddToClassList("viewer-bar");
+        Phone.Pad(viewerBar);
         var back = new Button(CloseMatch) { text = "‹  Watch" };
         back.AddToClassList("button-outline");
         viewerBar.Add(back);
@@ -138,6 +146,8 @@ public sealed class P11App : MonoBehaviour
         // the scoreboard, the replay's controls and the settings over the stadium (step 1.6.6a)
         overlay = new ViewerOverlay(() => feed != null ? feed.Source : null);
         overlay.style.display = DisplayStyle.None;
+        overlay.AddToClassList("inset");
+        Phone.Pad(overlay);
         root.Add(overlay);
         root.Add(viewerBar);
         // the dialogs and the notification cards over everything (step 1.6.5b1)
@@ -145,7 +155,12 @@ public sealed class P11App : MonoBehaviour
         dialogs.AddToClassList("dialog-host");
         root.Add(dialogs);
         FormDialog.Host = dialogs;
-        root.Add(new NoticeCards(Open));
+        var cards = new VisualElement { pickingMode = PickingMode.Ignore };
+        cards.AddToClassList("dialog-host");
+        cards.AddToClassList("inset");
+        Phone.Pad(cards);
+        cards.Add(new NoticeCards(Open));
+        root.Add(cards);
         // a click anywhere outside an open menu (the settings, the bell's list) closes it; on the stadium too (Update)
         root.RegisterCallback<PointerDownEvent>(e => CloseMenus(e.target as VisualElement), TrickleDown.TrickleDown);
         // the User's live Matches told while not watched (step 1.6.6d)
@@ -302,6 +317,7 @@ public sealed class P11App : MonoBehaviour
 
     void Update()
     {
+        Phone.Tick();
         if (signedOut)
         {
             signedOut = false;
@@ -485,6 +501,7 @@ public sealed class P11App : MonoBehaviour
         // the stadium runs only while a Match is open: nothing playing, drawn or heard behind the pages
         ViewerContext.PointerInside = layer == viewerBar;
         ShowStadium(layer == viewerBar);
+        Phone.Turn(this, layer == viewerBar);
     }
 
     /// <summary>A Match chosen on Watch: the stadium uncovered, live or replayed.</summary>
@@ -722,7 +739,8 @@ public sealed class AppFrame : VisualElement
             indicator.AddToClassList("rail-indicator");
             indicator.Add(P11Icons.Of(Destinations[i].icon));
             item.Add(indicator);
-            var label = new Label(Destinations[i].name);
+            // (a phone's bottom bar has room for one word)
+            var label = new Label(Phone.On ? Destinations[i].name.Split(' ')[0] : Destinations[i].name);
             label.AddToClassList("rail-label");
             item.Add(label);
             item.RegisterCallback<ClickEvent>(_ => app.ShowTab(at));

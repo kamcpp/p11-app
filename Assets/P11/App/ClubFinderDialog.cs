@@ -22,6 +22,7 @@ public sealed class ClubFinderDialog : VisualElement
         this.api = api;
         this.team = team;
         AddToClassList("dialog-dim");
+        Phone.Pad(this);
         var box = new VisualElement();
         box.AddToClassList("dialog");
         box.AddToClassList("finder");

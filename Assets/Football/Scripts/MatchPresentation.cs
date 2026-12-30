@@ -23,6 +23,9 @@ public sealed class MatchPresentation : MonoBehaviour
         ZoomTarget = Mathf.Clamp(ZoomTarget * Mathf.Pow(.88f, -notches), ZoomNearest, ZoomFarthest);
     }
 
+    /// <summary>Nearer (under 1) or farther (over 1) by a factor: two fingers' pinch on a phone.</summary>
+    public void ZoomBy(float factor) => ZoomTarget = Mathf.Clamp(ZoomTarget * factor, ZoomNearest, ZoomFarthest);
+
     /// <summary>Back to the camera's own framing, angle and place.</summary>
     public void ResetZoom() { ZoomTarget = 1f; orbitYaw = orbitPitch = 0f; userPan = Vector3.zero; }
 
