@@ -442,6 +442,10 @@ public sealed partial class FootballerVisual : MonoBehaviour
             float floor = -BootSoleHeight(rotation)/scale;
             var ankle = Vector3.Lerp(i==0 ? left : right, new Vector3(hip.x+side*.05f,floor,hip.z+.58f), w);
             ankle.y = Mathf.Max(floor,ankle.y);
+            // Lift one heel at a time as the legs come forward, so
+            // lowering into a sitting pose never drags two flat soles.
+            float step = Mathf.Clamp01((sitWeight - i * .29f) / .71f);
+            ankle.y += .046f * Mathf.Sin(Mathf.PI * step) / scale;
             // After full time the ball can coast through the sitting pose.
             // Raise the boot over its path before it reaches the studs.
             if(livePose && ballAvailable && contactLocal.y<.24f)

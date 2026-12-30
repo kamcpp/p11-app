@@ -504,6 +504,55 @@ namespace P11.Tests
             Assert.AreEqual(mark.BallZ, kicker.KickOrigin.Value.Item3);
         }
 
+        [Test]
+        public void DefendersSettleOutsideTheCentreCircleUntilTheOpeningKick()
+        {
+            var snapshots = new P11Snapshots();
+            for (uint tick = 0; tick <= 4; tick++)
+            {
+                var f = Frame(tick, 52.5f, 0);
+                if (tick < 4) f.Restart = new RestartFrame { Kind = "kick_off", Side = Side.Home };
+                f.Players[1].Goalkeeper = false;
+                f.Players[1].X = 52.5f + (tick % 2 == 0 ? 9.65f : 9.26f);
+                if (tick == 4) f.Players[1].X = 61.5f;
+                var runner = snapshots.From(f).Players[1];
+                Assert.That(runner.X, Is.EqualTo(tick == 4 ? 9f : 9.65f).Within(.001f));
+            }
+        }
+
+        [TestCase(-5f, 4f, true)]
+        [TestCase(5f, 4f, false)]
+        [TestCase(-5f, 1.5f, false)]
+        public void DribbleCutbackMeetsTheBallOnTheChangeOfDirection(float incomingSpeed, float outgoingSpeed, bool closer)
+        {
+            var snapshots = new P11Snapshots();
+            var incoming = Frame(10, 50.92f, incomingSpeed);
+            incoming.Players[0].X = 50;
+            var first = snapshots.From(incoming);
+            var departing = Frame(11, 50.72f, outgoingSpeed);
+            departing.Players[0].X = 50;
+            departing.Players[0].Action = "dribble";
+            departing.Players[0].ActionTick = 11;
+            var last = snapshots.From(departing);
+            Assert.AreEqual(closer ? last.SimMs : first.SimMs, last.Players[0].KickedAtMs);
+        }
+
+        [TestCase(-5f, true)]
+        [TestCase(5f, false)]
+        public void LongFirstTimePassMeetsTheCloserGroundMarkOnlyOnReversal(float incomingSpeed, bool closer)
+        {
+            var snapshots = new P11Snapshots();
+            var incoming = Frame(10, 51.55f, incomingSpeed);
+            incoming.Players[0].X = 50;
+            var first = snapshots.From(incoming);
+            var departing = Frame(11, 51.4f, 15);
+            departing.Players[0].X = 50;
+            departing.Players[0].Action = "pass";
+            departing.Players[0].ActionTick = 11;
+            var last = snapshots.From(departing);
+            Assert.AreEqual(closer ? last.SimMs : first.SimMs, last.Players[0].KickedAtMs);
+        }
+
         [TestCase("shot", 12u, .17f)]
         [TestCase("pass", 11u, .57f)]
         public void FirstTimeStrikeUsesTheOnlyReachablePacket(string kind, uint stamp, float height)

@@ -5,6 +5,44 @@ public class FootContactTests
 {
     [TestCase(30)]
     [TestCase(60)]
+    public void LiveStartAddsRoomOnlyForUnevenDelivery(int fps)
+    {
+        var trace = new System.Collections.Generic.List<(long, double)>();
+        for (int i = 0; i < 14; i++)
+            trace.Add((100L * i, System.Math.Round(.1 * i * fps) / fps));
+        Assert.IsFalse(P11Source.BurstyStart(trace));
+        // A single pump delivering three ordered packets after a delay.
+        trace[4] = (400L, .6);
+        trace[5] = (500L, .6);
+        Assert.IsTrue(P11Source.BurstyStart(trace));
+    }
+
+    [TestCase(30)]
+    [TestCase(60)]
+    public void LivePaceIgnoresDelayedPacketsAndTheirBurst(int fps)
+    {
+        var arrivals = new System.Collections.Generic.List<(long, double)>();
+        for (int i = 0; i <= 80; i++)
+        {
+            double at = i * .1;
+            if (i < 21) at = 2.1;
+            arrivals.Add((100L * i, System.Math.Ceiling(at * fps) / fps));
+        }
+        Assert.That(P11Source.LivePace(arrivals, 2850, 1500), Is.EqualTo(1));
+    }
+
+    [TestCase(.5, 800)]
+    [TestCase(2, 2000)]
+    public void LivePaceFollowsSustainedChanges(double speed, int ahead)
+    {
+        var arrivals = new System.Collections.Generic.List<(long, double)>();
+        for (int i = 0; i <= 80; i++)
+            arrivals.Add((100L * i, .1 * i / speed));
+        Assert.That(P11Source.LivePace(arrivals, ahead, 1500), Is.EqualTo(speed).Within(.0001));
+    }
+
+    [TestCase(30)]
+    [TestCase(60)]
     public void CrossingUnderTheHipFollowsTheReachCircle(int fps)
     {
         // A straight line between the two marks would overflex the knee.

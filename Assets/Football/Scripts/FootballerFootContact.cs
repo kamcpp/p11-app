@@ -947,6 +947,17 @@ public sealed partial class FootballerVisual
                     ankle+=delta.normalized*(strike*Mathf.Min(.52f,gap));
             }
 
+            // Bring the instep through sooner on a sprinting shot. A
+            // deeply folded heel cannot cover a long reach in one step.
+            if(preparing && plannedKick==MatchFeed.ContactKind.Shot && plannedFoot==i &&
+                plannedPoint.y<.2f && plannedIn<.18f && move>4f)
+            {
+                var lane=Vector3.ProjectOnPlane(plannedPoint-plannedRoot,Vector3.up);
+                float load=Ease(.21f,.12f,plannedIn)*Ease(4f,6f,move)*Ease(.9f,1.14f,lane.magnitude);
+                var contact=transform.InverseTransformPoint(plannedPoint);
+                var toe=contact-boot*new Vector3(0f,-.044f,.19f);
+                ankle=Vector3.Lerp(ankle,hip+Vector3.ClampMagnitude(toe-hip,maxLength),load);
+            }
             // Below sprint speed, start bringing the free boot forward
             // early when changing feet after a long touch.
             if(!preparing && dribbleTap.valid && i==dribbleTap.foot && i!=longStepFoot &&
@@ -1430,8 +1441,29 @@ public sealed partial class FootballerVisual
         for(int i=0;i<2;i++)
         {
             if(continuous) EaseBootHandoff(i,dt,radius);
+            if(continuous && keeper && cue==MatchFeed.ContactKind.None && !preparing &&
+                move>1f && contactLocal.sqrMagnitude<1f)
+            {
+                ref var goal=ref legGoals[i];
+                var from=transform.InverseTransformPoint(previousWorldBoot[i]);
+                float floor=-BootSoleHeight(goal.boot)/scale;
+                var step=goal.ankle;
+                if((step-from).sqrMagnitude>dt*dt*4f && step.y<floor+.02f)
+                {
+                    step.y=floor+.03f;
+                    if(LeatherOffset(i,step,goal.boot,contactLocal).magnitude>=radius)
+                        goal.ankle=step;
+                }
+            }
             earlierBend[i]=continuous ? priorBend[i] : 0f;
         }
+        // At a sharp stop the travelling hip can leave both boots
+        // above the turf even after the runner has slowed to a walk.
+        if(continuous && !keeper && airTime>.115f && !preparing && plannedIn<0f &&
+            contactLocal.sqrMagnitude>9f && cue==MatchFeed.ContactKind.None &&
+            tackleWeight<.01f && passWeight<.01f && shotWeight<.01f && liveThrowIn<=0f &&
+            Vector3.Dot(previousVelocity, transform.forward)<3f)
+            LandBeforeReception(dt,radius);
         // Preserve the last part of the approach. The support leg may
         // already be loading for an immediate touch on the opposite side.
         if(continuous && !keeper && airTime>.052f && !preparing && plannedIn>.045f && plannedIn<.32f &&
@@ -1481,6 +1513,29 @@ public sealed partial class FootballerVisual
         ref var g=ref legGoals[i];
         var from=transform.InverseTransformPoint(previousWorldBoot[i]);
         var hip=transform.InverseTransformPoint(legs[i].upper.position);
+        // A very quick shot off a tap can switch the nearest leather
+        // sample from one side of the ball to the other. Carry the last
+        // touch along the near surface while the striking foot loads.
+        if(preparing && plannedFoot==i && plannedIn<.1f && plannedIn>.02f &&
+            cue==MatchFeed.ContactKind.DribbleTap && cueAge<.1f && previousBallAvailable &&
+            (g.ankle-from).sqrMagnitude>dt*dt*64f/(scale*scale))
+        {
+            var bootFrom=Quaternion.Inverse(transform.rotation)*previousBootRotation[i];
+            var moving=from+transform.InverseTransformVector(worldBall-previousBall);
+            if(LeatherOffset(i,moving,bootFrom,contactLocal).magnitude<radius+.035f/scale)
+            {
+                var low=ReachAtBend(Mathf.Min(155f,priorBend[i]+dt*700f));
+                var high=ReachAtBend(Mathf.Max(16f,priorBend[i]-dt*750f));
+                var roll=Quaternion.RotateTowards(bootFrom,g.boot,dt*480f);
+                var held=TouchTarget(i,hip,moving,roll,radius,low,high,5);
+                if((held-from).sqrMagnitude<dt*dt*64f/(scale*scale) &&
+                    LeatherOffset(i,held,roll,contactLocal).magnitude>=radius-.001f)
+                {
+                    g.ankle=held;
+                    g.boot=roll;
+                }
+            }
+        }
         var velocity=transform.TransformVector(g.ankle-from)/dt;
         float floor=-BootSoleHeight(g.boot)/scale;
         bool takingTouch=dribbleTap.valid && dribbleTap.foot==i && Mathf.Abs(dribbleTap.Age(matchSampleTime))<.12f;
@@ -1509,6 +1564,11 @@ public sealed partial class FootballerVisual
         bool turning=earlierBend[i]>0f && liveThrowIn<=0f && Mathf.Abs(change)>dt*320f &&
             !(preparing && plannedIn<.09f) && !(cueAge>=0f && cueAge<.035f);
         float flex=turning && change<0f ? 240f : 800f;
+        // Let the knee take the load progressively after a fast tap.
+        // Leave the actual impact and the following wind-up alone.
+        if(!preparing && cue==MatchFeed.ContactKind.DribbleTap && cueAge>.02f && cueAge<.05f &&
+            change < -dt*500f && priorBend[i]<35f && move>4f)
+            flex=320f;
         float extend=turning && change>0f ? 240f : 880f;
         float lower=ReachAtBend(Mathf.Min(155f,priorBend[i]+dt*flex));
         float upper=ReachAtBend(Mathf.Max(16f,priorBend[i]-dt*extend));
@@ -1883,6 +1943,7 @@ public sealed partial class FootballerVisual
 
     // A gather or a dive poses the skeleton after the normal gait. Keep
     // the final bend continuous while preserving the wrist and torso pose.
+    readonly float[] earlierKeeperBend=new float[2];
     void EaseKeeperKnees(float dt)
     {
         for(int i=0;i<2;i++)
@@ -1891,8 +1952,13 @@ public sealed partial class FootballerVisual
             var hip=leg.upper.position;
             var ankle=leg.end.position;
             var boot=leg.end.rotation;
-            float lower=ReachAtBend(Mathf.Min(155f,priorBend[i]+dt*800f))*scale;
-            float upper=ReachAtBend(Mathf.Max(16f,priorBend[i]-dt*800f))*scale;
+            float change=priorBend[i]-earlierKeeperBend[i];
+            bool turning=earlierKeeperBend[i]>0 && Mathf.Abs(change)>dt*320f;
+            earlierKeeperBend[i]=priorBend[i];
+            float flex=turning && change<0f ? 140f : 800f;
+            float extend=turning && change>0f ? 140f : 800f;
+            float lower=ReachAtBend(Mathf.Min(155f,priorBend[i]+dt*flex))*scale;
+            float upper=ReachAtBend(Mathf.Max(16f,priorBend[i]-dt*extend))*scale;
             float floor=transform.position.y-BootSoleHeight(boot);
             var axis=ankle-hip;
             if(axis.magnitude>=lower && axis.magnitude<=upper &&

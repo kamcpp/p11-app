@@ -48,6 +48,7 @@ namespace P11.Viewer
         public readonly HashSet<string> Captains = new HashSet<string>();
 
         MatchFrame previous;
+        readonly Dictionary<string, (float x, float y)> openingMarks = new();
         // Only the presentation lags a forced placement. Keep the
         // wire frames intact for action detection and the next tick's velocity.
         readonly Dictionary<string, (float x, float y)> returning = new();
@@ -155,6 +156,12 @@ namespace P11.Viewer
             // restart may carry just the foul event, with play already live.
             bool continuous = previous != null && previous.Phase == f.Phase &&
                 sincePrevious == 100 && f.Tick == previous.Tick + 1;
+            // The engine projects defenders back outside the centre
+            // circle each time they drift in while waiting for kick-off.
+            // Walk to the outside mark once, then hold it until release.
+            bool settingUp = f.Phase == Phase.FirstHalf && f.Restart?.Kind == "kick_off" &&
+                f.Restart.Cause != "goal" && f.Restart.StoppedTick == 0;
+            if (!settingUp) openingMarks.Clear();
             bool afterGoal = continuous && f.Restart?.Kind == "kick_off" && f.Restart.Cause == "goal";
             // With a one-tick whistle the defenders may be placed on
             // resumption, before there is a pending return to carry over.
@@ -216,7 +223,24 @@ namespace P11.Viewer
                     // its Condition, the blue bar under its Stamina (P11 ADR-0318); none carried, none shown
                     Condition = Stripped ? -1 : p.Condition,
                 };
-                if (afterGoal && before != null)
+                float centreDistance = settingUp ? Speed(b.X, b.Y) : 0f;
+                if (settingUp && before != null && sincePrevious == 100 && p.Side != f.Restart.Side &&
+                    !p.HasBall && centreDistance < 10f && centreDistance > 8f)
+                {
+                    if (!openingMarks.TryGetValue(b.Id, out var from))
+                        from = (before.X - HalfLength, before.Y - HalfWidth);
+                    float factor = Math.Max(9.65f, centreDistance) / centreDistance;
+                    float dx = b.X * factor - from.x, dy = b.Y * factor - from.y;
+                    float distance = Speed(dx, dy);
+                    float step = distance < .04f ? 0f : Math.Min(1f, .20f / distance);
+                    b.X = from.x + dx * step;
+                    b.Y = from.y + dy * step;
+                    b.Vx = dx * step / dt;
+                    b.Vy = dy * step / dt;
+                    openingMarks[b.Id] = (b.X, b.Y);
+                }
+                else if (settingUp) openingMarks.Remove(b.Id);
+                else if (afterGoal && before != null)
                 {
                     // The formation can move by half a pitch in one packet.
                     // Cover that distance over the remaining kickoff wait.
@@ -366,7 +390,12 @@ namespace P11.Viewer
                                 if (pass && distance > 1.3f && nextDistance < 1.22f &&
                                     nextDistance < distance - .2f && frame.Ball.Z <= .35f)
                                     incoming = true;
-                                if (receivingNow && distance > .95f &&
+                                bool cutBack = mark.Vx * frame.Ball.Vx + mark.Vy * frame.Ball.Vy < 0f;
+                                // A driving cut-back can cross the body during this tick.
+                                // Preserve the earlier mark on soft control touches that
+                                // may be followed by another action on the next tick.
+                                bool drivenTurn = cutBack && Speed(frame.Ball.Vx, frame.Ball.Vy) >= 4f;
+                                if (receivingNow && (distance > .95f || drivenTurn && distance > .9f) &&
                                     nextDistance < .75f && frame.Ball.Z <= .18f)
                                     incoming = true;
                                 // A first-time strike may already be travelling out on
@@ -374,6 +403,13 @@ namespace P11.Viewer
                                 // unreachable, meet it on this first playable sample.
                                 if ((pass || p.Action == "shot") && distance > KickReach &&
                                     nextDistance < 1.52f && frame.Ball.Z <= .82f)
+                                    incoming = true;
+                                // When a first-time pass reverses the ball and it is
+                                // still closing on the runner, the nearer of the two
+                                // ground marks avoids reaching past the natural stride.
+                                if (pass && distance > 1.4f && nextDistance < 1.45f &&
+                                    nextDistance < distance - .08f && mark.Z <= .18f && frame.Ball.Z <= .18f &&
+                                    cutBack)
                                     incoming = true;
                                 if (incoming) mark = frame.Ball;
                                 // A descending first-time volley leaves the foot

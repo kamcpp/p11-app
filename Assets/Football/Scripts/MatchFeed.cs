@@ -724,7 +724,7 @@ public sealed class MatchFeed : MonoBehaviour
                     var toStart = pose.position-stance;
                     // Bound the extra ground covered if a late packet only
                     // gives us part of the approach.
-                    float lead = Mathf.Min(toStart.magnitude, 4.45f*(1.35f-pose.handIn));
+                    float lead = Mathf.Min(toStart.magnitude, 4.10f*(1.35f-pose.handIn));
                     pose.position = stance+Vector3.ClampMagnitude(toStart,
                         ThrowApproachDistance(toStart.magnitude, travel, lead));
                     float blend = Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(1.04f,.535f,pose.handIn));

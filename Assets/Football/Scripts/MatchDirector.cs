@@ -664,6 +664,7 @@ public sealed class MatchDirector : MonoBehaviour
         // (UP12, kam: "Team's colours, stand-in faces (Recommended)": a match of this platform's
         // Teams dressed in their colors and crests, its players' faces by shirt number; the bodies
         // built again when the look changes, a crest arriving included)
+        bool hadPlayers = players != null;
         string look = Look(frame);
         if (look != builtLook && players != null) ResetPlayback(rebuildPlayers: true);
         // (the 22 bodies built a few a frame, not all in one: a frame of a second held the app, kam: "NOTHING IN THE APP
@@ -784,6 +785,13 @@ public sealed class MatchDirector : MonoBehaviour
         bool cut = frame.epoch != lastEpoch || lastTime < 0 || elapsed < 0 || elapsed > .5f ||
                    travel.sqrMagnitude > 25f || feed.IsLive != lastLive;
         if (cut) presentation.SetView(presentation.CurrentView);
+        // A held live frame must not advance IK history or settle a
+        // second time while waiting for the next group of packets.
+        if (hadPlayers && feed.IsLive && lastLive && !cut && elapsed == 0f && !feed.IsReplay)
+        {
+            if (presentation.Look == MatchLook.RealisticDaylight) SetDaylightPosture(true);
+            return;
+        }
         float tick=frame.matchSeconds*30f;
         ReadPivot(tick,cut);
         Vector3 visibleBall=PivotBall(tick);

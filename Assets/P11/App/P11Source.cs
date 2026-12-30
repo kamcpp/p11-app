@@ -29,11 +29,11 @@ public sealed class P11Source
     readonly P11Snapshots snapshots = new P11Snapshots();
     readonly List<StadiumSnapshot> worlds = new List<StadiumSnapshot>();
     readonly List<(long simMs, double realSeconds)> paced = new List<(long, double)>();
-    const int PaceOver = 8;
+    const int PaceOver = 81;
     IMatchStream stream;
     double playMs = -1;
     double lastRealtime = -1;
-    long tickMs = 100;
+    bool bursty;
     long newestMs;
 
     public bool Replaying { get; private set; }
@@ -174,7 +174,10 @@ public sealed class P11Source
 #endif
         paced.Add((s.SimMs, Time.realtimeSinceStartupAsDouble));
         if (paced.Count > PaceOver) paced.RemoveAt(0);
-        if (worlds.Count > 0) tickMs = Math.Max(1, s.SimMs - worlds[worlds.Count - 1].SimMs);
+        // Measure once, during startup. Changing the lead under a running
+        // viewer would itself cause a pause. Leave steady streams alone.
+        if (!Replaying && filling && paced.Count == 14)
+            bursty = BurstyStart(paced);
         StadiumWorld.MarkReleases(worlds.Count > 0 ? worlds[worlds.Count - 1] : null, s);
         newestMs = s.SimMs;
         worlds.Add(s);
@@ -194,44 +197,78 @@ public sealed class P11Source
         Open((uint)Math.Max(0, simMs / 100));
     }
 
-    /// <summary>The snapshot to draw now: the Match in real time, a few frames behind the newest; never past
-    /// the newest; a live one jumps on when it falls a second further behind.</summary>
+    public static bool BurstyStart(IReadOnlyList<(long simMs, double realSeconds)> arrivals)
+    {
+        int shortGaps = 0, longGaps = 0;
+        for (int i = 1; i < arrivals.Count; i++)
+        {
+            double gap = arrivals[i].realSeconds - arrivals[i - 1].realSeconds;
+            if (gap < .055) shortGaps++;
+            if (gap > .16) longGaps++;
+        }
+        return shortGaps >= 2 && longGaps >= 1;
+    }
+
+    // A proxy can deliver more than one second in a single pump. A short
+    // window measures that burst rather than the engine. Stay at real time
+    // within the normal buffer range and follow a sustained pace change.
+    public static double LivePace(IReadOnlyList<(long simMs, double realSeconds)> arrivals, double aheadMs, double leadMs)
+    {
+        if (arrivals.Count < PaceOver) return 1;
+        // A stall and its catch-up burst distort opposite ends of a
+        // window. Only follow a change sustained over most of its seconds.
+        int fast = 0, slow = 0;
+        for (int i = 10; i < PaceOver; i += 10)
+        {
+            var a = arrivals[i - 10];
+            var b = arrivals[i];
+            double wallMs = (b.realSeconds - a.realSeconds) * 1000;
+            double simMs = b.simMs - a.simMs;
+            if (simMs > wallMs * 1.08) fast++;
+            if (simMs < wallMs * .92) slow++;
+        }
+        if (slow >= 6 && aheadMs < leadMs || fast >= 6 && aheadMs > leadMs)
+            return StadiumWorld.Pace(arrivals);
+        // Recover gradually from a long local pause without skipping live actions.
+        if (aheadMs > leadMs + 2000) return 1.05;
+        return 1;
+    }
+
+    /// <summary>Advance on the viewer clock, keeping enough buffered motion
+    /// for the next wind-up. Drain the last poses before a break or full time.</summary>
     public StadiumSnapshot Sample(double realtime, long previousMs = -1,
         Action<StadiumSnapshot> animate = null)
     {
         if (worlds.Count == 0) return null;
         long newest = worlds[worlds.Count - 1].SimMs;
         long lead = (long)(LeadSeconds * 1000.0 * (Replaying ? speed : 1));
+        if (bursty) lead += 1700;
         long target = newest - lead;
         if (playMs < 0) playMs = Replaying ? worlds[0].SimMs : Math.Max(worlds[0].SimMs, target);
-        // the lead filled before playing on (at the start, after a seek, after the frames ran dry)
         bool was = filling;
-        // a pause (the minute before the kick-off, half-time) or full time: the engine sends one frame and waits, so
-        // there is nothing to buffer; it is shown at once
         bool still = Latest != null && (Latest.Phase == Phase.PreMatch || Latest.Phase == Phase.HalfTime || Latest.Phase == Phase.Finished);
-        if (still)
-        {
-            filling = false;
-            playMs = newest;
-        }
-        if (filling && newest - playMs >= lead) filling = false;
-        if (!still && !filling && playMs >= newest) filling = true;
+        double ahead = newest - playMs;
+        // Hold one pose through starvation. Leave some lookahead so a
+        // delayed packet cannot cause a missed touch during the approach.
+        double reserve = Replaying ? 0 : Math.Min(650, lead * .45);
+        if (still || Ended || ahead >= lead) filling = false;
+        else if (ahead <= reserve) filling = true;
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
         if (was != filling) Debug.Log($"[p11] buffering {(filling ? "on" : "off")}: newest {newest} ms, playing {playMs:0} ms, {worlds.Count} frames held");
 #endif
         if (!filling && lastRealtime >= 0 && !Paused)
         {
-            double pace = Replaying ? speed : StadiumWorld.Pace(paced);
-            double nudge = Replaying ? 0 : Math.Max(-.2, Math.Min(.2, (target - playMs) / 1000.0 * .1));
-            playMs += (realtime - lastRealtime) * 1000.0 * pace * (1.0 + nudge);
+            double pace = Replaying ? speed : still || Ended ? 1 :
+                LivePace(paced, ahead, lead);
+            double elapsed = Math.Max(0, realtime - lastRealtime);
+            if (!Replaying) elapsed = Math.Min(.1, elapsed);
+            playMs = Math.Min(newest, playMs + elapsed * 1000.0 * pace);
         }
         lastRealtime = realtime;
-        if (playMs > newest) playMs = newest;
-        if (!Replaying && playMs < target - 1000) playMs = target;
+        long nowMs = (long)Math.Round(playMs);
         // Fill short render gaps with the same buffered samples a 60 Hz
         // viewer would have received. Never advance the clock twice or
         // interpolate across a seek, buffer refill or discontinuity.
-        long nowMs = (long)playMs;
         if (animate != null && previousMs >= worlds[0].SimMs)
         {
             long step = P11Snapshots.IntermediateTime(previousMs, nowMs);
