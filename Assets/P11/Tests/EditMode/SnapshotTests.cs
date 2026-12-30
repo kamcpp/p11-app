@@ -24,6 +24,74 @@ namespace P11.Tests
             },
         };
 
+        static MatchFrame GoalKick(uint tick, float x)
+        {
+            var frame = Frame(tick, 99.5f, 0);
+            frame.Restart = new RestartFrame { Kind = "goal_kick", Side = Side.Away, StoppedTick = 10 };
+            var runner = frame.Players[0];
+            runner.X = x;
+            runner.HasBall = false;
+            runner.TopSpeed = 6.5f;
+            return frame;
+        }
+
+        [Test]
+        public void GoalKickPlacementBecomesARunAndRejoinsTheMovingMark()
+        {
+            var snapshots = new P11Snapshots();
+            var start = snapshots.From(GoalKick(10, 95));
+            float last = start.Players[0].X;
+            for (uint tick = 11; tick <= 26; tick++)
+            {
+                float mark = 89 - (tick - 11) * .1f;
+                var frame = GoalKick(tick, mark);
+                if (tick % 2 == 0) frame.Players.Reverse();
+                var sample = snapshots.From(frame);
+                var runner = sample.Players.Single(p => p.Id == "p9");
+                Assert.AreEqual(mark, frame.Players.Single(p => p.PlayerId == "p9").X);
+                Assert.AreEqual(start.BallX, sample.BallX);
+                Assert.That(last - runner.X, Is.InRange(.09f, .651f));
+                Assert.AreEqual((runner.X - last) * 10, runner.Vx, .001f);
+                last = runner.X;
+            }
+            Assert.AreEqual(87.5f - P11Snapshots.HalfLength, last, .001f);
+        }
+
+        [TestCase("play")]
+        [TestCase("seek")]
+        [TestCase("new restart")]
+        [TestCase("gap")]
+        [TestCase("possession")]
+        public void GoalKickCorrectionDoesNotSurviveADiscontinuity(string change)
+        {
+            var snapshots = new P11Snapshots();
+            snapshots.From(GoalKick(10, 95));
+            snapshots.From(GoalKick(11, 89));
+            var frame = GoalKick(12, 88.9f);
+            switch (change)
+            {
+                case "play": frame.Restart = null; break;
+                case "seek": snapshots.Reset(); break;
+                case "new restart": frame.Restart.StoppedTick = 12; break;
+                case "gap": frame.Tick = 16; break;
+                case "possession": frame.Players[0].HasBall = true; break;
+            }
+            Assert.AreEqual(88.9f - P11Snapshots.HalfLength, snapshots.From(frame).Players[0].X, .001f);
+        }
+
+        [TestCase("goal_kick", Side.Home)]
+        [TestCase("corner_kick", Side.Away)]
+        public void ARestartTakerOrOtherRestartKeepsItsPlacement(string kind, Side team)
+        {
+            var snapshots = new P11Snapshots();
+            var first = GoalKick(10, 95);
+            var next = GoalKick(11, 89);
+            first.Restart.Kind = next.Restart.Kind = kind;
+            first.Restart.Side = next.Restart.Side = team;
+            snapshots.From(first);
+            Assert.AreEqual(89 - P11Snapshots.HalfLength, snapshots.From(next).Players[0].X);
+        }
+
         [TestCase("pass", .11f, -3f, 11u)]
         [TestCase("pass", 1.5f, 7f, 11u)]
         [TestCase("pass", .11f, 7f, 7u)]

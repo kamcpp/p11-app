@@ -48,6 +48,9 @@ namespace P11.Viewer
         public readonly HashSet<string> Captains = new HashSet<string>();
 
         MatchFrame previous;
+        // Only the presentation lags a forced goal-kick placement. Keep the
+        // wire frames intact for action detection and the next tick's velocity.
+        readonly Dictionary<string, (float x, float y)> returning = new();
         // The wire repeats the latest action. Remember its original presentation
         // time and launch trajectory, including through a stopped clock.
         readonly Dictionary<string, (uint tick, long at, bool lofted, bool corner, (float, float, float)? origin)> launches = new();
@@ -140,10 +143,15 @@ namespace P11.Viewer
             var kicker = actionsCarried ? null : Kicker(f);
             if (kicker != null)
                 kicks[kicker] = (simMs, Speed(f.Ball.Vx, f.Ball.Vy), (float)Math.Atan2(f.Ball.Vy, f.Ball.Vx));
+            bool goalKick = f.Restart?.Kind == "goal_kick" && previous?.Restart?.Kind == "goal_kick" &&
+                f.Restart.StoppedTick == previous.Restart.StoppedTick && f.Restart.Side == previous.Restart.Side &&
+                f.Phase == previous.Phase && sincePrevious == 100;
+            if (!goalKick) returning.Clear();
             foreach (var p in f.Players)
             {
                 var before = previous?.Players.Find(q => q.PlayerId == p.PlayerId);
                 float dt = sincePrevious * 0.001f;
+                var velocity = Moved(before, p, dt);
                 var b = new StadiumBody
                 {
                     Id = p.PlayerId,
@@ -161,12 +169,19 @@ namespace P11.Viewer
                     Facing = p.Heading,
                     // (no faster than a run: a jump beyond it is the referee placing it for a restart, P11 ADR-0286,
                     // standing where it lands; P11 todo 1.5.32)
-                    Vx = Moved(before, p, dt) is (float vx, float) ? vx : 0,
-                    Vy = Moved(before, p, dt) is (float, float vy) ? vy : 0,
+                    Vx = velocity?.Item1 ?? 0,
+                    Vy = velocity?.Item2 ?? 0,
                     Stamina = Stripped ? -1 : p.Stamina,
                     // its Condition, the blue bar under its Stamina (P11 ADR-0318); none carried, none shown
                     Condition = Stripped ? -1 : p.Condition,
                 };
+                if (goalKick)
+                {
+                    if (before == null || p.Side == f.Restart.Side || p.Goalkeeper || p.HasBall || p.Holds)
+                        returning.Remove(p.PlayerId);
+                    else
+                        RunBack(ref b, before, p, dt, !velocity.HasValue);
+                }
                 // its call, a text cloud over its head (P11 ADR-0312)
                 if (!string.IsNullOrEmpty(p.Call)) s.Sayings[p.PlayerId] = p.Call;
                 if (actionsCarried) Act(ref b, p, f, simMs);
@@ -374,6 +389,39 @@ namespace P11.Viewer
             return Speed(vx, vy) > FastestRun ? null : (vx, vy);
         }
 
+        // When the ball is placed for a goal kick, an opponent still
+        // inside the area can be moved to its edge in one tick. Continue
+        // the run at source cadence, easing into the moving mark. Between()
+        // then interpolates the same path and stride speed at any render rate.
+        void RunBack(ref StadiumBody body, PlayerFrame before, PlayerFrame player, float dt, bool placed)
+        {
+            if (!returning.TryGetValue(body.Id, out var from))
+            {
+                if (!placed) return;
+                from = (before.X - HalfLength, before.Y - HalfWidth);
+            }
+
+            float dx = body.X - from.x, dy = body.Y - from.y;
+            float distance = Speed(dx, dy);
+            const float run = 7f, braking = 6f; // m/s and m/s²
+            float limit = player.TopSpeed > 0 ? Math.Min(run, player.TopSpeed) : run;
+            // Relative speed that can brake to the target speed in the
+            // remaining distance. Never push the player past the mark.
+            float lag = placed ? distance : Speed(before.X - HalfLength - from.x, before.Y - HalfWidth - from.y);
+            float closing = (float)Math.Sqrt(2f * braking * lag);
+            float travel = Math.Min(limit, Speed(body.Vx, body.Vy) + closing) * dt;
+            if (travel >= distance)
+                returning.Remove(body.Id);
+            else
+            {
+                body.X = from.x + dx * (travel / distance);
+                body.Y = from.y + dy * (travel / distance);
+                returning[body.Id] = (body.X, body.Y);
+            }
+            body.Vx = (body.X - from.x) / dt;
+            body.Vy = (body.Y - from.y) / dt;
+        }
+
         /// <summary>The play mode the viewer knows for a phase.</summary>
         public static string PlayModeOf(Phase p) => p switch
         {
@@ -390,6 +438,7 @@ namespace P11.Viewer
             lastSim = -1;
             kicks.Clear();
             launches.Clear();
+            returning.Clear();
             actionsCarried = false;
         }
     }
