@@ -758,6 +758,11 @@ public sealed partial class FootballerVisual
                 // clearance when a loaded foot cannot move downwards.
                 if(cue==MatchFeed.ContactKind.DribbleTap)
                     flexLimit=cueAge<.12f ? lower : ReachAtBend(Mathf.Min(155f,priorBend[i]+dt*690f));
+                // On an interception the free boot may meet the ball
+                // without a kick cue. Keep the same knee speed limit while
+                // rolling around it as on the approach.
+                else if(cue==MatchFeed.ContactKind.None && strike<.01f)
+                    flexLimit=lower;
                 extensionLimit=upper;
                 // Keep the recovering leg on its swing arc through the
                 // pickup, including the first frame after the ball leaves.
@@ -783,6 +788,13 @@ public sealed partial class FootballerVisual
                     held.y=ankle.y;
                     float distance=(held-hip).magnitude;
                     float load=(1f-Ease(.014f,.046f,previousHeight))*(1f-Ease(.012f,.04f,ankle.y-floor));
+                    // A loaded sole just short of its minimum reach needs
+                    // a little more knee flexion. Lifting here would amplify
+                    // a millimetre-scale deficit into a large horizontal step.
+                    if(goal.contactLock>.9f && previousHeight<.015f && ankle.y-floor<.01f &&
+                        contactLocal.sqrMagnitude>4f && (ankle-held).sqrMagnitude<.035f*.035f &&
+                        distance<lower && distance>=lower-.006f)
+                        lower=distance;
                     if(distance>=lower && distance<=upper)
                         ankle=Vector3.Lerp(ankle,held,load*(1f-Ease(.045f,.115f,(ankle-held).magnitude)));
                     // A small vertical change near extension can move the toe far.

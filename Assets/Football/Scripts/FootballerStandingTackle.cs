@@ -7,7 +7,7 @@ public sealed partial class FootballerVisual
     Vector3 tacklePoint, tackleRoot, tackleRun, tacklePlant, tackleLane, tackleOutside;
     float tackleAge, tackleWeight, tackleReach, tackleSeenAt, tacklePlantYaw;
     float tackleBrace, tackleCounterturn, tackleOpponentSide;
-    float tackleRecovery;
+    float tackleRecovery, tackleAdvance;
     LegGoal tackleRecoveringFoot;
     bool tackleRecoveryReady;
 
@@ -26,7 +26,10 @@ public sealed partial class FootballerVisual
             {
                 tackleTick = tick;
                 tackleRecoveryReady = false;
-                tackleSeenAt = matchSampleTime-tick/30f;
+                // Keep the event tick as the identity of the challenge so
+                // the later confirmed hit cannot restart the same poke.
+                tackleAdvance = preview ? tacklePreview.tackleAdvance : 0f;
+                tackleSeenAt = matchSampleTime-tick/30f+tackleAdvance;
                 tacklePoint = preview ? tacklePreview.point : contactPoint;
                 tackleRoot = preview ? tacklePreview.playerPosition : transform.position;
                 tackleRun = preview ? tacklePreview.playerVelocity : Vector3.zero;
@@ -59,7 +62,7 @@ public sealed partial class FootballerVisual
             }
         }
         if (tackleTick < 0) return;
-        tackleAge = matchSampleTime-tackleTick/30f;
+        tackleAge = matchSampleTime-tackleTick/30f+tackleAdvance;
         if (tackleAge < -MatchFeed.StandingTackleLead || tackleAge > .28f || tacklePoint.y > .44f || tackleReach > 1.32f) return;
         // A quick outlet may already be loading. Clear its last supporting
         // step while allowing the earlier tackle to make its proper touch.

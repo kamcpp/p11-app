@@ -123,6 +123,7 @@ public sealed class MatchFeed : MonoBehaviour
         public int tick;
         public float remaining;
         public Vector3 point, playerPosition, playerVelocity;
+        public float tackleAdvance;
 
         // Extrapolated goal poses can carry a copy of an older player record.
         public bool AtTime(float sampleTime) =>
@@ -662,9 +663,8 @@ public sealed class MatchFeed : MonoBehaviour
                     if (body.Slid) StageWorldSlide(ref pose, at, now.SimMs, line);
                     else if (lead <= StandingTackleLead && pose.tacklePreview.remaining == 0f)
                     {
-                        var ball = new Vector3(next.BallX, Mathf.Max(.11f, next.BallZ), next.BallY);
-                        if (next.SimMs == at && (ball - root).sqrMagnitude <= 1.1f * 1.1f)
-                            cue.point = ball;
+                        if (next.SimMs == at)
+                            AimStandingTackle(ref cue, buffer, j, i, line, now.SimMs);
                         pose.tacklePreview = cue;
                     }
                 }
@@ -705,6 +705,36 @@ public sealed class MatchFeed : MonoBehaviour
                 }
             }
         }
+    }
+
+    static void AimStandingTackle(ref TouchPreview cue, IReadOnlyList<StadiumSnapshot> buffer,
+        int frame, int index, Vector3 line, long nowMs)
+    {
+        const float reach = 1.1f;
+        var hit = buffer[frame];
+        var ball = new Vector3(hit.BallX, Mathf.Max(.11f, hit.BallZ), hit.BallY);
+        if ((ball - cue.playerPosition).sqrMagnitude <= reach * reach)
+        {
+            cue.point = ball;
+            return;
+        }
+
+        // A clearance can already be leaving the defender on the stamped frame.
+        // Recover the last reachable point without retiming the match event.
+        if (frame == 0) return;
+        var prior = buffer[frame - 1];
+        if (prior.SimMs != hit.SimMs - 100 || prior.SimMs <= nowMs || prior.PlayMode != hit.PlayMode ||
+            !prior.HasBall || prior.BallZ > .44f) return;
+        int defender = WorldIndex(prior, index, hit.Players[index].Id);
+        if (defender < 0) return;
+        var player = prior.Players[defender];
+        var root = new Vector3(player.X, 0f, player.Y);
+        var mark = new Vector3(prior.BallX, Mathf.Max(.11f, prior.BallZ), prior.BallY);
+        if ((mark - root).sqrMagnitude > reach * reach || Vector3.Dot(mark - root, line) <= 0f) return;
+        cue.point = mark;
+        cue.playerPosition = root;
+        cue.playerVelocity = new Vector3(player.Vx, 0f, player.Vy);
+        cue.tackleAdvance = (hit.SimMs - prior.SimMs) * .001f;
     }
 
     static int WorldIndex(StadiumSnapshot world, int hint, string id)
