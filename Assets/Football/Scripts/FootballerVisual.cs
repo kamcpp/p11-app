@@ -658,6 +658,7 @@ public sealed partial class FootballerVisual : MonoBehaviour
         float shotLean=Ease(-.062f,.043f,shotClock)*(1f-Ease(.083f,.26f,shotClock));
         shoulderTurn=Mathf.Lerp(shoulderTurn,shootingSide*(-13f*shotCoil+16f*shotTurn-20f*shotFinish),shotWeight);
         reachShift+=SprintTouchHipOffset();
+        if(livePose) reachShift+=LongStepTransfer();
         reachShift+=KickBodyTransfer();
         PrepareStandingTackle(reset);
         reachShift+=TackleBodyShift(bend+reachShift.y);

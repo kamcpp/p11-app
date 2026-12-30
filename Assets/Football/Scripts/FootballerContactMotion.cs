@@ -58,7 +58,11 @@ public sealed partial class FootballerVisual
         ReadFoul(frame,index);
         ReadMocapSprint(frame,player);
         livePose=frame.livePose;
-        if(livePose) ReadHighControl(player,frame.matchSeconds);
+        if(livePose)
+        {
+            ReadHighControl(player,frame.matchSeconds);
+            ReadLongStep(player,frame.matchSeconds);
+        }
         matchSampleTime=frame.matchSeconds;
         throwPreparationIn=player.throwPreparationIn;
         throwPreparationPoint=player.throwPreparationPoint;

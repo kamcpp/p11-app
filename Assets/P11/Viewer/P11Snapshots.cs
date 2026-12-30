@@ -240,8 +240,12 @@ namespace P11.Viewer
                                 // On a first touch the ball may still be arriving. Use the
                                 // closer endpoint only if it is still within playing range.
                                 float nextDistance = Speed(frame.Ball.X - p.X, frame.Ball.Y - p.Y);
-                                bool incoming = distance > .79f && nextDistance < distance - .08f &&
-                                    nextDistance < 1.1f && p.ActionTick > frame.Tick;
+                                // The first sample of a reception may still be outside
+                                // a natural step or above the instep. Plan for arrival.
+                                bool receiving = p.Action == "dribble" && (distance > .99f || mark.Z > .82f);
+                                bool incoming = (receiving || p.ActionTick > frame.Tick) &&
+                                    (distance > .79f || receiving) && nextDistance < distance - .08f &&
+                                    nextDistance < 1.1f && frame.Ball.Z <= .82f;
                                 if (incoming) mark = frame.Ball;
                                 if ((incoming || distance <= KickReach) && mark.Z <= .82f)
                                 {

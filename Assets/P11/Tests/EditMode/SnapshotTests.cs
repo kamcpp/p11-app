@@ -180,6 +180,42 @@ namespace P11.Tests
             Assert.AreEqual(contact.SimMs, contact.Players[0].TackledAtMs);
         }
 
+        [TestCase(1.05f, .11f, .78f, .11f, 11u)]
+        [TestCase(.76f, .84f, .43f, .56f, 12u)]
+        public void AClosingDribbleUsesTheReachableArrival(float distance, float height, float arrival, float z, uint stamp)
+        {
+            var snapshots = new P11Snapshots();
+            var before = Frame(10, 52, -2);
+            before.Ball.Z = height;
+            before.Players[0].X = 52 - distance;
+            snapshots.From(before);
+            var next = Frame(11, 51.8f, -2);
+            next.Ball.Z = z;
+            next.Players[0].X = next.Ball.X - arrival;
+            next.Players[0].Action = "dribble";
+            next.Players[0].ActionTick = stamp;
+            var contact = snapshots.From(next);
+            var player = contact.Players[0];
+            Assert.AreEqual(contact.SimMs, player.KickedAtMs);
+            Assert.AreEqual((next.Ball.X - P11Snapshots.HalfLength, 0f, z), player.KickOrigin);
+        }
+
+        [Test]
+        public void ALongOutgoingDribbleKeepsTheOriginalPush()
+        {
+            var snapshots = new P11Snapshots();
+            var before = Frame(10, 52, 4);
+            before.Players[0].X = 51.1f;
+            var launch = snapshots.From(before);
+            var next = Frame(11, 53, 10);
+            next.Players[0].X = 51.6f;
+            next.Players[0].Action = "dribble";
+            next.Players[0].ActionTick = 11;
+            var player = snapshots.From(next).Players[0];
+            Assert.AreEqual(launch.SimMs, player.KickedAtMs);
+            Assert.AreEqual((-.5f, 0f, .11f), player.KickOrigin);
+        }
+
         [TestCase(8u, 52f)]
         [TestCase(10u, 43f)]
         public void SkipTheLaunchTargetWhenThePreviousBallIsMissingOrOutOfReach(uint tick, float x)
