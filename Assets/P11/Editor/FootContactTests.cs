@@ -208,4 +208,46 @@ public class FootContactTests
         Assert.That(FootballerVisual.LowKickReach(1.37f, .15f, true), Is.GreaterThan(kick));
         Assert.That(FootballerVisual.LowKickReach(1.30f, .02f, false), Is.InRange(.1f, .9f));
     }
+
+    [TestCase(30)]
+    [TestCase(60)]
+    public void ThrowApproachHandsOffGraduallyAndDoesNotOvershoot(int fps)
+    {
+        float prior = 3f, speed = 0f;
+        for (int k = 0; k <= fps / 2; k++)
+        {
+            float travel = Mathf.Max(0f, 4.5f - 10f * k / fps);
+            float distance = MatchFeed.ThrowApproachDistance(3f, travel, 3f);
+            float next = (prior - distance) * fps;
+            Assert.That(distance, Is.InRange(0f, prior));
+            // No single step from a standstill to full approach speed.
+            if (travel > 2.4f) Assert.That(Mathf.Abs(next - speed), Is.LessThan(2f));
+            prior = distance;
+            speed = next;
+        }
+        Assert.That(prior, Is.Zero);
+        Assert.That(MatchFeed.ThrowApproachDistance(3f, 0f, .4f), Is.EqualTo(2.6f).Within(.0001f));
+        Assert.That(MatchFeed.ThrowApproachDistance(3f, 3f, 0f), Is.EqualTo(3f));
+    }
+
+    [TestCase(30)]
+    [TestCase(60)]
+    public void FormationReturnBrakesAcrossTheReversalWithoutMovingTheEndpoints(int fps)
+    {
+        var incoming = Vector3.right * 10f;
+        var outgoing = Vector3.left * 2f;
+        Vector3 Position(float t) => (t < 0f ? incoming : outgoing) * t +
+            MatchFeed.FormationBrake(incoming, outgoing, t);
+        Assert.That(Position(-.1f), Is.EqualTo(-.1f * incoming));
+        Assert.That(Position(.1f), Is.EqualTo(.1f * outgoing));
+        float speed = incoming.x;
+        for (int i = -fps / 10 + 1; i <= fps / 10; i++)
+        {
+            var next = (Position((float)i / fps) - Position((i - 1f) / fps)).x * fps;
+            Assert.That(next, Is.InRange(speed - 2.01f, speed));
+            speed = next;
+        }
+        Assert.That(MatchFeed.FormationBrake(incoming, -outgoing, 0f), Is.EqualTo(Vector3.zero));
+        Assert.That(MatchFeed.FormationBrake(incoming * .4f, outgoing, 0f), Is.EqualTo(Vector3.zero));
+    }
 }

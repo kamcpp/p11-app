@@ -44,6 +44,7 @@ public sealed partial class FootballerVisual : MonoBehaviour
     float strikeTime=10, strikeStrength;
     float saveTime=10, saveSide;
     internal float StridePhase => phase;
+    float releaseReach=float.PositiveInfinity;
     internal bool PassWithLeft(bool preparingPass) => (preparingPass ? plannedFoot : strikingSide) == 0;
     int strikingSide;
     Vector3 localTravel=Vector3.forward;
@@ -666,6 +667,15 @@ public sealed partial class FootballerVisual : MonoBehaviour
         float bob=blend*(.011f+.012f*running)*stepCos*(1f-.88f*locomotionWeight);
         hips.localPosition=new Vector3((-balance*(.021f+.009f*running)+cornering*blend*.036f)*(1f-.76f*locomotionWeight)+support*.073f-pressureSide*shield*.040f+saveSide*save*.14f+.009f*(1-blend)*Mathf.Sin(wind*.42f),
             bend+bob+breathe-save*.12f,-braking*.038f-shield*.027f+press*.035f)+reachShift;
+        if(reset) releaseReach=float.PositiveInfinity;
+        // A running pass off the other foot needs room for the pelvis to
+        // travel over the plant. Keep the low stance for a stretched pass.
+        if(preparing) releaseReach=(plannedPoint-plannedRoot).magnitude;
+        float runningRelease=livePose && !keeper && !loftedPass && passWeight>.01f && releaseReach<1f &&
+            cue!=MatchFeed.ContactKind.DribbleTap && dribbleTap.valid && passFoot!=dribbleTap.foot
+            ? Ease(5f,6.6f,move)*Ease(-.22f,-.06f,passClock)*(1f-Ease(.04f,.22f,passClock)) : 0f;
+        if(runningRelease>0f)
+            hips.localPosition+=Vector3.up*(runningRelease*Mathf.Clamp(.80f-hips.localPosition.y,0f,.05f));
         float bank=Mathf.Lerp(Mathf.Clamp(-turn*.12f-cornering*13f,-16f,16f),-18f*turnLoad,locomotionWeight)*blend;
         if(loftedPass) bank-=passSide*6f*passCommit;
         Vector3 startingLean=SmoothDriveLean(RunDriveLean(velocityWorld,inPossession),inPossession,reset,dt);
@@ -686,7 +696,7 @@ public sealed partial class FootballerVisual : MonoBehaviour
         float chestRoll=Mathf.Lerp(balance*2,gaitBody.chestRoll,gaitCycleWeight);
         hips.localRotation=Quaternion.Euler(2.8f*Mathf.Abs(plantTurn)*blend,
             hipSwing+hipTurn+plantTurn*7.5f,pelvisRoll+saveSide*save*12+pressureSide*contest*4-3f*plantTurn);
-        chest.localRotation=Quaternion.Euler(startingLean.x+chestLean+attention*(1-running)*6+crouch*12-drive*7-braking*8+reception*7+contest*11+backswing*8+passThrough*7f+absorbing*5f+shotWeight*(4.5f+shotTurn*7f+9.5f*shotLean),
+        chest.localRotation=Quaternion.Euler(startingLean.x+chestLean+runningRelease*7f+attention*(1-running)*6+crouch*12-drive*7-braking*8+reception*7+contest*11+backswing*8+passThrough*7f+absorbing*5f+shotWeight*(4.5f+shotTurn*7f+9.5f*shotLean),
             chestSwing-kickSign*drive*19+gazeYaw*.17f+shoulderTurn-plantTurn*4.5f,
             bank+chestRoll-support*9-saveSide*save*47-pressureSide*shield*9+shootingSide*shotWeight*shotLean*4.5f);
         if(tackleBrace>0f)

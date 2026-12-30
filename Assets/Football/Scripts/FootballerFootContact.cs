@@ -749,11 +749,21 @@ public sealed partial class FootballerVisual
         // PoseHeader owns the boots through landing. Feeding the airborne
         // samples back into the ground solver would lift both feet again.
         if(!ballAvailable || ReactingToFoul || slideWeight>.01f || headerIn>0f || RecoveringHeader ||
-            (keeper && ((attemptAge>=0 && attemptAge<DiveDuration) || saveTime<.52f))) return;
+            (keeper && ((attemptAge>=0 && attemptAge<DiveDuration) || saveTime<.52f)))
+        {
+            unsupportedTime=0f;
+            rollUntil=closeUntil=-1f;
+            return;
+        }
         bool continuous=!reset && dt>.0001f && dt<.075f;
         // A second pass can follow the first by just one feed tick.
         // Carry both feet through the redirect and the support landing.
-        if(!continuous) redirectUntil=tapTransferUntil=-1f;
+        if(!continuous)
+        {
+            redirectUntil=tapTransferUntil=-1f;
+            unsupportedTime=0f;
+            rollUntil=closeUntil=-1f;
+        }
         if(preparing && plannedKick==MatchFeed.ContactKind.FootRelease &&
             cue==plannedKick && cueAge>=0f && cueAge+plannedIn<.15f)
             redirectUntil=matchSampleTime+plannedIn+.11f;
@@ -1382,6 +1392,164 @@ public sealed partial class FootballerVisual
         if(continuous && (cue==MatchFeed.ContactKind.DribbleTap || cue==MatchFeed.ContactKind.FootRelease) &&
             cueAge>=0 && cueAge<.018f && !preparing && !released)
             SettleLiveTouch(radius);
+        if(continuous && !keeper)
+        {
+            EaseCloseControl(dt,radius);
+            RestoreRunningSupport(dt,radius);
+        }
+    }
+
+    float unsupportedTime, closeUntil, rollUntil;
+    int closeFoot, landingFoot;
+    Vector3 landingMark;
+
+    // A turn or an early windup can interrupt a running plant. Bring the
+    // free foot down ahead of the travelling hip, hold the mark in world
+    // space, then unload it before blending back into the next stride.
+    void RestoreRunningSupport(float dt,float radius)
+    {
+        float left=legGoals[0].ankle.y+BootSoleHeight(legGoals[0].boot)/scale;
+        float right=legGoals[1].ankle.y+BootSoleHeight(legGoals[1].boot)/scale;
+        const float flight=.135f;
+        bool landing=unsupportedTime>=flight && unsupportedTime<flight+.11f;
+        // A first touch at speed has its own support trajectory. Do not
+        // steer that boot onto a second mark while the ball is arriving.
+        bool receiving=!preparing && plannedIn>0f && plannedIn<.25f && move>5.5f;
+        bool close=!preparing && worldBall.y<.30f &&
+            contactLocal.sqrMagnitude<(plannedKick==MatchFeed.ContactKind.None ? 2.56f : 1.44f);
+        if((!landing && Mathf.Min(left,right)*scale<.035f) ||
+            (preparing && (plannedPoint-plannedRoot).magnitude>1.1f) ||
+            move<2.5f || close || receiving ||
+            liveThrowIn>0 || tackleWeight>.05f || cue==MatchFeed.ContactKind.ThrowSetup ||
+            passWeight>.01f && passClock>=-.06f || shotWeight>.01f)
+        {
+            unsupportedTime=0f;
+            return;
+        }
+        unsupportedTime+=dt;
+        if(unsupportedTime<flight) return;
+        float age=unsupportedTime-flight;
+        if(age<dt)
+        {
+            landingFoot=left<right?0:1;
+            if(preparing) landingFoot=1-passFoot;
+            else if(cue==MatchFeed.ContactKind.DribbleTap && dribbleTap.valid && cueAge<.14f)
+                landingFoot=1-dribbleTap.foot;
+            var hipWorld=legs[landingFoot].upper.position;
+            landingMark=hipWorld+previousVelocity*(.083f-age);
+            // A trailing leg during a slowing pass needs time to flex.
+            // Set the heel down nearer the hips before the pass takes over.
+            if(preparing && Vector3.Dot(previousWorldBoot[landingFoot]-hipWorld,previousVelocity)<0f)
+                landingMark-=previousVelocity*(.06f*(1f-Ease(4f,5.5f,move)));
+        }
+        int i=landingFoot;
+        if((preparing && i==passFoot) || age>.20f) return;
+        ref var g=ref legGoals[i];
+        if(LeatherOffset(i,g.ankle,g.boot,contactLocal).magnitude<radius+.12f/scale) return;
+        var hip=transform.InverseTransformPoint(legs[i].upper.position);
+        var from=transform.InverseTransformPoint(previousWorldBoot[i]);
+        var mark=transform.InverseTransformPoint(landingMark);
+        float floor=-BootSoleHeight(g.boot)/scale;
+        mark.y=floor+.003f/scale;
+        float load=Ease(0f,.065f,age+dt)*(1f-Ease(.11f,.20f,age));
+        var target=Vector3.Lerp(g.ankle,mark,load);
+        float upper=ReachAtBend(Mathf.Max(16f,priorBend[i]-dt*740f));
+        float fold=preparing ? Mathf.Lerp(760f,535f,Ease(4f,5.5f,move)) : 535f;
+        float lower=ReachAtBend(Mathf.Min(155f,priorBend[i]+dt*fold));
+        float speed=Vector3.ProjectOnPlane(target-from,Vector3.up).magnitude*scale/dt;
+        float lift=.026f*Ease(.6f,1.4f,speed);
+        var next=FollowSupportArc(hip,from,target,floor+lift/scale,lower,upper,dt*13f/scale);
+        if(LeatherOffset(i,next,g.boot,contactLocal).magnitude>=radius &&
+            (next-from).sqrMagnitude<dt*dt*17f*17f/(scale*scale))
+            g.ankle=next;
+    }
+
+    void EaseCloseControl(float dt,float radius)
+    {
+        if(!previousBallAvailable || worldBall.y>.2f || contactLocal.sqrMagnitude>2.56f) return;
+        bool windup=preparing && plannedKick==MatchFeed.ContactKind.FootRelease && plannedIn<.115f;
+        if(!windup && cue!=MatchFeed.ContactKind.FootRelease && (!dribbleTap.valid || plannedIn<=0f)) return;
+        float speed=(worldBall-previousBall).magnitude/dt;
+        for(int i=0;i<2;i++)
+        {
+            ref var g=ref legGoals[i];
+            var from=transform.InverseTransformPoint(previousWorldBoot[i]);
+            var hip=transform.InverseTransformPoint(legs[i].upper.position);
+            var prior=Quaternion.Inverse(transform.rotation)*previousBootRotation[i];
+            float gap=LeatherOffset(i,from,prior,transform.InverseTransformPoint(previousBall)).magnitude-radius;
+            float floor=-BootSoleHeight(g.boot)/scale;
+            bool receivingTap=!preparing && cue==MatchFeed.ContactKind.None && dribbleTap.valid &&
+                dribbleTap.foot==i && plannedIn>0f && plannedIn<.115f;
+            float lower=ReachAtBend(Mathf.Min(155f,priorBend[i]+dt*680f));
+            float upper=ReachAtBend(Mathf.Max(16f,priorBend[i]-dt*780f));
+            // Start the last reach early on a long running touch. Keep travelling
+            // with the ball if the next tap is only one feed tick away.
+            bool chasing=!preparing && move>6.5f && contactLocal.magnitude>.82f &&
+                dribbleTap.valid && i==dribbleTap.foot && plannedIn>0f && speed>3f && speed<8f;
+            if(chasing && plannedIn<.115f && cue==MatchFeed.ContactKind.None)
+            {
+                var toward=LeatherOffset(i,g.ankle,g.boot,contactLocal);
+                float excess=toward.magnitude-radius-6f*plannedIn/scale;
+                if(excess>0f)
+                {
+                    float lead=.13f*(1f-Ease(.025f,.105f,plannedIn))/scale;
+                    var aim=g.ankle+toward.normalized*Mathf.Min(lead,excess);
+                    var path=Vector3.MoveTowards(from,aim,dt*18f/scale);
+                    path.y=Mathf.Max(path.y,floor);
+                    if((path-hip).magnitude<=upper && LeatherOffset(i,path,g.boot,contactLocal).magnitude>=radius)
+                        g.ankle=path;
+                }
+            }
+            bool consecutive=chasing && cue==MatchFeed.ContactKind.DribbleTap &&
+                cueAge<.05f && plannedIn+cueAge<.14f;
+            // Let the striking foot follow through without doubling back
+            // to chase the ball. The opposite foot has a separate plant.
+            if(i==closeFoot && matchSampleTime<closeUntil && !windup &&
+                cue==MatchFeed.ContactKind.FootRelease && cueAge>dt-.0001f)
+            {
+                var path=FollowSupportArc(hip,from,g.ankle,floor+.015f,lower,upper,dt*8f/scale);
+                if(LeatherOffset(i,path,g.boot,contactLocal).magnitude>=radius)
+                    g.ankle=path;
+            }
+            if(windup && passFoot!=i && move<2f && plannedIn<.085f && speed<2f)
+            {
+                var step=FollowSupportArc(hip,from,g.ankle,floor+.02f,lower,upper,dt*9f/scale);
+                if((step-from).sqrMagnitude<(g.ankle-from).sqrMagnitude &&
+                    LeatherOffset(i,step,g.boot,contactLocal).magnitude>=radius)
+                    g.ankle=step;
+            }
+            bool release=cue==MatchFeed.ContactKind.FootRelease && cueAge<dt-.0001f &&
+                i==closeFoot && matchSampleTime<closeUntil;
+            bool rolling=(windup && passFoot==i || receivingTap && move<2.6f || release) &&
+                gap*scale<.04f && speed<5.2f && move<4.8f &&
+                LeatherOffset(i,g.ankle,g.boot,contactLocal).magnitude<radius+.055f/scale;
+            if(rolling || consecutive)
+            {
+                var boot=Quaternion.RotateTowards(prior,g.boot,dt*(consecutive?550f:400f));
+                var step=from+transform.InverseTransformVector(worldBall-previousBall);
+                // When the boot is ahead of the incoming ball, start rolling
+                // over it before release so it can clear the outgoing lane.
+                if(windup && Vector3.Dot(previousWorldBoot[i]-previousBall,plannedDirection)>.19f)
+                    rollUntil=matchSampleTime+plannedIn+.01f;
+                if(consecutive)
+                    step.y=Mathf.Lerp(step.y,g.ankle.y,.45f);
+                if(rolling && matchSampleTime<rollUntil)
+                {
+                    var over=contactLocal+Vector3.up*(radius+.08f/scale)-boot*(Vector3.forward*.10f/scale);
+                    step=Vector3.MoveTowards(step,over,dt*4.5f/scale);
+                }
+                step=TouchTarget(i,hip,step,boot,radius,lower,upper,5);
+                float clear=LeatherOffset(i,step,boot,contactLocal).magnitude-radius;
+                if(clear>=-.001f && clear<.03f/scale)
+                {
+                    g.ankle=step;
+                    g.boot=boot;
+                    if(!rolling) continue;
+                    closeUntil=matchSampleTime+.10f;
+                    closeFoot=i;
+                }
+            }
+        }
     }
 
     // Finish the touch with the boot already beside the ball. A

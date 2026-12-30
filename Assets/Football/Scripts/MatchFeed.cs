@@ -621,10 +621,51 @@ public sealed class MatchFeed : MonoBehaviour
         }
         if (vexus != null)
         {
+            if (s.RestartMode == "kick_off")
+                EaseFormationStop(s, vexus.BufferedFrames);
             PreviewWorldHands(s, vexus.BufferedFrames);
             PreviewWorldContacts(s, vexus.BufferedFrames);
         }
         return sampled;
+    }
+
+    // Ease the final return to formation when the assigned mark starts
+    // moving back towards a sprinting player. Use buffered positions only.
+    void EaseFormationStop(StadiumSnapshot now, IReadOnlyList<StadiumSnapshot> buffer)
+    {
+        if (buffer.Count < 2) return;
+        for (int n = 0; n < 2 && n+1 < buffer.Count; n++)
+        {
+            var a = buffer[n];
+            var b = buffer[n+1];
+            float offset = (now.SimMs-a.SimMs)*.001f;
+            float dt = (b.SimMs-a.SimMs)*.001f;
+            if (Mathf.Abs(offset) >= .10f || dt <= 0f ||
+                a.RestartCause != "goal" || a.RestartMode != "kick_off" || b.RestartMode != "kick_off") continue;
+            for (int i = 0; i < now.Players.Count; i++)
+            {
+                ref var pose = ref sampled.players[i];
+                int first = WorldIndex(a,i,pose.id);
+                int next = WorldIndex(b,i,pose.id);
+                if (first < 0 || next < 0) continue;
+                var p = a.Players[first];
+                var q = b.Players[next];
+                var leading = new Vector3(p.Vx,0,p.Vy);
+                var following = new Vector3(q.X-p.X,0,q.Y-p.Y)/dt;
+                pose.position += FormationBrake(leading, following, offset);
+            }
+        }
+    }
+
+    public static Vector3 FormationBrake(Vector3 incoming, Vector3 outgoing, float offset)
+    {
+        if (incoming.sqrMagnitude < 64f || outgoing.sqrMagnitude > 16f ||
+            Vector3.Dot(incoming, outgoing) > 0f) return Vector3.zero;
+        // Correct a linear join over one tick on either side. The offset
+        // and its slope both vanish where it meets the original track.
+        const float window = .10f;
+        float weight = Mathf.Clamp01(1f - Mathf.Abs(offset) / window);
+        return (outgoing - incoming) * (.25f * window * weight * weight);
     }
 
     // Keep launch marks in world space. The feed already advances the
@@ -680,7 +721,8 @@ public sealed class MatchFeed : MonoBehaviour
                     // Bound the extra ground covered if a late packet only
                     // gives us part of the approach.
                     float lead = Mathf.Min(toStart.magnitude, 4.45f*(1.35f-pose.handIn));
-                    pose.position = stance+Vector3.ClampMagnitude(toStart,Mathf.Max(travel,toStart.magnitude-lead));
+                    pose.position = stance+Vector3.ClampMagnitude(toStart,
+                        ThrowApproachDistance(toStart.magnitude, travel, lead));
                     float blend = Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(1.04f,.535f,pose.handIn));
                     pose.facing = Vector3.Slerp(pose.facing,lane,blend);
                     pose.velocity *= Mathf.Clamp01(remaining/.18f);
@@ -695,6 +737,18 @@ public sealed class MatchFeed : MonoBehaviour
                 break;
             }
         }
+    }
+
+    // Round off the handover from the incoming run to the throw-in
+    // approach. A hard minimum switches the runner's speed in one frame.
+    public static float ThrowApproachDistance(float distance, float travel, float lead)
+    {
+        float approach = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.6f, 2.4f, travel));
+        float remaining = travel * (1f - .09f * approach);
+        float width = Mathf.Min(1.05f, Mathf.Min(lead, remaining));
+        float overlap = Mathf.Max(0f, width - Mathf.Abs(distance - remaining));
+        float blend = width > .0001f ? overlap * overlap / (4f * width) : 0f;
+        return Mathf.Max(distance - lead, Mathf.Min(distance, remaining) - blend);
     }
 
     static Vector3 LaunchPoint((float x, float y, float height) mark) =>
