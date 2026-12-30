@@ -733,7 +733,9 @@ public sealed partial class FootballerVisual
     // time than a first-time pass. Leave in-stride releases alone.
     public static float LowKickReach(float distance,float remaining,bool keeper)
     {
-        float lead=keeper ? .22f : .215f;
+        // Opening early on a shorter stride would straighten the knee
+        // too soon and make it fold again just before the strike.
+        float lead=keeper ? .22f : Mathf.Lerp(.18f,.215f,Ease(1.32f,1.40f,distance));
         return Ease(1.24f,1.36f,distance)*(1f-Ease(keeper ? .08f : .065f,lead,remaining));
     }
 
@@ -885,16 +887,17 @@ public sealed partial class FootballerVisual
                 ankle=Vector3.Lerp(ankle,instep,volley);
                 strike=Mathf.Max(strike,volley);
             }
-            float kickReach=0f;
+            float swingLimit=0f;
             // For a low pass at the edge of the stride, start opening
             // the striking knee on approach, before the launch sample.
             if(preparing && plannedKick==MatchFeed.ContactKind.FootRelease && passFoot==i &&
                 plannedPoint.y<.2f && plannedIn<.22f && plannedFacing.sqrMagnitude>.01f)
             {
                 float distance=Vector3.ProjectOnPlane(plannedPoint-plannedRoot,Vector3.up).magnitude;
-                kickReach=LowKickReach(distance,plannedIn,keeper);
+                float kickReach=LowKickReach(distance,plannedIn,keeper);
                 if(kickReach>0f)
                 {
+                    swingLimit=Mathf.Lerp(16f,19f,Ease(1.32f,1.40f,distance));
                     var impact=transform.InverseTransformPoint(plannedPoint);
                     var toe=impact-boot*new Vector3(0f,-.045f,.18f);
                     var extended=hip+Vector3.ClampMagnitude(toe-hip,maxLength);
@@ -1236,7 +1239,7 @@ public sealed partial class FootballerVisual
                 bool landing=preparing && passFoot!=i && passWeight>.2f && passClock<0f && passClock>-.12f;
                 // Keep the longer forward swing on the same bounded arc
                 // as the support landing as it crosses under the hip.
-                float limit=volley ? 13f : reception ? 15f : sprint ? 15f : landing ? 16f : kickReach>0f ? 19f : 0f;
+                float limit=volley ? 13f : reception ? 15f : sprint ? 15f : landing ? 16f : swingLimit;
                 // Above-hip volleys still need their upward follow-through.
                 bool recovering=volley && !preparing && passClock>.065f && passClock<.27f &&
                     from.y>floor+.08f && contactPoint.y<legs[i].upper.position.y &&

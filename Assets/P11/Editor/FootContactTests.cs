@@ -194,6 +194,14 @@ public class FootContactTests
     }
 
     [Test]
+    public void ShorterStridesKeepTheKneeBentUntilTheFinalSwing()
+    {
+        Assert.That(FootballerVisual.LowKickReach(1.31f, .19f, false), Is.Zero);
+        Assert.That(FootballerVisual.LowKickReach(1.31f, .10f, false), Is.GreaterThan(0f));
+        Assert.That(FootballerVisual.LowKickReach(1.42f, .19f, false), Is.GreaterThan(0f));
+    }
+
+    [Test]
     public void LongGoalKickLeadsTheOutfieldSwing()
     {
         float kick = FootballerVisual.LowKickReach(1.37f, .15f, false);
