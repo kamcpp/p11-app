@@ -40,6 +40,46 @@ public sealed class MatchDirector : MonoBehaviour
     PlayerStudio studio, generated;
     SquadRecipe squad, home, away;
 
+    string[] playerIds;
+
+    // A dismissal changes slots but does not change the remaining players.
+    // Reuse only an unambiguous subset of the same team's existing rigs.
+    bool KeepRemainingPlayers(MatchFeed.PlayerPose[] roster)
+    {
+        if (!feed.IsLive || playerIds == null || roster.Length >= players.Length ||
+            usingMatchdaySquads != UseMatchdaySquads || roster.Length == 0) return false;
+        var retained = new bool[players.Length];
+        var lineup = new FootballerVisual[roster.Length];
+        var atlas = new AtlasMatchPlayer[roster.Length];
+        var keys = new (int, int, int)[roster.Length];
+        var ids = new string[roster.Length];
+        int focus = -1;
+        for (int i = 0; i < roster.Length; i++)
+        {
+            var p = roster[i];
+            if (string.IsNullOrEmpty(p.id)) return false;
+            int old = System.Array.IndexOf(playerIds, p.id);
+            if (old < 0 || retained[old] || appearanceKeys[old] != (p.team,p.number,p.squadV4) ||
+                players[old].IsKeeper != p.keeper) return false;
+            retained[old] = true;
+            lineup[i] = players[old];
+            atlas[i] = atlasPlayers[old];
+            keys[i] = appearanceKeys[old];
+            ids[i] = p.id;
+            if (old == featuredPlayer) focus = i;
+        }
+        for (int i = 0; i < players.Length; i++)
+            if (!retained[i]) Retire(players[i]);
+        players = lineup;
+        atlasPlayers = atlas;
+        appearanceKeys = keys;
+        playerIds = ids;
+        featuredPlayer = focus;
+        separationTick = -1;
+        GetComponent<BootContactShadows>()?.SetPlayers(players);
+        return true;
+    }
+
     bool RosterChanged(MatchFeed.PlayerPose[] roster)
     {
         if (usingMatchdaySquads != UseMatchdaySquads || appearanceKeys.Length != roster.Length) return true;
@@ -81,6 +121,96 @@ public sealed class MatchDirector : MonoBehaviour
 #if UNITY_EDITOR
     public bool SkipShoulderContestsForCapture { get; set; }
 #endif
+
+    struct PivotRoll
+    {
+        public int player, start, touch, end;
+        public Vector3 shift, releaseOffset;
+        public MatchFeed.TouchPreview push;
+        public int PushTick => push.tick>0 ? push.tick : end;
+
+        public Vector3 Offset(float tick)
+        {
+            if(tick<=start || tick>=end) return Vector3.zero;
+            float t=tick<touch ? Mathf.InverseLerp(start,touch,tick) : Mathf.InverseLerp(end,touch,tick);
+            // Drive the ball across on the first tap, then let it roll
+            // forward as the original trajectory catches up on the exit.
+            return shift*(tick<touch?t:t*(1f+.47f*(1f-t)));
+        }
+    }
+    PivotRoll pivot;
+
+    // Redirect a wide ground touch when the runner brakes into a reversal.
+    // Keep score, ball ownership and the broadcast camera on the feed.
+    void ReadPivot(float tick,bool cut)
+    {
+        if(cut || !feed.HasPivotTrack || frame.restart.Active || frame.ball.y>.16f)
+        {
+            pivot=default;
+            return;
+        }
+        if(pivot.end>0 && tick>=pivot.start && pivot.player<frame.players.Length)
+        {
+            var carrier=frame.players[pivot.player];
+            if(tick<pivot.end && carrier.possession)
+            {
+                // Wait for the outgoing touch preview so the buffer also
+                // covers the first steps beyond the release.
+                if(pivot.push.tick==0 && carrier.knockOnPreview.tick==pivot.end &&
+                    feed.TryEarlyPush(pivot.player,pivot.end,out var push,out var original))
+                {
+                    push.point+=pivot.Offset(push.tick);
+                    pivot.push=push;
+                    pivot.releaseOffset=push.point-original;
+                }
+                return;
+            }
+            // The knock-on releases possession. Keep the turn through the chase.
+            if(tick>=pivot.end && tick<pivot.end+PivotChaseTicks) return;
+        }
+        pivot=default;
+        for(int i=0;i<frame.players.Length;i++)
+        {
+            var p=frame.players[i];
+            var next=p.dribblePreview;
+            if(!p.possession || p.keeper || p.contactKind!=MatchFeed.ContactKind.DribbleTap ||
+                p.contactAge>.08f || !next.AtTime(frame.matchSeconds) || p.kickIn>=0f) continue;
+            int start=Mathf.RoundToInt(tick-p.contactAge*30f);
+            int span=next.tick-start;
+            if(span<5 || span>7 || Vector3.Dot(p.velocity,p.facing)>-.9f ||
+                p.velocity.magnitude-next.playerVelocity.magnitude<.34f) continue;
+            float side=Vector3.Dot(frame.ball-p.position,Vector3.Cross(Vector3.up,p.facing));
+            if(Mathf.Abs(side)<.35f || !feed.PivotExit(i,next.tick,out var facing,out int end)) continue;
+            var right=Vector3.Cross(Vector3.up,facing)*Mathf.Sign(side);
+            var lane=Vector3.ProjectOnPlane(next.point-next.playerPosition,Vector3.up);
+            if(Vector3.Dot(lane,right)<.32f || Vector3.Dot(facing,p.facing)<.5f) continue;
+            pivot=new PivotRoll {
+                player=i, start=start, touch=next.tick, end=end,
+                shift=Vector3.ClampMagnitude(facing*.50f-right*.055f-lane,.62f)
+            };
+            break;
+        }
+    }
+
+    const int PivotChaseTicks = 36;
+
+    Vector3 PivotBall(float tick)
+    {
+        if(pivot.end==0 || tick<=pivot.PushTick) return frame.ball+pivot.Offset(tick);
+        // Start on the earlier instep mark. Blend back to the existing
+        // chase over the first stride without changing the pickup time.
+        float age=tick-pivot.PushTick;
+        float advance=(pivot.end-pivot.PushTick)*Mathf.SmoothStep(1f,0f,age/15f);
+        // A stronger push off the boot, then let the runner catch up.
+        // The lead peaks at a quarter of the chase (3.16 ticks), then
+        // eases to zero with matching velocity and acceleration.
+        float u=Mathf.Clamp01((tick+advance-pivot.end)/PivotChaseTicks);
+        float lead=advance+30f*u*(1f-u)*(1f-u)*(1f-u);
+        if(feed.TryPivotRunout(tick,pivot.end,lead,out var rolling))
+            return rolling+pivot.releaseOffset*Mathf.SmoothStep(1f,0f,age/5f);
+        pivot=default;
+        return frame.ball;
+    }
 
     Vector3 TackleOffset(MatchFeed.RestartState restart)
     {
@@ -431,16 +561,18 @@ public sealed class MatchDirector : MonoBehaviour
         if (rebuildPlayers && players != null) RemovePlayers();
     }
 
+    static void Retire(FootballerVisual player)
+    {
+        player.gameObject.SetActive(false);
+        player.transform.SetParent(null, false);
+        Destroy(player.gameObject);
+    }
+
     void RemovePlayers()
     {
-        foreach (var player in players)
-        {
-            player.gameObject.SetActive(false);
-            // Destroy is deferred. Keep same-frame lookups on the new roster.
-            player.transform.SetParent(null,false);
-            Destroy(player.gameObject);
-        }
+        foreach (var player in players) Retire(player);
         players = null;
+        playerIds = null;
     }
 
     public void OpenScenario(string path)
@@ -469,6 +601,48 @@ public sealed class MatchDirector : MonoBehaviour
         foreach(var player in players) player.SetDaylightPosture(enabled && finish.FeaturedScorer<0);
     }
 
+    float poseTime;
+
+    void PosePlayer(int i, in MatchFeed.PlayerPose p, Vector3 position, Vector3 velocity, float dt)
+    {
+        var player = players[i];
+        finish.SetKeeperReaction(i, player);
+        player.Pose(position, p.facing, velocity, p.contact, p.possession, p.shot, dt);
+        player.Sit(p.sitting, dt);
+        finish.PoseReaction(i, player);
+    }
+
+    // A shoulder recovery also shifts the hips and solves both knees.
+    // Advance it on the same samples as the underlying stride.
+    void ResolveContests(MatchFeed.Frame play, float dt, bool reset)
+    {
+#if UNITY_EDITOR
+        if (SkipShoulderContestsForCapture) return;
+#endif
+        FootballerVisual.ResolveShoulderContests(play, players, dt, reset);
+    }
+
+    // A substep advances the skeleton and its contact history only. Audio,
+    // the camera, boards and the match clock still update once per render.
+    void AnimateBetweenFrames(Vexus.Viewer.World.StadiumSnapshot world)
+    {
+        var sample = feed.FromVexus(world);
+        if (players == null || RosterChanged(sample.players) ||
+            sample.epoch != lastEpoch) return;
+        var play = finish.Present(sample, 2);
+        float dt = play.matchSeconds - poseTime;
+        for (int i = 0; i < players.Length; i++)
+        {
+            var p = play.players[i];
+            players[i].SetMatchContext(play, i);
+            players[i].SetBallContext(play.ball, p.contactKind, p.contactPoint, p.contactAge, p.placed);
+            PosePlayer(i, p, p.position, p.velocity, dt);
+            players[i].PresentHandBall(p, play.ball);
+        }
+        ResolveContests(play, dt, false);
+        poseTime = play.matchSeconds;
+    }
+
     public void ShowMoment(float seconds, float delta)
     {
         // (a P11 Match loading: the lab's bundled clip neither sampled nor built nor labeled meanwhile)
@@ -476,7 +650,9 @@ public sealed class MatchDirector : MonoBehaviour
         partClock.Restart();
         // Restore the exact rig used by the contact and stride solvers.
         SetDaylightPosture(false);
-        var raw = feed.Sample(seconds);
+        poseTime = lastTime;
+        var raw = feed.Sample(seconds, lastLive && players != null ? (long)System.Math.Round(lastTime * 1000.0) : -1,
+            AnimateBetweenFrames);
         frame = finish.Present(raw, feed.IsLive ? 2 : 0);
         Part("the moment's sample");
         // (the pitch-side ads at the match's own time: kam, "the movements and change must be realistic")
@@ -484,10 +660,11 @@ public sealed class MatchDirector : MonoBehaviour
         Part("the ad boards");
         scoreboard.Show(frame.homeName, frame.awayName, frame.homeScore, frame.awayScore, frame.clockSeconds);
         // A feed change can replace the lineup during a seek. Keep the requested clock.
-        if (players != null && RosterChanged(frame.players)) RemovePlayers();
+        if (players != null && RosterChanged(frame.players) && !KeepRemainingPlayers(frame.players)) RemovePlayers();
         // (UP12, kam: "Team's colours, stand-in faces (Recommended)": a match of this platform's
         // Teams dressed in their colors and crests, its players' faces by shirt number; the bodies
         // built again when the look changes, a crest arriving included)
+        bool hadPlayers = players != null;
         string look = Look(frame);
         if (look != builtLook && players != null) ResetPlayback(rebuildPlayers: true);
         // (the 22 bodies built a few a frame, not all in one: a frame of a second held the app, kam: "NOTHING IN THE APP
@@ -504,6 +681,7 @@ public sealed class MatchDirector : MonoBehaviour
             Part("the look");
             usingMatchdaySquads = UseMatchdaySquads;
             building = new FootballerVisual[frame.players.Length];
+            playerIds = new string[building.Length];
             appearanceKeys=new (int,int,int)[building.Length];
             atlasPlayers = new AtlasMatchPlayer[building.Length];
             var atlasPrefab = Resources.Load<GameObject>("Atlas/Number 8");
@@ -556,6 +734,7 @@ public sealed class MatchDirector : MonoBehaviour
                 int i = built;
                 partClock.Restart();
                     var p = frame.players[i];
+                    playerIds[i] = p.id;
                     appearanceKeys[i]=(p.team,p.number,p.squadV4);
                     var actor = new GameObject((p.team == 0 ? "Home " : "Away ") + p.number);
                     actor.transform.SetParent(transform, false);
@@ -593,7 +772,12 @@ public sealed class MatchDirector : MonoBehaviour
             building = null;
             if(generated) Destroy(generated);
             var squadSprint = SquadSprintMotion.For(atlasModel, sprintSource);
-            foreach (var player in players) player.UseMocapSprint(squadSprint);
+            var actions = Resources.Load<MatchActionLibrary>("MatchActions");
+            foreach (var player in players)
+            {
+                player.UseMocapSprint(squadSprint);
+                player.UseMatchActions(actions);
+            }
             GetComponent<BootContactShadows>()?.SetPlayers(players);
         }
         float elapsed = frame.matchSeconds - lastTime;
@@ -601,7 +785,20 @@ public sealed class MatchDirector : MonoBehaviour
         bool cut = frame.epoch != lastEpoch || lastTime < 0 || elapsed < 0 || elapsed > .5f ||
                    travel.sqrMagnitude > 25f || feed.IsLive != lastLive;
         if (cut) presentation.SetView(presentation.CurrentView);
+        // A held live frame must not advance IK history or settle a
+        // second time while waiting for the next group of packets.
+        if (hadPlayers && feed.IsLive && lastLive && !cut && elapsed == 0f && !feed.IsReplay)
+        {
+            if (presentation.Look == MatchLook.RealisticDaylight) SetDaylightPosture(true);
+            return;
+        }
+        float tick=frame.matchSeconds*30f;
+        ReadPivot(tick,cut);
+        Vector3 visibleBall=PivotBall(tick);
         float animDt = cut ? 1f / 30f : Mathf.Clamp(elapsed, 0f, .15f);
+        bool continuousLive = feed.IsLive && lastLive && lastTime >= 0f && frame.epoch == lastEpoch &&
+            elapsed >= 0f && elapsed <= .12f;
+        float playerDt = cut && !continuousLive ? animDt : Mathf.Clamp(frame.matchSeconds - poseTime, 0f, .15f);
         var restart = frame.restart;
         bool foulPair = FootballerVisual.ShowingFoulFall(restart) &&
             restart.victim >= 0 && restart.victim < players.Length &&
@@ -625,7 +822,9 @@ public sealed class MatchDirector : MonoBehaviour
         {
             var p = frame.players[i];
             players[i].BlueHourFootwork = presentation.BlueHour;
-            players[i].SetMatchContext(frame, i);
+            bool redirect=pivot.end>0 && pivot.player==i;
+            var aim=redirect ? pivot.Offset(p.dribblePreview.tick) : Vector3.zero;
+            players[i].SetMatchContext(frame,i,aim,redirect ? pivot.push : default);
             bool tackler = foulPair && i == restart.offender;
             var position = tackler ? p.position + offenderOffset : p.position;
             // Run the sidestep through the same foot planting and braking
@@ -633,14 +832,15 @@ public sealed class MatchDirector : MonoBehaviour
             var strideVelocity = p.velocity;
             if (tackler && !cut && elapsed > .001f && !p.slideTackle.valid)
                 strideVelocity = (position - players[i].transform.position) / elapsed;
-            bool keepStride = continuingRestart && (players[i].transform.position - position).sqrMagnitude < .65f*.65f;
+            bool keepStride = continuousLive ||
+                (continuingRestart && (players[i].transform.position - position).sqrMagnitude < .65f*.65f);
             // (a Player placed by the referee begins its pose afresh where it stands: P11 todo 1.5.32)
-            players[i].SetBallContext(frame.ball, p.contactKind, p.contactPoint, p.contactAge, (cut && !keepStride) || p.placed);
-            finish.SetKeeperReaction(i, players[i]);
-            players[i].Pose(position, p.facing, strideVelocity, p.contact, p.possession, p.shot, animDt);
-            // after the final whistle, the tired sitting down on the grass (P11 ADR-0370)
-            players[i].Sit(p.sitting, animDt);
-            finish.PoseReaction(i, players[i]);
+            Vector3 point=p.contactPoint;
+            if(redirect && p.contactKind==MatchFeed.ContactKind.DribbleTap)
+                point+=pivot.Offset(Mathf.Round(tick-p.contactAge*30f));
+            players[i].SetBallContext(redirect?visibleBall:frame.ball, p.contactKind, point, p.contactAge, (cut && !keepStride) || p.placed);
+            PosePlayer(i, p, position, strideVelocity, playerDt);
+            if (feed.IsLive) visibleBall = players[i].PresentHandBall(p, visibleBall);
             if (p.contactKind == MatchFeed.ContactKind.ThrowSetup ||
                 (p.contactKind == MatchFeed.ContactKind.HandHold && p.possession))
             {
@@ -663,14 +863,13 @@ public sealed class MatchDirector : MonoBehaviour
             float distance = p.possession ? -1 : (frame.ball - p.position).sqrMagnitude;
             if (distance < closest) { closest = distance; nearest = i; }
         }
-#if UNITY_EDITOR
-        if (!SkipShoulderContestsForCapture)
-#endif
-            FootballerVisual.ResolveShoulderContests(frame, players, animDt, cut);
+        ResolveContests(frame, feed.IsLive ? playerDt : animDt, cut);
         for (int i = 0; i < players.Length; i++)
             if (atlasPlayers[i]) atlasPlayers[i].Pose(frame, i, animDt, cut || frame.players[i].placed);
-        ball.position = frame.ball;
-        Shader.SetGlobalVector(BallShaderPosition, new Vector4(frame.ball.x, frame.ball.y, frame.ball.z, 1));
+        // Both endpoints must include the final glove or throw-in correction.
+        Vector3 roll = visibleBall - ball.position;
+        ball.position = visibleBall;
+        Shader.SetGlobalVector(BallShaderPosition, new Vector4(visibleBall.x, visibleBall.y, visibleBall.z, 1));
         // The close camera holds the passer through follow-through. A loose ball between
         // opponents should not make an operator switch lens targets every few frames.
         if (cut || featuredPlayer < 0)
@@ -691,7 +890,7 @@ public sealed class MatchDirector : MonoBehaviour
             }
         }
         Vector3 velocity = !cut && elapsed > .00001f ? travel / elapsed : Vector3.zero;
-        var turn = ballSpin.Advance(travel,frame.ball.y,raw.ballCurvature,elapsed,cut,holder,holderFacing,launch,strikerFacing);
+        var turn = ballSpin.Advance(roll,visibleBall.y,raw.ballCurvature,elapsed,cut,holder,holderFacing,launch,strikerFacing);
         float angle = turn.magnitude;
         if (angle > .00001f) ball.Rotate(turn / angle,angle * Mathf.Rad2Deg,Space.World);
         touchline.Present(frame, animDt, cut);

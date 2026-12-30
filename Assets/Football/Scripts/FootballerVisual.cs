@@ -44,6 +44,7 @@ public sealed partial class FootballerVisual : MonoBehaviour
     float strikeTime=10, strikeStrength;
     float saveTime=10, saveSide;
     internal float StridePhase => phase;
+    float releaseReach=float.PositiveInfinity;
     internal bool PassWithLeft(bool preparingPass) => (preparingPass ? plannedFoot : strikingSide) == 0;
     int strikingSide;
     Vector3 localTravel=Vector3.forward;
@@ -424,27 +425,39 @@ public sealed partial class FootballerVisual : MonoBehaviour
         sitWeight=Mathf.MoveTowards(sitWeight,sitting?1f:0f,Mathf.Clamp(dt,0f,.1f)/.9f);
         if(!hips || sitWeight<=0f) return;
         float w=Mathf.SmoothStep(0f,1f,sitWeight);
-        hips.localPosition=Vector3.Lerp(hips.localPosition,new Vector3(0f,-.80f,-.06f),w);
+        // The rig origin is on the pitch. Preserve each standing foot as
+        // the hips descend, then bring the soles forward under bent knees.
+        var left = transform.InverseTransformPoint(legs[0].end.position);
+        var right = transform.InverseTransformPoint(legs[1].end.position);
+        hips.position = transform.TransformPoint(Vector3.Lerp(
+            transform.InverseTransformPoint(hips.position), new Vector3(0f,.16f,-.16f), w));
         chest.localRotation=Quaternion.Slerp(chest.localRotation,Quaternion.Euler(-16f,0f,0f),w);
         for(int i=0;i<2;i++)
         {
             int side=i*2-1;
             var leg=legs[i];
             Vector3 hip=transform.InverseTransformPoint(leg.upper.position);
-            Vector3 ankle=new Vector3(hip.x+side*.05f,.09f,hip.z+.58f);
-            Vector3 aim=ankle-hip;
-            float d=Mathf.Clamp(aim.magnitude,.12f,femur+tibia-.01f);
-            Vector3 axis=aim.normalized;
-            Vector3 up=Vector3.ProjectOnPlane(new Vector3(side*.12f,1f,.2f),axis).normalized;
-            float along=(femur*femur-tibia*tibia+d*d)/(2*d);
-            float across=Mathf.Sqrt(Mathf.Max(0f,femur*femur-along*along));
-            Vector3 knee=hip+axis*along+up*across;
-            Vector3 foot=hip+axis*d;
-            leg.upper.rotation=Quaternion.Slerp(leg.upper.rotation,
-                transform.rotation*Quaternion.FromToRotation(Vector3.down,(knee-hip).normalized),w);
-            leg.lower.rotation=Quaternion.Slerp(leg.lower.rotation,
-                transform.rotation*Quaternion.FromToRotation(Vector3.down,(foot-knee).normalized),w);
-            leg.end.rotation=Quaternion.Slerp(leg.end.rotation,transform.rotation*Quaternion.Euler(-18f,side*8f,0f),w);
+            var rotation = Quaternion.Slerp(leg.end.rotation,
+                transform.rotation*Quaternion.Euler(-9f,side*8f,0f),w);
+            float floor = -BootSoleHeight(rotation)/scale;
+            var ankle = Vector3.Lerp(i==0 ? left : right, new Vector3(hip.x+side*.05f,floor,hip.z+.58f), w);
+            ankle.y = Mathf.Max(floor,ankle.y);
+            // Lift one heel at a time as the legs come forward, so
+            // lowering into a sitting pose never drags two flat soles.
+            float step = Mathf.Clamp01((sitWeight - i * .29f) / .71f);
+            ankle.y += .046f * Mathf.Sin(Mathf.PI * step) / scale;
+            // After full time the ball can coast through the sitting pose.
+            // Raise the boot over its path before it reaches the studs.
+            if(livePose && ballAvailable && contactLocal.y<.24f)
+            {
+                var boot=Quaternion.Inverse(transform.rotation)*rotation;
+                var offset=LeatherOffset(i,ankle,boot,contactLocal);
+                float rise=Ease(.36f,.13f,offset.magnitude*scale);
+                ankle.y=Mathf.Max(ankle.y,floor+rise*(contactLocal.y+PitchBall.Radius/scale));
+            }
+            AimBentLimb(leg,transform.TransformPoint(ankle),femur,tibia,
+                transform.TransformDirection(new Vector3(side*.1f,w,1f-w).normalized));
+            leg.end.rotation = rotation;
             // its hands on the grass behind it
             ReachWithArm(i,new Vector3(side*.30f,.05f,hip.z-.30f),new Vector3(side,0f,-.4f),Vector3.down,w);
         }
@@ -458,6 +471,9 @@ public sealed partial class FootballerVisual : MonoBehaviour
         float rawSpeed=velocityWorld.magnitude;
         if(facingWorld.sqrMagnitude<.001f) facingWorld=rawSpeed>.12f?velocityWorld:transform.forward;
         float intentYaw=Mathf.Atan2(facingWorld.x,facingWorld.z)*Mathf.Rad2Deg;
+        // The airborne offset belongs only to the rendered pose. Remove
+        // it before sampling the prior wrists and the next step's anchors.
+        if(slideLift>0f) hips.localPosition-=Vector3.up*(slideLift/scale);
         bool reset=!posed || cutContext || (groundPosition-transform.position).sqrMagnitude>25;
         if(reset)
         {
@@ -520,9 +536,11 @@ public sealed partial class FootballerVisual : MonoBehaviour
         duelClock+=dt*(2.8f+move*.38f);
         float blend=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.045f,.96f,move));
         float running=Mathf.SmoothStep(0,1,Mathf.InverseLerp(1.6f,6.7f,move));
+        ReadCarryStride(inPossession,reset,dt);
         float cadence=Mathf.Lerp(.89f,1.83f,Mathf.Clamp01(move/7.5f));
         cadence+=.10f*Mathf.Max(shield,press)+.07f*carry;
         cadence=RunningCadence(cadence,reset,dt);
+        cadence=AccelerationCadence(cadence,reset,dt);
         if(AtlasFootwork) cadence=AtlasCadence(cadence,reset,dt);
         if(keeper) cadence+=.49f*KeeperShuffle;
         // Short adjustment steps keep a stationary turn from swiveling both boots.
@@ -559,6 +577,7 @@ public sealed partial class FootballerVisual : MonoBehaviour
         PrepareSprintTouch(velocityWorld,cadence,dt,reset);
         UpdateShotMotion();
         UpdatePassMotion();
+        UpdateReceivingBrace(reset,dt);
         UpdateDribbleRun(inPossession,reset,dt);
         UpdateLocomotion(dt,reset);
         gaitCycleWeight=gaitCycle.Available ? AuthoredGaitWeight() : 0f;
@@ -628,33 +647,69 @@ public sealed partial class FootballerVisual : MonoBehaviour
         float shoulderTurn=pressureSide*(-shield*28+press*13)+prepSign*backswing*23;
         float passSide=passFoot*2-1;
         hipTurn-=passSide*(passThrough*13f-deliveryCoil*11f+deliveryTurn*14f);
-        shoulderTurn+=passSide*(passThrough*9f-sideFootLoad*9f-deliveryCoil*17f+deliveryTurn*17f);
+        // Lead the leg with the hip, then let the chest catch up as the
+        // runner steps past the support foot. Keep lofted strikes more open.
+        float momentum=passWeight*passDrive*(LoftedDelivery?.52f:1f);
+        float unwind=momentum*Ease(-.095f,.061f,passClock);
+        hipTurn-=passSide*(11f*unwind-4f*momentum*sideFootLoad);
+        // Let the shoulders unwind after the hip drives the striking leg.
+        float finish=passWeight*Ease(.005f,LoftedDelivery?.155f:.115f,passClock);
+        shoulderTurn+=passSide*(5f*unwind-10f*passDrive*finish);
+        shoulderTurn+=passSide*(passThrough*9f-sideFootLoad*13f-deliveryCoil*22f+deliveryTurn*17f
+            -finish*(LoftedDelivery?27f:16f));
+        if(FreeBalance && !cornerPass)
+            shoulderTurn-=passSide*finish*(LoftedDelivery?10f:7f);
+        // Keep turning through a running pass as the shin reaches its apex.
+        // Let the shoulder return with the foot instead of snapping square.
+        if(FreeBalance && !cornerPass && !loftedPass && passClock>0f)
+            shoulderTurn-=passSide*passDrive*Ease(.104f,.195f,passClock)*
+                (1f-Ease(.195f,.30f,passClock))*11f;
+        shoulderTurn-=receivingBrace*12f;
         hipTurn=Mathf.Lerp(hipTurn,shootingSide*(22f*shotCoil-30f*shotTurn),shotWeight);
         // The shoulders follow the pelvis through the strike a beat later.
         float shotFinish=Ease(.008f,.145f,shotClock);
         float shotLean=Ease(-.062f,.043f,shotClock)*(1f-Ease(.083f,.26f,shotClock));
         shoulderTurn=Mathf.Lerp(shoulderTurn,shootingSide*(-13f*shotCoil+16f*shotTurn-20f*shotFinish),shotWeight);
         reachShift+=SprintTouchHipOffset();
+        if(livePose) reachShift+=LongStepTransfer();
         reachShift+=KickBodyTransfer();
         PrepareStandingTackle(reset);
         reachShift+=TackleBodyShift(bend+reachShift.y);
         reachShift+=TackleLossShift(reset);
+        ReadChallenge(reset,dt);
         float bob=blend*(.011f+.012f*running)*stepCos*(1f-.88f*locomotionWeight);
         hips.localPosition=new Vector3((-balance*(.021f+.009f*running)+cornering*blend*.036f)*(1f-.76f*locomotionWeight)+support*.073f-pressureSide*shield*.040f+saveSide*save*.14f+.009f*(1-blend)*Mathf.Sin(wind*.42f),
             bend+bob+breathe-save*.12f,-braking*.038f-shield*.027f+press*.035f)+reachShift;
+        if(reset) releaseReach=float.PositiveInfinity;
+        // A running pass off the other foot needs room for the pelvis to
+        // travel over the plant. Keep the low stance for a stretched pass.
+        if(preparing) releaseReach=(plannedPoint-plannedRoot).magnitude;
+        float runningRelease=livePose && !keeper && !loftedPass && passWeight>.01f && releaseReach<1f &&
+            cue!=MatchFeed.ContactKind.DribbleTap && dribbleTap.valid && passFoot!=dribbleTap.foot
+            ? Ease(5f,6.6f,move)*Ease(-.22f,-.06f,passClock)*(1f-Ease(.04f,.22f,passClock)) : 0f;
+        if(runningRelease>0f)
+            hips.localPosition+=Vector3.up*(runningRelease*Mathf.Clamp(.80f-hips.localPosition.y,0f,.05f));
         float bank=Mathf.Lerp(Mathf.Clamp(-turn*.12f-cornering*13f,-16f,16f),-18f*turnLoad,locomotionWeight)*blend;
         if(loftedPass) bank-=passSide*6f*passCommit;
         Vector3 startingLean=SmoothDriveLean(RunDriveLean(velocityWorld,inPossession),inPossession,reset,dt);
         bank+=startingLean.z;
+        if(FreeBalance && !cornerPass)
+        {
+            // Balance over the planted leg, then release the upper body
+            // into the direction of the pass.
+            bank+=passSide*(sideFootLoad*3f+deliveryCoil*3f-finish*3f);
+        }
+        bank+=4f*receivingBrace;
         float hipSwing=Mathf.Lerp(-strideSin*blend*(3+3*running),gaitBody.hipYaw,gaitCycleWeight);
         float chestSwing=Mathf.Lerp(balance*(6+4*running),gaitBody.chestYaw,gaitCycleWeight);
         float chestLean=Mathf.Lerp(3+running*(13-16*backward-5*lateral)+blend*2,gaitBody.lean,gaitCycleWeight);
-        chestLean+=sideFootLoad*9f;
+        chestLean+=sideFootLoad*9f+Mathf.Abs(receivingBrace)*5f;
+        chestLean+=9f*momentum*Ease(-.105f,.03f,passClock)*(1f-.7f*contest);
         float pelvisRoll=Mathf.Lerp(balance*2,gaitBody.hipRoll,gaitCycleWeight);
         float chestRoll=Mathf.Lerp(balance*2,gaitBody.chestRoll,gaitCycleWeight);
         hips.localRotation=Quaternion.Euler(2.8f*Mathf.Abs(plantTurn)*blend,
             hipSwing+hipTurn+plantTurn*7.5f,pelvisRoll+saveSide*save*12+pressureSide*contest*4-3f*plantTurn);
-        chest.localRotation=Quaternion.Euler(startingLean.x+chestLean+attention*(1-running)*6+crouch*12-drive*7-braking*8+reception*7+contest*11+backswing*8+passThrough*7f+absorbing*5f+shotWeight*(4.5f+shotTurn*7f+9.5f*shotLean),
+        chest.localRotation=Quaternion.Euler(startingLean.x+chestLean+runningRelease*7f+attention*(1-running)*6+crouch*12-drive*7-braking*8+reception*7+contest*11+backswing*8+passThrough*7f+absorbing*5f+shotWeight*(4.5f+shotTurn*7f+9.5f*shotLean),
             chestSwing-kickSign*drive*19+gazeYaw*.17f+shoulderTurn-plantTurn*4.5f,
             bank+chestRoll-support*9-saveSide*save*47-pressureSide*shield*9+shootingSide*shotWeight*shotLean*4.5f);
         if(tackleBrace>0f)
@@ -670,6 +725,7 @@ public sealed partial class FootballerVisual : MonoBehaviour
         if(tackleLossWeight>0f) PoseTackleLossUpperBody();
         PoseMocapSprintBody();
         DribblePosture();
+        float carryDrive=DriveAfterTouch(reset,dt);
         if(keeper) SetKeeperStance();
         ReadDirectionalFootwork(inPossession,velocityWorld,dt);
         ReadJockey(reset,dt);
@@ -679,6 +735,7 @@ public sealed partial class FootballerVisual : MonoBehaviour
             BuildLegGoal(i,p,gait,running,cadence,crouch,i==strikingSide?kick:0,k,save,inPossession && !hands && !handRelease);
         }
         ApplyTurningSteps(velocityWorld,targetYaw,inPossession,reset,dt);
+        PlacePivotFoot(reset,dt);
         LockTurfContacts(dt,inPossession,reset);
         PlantDirectionalSteps(velocityWorld,dt);
         if(shuffleBlend>.001f) CompactShuffle(cadence);
@@ -689,6 +746,13 @@ public sealed partial class FootballerVisual : MonoBehaviour
         SettleOnSupport(dt);
         FitFootprintReach();
         ReleaseTurfContacts(dt);
+        BalanceCarryStep(reset,dt);
+        TurnIntoRun(reset,dt,yawStep,Mathf.DeltaAngle(yaw,targetYaw));
+        PoseMatchAction(inPossession);
+        BraceForChallenge(dt);
+        TransferCarryWeight(reset,dt);
+        LeanThroughPush(carryDrive);
+        UpdateChaseStep(reset,dt);
         CarryBalance(reset,dt);
         LoadSlideStep();
         if(tackleWeight>0f || tackleRecovery>0f) PoseStandingTackle(dt);
@@ -698,17 +762,58 @@ public sealed partial class FootballerVisual : MonoBehaviour
             !ReactingToFoul && slideWeight<.02f && tackleBrace<.02f && tackleLossWeight<.02f;
         for(int i=0;i<2;i++)
         {
-            float p=Mathf.Repeat(phase+i*.5f,1);
+            RecoverTrailingHeel(i,dt);
+            SoftenCarrySwing(i,dt);
             RecoverStep(i,reset,dt,inPossession);
+            BlendTouchRecovery(i,dt);
+            LiftFromPlant(i,reset,dt);
+            SettleRunningFoot(i,reset,dt);
+            TransferTouchStep(i,reset,dt);
+            SettleDribbleStep(i,reset,dt);
+            ExchangeSupport(i,dt);
+            OpenReceivingStep(i);
+            if(!reset) ChaseSecondPush(i,dt);
+            FinishCarryStep(i,reset,dt);
+            if(!reset && tackleLossWeight>.001f) CheckInterruptedTouch(i,dt);
             if(tackleCheckStep>0f) PoseTackleLossStep(i);
             // Foot locks, toe roll and swing recovery can change the final
             // orientation after the gait chose its heel and toe markers.
             ref var goal = ref legGoals[i];
             goal.ankle.y = Mathf.Max(goal.ankle.y, -BootSoleHeight(goal.boot)/scale - .001f);
-            SolveLegAim(i,goal.ankle,goal.boot,mocap:goal.mocapWeight);
+        }
+        PlantSprintSupport();
+        CarryThroughStride(cadence,reset);
+        FitActionReach();
+        if(livePose) LoadLiveThrow();
+        if(livePose && !official && !AtlasFootwork) ResolveLiveBoots(dt,reset);
+        for(int i=0;i<2;i++)
+        {
+            ref var goal=ref legGoals[i];
+            // The slide owns the legs until the running solver takes over.
+            // Limit the push-up as the lead foot comes back under the hips.
+            if(livePose && slideWeight>.01f && (slideRise>0f || slideTackle.contactAge<0f))
+            {
+                var hip=transform.InverseTransformPoint(legs[i].upper.position);
+                float minimumBend=reset ? 16f : Mathf.Max(16f,priorBend[i]-dt*750f);
+                goal.ankle=hip+Vector3.ClampMagnitude(goal.ankle-hip,ReachAtBend(minimumBend));
+            }
+            SolveLegAim(i,goal.ankle,goal.boot,mocap:goal.mocapWeight,stepTime:reset ? 0f : dt);
+        }
+        // Both boot targets must be settled before the shoulders follow.
+        float carryArmWeight=CarryArmWeight(reset,dt);
+        for(int i=0;i<2;i++)
+        {
+            float p=Mathf.Repeat(phase+i*.5f,1);
             ArmPose(i,p,blend,running,crouch,drive,kickSign,save,shotFinish);
             PoseMocapSprintArm(i);
             DribbleArm(i);
+            DriveArm(i,carryDrive);
+            RelaxCarryArm(i);
+            SwingIntoRun(i);
+            PoseMatchArm(i);
+            SwingWithCarryStep(i,carryArmWeight);
+            KickCounterbalance(i);
+            GuardNearShoulder(i);
             FollowArm(i,reset,dt);
             if(serranoRig) PoseSerranoHand(i,reset,dt);
             if(collectWeight<=.02f && (hands || grip>.01f || (handRelease && cueAge>=0 && cueAge<.46f)))
@@ -718,27 +823,47 @@ public sealed partial class FootballerVisual : MonoBehaviour
                 if(contest>.02f) DuelArm(i,contest);
                 if(tackleBrace>0f) PoseTackleArm(i);
                 if(tackleLossWeight>0f) PoseTackleLossArm(i);
+                FollowChallengeArm(i,dt);
                 KeepHandClear(i,locomotionClearance);
                 if(serranoRig) ClearSerranoShirt(i);
                 if(slideWeight>0f) PoseSlideArm(i);
             }
         }
         ApplyGoalAttempt(reset);
+        if(keeper && livePose && !reset && (collectWeight>.01f || attemptAge>=0f && attemptAge<DiveDuration || grip>.01f || saveTime<.72f))
+            UnloadKeeperStep(dt);
         if(keeper) TrackSave(reset,dt);
         PoseFoulFall();
         TrackCushion();
+        SteadyNeck(reset,dt);
+        if(livePose && !official && !reset && dt>.0001f && dt<.075f)
+        {
+            if(keeper && (!preparing && passWeight<.01f || preparing && plannedIn>.085f))
+                EaseKeeperKnees(dt);
+            if(!AtlasFootwork && !ReactingToFoul && slideGround<=0f)
+                StabilizeKneeDirections(dt);
+        }
         for(int i=0;i<2;i++)
         {
             ref var plant=ref plants[i];
             var chain=legs[i];
             priorBend[i]=Vector3.Angle(chain.lower.position-chain.upper.position,chain.end.position-chain.lower.position);
-            priorAnkle[i]=transform.InverseTransformPoint(legs[i].end.position);
+            Vector3 ankle=transform.InverseTransformPoint(legs[i].end.position);
+            priorSwing[i]=reset || dt<=.0001f ? Vector3.zero : (ankle-priorAnkle[i])/dt;
+            priorAnkle[i]=ankle;
+            previousSwing[i]=reset ? Vector3.zero : bootVelocity[i];
+            bootVelocity[i]=reset || dt<=.0001f ? Vector3.zero : (chain.end.position-previousWorldBoot[i])/dt;
+            previousWorldBoot[i]=chain.end.position;
+            previousBootRotation[i]=chain.end.rotation;
+            bendHistory[i]=Vector3.ProjectOnPlane(chain.lower.position-chain.upper.position,
+                chain.end.position-chain.upper.position).normalized;
             priorBoot[i]=Quaternion.Inverse(transform.rotation)*legs[i].end.rotation;
             GetSolePoints(i,out plant.lastHeel,out plant.lastToe);
             plant.hasSoleSample=true;
         }
         // Cache ground-relative strides before lifting the rig. Feeding the jump
         // back into the next ankle target would fold the legs on every frame.
+        if(slideLift>0f) hips.localPosition+=Vector3.up*(slideLift/scale);
         PoseFreeKickWall(reset,dt);
         if(studioProperties!=null)
         {
@@ -898,6 +1023,11 @@ public sealed partial class FootballerVisual : MonoBehaviour
         plant.cyclePhase=p;
         stance=Mathf.Lerp(stance,plant.cycleStance,natural*.93f);
         stance=Mathf.Lerp(stance,SupportDuration(cadence),strideFit);
+        // Reduce stance time together with reach so the studs stay still
+        // while the player travels over a shorter supporting step.
+        float carryStep=preparing?0f:closeStride*(1f-Mathf.Max(passWeight,shotWeight));
+        float supportSpan=Mathf.Lerp(.51f,.72f,running)*cadence/Mathf.Max(.1f,move);
+        stance=Mathf.Lerp(stance,Mathf.Min(stance,supportSpan),carryStep);
         // A pivot can move the intended ankle far across its reference arc
         // while the last touchdown still lies within reach.
         float plantedReach=Mathf.Lerp(.21f,.48f,natural);
@@ -966,11 +1096,12 @@ public sealed partial class FootballerVisual : MonoBehaviour
             pitch=Mathf.Lerp(pitch,frame.pitch,gaitCycleWeight);
             freePitch=Mathf.Lerp(freePitch,frame.pitch,gaitCycleWeight);
         }
+        lift*=1f-.28f*carryStep;
         float pitchScale=blend*Mathf.Abs(localTravel.z);
         pitch*=pitchScale;
         freePitch*=pitchScale;
         float stepWidth=HipSpacing+.022f+attention*.024f*(1-blend)+.075f*crouch+.058f*readyLoad;
-        stepWidth+=natural*(.052f*outside-.019f*inside)+.073f*jockey;
+        stepWidth+=natural*(.052f*outside-.019f*inside)+.098f*jockey;
         var goal=new Vector3(side*stepWidth,Ankle,side*(.048f+attention*.038f)*(1-blend));
         goal+=localTravel*stride;
         // A lateral recovery step closes the stance without crossing the knees.
@@ -1105,7 +1236,140 @@ public sealed partial class FootballerVisual : MonoBehaviour
         hips.localPosition-=Vector3.up*(Mathf.Lerp(stanceLoad,load,load>stanceLoad?.72f:0f)*room);
     }
 
-    void SolveLegAim(int i,Vector3 goal,Quaternion bootRotation,Vector3 kneePole=default,float mocap=0f)
+    const float ControlKneeBend=25f;
+
+    // The final touch and challenge layers can move either ankle after
+    // gait support has positioned the pelvis. Resolve them together before
+    // solving either knee, so both legs share the same pelvis adjustment.
+    void FitActionReach()
+    {
+        if(official || AtlasFootwork || ReactingToFoul || !ballAvailable ||
+            slideWeight>.01f || headerIn>0f) return;
+
+        // A keeper can run into position with the same reach limits as
+        // an outfielder. Leave dives and collections to the save pose.
+        if(keeper && (move<.4f || grip>.01f || collectWeight>.01f || saveTime<.72f ||
+            (attemptAge>=0f && attemptAge<DiveDuration))) return;
+
+        bool pickup=SprintTouchActive;
+        bool recovery=tackleLossWeight>.001f || slideLift>0f;
+        bool challenge=tackleBrace>.001f || tackleWeight>.001f || tackleRecovery>.001f;
+        bool followThrough=!preparing && strikeTime>.05f && (passWeight>.001f || shotWeight>.001f);
+        bool dribbling=FreeBalance && !preparing && passWeight<=.01f && shotWeight<=.01f &&
+            move>=1.6f && (carry>=.1f || reception>=.1f || cue==MatchFeed.ContactKind.DribbleTap);
+        if(!keeper && !pickup && !recovery && !challenge && !followThrough &&
+            !ApplyingCushion && !dribbling) return;
+
+        float maxReach=femur+tibia-.0005f;
+        // Allow the kicking leg to extend through the delivery. Keep
+        // more flex during a challenge and when landing over a tackle.
+        float bend=recovery ? 32f : ControlKneeBend;
+        if(!recovery && !pickup)
+        {
+            if(followThrough) bend=19f;
+            else if(challenge) bend=21f;
+        }
+        float reach=ReachAtBend(bend);
+        // During the lunge, release the hip as soon as the boot lifts.
+        // Pulling the pelvis after a swinging foot makes the torso dip.
+        const float tackleClearance=.021f;
+        float plantHeight=challenge ? tackleClearance : .070f;
+        float swingHeight=challenge ? tackleClearance : .032f;
+
+        // Blend into the limit over the last few centimetres so the
+        // knee can keep moving as the foot approaches full extension.
+        const float blend=.012f;
+        float Excess(float distance)
+        {
+            float x=distance-reach;
+            if(x<=-blend) return 0f;
+            return x>=blend ? x : (x+blend)*(x+blend)/(4f*blend);
+        }
+        float timeToTouch=Mathf.Abs(sprintTime-sprintDuration);
+        bool needsReach=false;
+        Vector3 shift=Vector3.zero;
+        for(int i=0;i<2;i++)
+        {
+            ref var goal=ref legGoals[i];
+            Vector3 hip=transform.InverseTransformPoint(legs[i].upper.position);
+            Vector3 offset=goal.ankle-hip;
+            float length=offset.magnitude;
+            if(length<=reach-blend) continue;
+
+            // Start from the boot position the original solve could reach.
+            // Move the hips toward a planted foot or an imminent touch.
+            needsReach=true;
+            Vector3 axis=offset/length;
+            length=Mathf.Min(length,maxReach);
+            goal.ankle=hip+axis*length;
+            float sole=goal.ankle.y*scale+BootSoleHeight(goal.boot);
+            float plant=1f-Ease(.012f,plantHeight,sole);
+            float ball=1f-StepClearance(i,hip,goal.ankle,goal.boot);
+            float load=Mathf.Max(plant,ball);
+            if(pickup && i==sprintFoot)
+                load=Mathf.Max(load,1f-Ease(.034f,.10f,timeToTouch));
+            shift+=axis*(load*Excess(length));
+        }
+        if(!needsReach) return;
+        hips.localPosition+=Vector3.ClampMagnitude(shift,maxReach-reach);
+
+        // Absorb the remaining reach in the swing leg. Keep loaded studs
+        // fixed and preserve the receiving mark through impact.
+        for(int i=0;i<2;i++)
+        {
+            ref var goal=ref legGoals[i];
+            Vector3 hip=transform.InverseTransformPoint(legs[i].upper.position);
+            Vector3 offset=goal.ankle-hip;
+            float length=offset.magnitude;
+            float correction=Excess(length);
+            if(correction<=0f) continue;
+            if(pickup && i==sprintFoot && timeToTouch<.034f) continue;
+            float sole=goal.ankle.y*scale+BootSoleHeight(goal.boot);
+            correction*=Ease(.012f,swingHeight,sole);
+            Vector3 step=goal.ankle-offset*(correction/length);
+            if(StepClearance(i,hip,step,goal.boot)>0f && StepClearance(i,hip,goal.ankle,goal.boot)>0f)
+                goal.ankle=step;
+        }
+    }
+
+    readonly Vector3[] bendHistory=new Vector3[2];
+
+    // A volley can put the ankle directly in front of the hip. Projecting
+    // a forward pole then changes sign as the leg passes through horizontal.
+    // Turn the previous pole in the new bend plane without moving the boot.
+    public static Vector3 ContinuousKneePole(Vector3 axis,Vector3 previous,Vector3 desired,float maxDegrees)
+    {
+        Vector3 start=Vector3.ProjectOnPlane(previous,axis);
+        if(start.sqrMagnitude<.0001f) return desired;
+        start.Normalize();
+        if(desired.sqrMagnitude<.0001f) return start;
+        float angle=Vector3.SignedAngle(start,desired,axis);
+        return Mathf.Abs(angle)<=maxDegrees ? desired :
+            Quaternion.AngleAxis(Mathf.Clamp(angle,-maxDegrees,maxDegrees),axis)*start;
+    }
+
+    // Collection, dives and post-contact poses can replace the gait's
+    // knee plane. Check the finished pose, keeping the planted boot fixed.
+    void StabilizeKneeDirections(float dt)
+    {
+        for(int i=0;i<2;i++)
+        {
+            var leg=legs[i];
+            var hip=leg.upper.position;
+            var ankle=leg.end.position;
+            var axis=(ankle-hip).normalized;
+            var bend=Vector3.ProjectOnPlane(leg.lower.position-hip,axis).normalized;
+            var previous=bendHistory[i];
+            if(Vector3.Dot(previous,bend)>.97f) continue;
+            var direction=ContinuousKneePole(axis,previous,bend,dt*870f);
+            if((direction-bend).sqrMagnitude<.00001f) continue;
+            var boot=leg.end.rotation;
+            AimBentLimb(leg,ankle,femur,tibia,direction);
+            leg.end.rotation=boot;
+        }
+    }
+
+    void SolveLegAim(int i,Vector3 goal,Quaternion bootRotation,Vector3 kneePole=default,float mocap=0f,float stepTime=0f)
     {
         var leg=legs[i];
         int side=i*2-1;
@@ -1115,7 +1379,15 @@ public sealed partial class FootballerVisual : MonoBehaviour
         Vector3 aim=goal-hip;
         float minimum=Mathf.Lerp(.10f,Mathf.Abs(femur-tibia)+.012f,slideGround);
         float d=Mathf.Clamp(aim.magnitude,minimum,femur+tibia-Mathf.Lerp(.0005f,.009f,shotWeight));
-        if(kneePole.sqrMagnitude<.001f) d=FlexedDistance(i,d);
+        if(kneePole.sqrMagnitude<.001f)
+        {
+            float flexed=FlexedDistance(i,d);
+            // The sprint tuck runs after the boot solve. Ease into its
+            // shorter leg length from the bend at the previous sample.
+            if(livePose && stepTime>.0001f && stepTime<.075f && priorBend[i]>0f)
+                flexed=Mathf.Max(flexed,Mathf.Min(d,ReachAtBend(Mathf.Min(155f,priorBend[i]+stepTime*720f))));
+            d=flexed;
+        }
         Vector3 axis=aim.normalized;
         Vector3 kneeForward=new Vector3(side*.075f,0,1);
         Vector3 bootForward=bootRotation*Vector3.forward;
@@ -1136,6 +1408,10 @@ public sealed partial class FootballerVisual : MonoBehaviour
             kneeForward=Vector3.Slerp(kneeForward,captured.knee,mocap);
         }
         Vector3 forward=Vector3.ProjectOnPlane(kneeForward,axis).normalized;
+        if(livePose && !keeper && !official && !AtlasFootwork && !foulPose && slideGround<=0f &&
+            stepTime>.0001f && stepTime<.075f && passWeight>.01f && passFoot==i &&
+            (passClock<0f ? plannedPoint.y : contactPoint.y)>.45f)
+            forward=ContinuousKneePole(axis,transform.InverseTransformDirection(bendHistory[i]),forward,stepTime*870f);
         float hipToBend=(femur*femur-tibia*tibia+d*d)/(2*d);
         float across=Mathf.Sqrt(Mathf.Max(0,femur*femur-hipToBend*hipToBend));
         if(foulPose) forward=GroundedBend(forward,axis,hip+axis*hipToBend,across,.081f);
@@ -1414,9 +1690,12 @@ public sealed partial class FootballerVisual : MonoBehaviour
             // striking-side shoulder rotates into the delivery.
             float counter=passWeight*Ease(-.26f,-.10f,passClock)*(1f-Ease(.08f,.25f,passClock));
             float across=passWeight*Ease(-.07f,.15f,passClock);
-            spread+=counter*(i==passFoot?16f:34f);
-            swing+=i==passFoot ? 23f*counter-38f*across : -21f*counter+24f*across;
-            flex+=17f*across;
+            bool striking=i==passFoot;
+            float lift=loftedPass && FreeBalance ? 1f-Ease(-.04f,.13f,passClock) : 0f;
+            if(!striking) counter=Mathf.Max(counter,lift*passWeight);
+            spread=Mathf.Lerp(spread,striking?27f:68f+18f*lift,counter);
+            swing+=striking ? 26f*counter-49f*across : -24f*counter+35f*across;
+            flex=Mathf.Lerp(flex,striking?56f:24f,counter)+18f*across;
         }
         float follow=Mathf.Sin(2f*Mathf.PI*(p-.17f))*gaitArm*(1f-.7f*gaitCycleWeight);
         var hand=new Vector3(7+drive*8+Mathf.Sin(wind*.6f)*2+follow*8f,

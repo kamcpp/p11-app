@@ -124,7 +124,7 @@ public sealed partial class FootballerVisual
     Vector3 DirectionalLanding(int i,Vector3 velocity,float untilLanding)
     {
         var right=Quaternion.Euler(0f,DirectionalLandingHeading(i,untilLanding),0f)*Vector3.right;
-        float width=Mathf.Lerp(.148f,.126f,defendingStepRoom)+.061f*jockey;
+        float width=Mathf.Lerp(.148f,.175f,defendingStepRoom)+.079f*jockey;
         Vector3 point=transform.position+velocity*(untilLanding+.038f-.022f*defendingStepRoom)+
             right*((2*i-1)*width*scale);
         point.y=transform.position.y+.0028f;

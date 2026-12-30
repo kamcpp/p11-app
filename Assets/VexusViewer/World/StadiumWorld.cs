@@ -55,6 +55,8 @@ namespace Vexus.Viewer.World
         /// (radians from +x) while it looks away from the ball, and the short word over it (how its tackle ended,
         /// "exhausted"); null or empty for none.</summary>
         public long? ParriedAtMs;
+        // P11 can report a hand event without a preceding holder packet.
+        public (float x, float y, float height, float vx, float vy)? HandMark;
         public bool Slid;
         /// <summary>It sits on the grass (after the final whistle, P11 ADR-0370).</summary>
         public bool Sitting;
@@ -64,6 +66,11 @@ namespace Vexus.Viewer.World
         public long? NextKickAtMs;
         public float NextKickPower, NextKickDir;
         public string NextKickKind;
+        // These describe the delivery at launch, even after the ball has descended.
+        public bool KickLofted, KickCorner, NextKickLofted, NextKickCorner, NextKnockOn;
+        // Last reachable ball center before launch, in stadium coordinates.
+        public (float x, float y, float height)? KickOrigin, NextKickOrigin;
+        public (float x, float y, float facing)? NextKickStance;
     }
 
     public sealed class StadiumSnapshot
@@ -284,6 +291,7 @@ namespace Vexus.Viewer.World
             {
                 var p = next.Players[i];
                 if (!before.TryGetValue(p.Id, out var q)) continue;
+                if (p.ReleasedAtMs.HasValue && p.HandMark.HasValue) continue;
                 if (q.Holds && !p.Holds)
                 {
                     p.ReleasedAtMs = next.SimMs;
@@ -376,6 +384,15 @@ namespace Vexus.Viewer.World
                 // sample's time, a kick still to come included)
                 m.KickedAtMs = q.KickedAtMs; m.KickPower = q.KickPower; m.KickDir = q.KickDir;
                 m.TackledAtMs = q.TackledAtMs; m.TackleDir = q.TackleDir; m.CushionedAtMs = q.CushionedAtMs;
+                // A punt starts at the last reachable ball position. The
+                // preceding holder flag must not hide that first kick sample.
+                if (p.Holds && !q.Holds && q.KickKind == "punt" &&
+                    q.KickedAtMs >= a.SimMs && q.KickedAtMs <= simMs)
+                {
+                    m.Holds = false;
+                    if (s.BallHolder == p.Id) s.BallHolder = null;
+                }
+                m.KickOrigin = q.KickOrigin; m.KickLofted = q.KickLofted; m.KickCorner = q.KickCorner;
                 m.KickKind = q.KickKind; m.LostAtMs = q.LostAtMs; m.DeflectedAtMs = q.DeflectedAtMs;
                 m.ThrowSetupAtMs = q.ThrowSetupAtMs; m.ReleasedAtMs = q.ReleasedAtMs; m.ReleasedThrowIn = q.ReleasedThrowIn;
                 m.X = Lerp(p.X, q.X, t); m.Y = Lerp(p.Y, q.Y, t);
@@ -497,6 +514,10 @@ namespace Vexus.Viewer.World
             if (p.Holds) return (setup >= 0f ? "throw_setup" : "hold", setup >= 0f ? setup : 0f, p.Facing);
             if (Fresh(tackle)) return (p.Slid ? "slide" : "tackle", tackle, p.TackleDir);
             if (Fresh(parry)) return ("parry", parry, p.KickDir);
+            // The loss of hand possession also generates a generic release on
+            // a punt. Keep the stamped kick through its follow-through.
+            if (Fresh(kick) && p.KickKind == "punt" && (!Fresh(release) || kick <= release + .11f))
+                return ("kick", kick, p.KickDir);
             if (Fresh(release)) return (p.ReleasedThrowIn ? "throw_in" : "hand_release", release, p.Facing);
             if (Fresh(kick)) return (KickKindOf(p.KickKind, p.KickPower), kick, p.KickDir);
             if (Fresh(deflect)) return ("deflection", deflect, p.Facing);

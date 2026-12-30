@@ -13,7 +13,81 @@ public sealed partial class FootballerVisual
     Quaternion contactBend = Quaternion.identity;
     float headerAt = -1f, headerLift;
     Vector3 armReach, armTarget;
+    readonly (Quaternion upper, Quaternion lower)[] aerialArms = new (Quaternion, Quaternion)[2];
+    bool followingHeader;
     Vector3[] headContactSamples, chestContactSamples;
+
+    MatchFeed.AerialContest aerial;
+    float aerialAt;
+
+    void ReadAerialContest(MatchFeed.AerialContest preview)
+    {
+        if(preview.remaining>0f)
+        {
+            // A late packet must not start a jump in mid-air.
+            if(preview.remaining<.20f && (aerial.remaining<=0f ||
+                Mathf.Abs(aerialAt-matchSampleTime-preview.remaining)>.035f))
+            {
+                aerial=default;
+                return;
+            }
+            aerial=preview;
+            aerialAt=matchSampleTime+preview.remaining;
+        }
+        else if(matchSampleTime<aerialAt-.005f || matchSampleTime>aerialAt+.48f)
+            aerial=default;
+    }
+
+    void PoseAerialContest()
+    {
+        if(aerial.remaining<=0f || !FreeBalance || preparing || headerIn>0f ||
+            ApplyingCushion || shotWeight>.01f || passWeight>.01f || SprintTouchActive ||
+            slideIn>0f || wallMember || cue==MatchFeed.ContactKind.Header ||
+            (cue==MatchFeed.ContactKind.BodyDeflection && cueAge<.32f)) return;
+        float time=matchSampleTime-aerialAt;
+        float close=1f-Ease(.85f,2.05f,aerial.distance);
+        float jump=aerial.challenger ? (1f-Ease(.84f,1.16f,aerial.distance))*Ease(1.48f,1.78f,aerial.point.y) : 0f;
+        // A late challenger peaks just after the header. Players outside
+        // the jumping lane track the flight and tuck their near shoulder.
+        float lag=Mathf.Lerp(.022f,.07f,Ease(.50f,1.16f,aerial.distance));
+        float flight=time-lag;
+        float height=.142f*jump;
+        float half=Mathf.Sqrt(height/4.905f);
+        float rise=Mathf.Max(0f,height-4.905f*flight*flight)/scale;
+        float load=jump*Ease(-.33f,-half-.064f,flight)*(1f-Ease(-half-.064f,-half,flight));
+        float land=jump*Ease(half-.038f,half+.081f,flight)*(1f-Ease(half+.081f,.41f,flight));
+        float contest=jump*Ease(-.26f,-.076f,flight)*(1f-Ease(.06f,.34f,flight));
+        float brace=close*Ease(-.30f,-.115f,time)*(1f-Ease(-.071f,.058f,time));
+        if(brace<=0f && contest<=0f && load<=0f && land<=0f && rise<=0f) return;
+        var lane=transform.InverseTransformPoint(aerial.point);
+        float side=Mathf.Clamp(lane.x*1.6f,-1f,1f);
+        float guard=Mathf.Max(brace,contest);
+        if(jump>0f && flight<=-half)
+            trailingBoot=Vector3.Dot(legs[0].end.position-legs[1].end.position,transform.forward)<0f ? 0 : 1;
+        float twist=(trailingBoot==0 ? 1f : -1f)*contest;
+        chest.localRotation*=Quaternion.Euler(10f*load+9f*land-6f*contest,
+            side*guard*12f+twist*10f,-side*guard*7f+twist*5f);
+        neck.localRotation*=Quaternion.Euler(-17f*guard-6f*load,side*guard*14f,0f);
+        for(int i=0;i<2;i++)
+        {
+            int sign=2*i-1;
+            float near=Mathf.Max(0f,sign*side);
+            float spread=(13f*brace+27f*contest+8f*land)*(1f-.62f*near);
+            arms[i].upper.localRotation*=Quaternion.Euler(-guard*(13f+8f*near)+sign*twist*10f,0f,sign*spread);
+            arms[i].lower.localRotation*=Quaternion.Euler(-guard*22f,0f,0f);
+        }
+        if(jump<=0f) return;
+        // Preserve the stride's actual support marks. Only the challenger
+        // leaves the ground, without aiming another forehead at the ball.
+        var left=transform.InverseTransformPoint(legs[0].end.position);
+        var right=transform.InverseTransformPoint(legs[1].end.position);
+        var inverse=Quaternion.Inverse(transform.rotation);
+        var leftBoot=inverse*legs[0].end.rotation;
+        var rightBoot=inverse*legs[1].end.rotation;
+        hips.localPosition+=Vector3.up*(rise-.077f*load-.068f*land);
+        HeaderLeg(0,left,leftBoot,Vector3.up*rise);
+        HeaderLeg(1,right,rightBoot,Vector3.up*rise);
+    }
 
     void ReadBodyCushion(float remaining,Vector3 point)
     {
@@ -44,6 +118,7 @@ public sealed partial class FootballerVisual
             bodyTransfer = headerLane = Vector3.zero;
             contactBend = Quaternion.identity;
             armReach = Vector3.zero;
+            followingHeader = false;
             headerAt = -1f;
         }
         var baseChest = chest.localRotation;
@@ -51,8 +126,25 @@ public sealed partial class FootballerVisual
         {
             bodyTransfer = Vector3.zero;
             FollowContactBend(baseChest);
+            // The underlying running swing can reverse during the landing.
+            // Ease the combined arm pose back into it, elbows trailing.
+            for (int i=0;i<2;i++)
+            {
+                var arm = arms[i];
+                ref var previous = ref aerialArms[i];
+                if (followingHeader && cue == MatchFeed.ContactKind.Header && headerLift > .025f)
+                {
+                    arm.upper.localRotation = Quaternion.RotateTowards(previous.upper,arm.upper.localRotation,315f*bodyStep);
+                    arm.lower.localRotation = Quaternion.RotateTowards(previous.lower,arm.lower.localRotation,365f*bodyStep);
+                }
+                previous.upper = arm.upper.localRotation;
+                previous.lower = arm.lower.localRotation;
+            }
+            followingHeader = true;
             return;
         }
+        followingHeader = false;
+        PoseAerialContest();
         if (cue == MatchFeed.ContactKind.BodyCushion || bodyContactIn > 0f)
         {
             CushionWithBody();
@@ -95,9 +187,12 @@ public sealed partial class FootballerVisual
         }
     }
 
+    const float HeaderRecoveryEnd = .51f;
+    bool RecoveringHeader => cue == MatchFeed.ContactKind.Header && cueAge >= 0f && cueAge < HeaderRecoveryEnd;
+
     bool PoseHeader()
     {
-        bool contact = cue == MatchFeed.ContactKind.Header && cueAge >= 0f && cueAge < .43f;
+        bool contact = RecoveringHeader;
         if (!contact && headerIn <= 0f) return false;
         Vector3 point = contact ? contactPoint : headerPoint;
         float time = contact ? cueAge : -headerIn;
@@ -136,16 +231,20 @@ public sealed partial class FootballerVisual
         float height = headerLift*jump;
         float halfFlight = Mathf.Sqrt(height/4.905f);
         float rise = Mathf.Max(0f,height-4.905f*time*time)/scale;
-        float landing = jump*Ease(halfFlight-.01f,halfFlight+.073f,time)*
-            (1f-Ease(halfFlight+.073f,.43f,time));
+        // Absorb the descent before the sole settles, then unfold into
+        // the next stride more gradually than the initial knee bend.
+        float landing = jump*Ease(halfFlight-.042f,halfFlight+.100f,time)*
+            (1f-Ease(halfFlight+.100f,HeaderRecoveryEnd,time));
         float takeoff = time+halfFlight;
         float dip = Ease(-.35f,-halfFlight-.066f,time)*(1f-Ease(-.066f,.008f,takeoff));
         load = Mathf.Lerp(load,dip,jump);
         float drive = Ease(-.24f,-.065f,time)*(1f-Ease(.045f,.28f,time));
+        float armLift = jump*Ease(-.29f,-.078f,time)*(1f-Ease(.012f,.28f,time));
         float armSpread = Mathf.Max(drive, Mathf.Max(load*.56f,landing*.48f));
         float close = contact ? 1f : 1f-Ease(.78f,1.18f,distance);
         load*=close; meet*=close; follow*=close;
         chest.localRotation *= Quaternion.Euler(lane.z*(12f*meet-10f*load+5f*follow),lane.x*24f*meet,-lane.x*(16f*meet-8f*load));
+        chest.localRotation *= Quaternion.Euler(8f*landing*close,0f,0f);
         neck.localRotation *= Quaternion.Euler(-14f*load-5f*meet+9f*follow-7f*jump*armSpread,lane.x*13f*meet,-lane.x*5f*meet);
         head.localRotation *= Quaternion.Euler(-5f*load+5f*meet,0f,0f);
 
@@ -158,7 +257,7 @@ public sealed partial class FootballerVisual
         Vector3 outward = (point-headCenter).normalized;
         Vector3 toward = transform.InverseTransformDirection(point-outward*PitchBall.Radius-forehead)/scale;
         Vector3 shift = Vector3.ClampMagnitude(new Vector3(toward.x,0f,toward.z),.15f)*meet +
-            Vector3.up*(Mathf.Clamp(toward.y-rise,-.072f,.053f)*meet-(.048f+.043f*jump)*load-.032f*follow-.094f*landing*close);
+            Vector3.up*(Mathf.Clamp(toward.y-rise,-.072f,.053f)*meet-(.048f+.043f*jump)*load-.032f*follow-.081f*landing*close);
         Vector3 leftThigh = transform.InverseTransformPoint(legs[0].upper.position)-left;
         Vector3 rightThigh = transform.InverseTransformPoint(legs[1].upper.position)-right;
         float reach = Femur+Tibia-.005f;
@@ -168,21 +267,26 @@ public sealed partial class FootballerVisual
         // Draw the trailing boot back with the knee flexed, then point
         // both toes into the landing without altering the support marks.
         if (takeoff <= 0f) trailingBoot = left.z < right.z ? 0 : 1;
-        HeaderLeg(0,left,leftSole,lift);
-        HeaderLeg(1,right,rightSole,lift);
+        // A wide running step can straighten the free knee as the hips
+        // rise. Start gathering it before takeoff, leaving planted studs alone.
+        float gather = jump*close*Ease(-.044f,.012f,takeoff)*(1f-Ease(0f,halfFlight,time));
+        HeaderLeg(0,left,leftSole,lift,gather);
+        HeaderLeg(1,right,rightSole,lift,gather);
         FitUpperBodyContact(point,lane,Ease(-.082f,-.011f,time)*(1f-Ease(.012f,.10f,time))*close,
             head,headContactSamples);
-        armTarget = new Vector3(16f*load-21f*drive*close+11f*follow,
-            (32f+16f*jump)*armSpread*close,lane.x*6f*armSpread*close);
+        armTarget = new Vector3(16f*load-(21f*drive+12f*armLift)*close+11f*follow,
+            ((32f+16f*jump)*armSpread+10f*armLift)*close,lane.x*6f*armSpread*close);
         return true;
     }
 
-    void HeaderLeg(int i, Vector3 ankle, Quaternion boot, Vector3 lift)
+    void HeaderLeg(int i, Vector3 ankle, Quaternion boot, Vector3 lift, float gather = 0f)
     {
         // The running gait keeps advancing below the jump. Fold the legs
         // under the moving hips so a stride change cannot kick out in air.
         bool trailing = i == trailingBoot;
-        float fold = Ease(0f,.12f,lift.y);
+        float clearance = ankle.y + BootSoleHeight(boot)/scale;
+        float wide = Ease(.29f,.53f,Mathf.Abs(ankle.x));
+        float fold = Mathf.Max(Ease(0f,.12f,lift.y), gather*wide*Ease(.012f,.056f,clearance)*.335f);
         Vector3 tucked = new Vector3((i*2-1)*.137f,Ankle+(trailing?.092f:.052f),trailing?-.29f:.095f);
         ankle = Vector3.Lerp(ankle,tucked,fold);
         boot = Quaternion.Slerp(boot,Quaternion.Euler(trailing?28f:12f,(i*2-1)*9f,0f),fold);
@@ -315,7 +419,9 @@ public sealed partial class FootballerVisual
         var rightSole = Quaternion.Inverse(transform.rotation)*legs[1].end.rotation;
         var leftHip = transform.InverseTransformPoint(legs[0].upper.position);
         var rightHip = transform.InverseTransformPoint(legs[1].upper.position);
-        float limit = Femur+Tibia-.004f;
+        // Preserve some knee flex when the incoming ball draws the torso
+        // forward after the support and swing feet have been resolved.
+        float limit = ReachAtBend(ControlKneeBend);
         Vector3 original = hips.localPosition;
         void Place(Vector3 shiftTo)
         {
