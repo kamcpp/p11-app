@@ -326,6 +326,61 @@ namespace P11.Tests
         }
 
         [Test]
+        public void AHighControlAndPassAtOneMarkPreviewThePass()
+        {
+            var snapshots = new P11Snapshots();
+            var incoming = Frame(10, 50, 3);
+            incoming.Ball.Z = 1.16f;
+            var approach = snapshots.From(incoming);
+            var control = Frame(11, 50.3f, 3);
+            control.Ball.Z = .78f;
+            control.Players[0].Action = "dribble";
+            control.Players[0].ActionTick = 12;
+            var pickup = snapshots.From(control);
+            var mark = Frame(12, 50.4f, 1);
+            mark.Ball.Z = .71f;
+            mark.Players[0].Action = "dribble";
+            mark.Players[0].ActionTick = 12;
+            var contact = snapshots.From(mark);
+            var pass = Frame(13, 51, 6);
+            pass.Ball.Z = .61f;
+            pass.Players[0].Action = "pass";
+            pass.Players[0].ActionTick = 13;
+            var flight = snapshots.From(pass);
+            Assert.AreEqual(contact.SimMs, pickup.Players[0].KickedAtMs);
+            Assert.AreEqual(contact.SimMs, flight.Players[0].KickedAtMs);
+            var planned = P11Snapshots.PreviewKicks(approach, new[] { pickup, contact, flight }).Players[0];
+            Assert.AreEqual("pass", planned.NextKickKind);
+            Assert.AreEqual(contact.SimMs, planned.NextKickAtMs);
+            Assert.AreEqual(contact.BallZ, planned.NextKickOrigin.Value.Item3);
+        }
+
+        [TestCase(0)]
+        [TestCase(17)]
+        [TestCase(33)]
+        [TestCase(83)]
+        public void PuntingKeeperReleasesAtTheStartOfBallTravel(int offset)
+        {
+            var snapshots = new P11Snapshots();
+            var held = Frame(10, 99.5f, 0);
+            held.Ball.Z = .6f;
+            held.Players[1].Holds = true;
+            var start = snapshots.From(held);
+            var punt = Frame(11, 98, -15);
+            punt.Players[1].Action = "punt";
+            punt.Players[1].ActionTick = 11;
+            var end = snapshots.From(punt);
+            Vexus.Viewer.World.StadiumWorld.MarkReleases(start, end);
+            var sample = Vexus.Viewer.World.StadiumWorld.Between(start, end, start.SimMs + offset);
+            Assert.IsFalse(sample.Players[1].Holds);
+            Assert.IsNull(sample.BallHolder);
+            var cue = Vexus.Viewer.World.StadiumWorld.ContactOf(sample.Players[1], sample.SimMs);
+            Assert.AreEqual("kick", cue.kind);
+            Assert.AreEqual(offset / 1000f, cue.age, .0001f);
+            Assert.IsTrue(start.Players[1].Holds);
+        }
+
+        [Test]
         public void AShotCanReplaceADribbleWithTheSameActionTick()
         {
             var snapshots = new P11Snapshots();

@@ -767,6 +767,14 @@ public sealed partial class FootballerVisual : MonoBehaviour
         for(int i=0;i<2;i++)
         {
             ref var goal=ref legGoals[i];
+            // The slide owns the legs until the running solver takes over.
+            // Limit the push-up as the lead foot comes back under the hips.
+            if(livePose && slideWeight>.01f && slideRise>0f)
+            {
+                var hip=transform.InverseTransformPoint(legs[i].upper.position);
+                float minimumBend=reset ? 16f : Mathf.Max(16f,priorBend[i]-dt*750f);
+                goal.ankle=hip+Vector3.ClampMagnitude(goal.ankle-hip,ReachAtBend(minimumBend));
+            }
             SolveLegAim(i,goal.ankle,goal.boot,mocap:goal.mocapWeight);
         }
         // Both boot targets must be settled before the shoulders follow.
@@ -814,6 +822,7 @@ public sealed partial class FootballerVisual : MonoBehaviour
             Vector3 ankle=transform.InverseTransformPoint(legs[i].end.position);
             priorSwing[i]=reset || dt<=.0001f ? Vector3.zero : (ankle-priorAnkle[i])/dt;
             priorAnkle[i]=ankle;
+            previousWorldBoot[i]=chain.end.position;
             priorBoot[i]=Quaternion.Inverse(transform.rotation)*legs[i].end.rotation;
             GetSolePoints(i,out plant.lastHeel,out plant.lastToe);
             plant.hasSoleSample=true;

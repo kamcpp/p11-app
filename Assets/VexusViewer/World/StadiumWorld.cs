@@ -384,6 +384,14 @@ namespace Vexus.Viewer.World
                 // sample's time, a kick still to come included)
                 m.KickedAtMs = q.KickedAtMs; m.KickPower = q.KickPower; m.KickDir = q.KickDir;
                 m.TackledAtMs = q.TackledAtMs; m.TackleDir = q.TackleDir; m.CushionedAtMs = q.CushionedAtMs;
+                // A punt starts at the last reachable ball position. The
+                // preceding holder flag must not hide that first kick sample.
+                if (p.Holds && !q.Holds && q.KickKind == "punt" &&
+                    q.KickedAtMs >= a.SimMs && q.KickedAtMs <= simMs)
+                {
+                    m.Holds = false;
+                    if (s.BallHolder == p.Id) s.BallHolder = null;
+                }
                 m.KickOrigin = q.KickOrigin; m.KickLofted = q.KickLofted; m.KickCorner = q.KickCorner;
                 m.KickKind = q.KickKind; m.LostAtMs = q.LostAtMs; m.DeflectedAtMs = q.DeflectedAtMs;
                 m.ThrowSetupAtMs = q.ThrowSetupAtMs; m.ReleasedAtMs = q.ReleasedAtMs; m.ReleasedThrowIn = q.ReleasedThrowIn;

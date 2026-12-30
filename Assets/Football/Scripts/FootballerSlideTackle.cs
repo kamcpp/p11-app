@@ -8,14 +8,15 @@ public sealed partial class FootballerVisual
     float slideWeight, slideGround, slideRise, slideTuck, slideRoll, slideSide;
     Quaternion slideTurn;
     Vector3 slideContactRoot, slideLaunchPlant, slideRecoveryPlant, slideBracePlant;
-    Vector3 slideLeadStart, slideLeadVelocity;
+    Vector3 slideLeadStart, slideLeadVelocity, slideHit;
     Quaternion slideLeadBoot;
-    bool slideHasContactRoot, slideHasLaunch, slideHasLead, slideHasPlant, slideHasBrace;
+    bool canTrackSlideBoot, slideHasContactRoot, slideHasLaunch, slideHasLead, slideHasPlant, slideHasBrace;
 
     float PrepareSlideTackle(Vector3 ground, float runningYaw, bool reset)
     {
         bool startingSlide = slideWeight <= 0f;
         slideWeight = slideGround = slideRise = slideTuck = slideRoll = 0f;
+        canTrackSlideBoot = !reset;
         if (reset) slideHasLead = false;
         if (reset && !slideTackle.valid) slideTick = -1;
         if (keeper || official || !slideTackle.valid) return runningYaw;
@@ -54,8 +55,14 @@ public sealed partial class FootballerVisual
         }
         if (slideTackle.HasContact && slideTackle.hasContactPosition)
         {
+            // Keep the impact point fixed as the ball leaves the sliding boot.
+            if (!livePose || !slideHasContactRoot || reset || slideTackle.contactAge <= 0f)
+            {
+                slideHit = slideTackle.contactPoint;
+                slideContactRoot = slideTackle.contactPosition;
+            }
+            slideTackle.contactPoint = slideHit;
             slideHasContactRoot = true;
-            slideContactRoot = slideTackle.contactPosition;
         }
 
         // The last running step takes the load, the near hip takes the slide,
@@ -190,7 +197,7 @@ public sealed partial class FootballerVisual
         if (slideTackle.HasContact)
         {
             float contactAge = slideTackle.contactAge;
-            strike = Ease(-.137f, -.008f, contactAge) * (1f - Ease(.003f, .105f, contactAge));
+            strike = Ease(-.137f, -.008f, contactAge) * (1f - Ease(.003f, livePose ? .27f : .105f, contactAge));
             if (strike > 0f)
             {
                 // The referee records the real ball position. The imminent
@@ -198,6 +205,8 @@ public sealed partial class FootballerVisual
                 Vector3 point = slideTackle.contactPoint;
                 if (contactAge < 0f && slideHasContactRoot)
                     point += (transform.position - slideContactRoot) * (1f - Ease(-.082f, 0f, contactAge));
+                if (livePose && contactAge > 0f)
+                    point += transform.position - slideContactRoot;
                 Vector3 center = transform.InverseTransformPoint(point);
                 Vector3 contactLane = center - transform.InverseTransformPoint(legs[slideFoot].upper.position);
                 contactLane.y = 0f;
@@ -250,7 +259,16 @@ public sealed partial class FootballerVisual
                 (1f - Ease(.071f, .212f, slideTackle.contactAge));
             ankle += outward * (Mathf.Clamp(offset, 0f, .26f) * sweep);
         }
+        if(livePose && slideTackle.HasContact && slideTackle.contactAge>0)
+            ankle.y+=.055f*Ease(0f,.065f,slideTackle.contactAge)*(1f-Ease(.18f,.31f,slideTackle.contactAge));
         BlendSlideBoot(slideFoot, ankle, boot, bootWeight);
+        if(livePose && slideTackle.HasContact && slideTackle.contactAge<0 && slideTackle.contactAge>-.12f)
+        {
+            ref var lead=ref legGoals[slideFoot];
+            var delta=LeatherOffset(slideFoot,lead.ankle,lead.boot,contactLocal);
+            if(delta.magnitude<PitchBall.Radius/scale)
+                lead.ankle-=delta.normalized*(PitchBall.Radius/scale-delta.magnitude+.001f);
+        }
         if (strike < 1f)
         {
             // Leave flex in the free leg without lifting the studs. Near an
@@ -293,6 +311,12 @@ public sealed partial class FootballerVisual
             ankle = Vector3.Lerp(ankle, lastPlant, 1f - Ease(.054f, .155f, age));
         }
         BlendSlideBoot(support, ankle, boot, slideWeight);
+        if (livePose && canTrackSlideBoot && age < .30f && plants[support].hasSoleSample)
+        {
+            ref var brace=ref legGoals[support];
+            var from=transform.InverseTransformPoint(previousWorldBoot[support]);
+            brace.ankle=Vector3.MoveTowards(from,brace.ankle,bodyStep*8f);
+        }
     }
 
     void BlendSlideBoot(int foot, Vector3 ankle, Quaternion boot, float weight)

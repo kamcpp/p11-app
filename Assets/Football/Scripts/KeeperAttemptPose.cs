@@ -707,8 +707,8 @@ public sealed partial class FootballerVisual
     void LoadLiveThrow()
     {
         if (liveThrowIn <= 0f || liveThrowIn > .82f) return;
-        float pickup = Ease(.18f,.45f,liveThrowIn)*(1f-Ease(.45f,.82f,liveThrowIn));
-        hips.localPosition += new Vector3(0,-.30f,-.09f)*pickup;
+        float pickup = Ease(.18f,.45f,liveThrowIn)*(1f-Ease(.45f,.72f,liveThrowIn));
+        hips.localPosition += new Vector3(0,-.25f,-.09f)*pickup;
         chest.localRotation *= Quaternion.Euler(53f*pickup,0,0);
         hips.localRotation *= Quaternion.Euler(18f*pickup,0,0);
     }

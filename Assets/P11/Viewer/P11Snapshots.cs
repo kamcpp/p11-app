@@ -381,7 +381,10 @@ namespace P11.Viewer
                     int index = IndexOf(now, i, kick.Id);
                     if (index < 0) continue;
                     var actor = now.Players[index];
-                    if (actor.NextKickAtMs is long earlier && earlier <= at) continue;
+                    // A high control and its outgoing pass can share the same
+                    // contact mark. Prepare the release instead of a second trap.
+                    if (actor.NextKickAtMs is long earlier && (earlier < at ||
+                        (earlier == at && (actor.NextKickKind != "dribble" || kick.KickKind == "dribble")))) continue;
                     actor.NextKickAtMs = at;
                     actor.NextKickDir = kick.KickDir;
                     actor.NextKickPower = kick.KickPower;

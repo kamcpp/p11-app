@@ -583,7 +583,7 @@ public sealed class MatchFeed : MonoBehaviour
                 pose.possession = contact != "tackle" && contact != "slide" && contact != "deflection" && contact != "parry";
             }
             if (p.Slid && p.TackledAtMs is long slide && slide <= s.SimMs && s.SimMs - slide < 1000)
-                StageWorldSlide(ref pose, slide, s.SimMs, new Vector3(Mathf.Cos(p.TackleDir), 0f, Mathf.Sin(p.TackleDir)));
+                StageWorldSlide(ref pose, slide, s.SimMs, new Vector3(Mathf.Cos(p.TackleDir), 0f, Mathf.Sin(p.TackleDir)), sampled.ball, pose.position);
             // the ball it lost to a tackle (UP27's `lost_at_ms`)
             float lost = StadiumWorld.LostAgo(p, s.SimMs);
             if (lost >= 0f)
@@ -671,16 +671,16 @@ public sealed class MatchFeed : MonoBehaviour
                     pose.handPoint = stance;
                     // Coast into the mark and brake over the final step.
                     // A fixed-time blend compounds the runner's incoming speed.
-                    float remaining = Mathf.Max(0f,pose.handIn-.355f);
-                    float travel = 10.6f*(remaining < .18f ? remaining*remaining/.36f : remaining-.09f);
+                    float remaining = Mathf.Max(0f,pose.handIn-.535f);
+                    float travel = 11.6f*(remaining < .18f ? remaining*remaining/.36f : remaining-.09f);
                     var toStart = pose.position-stance;
                     // Bound the extra ground covered if a late packet only
                     // gives us part of the approach.
-                    float lead = Mathf.Min(toStart.magnitude, 3.3f*(1.35f-pose.handIn));
+                    float lead = Mathf.Min(toStart.magnitude, 4.45f*(1.35f-pose.handIn));
                     pose.position = stance+Vector3.ClampMagnitude(toStart,Mathf.Max(travel,toStart.magnitude-lead));
-                    float blend = Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(.89f,.40f,pose.handIn));
+                    float blend = Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(1.04f,.535f,pose.handIn));
                     pose.facing = Vector3.Slerp(pose.facing,lane,blend);
-                    pose.velocity *= 1f-blend;
+                    pose.velocity *= Mathf.Clamp01(remaining/.18f);
                     if (pose.handIn <= .45f)
                     {
                         pose.contactKind = ContactKind.ThrowSetup;
@@ -735,7 +735,8 @@ public sealed class MatchFeed : MonoBehaviour
                 };
                 if (tackle)
                 {
-                    if (body.Slid) StageWorldSlide(ref pose, at, now.SimMs, line);
+                    if (body.Slid) StageWorldSlide(ref pose, at, now.SimMs, line,
+                        new Vector3(next.BallX, Mathf.Max(.11f, next.BallZ), next.BallY), root);
                     else if (lead <= StandingTackleLead && pose.tacklePreview.remaining == 0f)
                     {
                         if (next.SimMs == at)
@@ -826,7 +827,7 @@ public sealed class MatchFeed : MonoBehaviour
 
     // Only the contact instant is stamped. Start the descent seven pose
     // ticks earlier and allow the same player time to rise after the slide.
-    static void StageWorldSlide(ref PlayerPose pose, long at, long now, Vector3 line)
+    static void StageWorldSlide(ref PlayerPose pose, long at, long now, Vector3 line, Vector3 ball, Vector3 root)
     {
         if (pose.slideTackle.valid || pose.slideIn > 0f || pose.placed) return;
         const int load = 7, duration = 34;
@@ -838,7 +839,8 @@ public sealed class MatchFeed : MonoBehaviour
         pose.slideTackle = new SlideTackleState {
             valid = true, startTick = contact - load, contactTick = contact, endTick = contact - load + duration,
             direction = line, age = sinceStart, duration = duration / TickRate, contactAge = age,
-            contactPoint = pose.position + line * .35f
+            contactPosition = root, hasContactPosition = true,
+            contactPoint = (ball - root).sqrMagnitude <= 1.2f * 1.2f ? ball : root + line * .8f + Vector3.up * .11f
         };
     }
 

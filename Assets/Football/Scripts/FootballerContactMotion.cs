@@ -59,6 +59,14 @@ public sealed partial class FootballerVisual
         ReadMocapSprint(frame,player);
         livePose=frame.livePose;
         liveThrowIn=player.upcomingHand==MatchFeed.ContactKind.ThrowIn ? player.handIn : -1f;
+        if(liveThrowIn>0f)
+        {
+            liveThrowStance=player.handPoint;
+            liveThrowLane=player.kickDirection;
+        }
+        else if(!livePose || frame.matchSeconds<matchSampleTime || frame.matchSeconds>matchSampleTime+.3f ||
+            player.contactKind!=MatchFeed.ContactKind.ThrowIn)
+            liveThrowLane=Vector3.zero;
         if(livePose)
         {
             ReadHighControl(player,frame.matchSeconds);
