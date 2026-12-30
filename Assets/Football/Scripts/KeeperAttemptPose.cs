@@ -37,6 +37,10 @@ public sealed partial class FootballerVisual
         float age, float shotAge, float weight)
     {
         if (!keeper) return;
+        // A rebound can launch the next dive during the push up from the turf.
+        // Capture the rendered pose before locomotion rebuilds the rig.
+        if (livePose && posed && age >= 0f && age < previousDiveAge)
+            BeginRebound(origin);
         setAge = shotAge;
         attemptDirection = direction;
         goalEnd = end;
@@ -48,6 +52,43 @@ public sealed partial class FootballerVisual
         attemptVelocity = velocity;
         attemptArrival = arrival;
         attemptRange = range;
+    }
+
+    // The local right axis of a keeper facing into the field points along
+    // +Z at the east goal and -Z at the west goal.
+    int DiveHand => attemptDirection.z * goalEnd < 0f ? 0 : 1;
+
+    bool MatchesDive(float age) => attemptAge >= 0f && attemptWeight > .001f &&
+        Mathf.Abs((attemptAge - age) - attemptArrival) < .06f;
+
+    float forwardPush;
+    bool rebound;
+    Vector3 reboundHips, reboundOffset;
+    Quaternion reboundRotation;
+    (Transform joint, Quaternion rotation)[] reboundJoints;
+
+    void BeginRebound(Vector3 origin)
+    {
+        reboundHips = hips.position;
+        reboundRotation = hips.rotation;
+        reboundJoints ??= new (Transform, Quaternion)[] {
+            (chest,default), (neck,default), (head,default),
+            (arms[0].upper,default), (arms[0].lower,default), (arms[0].end,default),
+            (arms[1].upper,default), (arms[1].lower,default), (arms[1].end,default),
+            (legs[0].upper,default), (legs[0].lower,default), (legs[0].end,default),
+            (legs[1].upper,default), (legs[1].lower,default), (legs[1].end,default)
+        };
+        for (int i = 0; i < reboundJoints.Length; ++i)
+            reboundJoints[i].rotation = reboundJoints[i].joint.localRotation;
+        rebound = true;
+        reboundOffset = Vector3.ClampMagnitude(Vector3.ProjectOnPlane(reboundHips-origin,Vector3.up),scale);
+    }
+
+    void RestoreRebound()
+    {
+        hips.SetPositionAndRotation(reboundHips,reboundRotation);
+        foreach (var (joint, rotation) in reboundJoints)
+            joint.localRotation = rotation;
     }
 
     // Called after locomotion. There is no persistent celebration state to bleed
@@ -696,7 +737,11 @@ public sealed partial class FootballerVisual
             float weight = 1f-Ease(0f,.115f,Mathf.Abs(age));
             if (weight <= 0f) return ball;
             Vector3 mark = parry ? p.contactPoint : p.handPoint;
-            int hand = (arms[0].upper.position-mark).sqrMagnitude < (arms[1].upper.position-mark).sqrMagnitude ? 0 : 1;
+            // As the chest rolls after impact the free shoulder can become
+            // closer to the mark. Keep the glove chosen by the dive solver.
+            bool onDive = MatchesDive(age);
+            int hand = onDive ? DiveHand :
+                (arms[0].upper.position-mark).sqrMagnitude < (arms[1].upper.position-mark).sqrMagnitude ? 0 : 1;
             var shoulder = arms[hand].upper.position;
             var toward = (mark-shoulder).normalized;
             var center = shoulder+Vector3.ClampMagnitude(mark-shoulder,(upperArmLength+forearmLength+.11f)*scale+PitchBall.Radius);
@@ -705,6 +750,10 @@ public sealed partial class FootballerVisual
             var rotation = Quaternion.FromToRotation(-arms[hand].end.up,toward)*arms[hand].end.rotation;
             ReachGlove(arms[hand],wrist,rotation,transform.right*(hand*2-1)-transform.forward,
                 1f-Ease(.012f,.115f,Mathf.Abs(age)));
+            // A confirmed forward push is still extending on approach.
+            // Leave the flight alone until the glove reaches the strike.
+            if (onDive && forwardPush > 0f)
+                weight *= 1f-Ease(0f,.045f,Mathf.Abs(age));
             return ball + (center-mark)*weight;
         }
 
@@ -839,7 +888,12 @@ public sealed partial class FootballerVisual
 
     partial void ApplyGoalAttempt(bool reset)
     {
-        if (attemptAge < 0f || attemptAge >= DiveDuration || reset) previousDiveAge = -1f;
+        if (attemptAge < 0f || attemptAge >= DiveDuration || reset)
+        {
+            previousDiveAge = -1f;
+            rebound = false;
+            forwardPush = 0f;
+        }
         if (cue == MatchFeed.ContactKind.ThrowSetup || cue == MatchFeed.ContactKind.ThrowIn)
         {
             if (!livePose) OverheadThrow();
@@ -885,6 +939,9 @@ public sealed partial class FootballerVisual
         float riseToBall = Ease(1.03f,1.77f,attemptHeight);
         float extension = Ease(.72f,2.04f,attemptRange);
         float takeoff = Mathf.Clamp(attemptArrival*.53f,.087f,.143f);
+        // Start on the previous support foot. The normal takeoff weight
+        // blends this pose into flight and releases each boot in turn.
+        if (rebound && t < takeoff) RestoreRebound();
         float land = Mathf.Max(takeoff+.255f+.04f*high+.19f*riseToBall,attemptArrival+.075f);
         const float brake = .158f;
         float restTime = land+brake;
@@ -900,7 +957,23 @@ public sealed partial class FootballerVisual
         float stretch = Ease(takeoff*.33f,takeoff+.125f,t);
         float absorb = Ease(land,restTime,t);
         Vector3 field = Vector3.left*goalEnd;
-        var rest = attemptOrigin + attemptDirection*restDistance + field * (.16f*scale);
+        var launch = attemptOrigin + (rebound ? reboundOffset : Vector3.zero);
+        bool starting = previousDiveAge < 0f || t < previousDiveAge;
+        if (starting)
+        {
+            // Reserve enough forward travel for a diagonal save. Keep the
+            // landing at that depth after the contact preview expires.
+            forwardPush = 0f;
+            if (livePose && handPreview == MatchFeed.ContactKind.HandParry &&
+                handRemaining > 0f && MatchesDive(-handRemaining))
+            {
+                float depth = Vector3.Dot(handTarget-launch,field);
+                // Allow for the forward lean, shoulder and glove beyond the arm.
+                float reach = (upperArmLength+forearmLength+.43f)*scale+PitchBall.Radius;
+                forwardPush = Mathf.Clamp(depth-reach,0f,.65f*scale);
+            }
+        }
+        var rest = launch + attemptDirection*restDistance + field * (.16f*scale+forwardPush);
         var original = hips.position;
         float travelFromLanding = Vector3.ProjectOnPlane(original-rest,Vector3.up).magnitude;
         float movingRecovery = Ease(.43f*scale,1.42f*scale,travelFromLanding);
@@ -911,12 +984,12 @@ public sealed partial class FootballerVisual
         float rise = Ease(restTime+Mathf.Lerp(.32f,.145f,movingRecovery),DiveDuration-.02f,t);
         float weight = attemptWeight*Ease(0f,takeoff*.87f,t)*(1f-rise);
         Quaternion square = Quaternion.LookRotation(field,Vector3.up);
-        float sign = Mathf.Sign(Vector3.Dot(square*Vector3.right,attemptDirection));
+        float sign = DiveHand == 0 ? -1f : 1f;
         float sampleStep = Mathf.Clamp(t-previousDiveAge,0f,.04f);
-        if (previousDiveAge < 0f || t < previousDiveAge)
+        if (starting)
         {
             diveHandShift = Vector3.zero;
-            int near = sign < 0f ? 0 : 1;
+            int near = DiveHand;
             var lead = legs[near].end;
             var support = legs[1-near].end;
             nearDiveSole = lead.rotation;
@@ -942,7 +1015,8 @@ public sealed partial class FootballerVisual
         // The elbow arrests the roll first. Bring the hips over a folded
         // knee before straightening, so the shoulders lead the push-up.
         y += .215f*Ease(restTime+.123f,restTime+.58f,t);
-        var body = attemptOrigin + attemptDirection*progress + field * (scale*(.035f+.125f*stretch));
+        float advance = forwardPush*Ease(.15f*takeoff,attemptArrival,t);
+        var body = launch + attemptDirection*progress + field * (advance+scale*(.035f+.125f*stretch));
         body.y = feetFloor + scale*y;
         float stayTall = 1f-Ease(attemptArrival+.025f,land,t);
         float tilt = (Mathf.Lerp(8f,Mathf.Lerp(57f,73f,extension)-19f*riseToBall*stayTall,stretch)+absorb)*
@@ -964,7 +1038,7 @@ public sealed partial class FootballerVisual
         head.localRotation = Quaternion.Slerp(head.localRotation,
             Quaternion.Euler(3f+5f*absorb,sign*17f*(1f-under),0),weight);
         float meetParry = ParryReach(out var ballContact);
-        int parryArm = sign < 0f ? 0 : 1;
+        int parryArm = DiveHand;
         var correction = Vector3.zero;
         if (meetParry > .001f)
         {
