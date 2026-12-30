@@ -635,13 +635,17 @@ public sealed class MatchFeed : MonoBehaviour
         {
             var next = buffer[j];
             if (next.SimMs <= now.SimMs) continue;
-            if (next.SimMs > now.SimMs + 500 || next.PlayMode != now.PlayMode) break;
+            // A foul may be stamped on the first stopped frame. Only
+            // preview the challenge across that boundary, never the restart.
+            bool whistle = next.PlayMode != now.PlayMode;
+            if (next.SimMs > now.SimMs + 500 || (whistle &&
+                (next.RestartCause != "foul" || next.RestartStoppedMs != next.SimMs))) break;
             for (int i = 0; i < next.Players.Count; i++)
             {
                 var body = next.Players[i];
                 if (body.Keeper || body.Id == null) continue;
                 long at = Math.Max(body.TackledAtMs ?? -1, Math.Max(body.KickedAtMs ?? -1, body.CushionedAtMs ?? -1));
-                if (at <= now.SimMs || at > next.SimMs) continue;
+                if (at <= now.SimMs || at > next.SimMs || (whistle && body.TackledAtMs != at)) continue;
                 int index = WorldIndex(now, i, body.Id);
                 if (index < 0 || sampled.players[index].placed) continue;
                 ref var pose = ref sampled.players[index];

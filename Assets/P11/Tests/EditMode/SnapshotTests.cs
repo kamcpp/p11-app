@@ -36,6 +36,62 @@ namespace P11.Tests
         }
 
         [Test]
+        public void FirstHalfEndsBeforeThePlayersCrossThePitch()
+        {
+            var snapshots = new P11Snapshots();
+            var last = snapshots.From(Frame(499, 3f, 0f));
+            var paused = Frame(500, 101f, 0f, Phase.HalfTime);
+            var position = last.Players[0].X;
+            for (int i = 0; i < 360; i++)
+            {
+                var sample = snapshots.From(paused);
+                var player = sample.Players[0];
+                if (i == 0) Assert.AreEqual(position, player.X);
+                Assert.That(player.X - position, Is.InRange(0f, .361f));
+                Assert.AreEqual((player.X - position) * 10, player.Vx, .001f);
+                position = player.X;
+            }
+            Assert.AreEqual(100.5f - P11Snapshots.HalfLength, position);
+            Assert.AreEqual(100.5f, paused.Players[0].X);
+        }
+
+        [Test]
+        public void JoiningAtHalfTimeUsesTheCurrentFormation()
+        {
+            var frame = Frame(500, 101f, 0f, Phase.HalfTime);
+            var snapshots = new P11Snapshots();
+            Assert.AreEqual(100.5f - P11Snapshots.HalfLength, snapshots.From(frame).Players[0].X);
+        }
+
+        [TestCase("direct_free_kick")]
+        [TestCase("indirect_free_kick")]
+        public void ChallengePrecedesTheForcedRetreat(string kind)
+        {
+            var snapshots = new P11Snapshots();
+            var whistle = GoalKick(11, 40);
+            whistle.Restart = new RestartFrame { Kind = kind, Cause = "foul", Side = Side.Away, StoppedTick = 12 };
+            whistle.Players[0].Action = "tackle";
+            whistle.Players[0].ActionTick = 12;
+            var challenge = snapshots.From(whistle);
+            var position = challenge.Players[0].X;
+            for (uint tick = 12; tick <= 31; tick++)
+            {
+                var frame = GoalKick(tick, 31.5f);
+                frame.Restart = whistle.Restart;
+                frame.Players[0].Action = "tackle";
+                frame.Players[0].ActionTick = 12;
+                var runner = snapshots.From(frame).Players[0];
+                Assert.AreEqual(challenge.SimMs, runner.TackledAtMs);
+                if (tick == 12) Assert.AreEqual(position, runner.X);
+                Assert.That(position - runner.X, Is.InRange(0f, .651f));
+                Assert.AreEqual((runner.X - position) * 10, runner.Vx, .001f);
+                Assert.AreEqual(31.5f, frame.Players[0].X);
+                position = runner.X;
+            }
+            Assert.AreEqual(31.5f - P11Snapshots.HalfLength, position);
+        }
+
+        [Test]
         public void GoalKickPlacementBecomesARunAndRejoinsTheMovingMark()
         {
             var snapshots = new P11Snapshots();

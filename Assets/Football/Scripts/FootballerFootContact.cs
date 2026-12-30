@@ -802,6 +802,10 @@ public sealed partial class FootballerVisual
                     var previous=transform.InverseTransformPoint((plant.lastHeel+plant.lastToe)*.5f)
                         -priorBoot[i]*((HeelStud+ForefootStud)*.5f);
                     float speed=preparing ? 7f : Mathf.Lerp(10f,14f,strike);
+                    // The swing limit is in world space. A sprint already
+                    // uses much of that speed just keeping pace with the hips.
+                    if(i==longStepFoot && !preparing && age<.01f)
+                        speed+=Mathf.Clamp(move-5f,0f,3f)*strike;
                     ankle=Vector3.MoveTowards(previous,ankle,dt*speed);
                 }
                 var axis=ankle-hip;

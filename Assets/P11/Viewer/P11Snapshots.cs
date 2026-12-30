@@ -48,13 +48,14 @@ namespace P11.Viewer
         public readonly HashSet<string> Captains = new HashSet<string>();
 
         MatchFrame previous;
-        // Only the presentation lags a forced goal-kick placement. Keep the
+        // Only the presentation lags a forced placement. Keep the
         // wire frames intact for action detection and the next tick's velocity.
         readonly Dictionary<string, (float x, float y)> returning = new();
         // The wire repeats the latest action. Remember its original presentation
         // time and launch trajectory, including through a stopped clock.
         readonly Dictionary<string, (uint tick, long at, bool lofted, bool corner, (float, float, float)? origin)> launches = new();
         long lastSim = -1;
+        long changeEndsStart;
         readonly Dictionary<string, (long at, float power, float dir)> kicks = new Dictionary<string, (long, float, float)>();
         /// <summary>Whether the stream carries the Players' actions (P11 ADR-0368): then nothing is guessed.</summary>
         bool actionsCarried;
@@ -146,7 +147,14 @@ namespace P11.Viewer
             bool goalKick = f.Restart?.Kind == "goal_kick" && previous?.Restart?.Kind == "goal_kick" &&
                 f.Restart.StoppedTick == previous.Restart.StoppedTick && f.Restart.Side == previous.Restart.Side &&
                 f.Phase == previous.Phase && sincePrevious == 100;
-            if (!goalKick) returning.Clear();
+            bool freeKick = f.Restart?.Cause == "foul" &&
+                (f.Restart.Kind == "direct_free_kick" || f.Restart.Kind == "indirect_free_kick") &&
+                previous?.Restart?.Kind == f.Restart.Kind && f.Restart.StoppedTick == previous.Restart.StoppedTick &&
+                f.Restart.Side == previous.Restart.Side && f.Phase == previous.Phase && sincePrevious == 100;
+            bool changingEnds = f.Phase == Phase.HalfTime && sincePrevious == 100 &&
+                (previous.Phase == Phase.FirstHalf || previous.Phase == Phase.HalfTime);
+            if (changingEnds && previous.Phase == Phase.FirstHalf) changeEndsStart = simMs;
+            if (!goalKick && !freeKick && !changingEnds) returning.Clear();
             foreach (var p in f.Players)
             {
                 var before = previous?.Players.Find(q => q.PlayerId == p.PlayerId);
@@ -175,12 +183,24 @@ namespace P11.Viewer
                     // its Condition, the blue bar under its Stamina (P11 ADR-0318); none carried, none shown
                     Condition = Stripped ? -1 : p.Condition,
                 };
-                if (goalKick)
+                if (changingEnds && before != null)
+                {
+                    // The first half-time packet can already contain the opposite
+                    // formation. Use the paused clock to cross the pitch.
+                    bool first = previous.Phase == Phase.FirstHalf;
+                    float jog = Math.Min(3.6f, (simMs - changeEndsStart) * .0036f);
+                    RunBack(ref b, before, p, dt, first && !velocity.HasValue, jog, true);
+                }
+                else if (goalKick || freeKick)
                 {
                     if (before == null || p.Side == f.Restart.Side || p.Goalkeeper || p.HasBall || p.Holds)
                         returning.Remove(p.PlayerId);
                     else
-                        RunBack(ref b, before, p, dt, !velocity.HasValue);
+                    {
+                        // Let the challenge finish before backing away from the ball.
+                        float away = freeKick ? Math.Clamp((simMs - restartSeenMs - 100) / 400f, 0f, 1f) : 1f;
+                        RunBack(ref b, before, p, dt, !velocity.HasValue, 7f * away, freeKick);
+                    }
                 }
                 // its call, a text cloud over its head (P11 ADR-0312)
                 if (!string.IsNullOrEmpty(p.Call)) s.Sayings[p.PlayerId] = p.Call;
@@ -268,6 +288,11 @@ namespace P11.Viewer
                     // A repeated source tick shifts the presentation clock.
                     // Schedule the standing challenge on that same timeline.
                     b.TackledAtMs = p.Action == "tackle" ? simMs + ((long)p.ActionTick - frame.Tick) * 100L : at;
+                    // The foul is announced on the last contested sample,
+                    // one tick before the referee moves the offender.
+                    if (p.Action == "tackle" && frame.Restart?.Cause == "foul" &&
+                        p.ActionTick == frame.Restart.StoppedTick)
+                        b.TackledAtMs = restartSeenMs;
                     b.TackleDir = p.ActionDirection;
                     b.Slid = p.Action == "slide";
                     break;
@@ -393,11 +418,11 @@ namespace P11.Viewer
             return Speed(vx, vy) > FastestRun ? null : (vx, vy);
         }
 
-        // When the ball is placed for a goal kick, an opponent still
-        // inside the area can be moved to its edge in one tick. Continue
+        // Restarts and changes of ends can place a player many metres
+        // away in one tick. Keep the feed coordinates intact and continue
         // the run at source cadence, easing into the moving mark. Between()
         // then interpolates the same path and stride speed at any render rate.
-        void RunBack(ref StadiumBody body, PlayerFrame before, PlayerFrame player, float dt, bool placed)
+        void RunBack(ref StadiumBody body, PlayerFrame before, PlayerFrame player, float dt, bool placed, float run, bool turnToRun)
         {
             if (!returning.TryGetValue(body.Id, out var from))
             {
@@ -407,7 +432,7 @@ namespace P11.Viewer
 
             float dx = body.X - from.x, dy = body.Y - from.y;
             float distance = Speed(dx, dy);
-            const float run = 7f, braking = 6f; // m/s and m/s²
+            const float braking = 6f; // m/s and m/s²
             float limit = player.TopSpeed > 0 ? Math.Min(run, player.TopSpeed) : run;
             // Relative speed that can brake to the target speed in the
             // remaining distance. Never push the player past the mark.
@@ -424,6 +449,10 @@ namespace P11.Viewer
             }
             body.Vx = (body.X - from.x) / dt;
             body.Vy = (body.Y - from.y) / dt;
+            // Keep short recovery steps facing the challenge. Once running,
+            // face the route until the final braking step.
+            if (turnToRun && Speed(body.Vx, body.Vy) > 2f)
+                body.Facing = (float)Math.Atan2(body.Vy, body.Vx);
         }
 
         /// <summary>The play mode the viewer knows for a phase.</summary>

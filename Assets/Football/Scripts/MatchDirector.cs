@@ -570,6 +570,16 @@ public sealed class MatchDirector : MonoBehaviour
         finish.PoseReaction(i, player);
     }
 
+    // A shoulder recovery also shifts the hips and solves both knees.
+    // Advance it on the same samples as the underlying stride.
+    void ResolveContests(MatchFeed.Frame play, float dt, bool reset)
+    {
+#if UNITY_EDITOR
+        if (SkipShoulderContestsForCapture) return;
+#endif
+        FootballerVisual.ResolveShoulderContests(play, players, dt, reset);
+    }
+
     // A substep advances the skeleton and its contact history only. Audio,
     // the camera, boards and the match clock still update once per render.
     void AnimateBetweenFrames(Vexus.Viewer.World.StadiumSnapshot world)
@@ -586,6 +596,7 @@ public sealed class MatchDirector : MonoBehaviour
             players[i].SetBallContext(play.ball, p.contactKind, p.contactPoint, p.contactAge, p.placed);
             PosePlayer(i, p, p.position, p.velocity, dt);
         }
+        ResolveContests(play, dt, false);
         poseTime = play.matchSeconds;
     }
 
@@ -799,10 +810,7 @@ public sealed class MatchDirector : MonoBehaviour
             float distance = p.possession ? -1 : (frame.ball - p.position).sqrMagnitude;
             if (distance < closest) { closest = distance; nearest = i; }
         }
-#if UNITY_EDITOR
-        if (!SkipShoulderContestsForCapture)
-#endif
-            FootballerVisual.ResolveShoulderContests(frame, players, animDt, cut);
+        ResolveContests(frame, feed.IsLive ? playerDt : animDt, cut);
         for (int i = 0; i < players.Length; i++)
             if (atlasPlayers[i]) atlasPlayers[i].Pose(frame, i, animDt, cut || frame.players[i].placed);
         ball.position = visibleBall;
