@@ -534,6 +534,12 @@ public sealed class ViewerOverlay : VisualElement
         if (root != null && Screen.height > 0 && root.layout.height > 0)
             // (on a phone this layer is already above the home bar)
             board.style.bottom = (MatchRadar.BottomGap(Screen.safeArea) - (Phone.On ? Screen.safeArea.yMin : 0f)) * root.layout.height / Screen.height;
+        // (a phone's panels under the replay's controls, never over them)
+        if (Phone.On)
+        {
+            float under = replayBar.resolvedStyle.display == DisplayStyle.Flex ? replayBar.layout.yMax + 4 : 38;
+            foreach (var p in new[] { eventsPanel, statsPanel, inspector }) p.style.top = under;
+        }
         if (Phone.On && root != null && root.layout.width > 0) PlaceBoard(Screen.width / root.layout.width);
         if (f == null || info == null) return;
         score.text = $"{f.HomeGoals} – {f.AwayGoals}";

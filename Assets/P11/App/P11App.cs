@@ -212,7 +212,24 @@ public sealed class P11App : MonoBehaviour
                 if (Arg("-p11Match") is string match)
                 {
                     await OpenMatchById(match);
-                    if (Arg("-p11Settings") != null) overlay.ToggleSettings(Session?.Me?.Id);
+                    if (Arg("-p11Settings") is string settingsAt)
+                    {
+                        overlay.ToggleSettings(Session?.Me?.Id);
+                        // (its last lines)
+                        if (settingsAt == "end") overlay.schedule.Execute(() =>
+                        {
+                            var list = overlay.Q(className: "settings-menu")?.Q<ScrollView>();
+                            if (list != null) list.verticalScroller.value = list.verticalScroller.highValue;
+                        }).Every(500);
+                    }
+                    if (Arg("-p11Inspect") != null)
+                    {
+                        while (feed.Source?.Latest == null) await Awaitable.NextFrameAsync();
+                        ViewerContext.Inspected = feed.Source.Latest.Players[5].PlayerId;
+                    }
+                    // (the Match opened again with its sides' names closes them)
+                    if (Arg("-p11Panels") != null) await System.Threading.Tasks.Task.Delay(6000);
+                    if (Arg("-p11Panels") != null) { overlay.ToggleEvents(); overlay.ToggleStatistics(); }
                     // the side's commands opened, and a mentality sent, for a test run
                     if (Arg("-p11Commands") != null && commands != null)
                     {
