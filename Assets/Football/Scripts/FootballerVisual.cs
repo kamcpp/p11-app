@@ -424,27 +424,26 @@ public sealed partial class FootballerVisual : MonoBehaviour
         sitWeight=Mathf.MoveTowards(sitWeight,sitting?1f:0f,Mathf.Clamp(dt,0f,.1f)/.9f);
         if(!hips || sitWeight<=0f) return;
         float w=Mathf.SmoothStep(0f,1f,sitWeight);
-        hips.localPosition=Vector3.Lerp(hips.localPosition,new Vector3(0f,-.80f,-.06f),w);
+        // The rig origin is on the pitch. Preserve each standing foot as
+        // the hips descend, then bring the soles forward under bent knees.
+        var left = transform.InverseTransformPoint(legs[0].end.position);
+        var right = transform.InverseTransformPoint(legs[1].end.position);
+        hips.position = transform.TransformPoint(Vector3.Lerp(
+            transform.InverseTransformPoint(hips.position), new Vector3(0f,.16f,-.16f), w));
         chest.localRotation=Quaternion.Slerp(chest.localRotation,Quaternion.Euler(-16f,0f,0f),w);
         for(int i=0;i<2;i++)
         {
             int side=i*2-1;
             var leg=legs[i];
             Vector3 hip=transform.InverseTransformPoint(leg.upper.position);
-            Vector3 ankle=new Vector3(hip.x+side*.05f,.09f,hip.z+.58f);
-            Vector3 aim=ankle-hip;
-            float d=Mathf.Clamp(aim.magnitude,.12f,femur+tibia-.01f);
-            Vector3 axis=aim.normalized;
-            Vector3 up=Vector3.ProjectOnPlane(new Vector3(side*.12f,1f,.2f),axis).normalized;
-            float along=(femur*femur-tibia*tibia+d*d)/(2*d);
-            float across=Mathf.Sqrt(Mathf.Max(0f,femur*femur-along*along));
-            Vector3 knee=hip+axis*along+up*across;
-            Vector3 foot=hip+axis*d;
-            leg.upper.rotation=Quaternion.Slerp(leg.upper.rotation,
-                transform.rotation*Quaternion.FromToRotation(Vector3.down,(knee-hip).normalized),w);
-            leg.lower.rotation=Quaternion.Slerp(leg.lower.rotation,
-                transform.rotation*Quaternion.FromToRotation(Vector3.down,(foot-knee).normalized),w);
-            leg.end.rotation=Quaternion.Slerp(leg.end.rotation,transform.rotation*Quaternion.Euler(-18f,side*8f,0f),w);
+            var rotation = Quaternion.Slerp(leg.end.rotation,
+                transform.rotation*Quaternion.Euler(-9f,side*8f,0f),w);
+            float floor = -BootSoleHeight(rotation)/scale;
+            var ankle = Vector3.Lerp(i==0 ? left : right, new Vector3(hip.x+side*.05f,floor,hip.z+.58f), w);
+            ankle.y = Mathf.Max(floor,ankle.y);
+            AimBentLimb(leg,transform.TransformPoint(ankle),femur,tibia,
+                transform.TransformDirection(new Vector3(side*.1f,w,1f-w).normalized));
+            leg.end.rotation = rotation;
             // its hands on the grass behind it
             ReachWithArm(i,new Vector3(side*.30f,.05f,hip.z-.30f),new Vector3(side,0f,-.4f),Vector3.down,w);
         }
@@ -814,6 +813,8 @@ public sealed partial class FootballerVisual : MonoBehaviour
         PoseFoulFall();
         TrackCushion();
         SteadyNeck(reset,dt);
+        if(keeper && livePose && !reset && !preparing && passWeight<.01f && dt>.0001f && dt<.075f)
+            EaseKeeperKnees(dt);
         for(int i=0;i<2;i++)
         {
             ref var plant=ref plants[i];

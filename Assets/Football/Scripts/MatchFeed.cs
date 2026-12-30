@@ -672,7 +672,10 @@ public sealed class MatchFeed : MonoBehaviour
                     // Coast into the mark and brake over the final step.
                     // A fixed-time blend compounds the runner's incoming speed.
                     float remaining = Mathf.Max(0f,pose.handIn-.535f);
-                    float travel = 11.6f*(remaining < .18f ? remaining*remaining/.36f : remaining-.09f);
+                    // Leave room for sideways motion as the approach turns
+                    // towards the touchline, then take the final step straight.
+                    float travel = 11.6f*(remaining < .18f ? remaining*remaining/.36f : remaining-.09f)
+                        - .65f*Mathf.Max(0f,remaining-.32f);
                     var toStart = pose.position-stance;
                     // Bound the extra ground covered if a late packet only
                     // gives us part of the approach.

@@ -703,6 +703,14 @@ public sealed partial class FootballerVisual
     Vector3 lastGrip;
     float lastGripTime = -1f;
 
+    // Use the same on-screen pickup point for foot clearance and hand placement.
+    static Vector3 ThrowPickupMark(Vector3 stance, Vector3 direction)
+    {
+        var pickup = stance+direction*.48f;
+        pickup.y = PitchBall.Radius;
+        return pickup;
+    }
+
     // Crouch before the leg solve, keeping the locomotion foot locks.
     void LoadLiveThrow()
     {
@@ -754,7 +762,8 @@ public sealed partial class FootballerVisual
             // Leave the flight alone until the glove reaches the strike.
             if (onDive && forwardPush > 0f)
                 weight *= 1f-Ease(0f,.045f,Mathf.Abs(age));
-            return ball + (center-mark)*weight;
+            var presented = ball + (center-mark)*weight;
+            return saving ? ClearIncomingGloves(presented, p.handIn) : presented;
         }
 
         bool overhead = setup || throwing;
@@ -772,8 +781,7 @@ public sealed partial class FootballerVisual
             // The server can otherwise relocate it during the approach.
             if (setup)
             {
-                var pickup = p.handPoint+p.kickDirection*.48f;
-                pickup.y = PitchBall.Radius;
+                var pickup = ThrowPickupMark(p.handPoint,p.kickDirection);
                 ball = Vector3.Lerp(ball,pickup,Ease(-1.25f,-.72f,time));
             }
             if (time < -.78f) return ball;
@@ -838,7 +846,32 @@ public sealed partial class FootballerVisual
             ReachGlove(arms[i],wrist,rotation,pole,blend);
         }
         if (outgoing) return ball+(lastGrip-p.contactPoint)*(1f-Ease(0f,.16f,time));
-        return Vector3.Lerp(ball,target,carry);
+        var displayed = Vector3.Lerp(ball,target,carry);
+        return catching ? ClearIncomingGloves(displayed, p.handIn) : displayed;
+    }
+
+    // Before the strike, keep the incoming ball on the outside of the
+    // fingers. Use the same rounded pads as the glove-to-turf test. Carry
+    // the ball on the original approach side even during a diving sweep.
+    Vector3 ClearIncomingGloves(Vector3 ball, float lead)
+    {
+        if(lead<=0f || lead>.16f) return ball;
+        for(int i=0;i<2;i++)
+        {
+            var wrist=arms[i].end;
+            var local=wrist.InverseTransformPoint(ball);
+            if(local.sqrMagnitude>.31f*.31f) continue;
+            var palm=new Vector3(0f,-.055f,.004f);
+            var outward=(local-palm).normalized;
+            if(outward.sqrMagnitude<.1f) outward=Vector3.up;
+            // Project the pad support along the separating normal.
+            var rotation=Quaternion.FromToRotation(outward,Vector3.down);
+            float clearance=PitchBall.Radius-GloveBottom(rotation,2*i-1)
+                +.016f*Ease(0f,.045f,lead);
+            float depth=clearance-Vector3.Dot(outward,local)*scale;
+            if(depth>0f) ball+=wrist.TransformDirection(outward)*depth;
+        }
+        return ball;
     }
 
     float ParryReach(out Vector3 point)

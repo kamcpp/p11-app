@@ -359,7 +359,9 @@ namespace P11.Tests
         [TestCase(17)]
         [TestCase(33)]
         [TestCase(83)]
-        public void PuntingKeeperReleasesAtTheStartOfBallTravel(int offset)
+        [TestCase(0, "pass")]
+        [TestCase(33, "pass")]
+        public void PuntingKeeperReleasesAtTheStartOfBallTravel(int offset, string action = "punt")
         {
             var snapshots = new P11Snapshots();
             var held = Frame(10, 99.5f, 0);
@@ -367,7 +369,7 @@ namespace P11.Tests
             held.Players[1].Holds = true;
             var start = snapshots.From(held);
             var punt = Frame(11, 98, -15);
-            punt.Players[1].Action = "punt";
+            punt.Players[1].Action = action;
             punt.Players[1].ActionTick = 11;
             var end = snapshots.From(punt);
             Vexus.Viewer.World.StadiumWorld.MarkReleases(start, end);
@@ -398,6 +400,93 @@ namespace P11.Tests
             Assert.AreEqual("shot", preview.Players[0].NextKickKind);
             Assert.AreEqual(mark.SimMs, flight.Players[0].KickedAtMs);
             Assert.AreEqual(mark.BallX, flight.Players[0].KickOrigin.Value.Item1);
+        }
+
+        [Test]
+        public void LatePlacementOnFirstLiveTickStillStartsARetreat()
+        {
+            var snapshots = new P11Snapshots();
+            var whistle = GoalKick(11, 40);
+            whistle.Restart = new RestartFrame { Kind="direct_free_kick", Cause="foul", Side=Side.Away, StoppedTick=12 };
+            float x = snapshots.From(whistle).Players[0].X;
+            for (uint tick = 12; tick <= 35; tick++)
+            {
+                var play = GoalKick(tick, 31);
+                play.Restart = null;
+                var runner = snapshots.From(play).Players[0];
+                Assert.That(x - runner.X, Is.InRange(0f, .651f));
+                x = runner.X;
+            }
+            Assert.AreEqual(31 - P11Snapshots.HalfLength, x);
+        }
+
+        [Test]
+        public void ScorersReturnOverSeveralSecondsWithoutChangingTheWirePosition()
+        {
+            var snapshots = new P11Snapshots();
+            float x = snapshots.From(GoalKick(10, 78)).Players[0].X;
+            for (uint tick = 11; tick <= 54; tick++)
+            {
+                var frame = GoalKick(tick, 35);
+                frame.Restart = new RestartFrame { Kind="kick_off", Cause="goal", Side=Side.Home, StoppedTick=11 };
+                var runner = snapshots.From(frame).Players[0];
+                Assert.That(x - runner.X, Is.InRange(0f, 1.161f));
+                Assert.AreEqual(35, frame.Players[0].X);
+                x = runner.X;
+            }
+            Assert.AreEqual(35 - P11Snapshots.HalfLength, x);
+        }
+
+        [Test]
+        public void VolleyStartsOnTheIncomingSideOfTheDeparture()
+        {
+            var snapshots = new P11Snapshots();
+            var high = Frame(10, 52, 0);
+            high.Ball.Z = 1.03f;
+            var mark = snapshots.From(high);
+            var away = Frame(11, 53, 12);
+            away.Players[0].X = 51.8f;
+            away.Players[0].Action = "pass";
+            away.Players[0].ActionTick = 11;
+            var kicker = snapshots.From(away).Players[0];
+            Assert.AreEqual(mark.SimMs, kicker.KickedAtMs);
+            Assert.AreEqual(mark.BallZ, kicker.KickOrigin.Value.Item3);
+        }
+
+        [TestCase(2.46f, 1.75f, 33)]
+        [TestCase(1.92f, 1.54f, 0)]
+        public void EarlyHeaderUsesTheIncomingFlight(float start, float end, int offset)
+        {
+            var snapshots = new P11Snapshots();
+            var incoming = Frame(10, 52, 4);
+            incoming.Ball.Z = start;
+            var first = snapshots.From(incoming);
+            var hit = Frame(11, 52.3f, 6);
+            hit.Ball.Z = end;
+            hit.Players[0].Action = "header";
+            hit.Players[0].ActionTick = 12;
+            var last = snapshots.From(hit);
+            var header = last.Players[0];
+            Assert.AreEqual(last.SimMs - offset, header.KickedAtMs);
+            var at = Vexus.Viewer.World.StadiumWorld.Between(first, last, header.KickedAtMs.Value);
+            Assert.AreEqual(at.BallZ, header.KickOrigin.Value.Item3, .0001f);
+            Assert.AreEqual(at.BallX, header.KickOrigin.Value.Item1, .0001f);
+        }
+
+        [Test]
+        public void DescendingDribbleUsesCurrentHeightWithoutAHorizontalApproach()
+        {
+            var snapshots = new P11Snapshots();
+            var high = Frame(10, 50, 3);
+            high.Ball.Z = 1.03f;
+            snapshots.From(high);
+            var tap = Frame(11, 50.3f, 3);
+            tap.Ball.Z = .73f;
+            tap.Players[0].Action = "dribble";
+            tap.Players[0].ActionTick = 11;
+            var hit = snapshots.From(tap);
+            Assert.AreEqual(hit.SimMs, hit.Players[0].KickedAtMs);
+            Assert.AreEqual(hit.BallZ, hit.Players[0].KickOrigin.Value.Item3);
         }
 
         [TestCase(1.76f, 1.2f, true)]

@@ -40,6 +40,46 @@ public sealed class MatchDirector : MonoBehaviour
     PlayerStudio studio, generated;
     SquadRecipe squad, home, away;
 
+    string[] playerIds;
+
+    // A dismissal changes slots but does not change the remaining players.
+    // Reuse only an unambiguous subset of the same team's existing rigs.
+    bool KeepRemainingPlayers(MatchFeed.PlayerPose[] roster)
+    {
+        if (!feed.IsLive || playerIds == null || roster.Length >= players.Length ||
+            usingMatchdaySquads != UseMatchdaySquads || roster.Length == 0) return false;
+        var retained = new bool[players.Length];
+        var lineup = new FootballerVisual[roster.Length];
+        var atlas = new AtlasMatchPlayer[roster.Length];
+        var keys = new (int, int, int)[roster.Length];
+        var ids = new string[roster.Length];
+        int focus = -1;
+        for (int i = 0; i < roster.Length; i++)
+        {
+            var p = roster[i];
+            if (string.IsNullOrEmpty(p.id)) return false;
+            int old = System.Array.IndexOf(playerIds, p.id);
+            if (old < 0 || retained[old] || appearanceKeys[old] != (p.team,p.number,p.squadV4) ||
+                players[old].IsKeeper != p.keeper) return false;
+            retained[old] = true;
+            lineup[i] = players[old];
+            atlas[i] = atlasPlayers[old];
+            keys[i] = appearanceKeys[old];
+            ids[i] = p.id;
+            if (old == featuredPlayer) focus = i;
+        }
+        for (int i = 0; i < players.Length; i++)
+            if (!retained[i]) Retire(players[i]);
+        players = lineup;
+        atlasPlayers = atlas;
+        appearanceKeys = keys;
+        playerIds = ids;
+        featuredPlayer = focus;
+        separationTick = -1;
+        GetComponent<BootContactShadows>()?.SetPlayers(players);
+        return true;
+    }
+
     bool RosterChanged(MatchFeed.PlayerPose[] roster)
     {
         if (usingMatchdaySquads != UseMatchdaySquads || appearanceKeys.Length != roster.Length) return true;
@@ -521,16 +561,18 @@ public sealed class MatchDirector : MonoBehaviour
         if (rebuildPlayers && players != null) RemovePlayers();
     }
 
+    static void Retire(FootballerVisual player)
+    {
+        player.gameObject.SetActive(false);
+        player.transform.SetParent(null, false);
+        Destroy(player.gameObject);
+    }
+
     void RemovePlayers()
     {
-        foreach (var player in players)
-        {
-            player.gameObject.SetActive(false);
-            // Destroy is deferred. Keep same-frame lookups on the new roster.
-            player.transform.SetParent(null,false);
-            Destroy(player.gameObject);
-        }
+        foreach (var player in players) Retire(player);
         players = null;
+        playerIds = null;
     }
 
     public void OpenScenario(string path)
@@ -618,7 +660,7 @@ public sealed class MatchDirector : MonoBehaviour
         Part("the ad boards");
         scoreboard.Show(frame.homeName, frame.awayName, frame.homeScore, frame.awayScore, frame.clockSeconds);
         // A feed change can replace the lineup during a seek. Keep the requested clock.
-        if (players != null && RosterChanged(frame.players)) RemovePlayers();
+        if (players != null && RosterChanged(frame.players) && !KeepRemainingPlayers(frame.players)) RemovePlayers();
         // (UP12, kam: "Team's colours, stand-in faces (Recommended)": a match of this platform's
         // Teams dressed in their colors and crests, its players' faces by shirt number; the bodies
         // built again when the look changes, a crest arriving included)
@@ -638,6 +680,7 @@ public sealed class MatchDirector : MonoBehaviour
             Part("the look");
             usingMatchdaySquads = UseMatchdaySquads;
             building = new FootballerVisual[frame.players.Length];
+            playerIds = new string[building.Length];
             appearanceKeys=new (int,int,int)[building.Length];
             atlasPlayers = new AtlasMatchPlayer[building.Length];
             var atlasPrefab = Resources.Load<GameObject>("Atlas/Number 8");
@@ -690,6 +733,7 @@ public sealed class MatchDirector : MonoBehaviour
                 int i = built;
                 partClock.Restart();
                     var p = frame.players[i];
+                    playerIds[i] = p.id;
                     appearanceKeys[i]=(p.team,p.number,p.squadV4);
                     var actor = new GameObject((p.team == 0 ? "Home " : "Away ") + p.number);
                     actor.transform.SetParent(transform, false);

@@ -53,7 +53,7 @@ namespace P11.Viewer
         readonly Dictionary<string, (float x, float y)> returning = new();
         // The wire repeats the latest action. Remember its original presentation
         // time and launch trajectory, including through a stopped clock.
-        readonly Dictionary<string, (uint tick, string kind, long at, bool lofted, bool corner, (float, float, float)? origin)> launches = new();
+        readonly Dictionary<string, (uint tick, string kind, long at, bool lofted, bool corner, (float, float, float)? origin, bool dropped)> launches = new();
         readonly Dictionary<string, (uint tick, long at, (float, float, float, float, float) mark)> hands = new();
         readonly Dictionary<string, (uint tick, string kind, long at)> challenges = new();
         long lastSim = -1;
@@ -155,6 +155,11 @@ namespace P11.Viewer
             // restart may carry just the foul event, with play already live.
             bool continuous = previous != null && previous.Phase == f.Phase &&
                 sincePrevious == 100 && f.Tick == previous.Tick + 1;
+            bool afterGoal = continuous && f.Restart?.Kind == "kick_off" && f.Restart.Cause == "goal";
+            // With a one-tick whistle the defenders may be placed on
+            // resumption, before there is a pending return to carry over.
+            bool resuming = continuous && f.Restart == null && previous.Restart?.Cause == "foul" &&
+                (previous.Restart.Kind == "direct_free_kick" || previous.Restart.Kind == "indirect_free_kick");
             bool freeKick = continuous && f.Restart?.Cause == "foul" &&
                 (f.Restart.Kind == "direct_free_kick" || f.Restart.Kind == "indirect_free_kick");
             var foul = continuous && f.Restart == null && f.Events.Count > 0
@@ -166,6 +171,8 @@ namespace P11.Viewer
                 retiringSide = foul.Side;
                 foulPlacementStart = simMs;
             }
+            if (resuming && foul == null)
+                retiringSide = previous.Restart.Side == Side.Home ? Side.Away : Side.Home;
             if (freeKick)
             {
                 // A short restart can be taken before the defenders reach
@@ -176,7 +183,7 @@ namespace P11.Viewer
             bool changingEnds = f.Phase == Phase.HalfTime && sincePrevious == 100 &&
                 (previous.Phase == Phase.FirstHalf || previous.Phase == Phase.HalfTime);
             if (changingEnds && previous.Phase == Phase.FirstHalf) changeEndsStart = simMs;
-            if ((!goalKick && !freeKick && !changingEnds && !retiringSide.HasValue) ||
+            if ((!afterGoal && !goalKick && !freeKick && !changingEnds && !retiringSide.HasValue) ||
                 foul != null || (freeKick && restartSeenMs == simMs)) returning.Clear();
             foreach (var p in f.Players)
             {
@@ -206,7 +213,13 @@ namespace P11.Viewer
                     // its Condition, the blue bar under its Stamina (P11 ADR-0318); none carried, none shown
                     Condition = Stripped ? -1 : p.Condition,
                 };
-                if (changingEnds && before != null)
+                if (afterGoal && before != null)
+                {
+                    // The formation can move by half a pitch in one packet.
+                    // Cover that distance over the remaining kickoff wait.
+                    RunBack(ref b, before, p, dt, !velocity.HasValue, 11.6f, true, formation: true);
+                }
+                else if (changingEnds && before != null)
                 {
                     // The first half-time packet can already contain the opposite
                     // formation. Use the paused clock to cross the pitch.
@@ -223,7 +236,7 @@ namespace P11.Viewer
                     {
                         // Let the challenge finish before backing away from the ball.
                         float away = goalKick ? 1f : Math.Clamp((simMs - foulPlacementStart - 100) / 400f, 0f, 1f);
-                        bool placed = !velocity.HasValue && (goalKick || freeKick || foul != null);
+                        bool placed = !velocity.HasValue && (goalKick || freeKick || resuming || foul != null);
                         RunBack(ref b, before, p, dt, placed, 7f * away, !goalKick);
                     }
                 }
@@ -285,11 +298,26 @@ namespace P11.Viewer
                             var mark = previous.Ball;
                             if (runner != null && mark.Z >= 1.45f && mark.Z <= 2.45f &&
                                 Speed(p.X - runner.X, p.Y - runner.Y) <= FastestRun * .1f &&
-                                Speed(mark.X - runner.X, mark.Y - runner.Y) <= .6f &&
+                                Speed(mark.X - runner.X, mark.Y - runner.Y) <= .75f &&
                                 Speed(frame.Ball.X - p.X, frame.Ball.Y - p.Y) > .6f)
                             {
                                 at = simMs - 100;
                                 origin = (mark.X - HalfLength, mark.Y - HalfWidth, mark.Z);
+                            }
+                            else if (runner != null && p.ActionTick == frame.Tick + 1 &&
+                                frame.Ball.Z >= 1.4f && frame.Ball.Z <= 2.45f &&
+                                Speed(frame.Ball.X - p.X, frame.Ball.Y - p.Y) <= .8f)
+                            {
+                                // Some headers are announced one tick early.
+                                // On a steep descent the ball can cross the
+                                // face before this first outgoing packet.
+                                bool crossing = mark.Z > frame.Ball.Z + .5f &&
+                                    Speed(mark.X - runner.X, mark.Y - runner.Y) < .85f;
+                                float back = crossing ? .33f : 0f;
+                                at = crossing ? simMs - 33 : simMs;
+                                origin = (frame.Ball.X + (mark.X - frame.Ball.X)*back - HalfLength,
+                                    frame.Ball.Y + (mark.Y - frame.Ball.Y)*back - HalfWidth,
+                                    frame.Ball.Z + (mark.Z - frame.Ball.Z)*back);
                             }
                         }
                         else if (recent && continuous && (strike || p.Action == "dribble"))
@@ -308,15 +336,38 @@ namespace P11.Viewer
                                 bool incoming = (receiving || p.ActionTick > frame.Tick) &&
                                     (distance > .79f || receiving) && nextDistance < distance - .08f &&
                                     nextDistance < 1.1f && frame.Ball.Z <= .82f;
+                                // When an actual reception is stamped now, a
+                                // descending ball may approach vertically, with
+                                // little horizontal change. Keep future ticks
+                                // intact for a control and pass sharing a mark.
+                                bool receivingNow = p.Action == "dribble" && p.ActionTick == frame.Tick;
+                                if (receivingNow && mark.Z > .82f && frame.Ball.Z > .4f &&
+                                    frame.Ball.Z <= .82f && nextDistance < .85f)
+                                    incoming = true;
+                                // A late interception can still be closing at the
+                                // previous packet. Do not send a foot 1.5 m ahead.
+                                if (pass && distance > 1.3f && nextDistance < 1.22f &&
+                                    nextDistance < distance - .2f && frame.Ball.Z <= .35f)
+                                    incoming = true;
+                                if (receivingNow && distance > .95f &&
+                                    nextDistance < .75f && frame.Ball.Z <= .18f)
+                                    incoming = true;
                                 if (incoming) mark = frame.Ball;
-                                if ((incoming || distance <= KickReach) && mark.Z <= .82f)
+                                // A descending first-time volley leaves the foot
+                                // between packets. Use the incoming position,
+                                // before the outgoing velocity carries it away.
+                                bool volley = pass && distance <= 1f && mark.Z > .82f && mark.Z <= 1.15f &&
+                                    nextDistance > distance + .16f;
+                                if ((incoming || distance <= KickReach) && (mark.Z <= .82f || volley))
                                 {
                                     at = incoming ? simMs : simMs - 100;
                                     origin = (mark.X - HalfLength, mark.Y - HalfWidth, mark.Z);
                                 }
                             }
                         }
-                        launches[p.PlayerId] = launch = (p.ActionTick, p.Action, at, lofted, corner, origin);
+                        launches[p.PlayerId] = launch = (p.ActionTick, p.Action, at, lofted, corner, origin,
+                            pass && continuous && p.Goalkeeper && !p.Holds &&
+                            previous.Players.Exists(q => q.PlayerId == p.PlayerId && q.Holds));
                     }
                     b.KickOrigin = launch.origin;
                     b.KickLofted = launch.lofted;
@@ -324,7 +375,10 @@ namespace P11.Viewer
                     b.KickedAtMs = launch.at;
                     b.KickPower = p.ActionSpeed;
                     b.KickDir = p.ActionDirection;
-                    b.KickKind = p.Action;
+                    // A keeper can distribute with a normal pass instead
+                    // of a punt. A generic loss of possession must not
+                    // supersede that kick with a second hand release.
+                    b.KickKind = launch.dropped ? "punt" : p.Action;
                     break;
                 case "tackle": case "slide":
                     if (!challenges.TryGetValue(p.PlayerId, out var challenge) ||
@@ -483,7 +537,7 @@ namespace P11.Viewer
         // away in one tick. Keep the feed coordinates intact and continue
         // the run at source cadence, easing into the moving mark. Between()
         // then interpolates the same path and stride speed at any render rate.
-        void RunBack(ref StadiumBody body, PlayerFrame before, PlayerFrame player, float dt, bool placed, float run, bool turnToRun)
+        void RunBack(ref StadiumBody body, PlayerFrame before, PlayerFrame player, float dt, bool placed, float run, bool turnToRun, bool formation = false)
         {
             if (!returning.TryGetValue(body.Id, out var from))
             {
@@ -493,8 +547,8 @@ namespace P11.Viewer
 
             float dx = body.X - from.x, dy = body.Y - from.y;
             float distance = Speed(dx, dy);
-            const float braking = 6f; // m/s and m/s²
-            float limit = player.TopSpeed > 0 ? Math.Min(run, player.TopSpeed) : run;
+            float braking = formation ? 10f : 6f; // m/s and m/s²
+            float limit = !formation && player.TopSpeed > 0 ? Math.Min(run, player.TopSpeed) : run;
             // Relative speed that can brake to the target speed in the
             // remaining distance. Never push the player past the mark.
             float lag = placed ? distance : Speed(before.X - HalfLength - from.x, before.Y - HalfWidth - from.y);
