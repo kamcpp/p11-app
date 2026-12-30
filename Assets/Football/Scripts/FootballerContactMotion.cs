@@ -335,7 +335,10 @@ public sealed partial class FootballerVisual
         // Keep the plant at that instant until the authoritative cue arrives.
         float atImpact=matchSampleTime+plannedIn;
         bool hit=priorPreparation && cue==kickPlantKind && NewBallCue && cueAge>=0f && cueAge<.18f;
-        preparing=plannedKick!=MatchFeed.ContactKind.None && plannedIn>.0001f && plannedIn<lead &&
+        // A live header has its own takeoff and landing. A foot backswing
+        // would cancel PoseHeader and send a boot towards the aerial mark.
+        preparing=plannedKick!=MatchFeed.ContactKind.None && plannedKick!=MatchFeed.ContactKind.Header &&
+            plannedIn>.0001f && plannedIn<lead &&
             !receivingFirst && !hit;
         if(!preparing && priorPreparation && !hit && Mathf.Abs(matchSampleTime-preparedKickAt)<.034f)
         {

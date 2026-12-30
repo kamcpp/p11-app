@@ -187,10 +187,12 @@ public sealed partial class FootballerVisual
         }
     }
 
+    const float HeaderRecoveryEnd = .51f;
+    bool RecoveringHeader => cue == MatchFeed.ContactKind.Header && cueAge >= 0f && cueAge < HeaderRecoveryEnd;
+
     bool PoseHeader()
     {
-        const float recoveryEnd = .51f;
-        bool contact = cue == MatchFeed.ContactKind.Header && cueAge >= 0f && cueAge < recoveryEnd;
+        bool contact = RecoveringHeader;
         if (!contact && headerIn <= 0f) return false;
         Vector3 point = contact ? contactPoint : headerPoint;
         float time = contact ? cueAge : -headerIn;
@@ -232,7 +234,7 @@ public sealed partial class FootballerVisual
         // Absorb the descent before the sole settles, then unfold into
         // the next stride more gradually than the initial knee bend.
         float landing = jump*Ease(halfFlight-.042f,halfFlight+.100f,time)*
-            (1f-Ease(halfFlight+.100f,recoveryEnd,time));
+            (1f-Ease(halfFlight+.100f,HeaderRecoveryEnd,time));
         float takeoff = time+halfFlight;
         float dip = Ease(-.35f,-halfFlight-.066f,time)*(1f-Ease(-.066f,.008f,takeoff));
         load = Mathf.Lerp(load,dip,jump);

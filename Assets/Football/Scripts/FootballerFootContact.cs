@@ -14,8 +14,7 @@ public sealed partial class FootballerVisual
         bool keeperStep=keeper && !ReactingToFoul && !AtlasFootwork && contactLocal.sqrMagnitude>25f &&
             grip<.01f && collectWeight<.01f && (attemptAge<0f || attemptAge>=DiveDuration) && saveTime>.72f &&
             !preparing && cue==MatchFeed.ContactKind.None;
-        if((!FreeBalance && !keeperStep) || !ballAvailable || ApplyingCushion || headerIn>0f ||
-            (cue==MatchFeed.ContactKind.Header && cueAge<.51f) ||
+        if((!FreeBalance && !keeperStep) || !ballAvailable || ApplyingCushion || headerIn>0f || RecoveringHeader ||
             slideIn>0f || tackleWeight>.01f || shotWeight>.01f || wallMember) return 0f;
         if(AtDribbleContact(recoveringTap,i) ||
             (dribbleTap.valid && dribbleTap.foot==i && dribbleTap.Age(matchSampleTime)<.052f)) return 0f;
@@ -559,7 +558,12 @@ public sealed partial class FootballerVisual
         if(longStepTime>0 && (Mathf.Abs(contact-longStepTime)<.01f || time-longStepTime<.045f)) return;
         var offset=tap.point-tap.playerPosition;
         var lane=Vector3.ProjectOnPlane(offset,Vector3.up);
-        if(lane.sqrMagnitude<.735f*.735f || lane.sqrMagnitude>1.1f*1.1f) return;
+        // A second push can arrive before there is time to exchange feet.
+        // Reuse the advancing toe if the ball stays in the same lane.
+        bool repeat=longStepTime>0f && contact>longStepTime && contact-longStepTime<.15f &&
+            Vector3.Dot(longStepLane,lane.normalized)>.85f;
+        float minimum=repeat ? .60f : .735f;
+        if(lane.sqrMagnitude<minimum*minimum || lane.sqrMagnitude>1.1f*1.1f) return;
         // On a slow trap the existing heel lock already owns the
         // support mark. Only redirect a foot that is running onto the ball.
         longStepRun=Ease(1.1f,2.2f,tap.playerVelocity.magnitude);
@@ -567,6 +571,7 @@ public sealed partial class FootballerVisual
         longStepTime=contact;
         longStepLane=lane.normalized;
         longStepMark=tap.point;
+        if(repeat) return;
         var target=longStepMark-longStepLane*.27f;
         longStepFoot=(legs[0].end.position-target).sqrMagnitude<(legs[1].end.position-target).sqrMagnitude ? 0 : 1;
     }
@@ -651,7 +656,9 @@ public sealed partial class FootballerVisual
 
     void ResolveLiveBoots(float dt,bool reset)
     {
-        if(!ballAvailable || ReactingToFoul || slideWeight>.01f || headerIn>0f ||
+        // PoseHeader owns the boots through landing. Feeding the airborne
+        // samples back into the ground solver would lift both feet again.
+        if(!ballAvailable || ReactingToFoul || slideWeight>.01f || headerIn>0f || RecoveringHeader ||
             (keeper && ((attemptAge>=0 && attemptAge<DiveDuration) || saveTime<.52f))) return;
         bool continuous=!reset && dt>.0001f && dt<.075f;
         float radius=PitchBall.Radius/scale;
@@ -732,6 +739,28 @@ public sealed partial class FootballerVisual
                 // long change of mark needs an unloaded swing between them.
                 var plant=plants[i];
                 float previousHeight=Mathf.Max(plant.lastHeel.y,plant.lastToe.y)-transform.position.y;
+                // During a stationary pivot the hip can turn faster than
+                // the planted boot. Roll around the loaded forefoot instead
+                // of rotating both studs about the middle of the sole.
+                bool pivoting=false;
+                if(move<.5f && goal.contactLock>.9f && plant.lastToe.y-transform.position.y<.016f &&
+                    strike<.01f && contactLocal.sqrMagnitude>4f && ankle.y-floor<.085f)
+                {
+                    var forward=transform.InverseTransformDirection(plant.lastToe-plant.lastHeel);
+                    var turn=Vector3.SignedAngle(forward,boot*Vector3.forward,Vector3.up);
+                    if(Mathf.Abs(turn)>dt*320f)
+                    {
+                        var pivot=Quaternion.AngleAxis(Mathf.Clamp(turn,-dt*320f,dt*320f)-turn,Vector3.up)*boot;
+                        var anchor=transform.InverseTransformPoint(plant.lastToe)-pivot*ForefootStud;
+                        if((anchor-hip).magnitude<=maxLength && (anchor-ankle).sqrMagnitude<.16f*.16f)
+                        {
+                            boot=goal.boot=pivot;
+                            floor=-BootSoleHeight(boot)/scale;
+                            ankle=anchor;
+                            pivoting=true;
+                        }
+                    }
+                }
                 // Limit the angular speed of the two-link chain. At a full
                 // extension a millimetre of ankle travel can flip the knee.
                 bool kick=passWeight>.01f && passFoot==i || shotWeight>.01f && shotFoot==i;
@@ -781,7 +810,7 @@ public sealed partial class FootballerVisual
                 // Solving the knee can bring a swinging boot back to the
                 // turf. Settle a reachable plant, otherwise unload it.
                 ankle=RespectTurf(hip,ankle,floor,lower);
-                if(previousHeight<.055f && ankle.y<floor+.05f && strike<.25f)
+                if(!pivoting && previousHeight<.055f && ankle.y<floor+.05f && strike<.25f)
                 {
                     var held=transform.InverseTransformPoint((plant.lastHeel+plant.lastToe)*.5f)
                         -boot*((HeelStud+ForefootStud)*.5f);
