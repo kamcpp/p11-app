@@ -609,6 +609,11 @@ public sealed class MatchFeed : MonoBehaviour
                 pose.kickDirection = line;
                 pose.kickSamplePosition = pose.position;
                 pose.kickSampleFacing = pose.facing;
+                if (corner && p.NextCornerStance is { } stance)
+                {
+                    pose.kickSamplePosition = new Vector3(stance.x, 0f, stance.y);
+                    pose.kickSampleFacing = new Vector3(Mathf.Cos(stance.facing), 0f, Mathf.Sin(stance.facing));
+                }
             }
         }
         if (vexus != null) PreviewWorldContacts(s, vexus.BufferedFrames);

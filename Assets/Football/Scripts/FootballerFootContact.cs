@@ -23,6 +23,9 @@ public sealed partial class FootballerVisual
         if(preparing)
         {
             if(!IsFootPass(plannedKick)) return 0f;
+            // A corner has a timed landing and backswing. Let them take
+            // over before the running filter can drag either foot back.
+            if(cornerPass && hasKickPlant) return 1f-passWeight;
             freedom=Ease(.020f,i==plannedFoot?.115f:.073f,plannedIn);
         }
         else if(passWeight>.001f || receiving)

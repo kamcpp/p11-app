@@ -257,6 +257,19 @@ namespace P11.Viewer
                     actor.NextKickOrigin = kick.KickOrigin;
                     actor.NextKickLofted = kick.KickLofted;
                     actor.NextKickCorner = kick.KickCorner;
+                    // Plant from the taker's position at release. The player can
+                    // still be several steps away when the run-up starts.
+                    actor.NextCornerStance = null;
+                    if (kick.KickCorner)
+                    {
+                        var release = next.SimMs == at ? next : j > 0 ? buffer[j - 1] : null;
+                        int slot = release != null && release.SimMs == at ? IndexOf(release, i, kick.Id) : -1;
+                        if (slot >= 0)
+                        {
+                            var stance = release.Players[slot];
+                            actor.NextCornerStance = (stance.X, stance.Y, stance.Facing);
+                        }
+                    }
                     actor.NextKnockOn = kick.KickKind == "dribble" && at - now.SimMs <= 220 &&
                         RunsOntoBall(buffer, j, i, kick, at);
                     now.Players[index] = actor;

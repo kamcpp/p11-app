@@ -112,11 +112,40 @@ namespace P11.Tests
             Assert.AreEqual((corner, lofted), (planned.NextKickCorner, planned.NextKickLofted));
             var body = Vexus.Viewer.World.StadiumWorld.Between(release, follow, 1150).Players[0];
             Assert.AreEqual((corner, lofted), (body.KickCorner, body.KickLofted));
+            Assert.AreEqual(corner, planned.NextCornerStance.HasValue);
+            if (corner)
+            {
+                var taker = waiting.Players[0];
+                Assert.AreEqual((taker.X, taker.Y, taker.Facing), planned.NextCornerStance);
+            }
             Assert.AreEqual(waiting.SimMs, planned.NextKickAtMs);
             Assert.AreEqual(waiting.SimMs, body.KickedAtMs);
             Assert.AreEqual((waiting.BallX, waiting.BallY, waiting.BallZ), planned.NextKickOrigin);
             Assert.AreEqual(planned.NextKickOrigin, body.KickOrigin);
             Assert.AreEqual(53f - P11Snapshots.HalfLength, release.BallX);
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void ACornerPlantUsesTheTakersReleasePositionOnlyWhenAvailable(bool includeMark)
+        {
+            var snapshots = new P11Snapshots();
+            var approach = snapshots.From(Frame(9, 50, 0));
+            var setup = Frame(10, 52, 0);
+            setup.Restart = new RestartFrame { Kind = "corner_kick", Side = Side.Home };
+            setup.Players[0].Heading = .86f;
+            setup.Players.Reverse();
+            var mark = snapshots.From(setup);
+            var kick = Frame(11, 53, 12);
+            kick.Players[0].Action = "pass";
+            kick.Players[0].ActionTick = 11;
+            var release = snapshots.From(kick);
+            var buffer = includeMark ? new[] { mark, release } : new[] { release };
+            var planned = P11Snapshots.PreviewKicks(approach, buffer).Players[0];
+            Assert.IsTrue(planned.NextKickCorner);
+            Assert.AreEqual(includeMark, planned.NextCornerStance.HasValue);
+            if (includeMark)
+                Assert.AreEqual((51.5f - P11Snapshots.HalfLength, 0f, .86f), planned.NextCornerStance);
         }
 
         [Test]

@@ -13,7 +13,7 @@ public sealed partial class FootballerVisual
     Vector3 plannedRoot, plannedFacing;
     int plannedFoot, supportFoot;
     bool hasKickPlant;
-    Vector3 kickPlant, kickPlantStart, kickPlantVelocity;
+    Vector3 kickPlant, kickPlantStart, kickPlantVelocity, cornerTransfer;
     float kickPlantYaw, kickPlantStartYaw, kickPlantStartPitch, kickPlantLead, kickPlantLanding, plantWeight;
     MatchFeed.ContactKind kickPlantKind;
     Vector3 preparedKickDirection, preparedKickPoint, kickReleaseAnkle, kickReleaseDirection, kickReleaseVelocity;
@@ -755,6 +755,7 @@ public sealed partial class FootballerVisual
         if(lofted) impact=ReleaseAnkle(impact,direction,aim,side,true);
         else impact=PassAnkle(impact,direction,aim,side,transform.InverseTransformPoint(legs[passFoot].upper.position));
         float swingSpan=lofted?.17f:.135f;
+        if(cornerPass) swingSpan+=.32f*cornerTransfer.magnitude;
         float throughTime=lofted?.16f:.125f;
         const float carriedSpeed=.54f;
         if(passClock<0)
@@ -1087,6 +1088,15 @@ public sealed partial class FootballerVisual
         Vector3 across=new Vector3(facing.z,0,-facing.x);
         Vector3 offset=plannedPoint-atImpact;
         offset.y=0;
+        // Load the stance leg before the strike. Move the pelvis within
+        // the stride, keeping the simulation root and ball untouched.
+        cornerTransfer=Vector3.zero;
+        if(corner && !AtlasFootwork && !keeper && !official)
+        {
+            float distance=offset.magnitude/scale;
+            float travel=Mathf.Clamp(distance-.71f,0f,.215f);
+            cornerTransfer=(offset.normalized-Vector3.up*.14f)*travel;
+        }
         float depth=delivery?.21f:shooting?.30f:.23f;
         float reach=delivery?.31f:shooting?Mathf.Lerp(.24f,.13f,Ease(3f,6.6f,move)):.22f;
         kickPlant=atImpact+Vector3.ClampMagnitude(offset-line*(depth*scale),reach*scale)
@@ -1131,7 +1141,13 @@ public sealed partial class FootballerVisual
         var step=transform.InverseTransformPoint(kickPlant);
         var plane=new Vector3(step.x,0f,step.z);
         float amplitude=crossing?.072f:shooting?.076f:FreeBalance?.052f:.038f;
-        return (Vector3.ClampMagnitude(plane*.24f,amplitude)-Vector3.up*(crossing?.031f:shooting?.029f:.016f))*weight;
+        var transfer=(Vector3.ClampMagnitude(plane*.24f,amplitude)-Vector3.up*(crossing?.031f:shooting?.029f:.016f))*weight;
+        if(cornerPass)
+        {
+            float stepIn=Ease(-.34f,-.025f,clock)*(1f-Ease(.044f,.325f,clock));
+            transfer+=transform.InverseTransformDirection(cornerTransfer)*stepIn;
+        }
+        return transfer;
     }
 
     void PoseKickPlant(bool cushion,ref Vector3 goal,ref float footYaw,ref float pitch)

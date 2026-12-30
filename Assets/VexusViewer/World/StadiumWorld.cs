@@ -68,6 +68,7 @@ namespace Vexus.Viewer.World
         public bool KickLofted, KickCorner, NextKickLofted, NextKickCorner, NextKnockOn;
         // Last reachable ball center before launch, in stadium coordinates.
         public (float x, float y, float height)? KickOrigin, NextKickOrigin;
+        public (float x, float y, float facing)? NextCornerStance;
     }
 
     public sealed class StadiumSnapshot
