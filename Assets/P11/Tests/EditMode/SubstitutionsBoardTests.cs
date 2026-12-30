@@ -17,6 +17,9 @@ namespace P11.Tests
             var lines = SubstitutionsBoard.Lines(f, names);
             Assert.AreEqual((Side.Home, "#7 Ada Stone off, #14 Ben Cole on"), lines[0]);
             Assert.AreEqual((Side.Away, "#9 off, no substitute left"), lines[1]);
+            var cards = SubstitutionsBoard.Cards(f, names);
+            Assert.AreEqual((Side.Home, "7", "Ada Stone off", "#14 Ben Cole on"), cards[0]);
+            Assert.AreEqual((Side.Away, "9", "off", "no substitute left"), cards[1]);
             Assert.AreEqual(0, SubstitutionsBoard.Lines(new MatchFrame(), names).Count, "none waiting: no board");
         }
     }

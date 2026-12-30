@@ -224,6 +224,7 @@ public static class Kit
     {
         var f = new TextField(label) { value = value ?? "" };
         f.AddToClassList("form-field");
+        if (number) f.keyboardType = TouchScreenKeyboardType.NumberPad;
         if (number) f.RegisterValueChangedCallback(e =>
         {
             var digits = new string((e.newValue ?? "").Where(char.IsDigit).ToArray());

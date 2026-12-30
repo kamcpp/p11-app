@@ -177,12 +177,13 @@ public sealed class P11App : MonoBehaviour
     /// <summary>A launch argument's value, or null (the development arguments: <c>-p11Server</c>,
     /// <c>-p11Login</c>, <c>-p11Password</c>, <c>-p11Match</c>, <c>-p11Screenshots</c> a folder,
     /// <c>-p11ShotAt</c> seconds, comma-separated, <c>-p11QuitAt</c> seconds).</summary>
-    static string Arg(string name)
+    public static string Arg(string name)
     {
         var args = System.Environment.GetCommandLineArgs();
         for (int i = 0; i + 1 < args.Length; i++)
             if (args[i] == name) return args[i + 1];
-        return null;
+        // (iOS hands an app no arguments: there the same name without its dash, from the environment)
+        return Application.isMobilePlatform ? System.Environment.GetEnvironmentVariable(name.TrimStart('-')) : null;
     }
 
 #endif

@@ -179,7 +179,7 @@ public sealed class WatchPage : VisualElement
         foot.AddToClassList("card-foot");
         string clock = m.Tick is uint tick ? $"{tick / 600:00}:{tick / 10 % 60:00} of 15:00" : "";
         foot.Add(new Label(m.Live ? clock : (m.FinishedAt ?? m.KickoffAt).ToLocalTime().ToString("yyyy-MM-dd HH:mm")));
-        var open = new Label(m.Live ? "Watch ▸" : "Replay ▸");
+        var open = new Label((m.Live ? "Watch " : "Replay ") + (Phone.On ? "›" : "▸"));
         open.style.flexGrow = 0;
         foot.Add(open);
         card.Add(foot);

@@ -17,6 +17,14 @@ namespace P11.Protocol
             return number.Length == 0 ? name : $"{number} {name}";
         }
 
+        /// <summary>The waiting substitutions as cards (kam: "like last player"): the shirt going off, its Player, and who
+        /// comes on; the same words as the lines.</summary>
+        public static List<(Side side, string number, string off, string on)> Cards(MatchFrame f, IReadOnlyDictionary<string, string> names) =>
+            (f?.Waiting ?? new List<WaitingSub>()).Select(w => (w.Side,
+                w.OffShirt > 0 ? w.OffShirt.ToString() : "",
+                $"{Subject(w.OffId, 0, names).TrimStart('?')} off".TrimStart(),
+                string.IsNullOrEmpty(w.OnId) ? "no substitute left" : $"{Subject(w.OnId, w.OnShirt, names)} on")).ToList();
+
         /// <summary>The waiting substitutions' lines, in the frame's order: who goes off and who comes on; "no
         /// substitute left" when the sim finds none for a Player gone at 0 condition.</summary>
         public static List<(Side side, string line)> Lines(MatchFrame f, IReadOnlyDictionary<string, string> names) =>

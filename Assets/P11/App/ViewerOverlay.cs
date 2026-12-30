@@ -469,7 +469,7 @@ public sealed class ViewerOverlay : VisualElement
         Switch("Shirt numbers", "numbers", ViewerContext.Numbers);
         Switch("Names", "names", ViewerContext.Names);
         Switch("Scoreboard", "board", ViewerContext.BoardShown);
-        Switch("Transparent scoreboard", "board-clear", ViewerContext.BoardClear);
+        if (!Phone.On) Switch("Transparent scoreboard", "board-clear", ViewerContext.BoardClear);
         Switch("Sound", "sound", ViewerContext.Sound ?? true);
         // (P11 ADR-0342: the circles in each side's color in the Match, the mini pitch, the referee's decisions, the
         // ball's height, the A7 / B3 labels)
@@ -506,11 +506,13 @@ public sealed class ViewerOverlay : VisualElement
         loading.style.display = f == null ? DisplayStyle.Flex : DisplayStyle.None;
         buffering.style.display = f != null && s.Buffering ? DisplayStyle.Flex : DisplayStyle.None;
         board.style.display = ViewerContext.BoardShown && f != null ? DisplayStyle.Flex : DisplayStyle.None;
-        board.EnableInClassList("scoreboard-clear", ViewerContext.BoardClear);
+        // (on a phone always in the last owner's card's colors: kam)
+        board.EnableInClassList("scoreboard-clear", ViewerContext.BoardClear && !Phone.On);
         // its bottom on the mini pitch's (the HUD draws in screen pixels, the panel in its own units)
         var root = panel?.visualTree;
         if (root != null && Screen.height > 0 && root.layout.height > 0)
-            board.style.bottom = MatchRadar.BottomGap(Screen.safeArea) * root.layout.height / Screen.height;
+            // (on a phone this layer is already above the home bar)
+            board.style.bottom = (MatchRadar.BottomGap(Screen.safeArea) - (Phone.On ? Screen.safeArea.yMin : 0f)) * root.layout.height / Screen.height;
         if (f == null || info == null) return;
         score.text = $"{f.HomeGoals} – {f.AwayGoals}";
         // the minute before the kick-off and half-time counted down; else the Match's clock and phase
@@ -550,7 +552,7 @@ public sealed class ViewerOverlay : VisualElement
         awayCards.text = Cards(Side.Away);
         if (replay)
         {
-            play.text = s.Paused ? "▶" : "❚❚";
+            play.text = Phone.On ? (s.Paused ? "Play" : "Pause") : s.Paused ? "▶" : "❚❚";
             uint[] values = { 1, 4, 16 };
             for (int i = 0; i < 3; i++) speeds[i].EnableInClassList("on", s.Speed == values[i]);
             if (seekAt >= 0 && Time.realtimeSinceStartupAsDouble >= seekWhen)
@@ -567,24 +569,44 @@ public sealed class ViewerOverlay : VisualElement
     void ShowSubstitutions()
     {
         var s = source();
-        var lines = P11.Protocol.SubstitutionsBoard.Lines(s?.Latest, s?.Names);
-        subsBoard.style.display = lines.Count == 0 ? DisplayStyle.None : DisplayStyle.Flex;
-        string shown = string.Join("\n", lines.Select(l => $"{l.side}:{l.line}"));
-        if (lines.Count == 0 || subsBoard.userData as string == shown) return;
+        var cards = P11.Protocol.SubstitutionsBoard.Cards(s?.Latest, s?.Names);
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+        // (two samples, to see the cards without a Match that has them: -p11Subs 1)
+        if (cards.Count == 0 && s?.Latest != null && P11App.Arg("-p11Subs") != null)
+        {
+            cards.Add((Side.Home, "7", "Ada Stone off", "#14 Ben Cole on"));
+            cards.Add((Side.Away, "9", "James Van den Berg off", "no substitute left"));
+        }
+#endif
+        subsBoard.style.display = cards.Count == 0 ? DisplayStyle.None : DisplayStyle.Flex;
+        if (cards.Count == 0) return;
+        // from the top left down, under the bars, and beside a panel open there
+        subsBoard.style.top = replayBar.resolvedStyle.display == DisplayStyle.Flex ? replayBar.layout.yMax + 8 : 56;
+        float left = 12;
+        foreach (var open in new[] { eventsPanel, inspector })
+            if (open.resolvedStyle.display == DisplayStyle.Flex) left = Mathf.Max(left, open.layout.xMax + 8);
+        subsBoard.style.left = left;
+        string shown = string.Join("\n", cards);
+        if (subsBoard.userData as string == shown) return;
         subsBoard.userData = shown;
         subsBoard.Clear();
-        subsBoard.Add(Kit.Text("Substitutions", "subs-title"));
-        foreach (var (side, line) in lines)
+        foreach (var (side, number, off, on) in cards)
         {
+            // each as the last owner's card (kam): its side's color, the shirt going off, the two Players
             var mark = new VisualElement();
             mark.AddToClassList("subs-side");
-            // its side's shirt, as the statistics' (no rounded corners)
             string hex = side == Side.Home ? info?.HomeShirt : info?.AwayShirt;
             mark.style.backgroundColor = ColorUtility.TryParseHtmlString(string.IsNullOrEmpty(hex) ? (side == Side.Home ? "#1E63D6" : "#E0262B") : hex, out var c) ? c : Color.white;
-            string team = (side == Side.Home ? info?.HomeName : info?.AwayName) ?? (side == Side.Home ? "Home" : "Away");
-            var row = Kit.Row(mark, Kit.Text($"{team}: {line}", "subs-line"));
-            row.AddToClassList("subs-row");
-            subsBoard.Add(row);
+            var words = new VisualElement();
+            words.AddToClassList("subs-words");
+            words.Add(Kit.Text(off, "subs-off"));
+            words.Add(Kit.Text(on, "subs-on"));
+            var card = new VisualElement();
+            card.AddToClassList("subs-card");
+            card.Add(mark);
+            card.Add(Kit.Text(number, "subs-number"));
+            card.Add(words);
+            subsBoard.Add(card);
         }
     }
 

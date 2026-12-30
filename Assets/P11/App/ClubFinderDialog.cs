@@ -61,7 +61,7 @@ public sealed class ClubFinderDialog : VisualElement
         if (FormDialog.Host == null) return Task.FromResult<FinderRow>(null);
         var d = new ClubFinderDialog(api, team);
         FormDialog.Host.Add(d);
-        d.query.Focus();
+        if (!Phone.On) d.query.Focus();
         return d.chosen.Task;
     }
 

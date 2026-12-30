@@ -20,6 +20,9 @@ public sealed class SignInPage : VisualElement
             l.AddToClassList("field-label");
             card.Add(l);
             var f = new TextField { value = value, isPasswordField = password };
+            // a phone's keyboard as typed: no first capital, no corrections (kam: "the keyboard does not let me start with lower case")
+            f.autoCorrection = false;
+            if (!password) f.keyboardType = TouchScreenKeyboardType.EmailAddress;
             card.Add(f);
             return f;
         }
@@ -61,6 +64,7 @@ public sealed class SignInPage : VisualElement
         card.Add(signIn);
         card.Add(error);
         Add(card);
-        login.schedule.Execute(() => login.Focus());
+        // (not on a phone, whose keyboard would open over the page at once)
+        if (!Phone.On) login.schedule.Execute(() => login.Focus());
     }
 }
