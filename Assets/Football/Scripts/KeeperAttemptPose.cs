@@ -900,6 +900,14 @@ public sealed partial class FootballerVisual
             float span = Mathf.Sqrt(Mathf.Max(.0025f,length*length-vertical*vertical));
             Vector3 flatReach = Vector3.ProjectOnPlane(target-thigh,Vector3.up);
             target += (Vector3.ClampMagnitude(flatReach,span)-flatReach)*Ease(.01f,.20f,recoveryStep);
+            // The horizontal recovery clamp can still open an airborne
+            // knee very quickly near full reach. Ease that last extension.
+            if (livePose && sampleStep > 0f && recoveryStep > 0f &&
+                target.y > feetFloor-BootSoleHeight(sole)+.05f)
+            {
+                float bend = Mathf.Max(24f, priorBend[i]-sampleStep*815f);
+                target = thigh + Vector3.ClampMagnitude(target-thigh, ReachAtBend(bend)*scale);
+            }
             AimBentLimb(legs[i],target,femur,tibia,field+Vector3.up*(drives?.34f:.81f));
             legs[i].end.rotation = sole;
 

@@ -727,7 +727,10 @@ public sealed class MatchFeed : MonoBehaviour
         // Recover the last reachable point without retiming the match event.
         if (frame == 0) return;
         var prior = buffer[frame - 1];
-        if (prior.SimMs != hit.SimMs - 100 || prior.SimMs <= nowMs || prior.PlayMode != hit.PlayMode ||
+        // The ball can be placed for a free kick on the whistle. Aim
+        // the challenge at the last live ball, never the restart spot.
+        bool whistle = hit.RestartCause == "foul" && hit.RestartStoppedMs == hit.SimMs;
+        if (prior.SimMs != hit.SimMs - 100 || prior.SimMs <= nowMs || (!whistle && prior.PlayMode != hit.PlayMode) ||
             !prior.HasBall || prior.BallZ > .44f) return;
         int defender = WorldIndex(prior, index, hit.Players[index].Id);
         if (defender < 0) return;

@@ -35,6 +35,44 @@ namespace P11.Tests
             return frame;
         }
 
+        [TestCase("direct_free_kick")]
+        [TestCase("indirect_free_kick")]
+        [TestCase(null)]
+        public void DefendersRetreatWhenPlacedOnTheWhistleEvenIfPlayResumesImmediately(string kind)
+        {
+            var snapshots = new P11Snapshots();
+            var live = GoalKick(10, 40);
+            live.Restart = null;
+            float last = snapshots.From(live).Players[0].X;
+            for (uint tick = 11; tick <= 33; tick++)
+            {
+                var frame = GoalKick(tick, 31.5f);
+                frame.Restart = kind == null ? null :
+                    new RestartFrame { Kind = kind, Cause = "foul", Side = Side.Away, StoppedTick = 11 };
+                if (kind == null && tick == 11)
+                    frame.Events.Add(new MatchEvent { Tick = tick, Side = Side.Home, Kind = EventKind.Foul });
+                var runner = snapshots.From(frame).Players[0];
+                if (tick == 11) Assert.AreEqual(last, runner.X);
+                Assert.That(last - runner.X, Is.InRange(0f, .651f));
+                Assert.AreEqual((runner.X - last) * 10, runner.Vx, .001f);
+                Assert.AreEqual(31.5f, frame.Players[0].X);
+                last = runner.X;
+            }
+            Assert.AreEqual(31.5f - P11Snapshots.HalfLength, last);
+        }
+
+        [Test]
+        public void AStaleFoulDoesNotEaseAnUnrelatedPlacement()
+        {
+            var snapshots = new P11Snapshots();
+            var start = GoalKick(10, 40);
+            var next = GoalKick(11, 31.5f);
+            start.Restart = next.Restart = null;
+            snapshots.From(start);
+            next.Events.Add(new MatchEvent { Tick = 10, Side = Side.Home, Kind = EventKind.Foul });
+            Assert.AreEqual(31.5f - P11Snapshots.HalfLength, snapshots.From(next).Players[0].X);
+        }
+
         [Test]
         public void FirstHalfEndsBeforeThePlayersCrossThePitch()
         {

@@ -56,6 +56,8 @@ namespace P11.Viewer
         readonly Dictionary<string, (uint tick, long at, bool lofted, bool corner, (float, float, float)? origin)> launches = new();
         long lastSim = -1;
         long changeEndsStart;
+        long foulPlacementStart;
+        Side? retiringSide;
         readonly Dictionary<string, (long at, float power, float dir)> kicks = new Dictionary<string, (long, float, float)>();
         /// <summary>Whether the stream carries the Players' actions (P11 ADR-0368): then nothing is guessed.</summary>
         bool actionsCarried;
@@ -147,14 +149,27 @@ namespace P11.Viewer
             bool goalKick = f.Restart?.Kind == "goal_kick" && previous?.Restart?.Kind == "goal_kick" &&
                 f.Restart.StoppedTick == previous.Restart.StoppedTick && f.Restart.Side == previous.Restart.Side &&
                 f.Phase == previous.Phase && sincePrevious == 100;
-            bool freeKick = f.Restart?.Cause == "foul" &&
-                (f.Restart.Kind == "direct_free_kick" || f.Restart.Kind == "indirect_free_kick") &&
-                previous?.Restart?.Kind == f.Restart.Kind && f.Restart.StoppedTick == previous.Restart.StoppedTick &&
-                f.Restart.Side == previous.Restart.Side && f.Phase == previous.Phase && sincePrevious == 100;
+            // The whistle and the placement may arrive together. A quick
+            // restart may carry just the foul event, with play already live.
+            bool continuous = previous != null && previous.Phase == f.Phase &&
+                sincePrevious == 100 && f.Tick == previous.Tick + 1;
+            bool freeKick = continuous && f.Restart?.Cause == "foul" &&
+                (f.Restart.Kind == "direct_free_kick" || f.Restart.Kind == "indirect_free_kick");
+            var foul = continuous && f.Restart == null && f.Events.Count > 0
+                ? f.Events.Find(e => e.Kind == EventKind.Foul && e.Tick == f.Tick)
+                : null;
+            if (!continuous || f.Restart != null || returning.Count == 0) retiringSide = null;
+            if (foul != null)
+            {
+                retiringSide = foul.Side;
+                foulPlacementStart = simMs;
+            }
+            if (freeKick) foulPlacementStart = restartSeenMs;
             bool changingEnds = f.Phase == Phase.HalfTime && sincePrevious == 100 &&
                 (previous.Phase == Phase.FirstHalf || previous.Phase == Phase.HalfTime);
             if (changingEnds && previous.Phase == Phase.FirstHalf) changeEndsStart = simMs;
-            if (!goalKick && !freeKick && !changingEnds) returning.Clear();
+            if ((!goalKick && !freeKick && !changingEnds && !retiringSide.HasValue) ||
+                foul != null || (freeKick && restartSeenMs == simMs)) returning.Clear();
             foreach (var p in f.Players)
             {
                 var before = previous?.Players.Find(q => q.PlayerId == p.PlayerId);
@@ -191,15 +206,17 @@ namespace P11.Viewer
                     float jog = Math.Min(3.6f, (simMs - changeEndsStart) * .0036f);
                     RunBack(ref b, before, p, dt, first && !velocity.HasValue, jog, true);
                 }
-                else if (goalKick || freeKick)
+                else if (goalKick || freeKick || retiringSide.HasValue)
                 {
-                    if (before == null || p.Side == f.Restart.Side || p.Goalkeeper || p.HasBall || p.Holds)
+                    bool defender = retiringSide.HasValue ? p.Side == retiringSide.Value : p.Side != f.Restart.Side;
+                    if (before == null || !defender || p.Goalkeeper || p.HasBall || p.Holds)
                         returning.Remove(p.PlayerId);
                     else
                     {
                         // Let the challenge finish before backing away from the ball.
-                        float away = freeKick ? Math.Clamp((simMs - restartSeenMs - 100) / 400f, 0f, 1f) : 1f;
-                        RunBack(ref b, before, p, dt, !velocity.HasValue, 7f * away, freeKick);
+                        float away = goalKick ? 1f : Math.Clamp((simMs - foulPlacementStart - 100) / 400f, 0f, 1f);
+                        bool placed = !velocity.HasValue && (goalKick || freeKick || foul != null);
+                        RunBack(ref b, before, p, dt, placed, 7f * away, !goalKick);
                     }
                 }
                 // its call, a text cloud over its head (P11 ADR-0312)
@@ -468,6 +485,7 @@ namespace P11.Viewer
         public void Reset()
         {
             previous = null;
+            retiringSide = null;
             lastSim = -1;
             kicks.Clear();
             launches.Clear();

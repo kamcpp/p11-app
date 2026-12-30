@@ -654,6 +654,8 @@ public sealed partial class FootballerVisual
         return ankle;
     }
 
+    float redirectUntil;
+
     void ResolveLiveBoots(float dt,bool reset)
     {
         // PoseHeader owns the boots through landing. Feeding the airborne
@@ -661,6 +663,13 @@ public sealed partial class FootballerVisual
         if(!ballAvailable || ReactingToFoul || slideWeight>.01f || headerIn>0f || RecoveringHeader ||
             (keeper && ((attemptAge>=0 && attemptAge<DiveDuration) || saveTime<.52f))) return;
         bool continuous=!reset && dt>.0001f && dt<.075f;
+        // A second pass can follow the first by just one feed tick.
+        // Carry both feet through the redirect and the support landing.
+        if(!continuous) redirectUntil=-1f;
+        if(preparing && plannedKick==MatchFeed.ContactKind.FootRelease &&
+            cue==plannedKick && cueAge>=0f && cueAge+plannedIn<.15f)
+            redirectUntil=matchSampleTime+plannedIn+.11f;
+        bool redirect=cue==MatchFeed.ContactKind.FootRelease && matchSampleTime<redirectUntil;
         float radius=PitchBall.Radius/scale;
         float maxLength=ReachAtBend(16f);
         for(int i=0;i<2;i++)
@@ -795,13 +804,14 @@ public sealed partial class FootballerVisual
                 extensionLimit=upper;
                 // Keep the recovering leg on its swing arc through the
                 // pickup, including the first frame after the ball leaves.
-                if((longStepTime>0 && age>-.21f && age<.19f && !preparing) ||
+                if(redirect || (longStepTime>0 && age>-.21f && age<.19f && !preparing) ||
                     (cue==MatchFeed.ContactKind.DribbleTap && cueAge>.13f &&
                     (priorAnkle[i]-contactLocal).sqrMagnitude<.36f*.36f))
                 {
                     var previous=transform.InverseTransformPoint((plant.lastHeel+plant.lastToe)*.5f)
                         -priorBoot[i]*((HeelStud+ForefootStud)*.5f);
-                    float speed=preparing ? 7f : Mathf.Lerp(10f,14f,strike);
+                    float speed=redirect ? (kick ? 11f : 4f) : preparing ? 7f : Mathf.Lerp(10f,14f,strike);
+                    if(redirect) flexLimit=lower;
                     // The swing limit is in world space. A sprint already
                     // uses much of that speed just keeping pace with the hips.
                     if(i==longStepFoot && !preparing && age<.01f)
@@ -844,6 +854,14 @@ public sealed partial class FootballerVisual
             }
             ankle.y=Mathf.Max(floor,ankle.y);
             ankle=hip+Vector3.ClampMagnitude(ankle-hip,maxLength);
+            // As the ball rolls between the boots, let the unloaded
+            // receiving foot skim above the turf during the withdrawal.
+            if(continuous && cue==MatchFeed.ContactKind.DribbleTap && cueAge>=0f && cueAge<.12f &&
+                dribbleTap.valid && goal.contactLock<.1f && dribbleTap.foot!=i && (ankle-contactLocal).sqrMagnitude<.36f*.36f)
+            {
+                float release=Ease(0f,.038f,cueAge)*(1f-Ease(.085f,.12f,cueAge));
+                ankle=RespectTurf(hip,ankle,floor+.038f*release,flexLimit);
+            }
             if((ankle-contactLocal).sqrMagnitude<.43f*.43f)
             {
                 for(int n=0;n<12;n++)
