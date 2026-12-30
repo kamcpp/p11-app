@@ -1,23 +1,39 @@
-// The refresh token in the macOS Keychain (ADR-0292): a generic password per server, the app's own; nothing
-// readable on disk. The viewer's settings likewise, a set per account under their own service. Elsewhere (Windows and mobile come later) the app keeps it in memory for now.
+// What the app keeps in the macOS Keychain (ADR-0292, ADR-0298): the refresh token of each server, each account's viewer settings and
+// seen notices, all in one generic password, so macOS asks the User's leave once for a new build and not once for each (kam: "why should I
+// enter the password MULTIPLE TIMES"); nothing readable on disk. Elsewhere (Windows and mobile come later) the app keeps it in memory for now.
 using System;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
-
+using System.Threading;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 
 namespace P11.Protocol
 {
 public sealed class KeychainTokenStore : ITokenStore
 {
-    readonly string service;
+    /// <summary>The Keychain's status for an item that is not there; any other failure (the User said no) is not that.</summary>
+    const int NotFound = -25300;
+    const string Account = "app";
 
-    public KeychainTokenStore(string service = "P11 app") { this.service = service; }
+    /// <summary>One read and write of the item at a time, in this app.</summary>
+    static readonly object One = new object();
+
+    readonly string part, item;
+
+    /// <summary>A part of the app's one Keychain item, its keys apart from the other parts'.</summary>
+    public KeychainTokenStore(string part = "tokens", string item = "P11")
+    {
+        this.part = part;
+        this.item = item;
+    }
 
     /// <summary>The store for this platform: the Keychain on macOS, else one in memory.</summary>
-    public static ITokenStore ForPlatform(string service = "P11 app")
+    public static ITokenStore ForPlatform(string part = "tokens")
     {
 #if UNITY_STANDALONE_OSX || UNITY_EDITOR_OSX
-        return new KeychainTokenStore(service);
+        return new KeychainTokenStore(part);
 #else
         return new MemoryTokenStore();
 #endif
@@ -33,6 +49,11 @@ public sealed class KeychainTokenStore : ITokenStore
     [DllImport(Security)]
     static extern int SecKeychainFindGenericPassword(IntPtr keychains, uint serviceLength, byte[] service, uint accountLength, byte[] account,
         out uint passwordLength, out IntPtr password, out IntPtr item);
+
+    /// <summary>The item found without its content, which asks the User nothing.</summary>
+    [DllImport(Security)]
+    static extern int SecKeychainFindGenericPassword(IntPtr keychains, uint serviceLength, byte[] service, uint accountLength, byte[] account,
+        IntPtr passwordLength, IntPtr password, out IntPtr item);
 
     [DllImport(Security)]
     static extern int SecKeychainItemModifyAttributesAndData(IntPtr item, IntPtr attributes, uint length, byte[] data);
@@ -50,48 +71,96 @@ public sealed class KeychainTokenStore : ITokenStore
 
     public string Load(string server)
     {
-        var s = Bytes(service);
-        var a = Bytes(server);
-        int status = SecKeychainFindGenericPassword(IntPtr.Zero, (uint)s.Length, s, (uint)a.Length, a, out uint length, out IntPtr data, out IntPtr item);
+        lock (One) return (string)Read()?[part]?[server];
+    }
+
+    public void Save(string server, string refreshToken) => Change(all =>
+    {
+        if (!(all[part] is JObject mine)) all[part] = mine = new JObject();
+        mine[server] = refreshToken ?? "";
+    });
+
+    public void Clear(string server) => Change(all => (all[part] as JObject)?.Remove(server));
+
+    /// <summary>The item read, changed and written back; not written when nothing changed, nor when it could not be read, so what
+    /// it holds is never lost.</summary>
+    void Change(Action<JObject> change)
+    {
+        lock (One)
+        {
+            using var alone = Alone();
+            var all = Read();
+            if (all == null) return;
+            var before = all.ToString(Formatting.None);
+            change(all);
+            var after = all.ToString(Formatting.None);
+            if (after != before) Write(after);
+        }
+    }
+
+    /// <summary>The item to this app alone while it changes: a second P11 open changes the same one. After 2 s without it, on
+    /// without waiting.</summary>
+    FileStream Alone()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"nl.dekrypt.p11.{item}.lock");
+        for (int i = 0; i < 40; i++)
+        {
+            try { return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
+            catch (IOException) { Thread.Sleep(50); }
+            catch (UnauthorizedAccessException) { return null; }
+        }
+        return null;
+    }
+
+    /// <summary>What the item holds, empty when there is none; null when the Keychain did not let it be read.</summary>
+    JObject Read()
+    {
+        var s = Bytes(item);
+        var a = Bytes(Account);
+        int status = SecKeychainFindGenericPassword(IntPtr.Zero, (uint)s.Length, s, (uint)a.Length, a, out uint length, out IntPtr data, out IntPtr found);
+        if (status == NotFound) return new JObject();
         if (status != 0) return null;
         try
         {
             var bytes = new byte[length];
             Marshal.Copy(data, bytes, 0, (int)length);
-            return Encoding.UTF8.GetString(bytes);
+            return JObject.Parse(Encoding.UTF8.GetString(bytes));
+        }
+        catch (JsonException)
+        {
+            return new JObject();
         }
         finally
         {
             SecKeychainItemFreeContent(IntPtr.Zero, data);
-            if (item != IntPtr.Zero) CFRelease(item);
+            if (found != IntPtr.Zero) CFRelease(found);
         }
     }
 
-    public void Save(string server, string refreshToken)
+    void Write(string text)
     {
-        var s = Bytes(service);
-        var a = Bytes(server);
-        var p = Bytes(refreshToken ?? "");
-        int found = SecKeychainFindGenericPassword(IntPtr.Zero, (uint)s.Length, s, (uint)a.Length, a, out _, out IntPtr old, out IntPtr item);
-        if (found == 0)
+        var s = Bytes(item);
+        var a = Bytes(Account);
+        var p = Bytes(text);
+        int status = SecKeychainFindGenericPassword(IntPtr.Zero, (uint)s.Length, s, (uint)a.Length, a, IntPtr.Zero, IntPtr.Zero, out IntPtr found);
+        if (status == 0)
         {
-            SecKeychainItemFreeContent(IntPtr.Zero, old);
-            SecKeychainItemModifyAttributesAndData(item, IntPtr.Zero, (uint)p.Length, p);
-            CFRelease(item);
-            return;
+            SecKeychainItemModifyAttributesAndData(found, IntPtr.Zero, (uint)p.Length, p);
+            CFRelease(found);
         }
-        if (SecKeychainAddGenericPassword(IntPtr.Zero, (uint)s.Length, s, (uint)a.Length, a, (uint)p.Length, p, out IntPtr added) == 0 && added != IntPtr.Zero)
+        else if (SecKeychainAddGenericPassword(IntPtr.Zero, (uint)s.Length, s, (uint)a.Length, a, (uint)p.Length, p, out IntPtr added) == 0
+            && added != IntPtr.Zero)
             CFRelease(added);
     }
 
-    public void Clear(string server)
+    /// <summary>The whole item gone (the tests' own).</summary>
+    public void Delete()
     {
-        var s = Bytes(service);
-        var a = Bytes(server);
-        if (SecKeychainFindGenericPassword(IntPtr.Zero, (uint)s.Length, s, (uint)a.Length, a, out _, out IntPtr data, out IntPtr item) != 0) return;
-        SecKeychainItemFreeContent(IntPtr.Zero, data);
-        SecKeychainItemDelete(item);
-        CFRelease(item);
+        var s = Bytes(item);
+        var a = Bytes(Account);
+        if (SecKeychainFindGenericPassword(IntPtr.Zero, (uint)s.Length, s, (uint)a.Length, a, IntPtr.Zero, IntPtr.Zero, out IntPtr found) != 0) return;
+        SecKeychainItemDelete(found);
+        CFRelease(found);
     }
 }
 }

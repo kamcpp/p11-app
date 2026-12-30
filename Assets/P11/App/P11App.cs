@@ -73,7 +73,7 @@ public sealed class P11App : MonoBehaviour
         Pages["players"] = id => new PlayerPage(this, id);
         Tokens = KeychainTokenStore.ForPlatform();
         // the viewer's settings in the secure store too, a set per account (kam)
-        ViewerSettings.Store = KeychainTokenStore.ForPlatform("P11 app settings");
+        ViewerSettings.Store = KeychainTokenStore.ForPlatform("settings");
         var director = FindAnyObjectByType<MatchDirector>();
         stadium = director != null ? director.gameObject : null;
         feed = director != null ? director.GetComponent<MatchFeed>() : null;
@@ -622,7 +622,10 @@ public sealed class P11App : MonoBehaviour
         foreach (var stop in tour.Split(','))
         {
             var link = stop == "@club" ? $"/clubs/{club}" : stop == "@team" ? $"/teams/{team}" : stop == "@player" ? $"/players/{player}" : stop;
-            Open(link);
+            // the friendly's dialogs, seen as well as the pages
+            if (stop == "@invite") FriendlyDialogs.Invite(api, FriendlyDialogs.OwnTeams(await api.MyClubs()), () => { });
+            else if (stop == "@finder") _ = ClubFinderDialog.Show(api, team);
+            else Open(link);
             await System.Threading.Tasks.Task.Delay(6000);
             var path = Path.Combine(folder, $"tour-{i++}-{stop.Trim('/', '@').Replace('/', '-')}.png");
             ScreenCapture.CaptureScreenshot(path);
