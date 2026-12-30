@@ -340,8 +340,17 @@ public sealed partial class FootballerVisual
         bool receivingFirst=!priorPreparation &&
             (plannedKick==MatchFeed.ContactKind.FootRelease || (sprintControl && plannedKick==MatchFeed.ContactKind.Shot)) &&
             sprintFoot>=0 && untilReception>-.019f && plannedIn-Mathf.Max(0f,untilReception)>.094f;
-        // Finish the known running touch before commanding a new step. A
-        // boundary sample can briefly contain neither preview nor release.
+        // The next pass can be announced while a tap is still
+        // approaching. Finish that reception before starting a backswing.
+        if(livePose && !priorPreparation && plannedKick==MatchFeed.ContactKind.FootRelease &&
+            plannedIn>.16f)
+        {
+            float untilTap=-dribbleTap.Age(matchSampleTime);
+            float untilHigh=highTouchTime-matchSampleTime;
+            if((dribbleTap.valid && untilTap>=-.018f && plannedIn-untilTap>.15f) ||
+                (highTouchTime>0f && untilHigh>=-.018f && plannedIn-untilHigh>.15f)) receivingFirst=true;
+        }
+        // A boundary sample can briefly contain neither preview nor release.
         // Keep the plant at that instant until the authoritative cue arrives.
         float atImpact=matchSampleTime+plannedIn;
         bool hit=priorPreparation && cue==kickPlantKind && NewBallCue && cueAge>=0f && cueAge<.18f;
@@ -1114,7 +1123,7 @@ public sealed partial class FootballerVisual
         {
             float distance=offset.magnitude/scale;
             float travel=corner ? Mathf.Clamp(distance-.71f,0f,.215f) :
-                Mathf.Clamp(distance-.67f,0f,.365f);
+                Mathf.Clamp(distance-.67f,0f,.365f+.052f*Ease(1.30f,1.43f,distance));
             deliveryTransfer=(offset.normalized-Vector3.up*.14f)*travel;
         }
         float depth=delivery?.21f:shooting?.30f:.23f;

@@ -487,8 +487,9 @@ namespace P11.Tests
             Assert.AreEqual(35 - P11Snapshots.HalfLength, x);
         }
 
-        [Test]
-        public void VolleyStartsOnTheIncomingSideOfTheDeparture()
+        [TestCase("pass")]
+        [TestCase("shot")]
+        public void VolleyStartsOnTheIncomingSideOfTheDeparture(string action)
         {
             var snapshots = new P11Snapshots();
             var high = Frame(10, 52, 0);
@@ -496,11 +497,33 @@ namespace P11.Tests
             var mark = snapshots.From(high);
             var away = Frame(11, 53, 12);
             away.Players[0].X = 51.8f;
-            away.Players[0].Action = "pass";
+            away.Players[0].Action = action;
             away.Players[0].ActionTick = 11;
             var kicker = snapshots.From(away).Players[0];
             Assert.AreEqual(mark.SimMs, kicker.KickedAtMs);
             Assert.AreEqual(mark.BallZ, kicker.KickOrigin.Value.Item3);
+        }
+
+        [TestCase("shot", 12u, .17f)]
+        [TestCase("pass", 11u, .57f)]
+        public void FirstTimeStrikeUsesTheOnlyReachablePacket(string kind, uint stamp, float height)
+        {
+            var snapshots = new P11Snapshots();
+            var incoming = Frame(10, 52, -4);
+            incoming.Players[0].X = 50;
+            snapshots.From(incoming);
+            var departing = Frame(11, 51.12f, 15);
+            departing.Players[0].X = 50;
+            departing.Players[0].Action = kind;
+            departing.Players[0].ActionTick = stamp;
+            departing.Ball.Z = height;
+            var at = snapshots.From(departing);
+            var player = at.Players[0];
+            Assert.AreEqual(at.SimMs, player.KickedAtMs);
+            Assert.AreEqual((at.BallX, at.BallY, at.BallZ), player.KickOrigin);
+            departing.Tick++;
+            departing.Ball.X += 1.5f;
+            Assert.AreEqual(player.KickOrigin, snapshots.From(departing).Players[0].KickOrigin);
         }
 
         [TestCase(2.46f, 1.75f, 33)]
@@ -537,6 +560,23 @@ namespace P11.Tests
             var hit = snapshots.From(tap);
             Assert.AreEqual(hit.SimMs, hit.Players[0].KickedAtMs);
             Assert.AreEqual(hit.BallZ, hit.Players[0].KickOrigin.Value.Item3);
+        }
+
+        [Test]
+        public void DeflectedHeaderUsesTheIncomingMarkEvenWhenTheNextBallIsStillClose()
+        {
+            var snapshots = new P11Snapshots();
+            var before = Frame(10, 52, -5);
+            before.Ball.Z = 1.79f;
+            var incoming = snapshots.From(before);
+            var departing = Frame(11, 52.08f, 7);
+            departing.Ball.Z = 1.68f;
+            departing.Players[0].X = 51.5f;
+            departing.Players[0].Action = "header";
+            departing.Players[0].ActionTick = 11;
+            var player = snapshots.From(departing).Players[0];
+            Assert.AreEqual(incoming.SimMs, player.KickedAtMs);
+            Assert.AreEqual(incoming.BallZ, player.KickOrigin.Value.Item3);
         }
 
         [TestCase(1.76f, 1.2f, true)]

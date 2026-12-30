@@ -621,8 +621,7 @@ public sealed class MatchFeed : MonoBehaviour
         }
         if (vexus != null)
         {
-            if (s.RestartMode == "kick_off")
-                EaseFormationStop(s, vexus.BufferedFrames);
+            EaseFormationStop(s, vexus.BufferedFrames);
             PreviewWorldHands(s, vexus.BufferedFrames);
             PreviewWorldContacts(s, vexus.BufferedFrames);
         }
@@ -640,8 +639,8 @@ public sealed class MatchFeed : MonoBehaviour
             var b = buffer[n+1];
             float offset = (now.SimMs-a.SimMs)*.001f;
             float dt = (b.SimMs-a.SimMs)*.001f;
-            if (Mathf.Abs(offset) >= .10f || dt <= 0f ||
-                a.RestartCause != "goal" || a.RestartMode != "kick_off" || b.RestartMode != "kick_off") continue;
+            if (Mathf.Abs(offset) >= .10f || dt <= 0f) continue;
+            bool formation = a.RestartCause == "goal" && a.RestartMode == "kick_off" && b.RestartMode == "kick_off";
             for (int i = 0; i < now.Players.Count; i++)
             {
                 ref var pose = ref sampled.players[i];
@@ -652,6 +651,11 @@ public sealed class MatchFeed : MonoBehaviour
                 var q = b.Players[next];
                 var leading = new Vector3(p.Vx,0,p.Vy);
                 var following = new Vector3(q.X-p.X,0,q.Y-p.Y)/dt;
+                // Also brake a fast off-ball reversal. Leave the playing
+                // area around a touch and any referee placement alone.
+                if (!formation && (pose.placed || p.Keeper || leading.sqrMagnitude > 144f ||
+                    following.sqrMagnitude > 144f || (leading-following).sqrMagnitude < 64f ||
+                    (p.X-a.BallX)*(p.X-a.BallX)+(p.Y-a.BallY)*(p.Y-a.BallY) < 16f)) continue;
                 pose.position += FormationBrake(leading, following, offset);
             }
         }
@@ -659,7 +663,7 @@ public sealed class MatchFeed : MonoBehaviour
 
     public static Vector3 FormationBrake(Vector3 incoming, Vector3 outgoing, float offset)
     {
-        if (incoming.sqrMagnitude < 64f || outgoing.sqrMagnitude > 16f ||
+        if ((incoming - outgoing).sqrMagnitude < 42.25f ||
             Vector3.Dot(incoming, outgoing) > 0f) return Vector3.zero;
         // Correct a linear join over one tick on either side. The offset
         // and its slope both vanish where it meets the original track.
@@ -763,8 +767,8 @@ public sealed class MatchFeed : MonoBehaviour
         {
             var next = buffer[j];
             if (next.SimMs <= now.SimMs) continue;
-            // A foul may be stamped on the first stopped frame. Only
-            // preview the challenge across that boundary, never the restart.
+            // On the first stopped frame preview the challenge and any
+            // confirmed touch of the last live ball, never a restart kick.
             bool whistle = next.PlayMode != now.PlayMode;
             if (next.SimMs > now.SimMs + 500 || (whistle &&
                 (next.RestartCause != "foul" || next.RestartStoppedMs != next.SimMs))) break;
@@ -773,7 +777,9 @@ public sealed class MatchFeed : MonoBehaviour
                 var body = next.Players[i];
                 if (body.Keeper || body.Id == null) continue;
                 long at = Math.Max(body.TackledAtMs ?? -1, Math.Max(body.KickedAtMs ?? -1, body.CushionedAtMs ?? -1));
-                if (at <= now.SimMs || at > next.SimMs || (whistle && body.TackledAtMs != at)) continue;
+                bool lastTap = body.KickedAtMs == at && at < next.SimMs &&
+                    body.KickKind == "dribble" && body.KickOrigin.HasValue;
+                if (at <= now.SimMs || at > next.SimMs || (whistle && body.TackledAtMs != at && !lastTap)) continue;
                 int index = WorldIndex(now, i, body.Id);
                 if (index < 0 || sampled.players[index].placed) continue;
                 ref var pose = ref sampled.players[index];
@@ -844,8 +850,10 @@ public sealed class MatchFeed : MonoBehaviour
     static void AimStandingTackle(ref TouchPreview cue, IReadOnlyList<StadiumSnapshot> buffer,
         int frame, int index, Vector3 line, long nowMs)
     {
-        const float reach = 1.1f;
         var hit = buffer[frame];
+        // For a live clearance the defender can lunge past the
+        // standing reach. On a whistle preserve the shorter foul pose.
+        float reach = hit.RestartCause == "foul" ? 1.1f : 1.24f;
         var ball = new Vector3(hit.BallX, Mathf.Max(.11f, hit.BallZ), hit.BallY);
         if ((ball - cue.playerPosition).sqrMagnitude <= reach * reach)
         {

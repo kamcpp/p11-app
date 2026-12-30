@@ -232,6 +232,35 @@ public class FootContactTests
 
     [TestCase(30)]
     [TestCase(60)]
+    public void BootBrakesOnReversalWithoutSlowingNormalForwardTravel(int fps)
+    {
+        float dt = 1f / fps;
+        var swing = Vector3.forward * 11f;
+        Assert.That(FootballerVisual.BootStepSpeed(swing, -swing) * dt, Is.LessThan(7f * dt));
+        Assert.That(FootballerVisual.BootStepSpeed(swing, swing), Is.EqualTo(11f));
+        Assert.That(FootballerVisual.BootStepSpeed(swing, Vector3.zero), Is.Zero);
+        Assert.That(FootballerVisual.BootStepSpeed(swing, swing, .015f) * dt, Is.LessThan(.05f));
+        Assert.That(FootballerVisual.BootStepSpeed(swing, swing, .10f), Is.EqualTo(11f));
+    }
+
+    [TestCase(30)]
+    [TestCase(60)]
+    public void ARunnerBrakesBeforeReversingIntoAnotherSprint(int fps)
+    {
+        var incoming = Vector3.right * 7f;
+        var outgoing = Vector3.left * 11f;
+        Vector3 Position(float time) => (time < 0f ? incoming : outgoing) * time +
+            MatchFeed.FormationBrake(incoming, outgoing, time);
+        float dt = 1f / fps;
+        var approach = (Position(0f) - Position(-dt)) * fps;
+        var departure = (Position(dt) - Position(0f)) * fps;
+        Assert.That((departure - approach).magnitude, Is.LessThan(4f));
+        Assert.That(Position(-.1f), Is.EqualTo(-.1f * incoming));
+        Assert.That(Position(.1f), Is.EqualTo(.1f * outgoing));
+    }
+
+    [TestCase(30)]
+    [TestCase(60)]
     public void FormationReturnBrakesAcrossTheReversalWithoutMovingTheEndpoints(int fps)
     {
         var incoming = Vector3.right * 10f;

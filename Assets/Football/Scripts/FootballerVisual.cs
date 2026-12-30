@@ -442,6 +442,15 @@ public sealed partial class FootballerVisual : MonoBehaviour
             float floor = -BootSoleHeight(rotation)/scale;
             var ankle = Vector3.Lerp(i==0 ? left : right, new Vector3(hip.x+side*.05f,floor,hip.z+.58f), w);
             ankle.y = Mathf.Max(floor,ankle.y);
+            // After full time the ball can coast through the sitting pose.
+            // Raise the boot over its path before it reaches the studs.
+            if(livePose && ballAvailable && contactLocal.y<.24f)
+            {
+                var boot=Quaternion.Inverse(transform.rotation)*rotation;
+                var offset=LeatherOffset(i,ankle,boot,contactLocal);
+                float rise=Ease(.36f,.13f,offset.magnitude*scale);
+                ankle.y=Mathf.Max(ankle.y,floor+rise*(contactLocal.y+PitchBall.Radius/scale));
+            }
             AimBentLimb(leg,transform.TransformPoint(ankle),femur,tibia,
                 transform.TransformDirection(new Vector3(side*.1f,w,1f-w).normalized));
             leg.end.rotation = rotation;
@@ -778,7 +787,7 @@ public sealed partial class FootballerVisual : MonoBehaviour
             ref var goal=ref legGoals[i];
             // The slide owns the legs until the running solver takes over.
             // Limit the push-up as the lead foot comes back under the hips.
-            if(livePose && slideWeight>.01f && slideRise>0f)
+            if(livePose && slideWeight>.01f && (slideRise>0f || slideTackle.contactAge<0f))
             {
                 var hip=transform.InverseTransformPoint(legs[i].upper.position);
                 float minimumBend=reset ? 16f : Mathf.Max(16f,priorBend[i]-dt*750f);
@@ -838,6 +847,8 @@ public sealed partial class FootballerVisual : MonoBehaviour
             Vector3 ankle=transform.InverseTransformPoint(legs[i].end.position);
             priorSwing[i]=reset || dt<=.0001f ? Vector3.zero : (ankle-priorAnkle[i])/dt;
             priorAnkle[i]=ankle;
+            previousSwing[i]=reset ? Vector3.zero : bootVelocity[i];
+            bootVelocity[i]=reset || dt<=.0001f ? Vector3.zero : (chain.end.position-previousWorldBoot[i])/dt;
             previousWorldBoot[i]=chain.end.position;
             previousBootRotation[i]=chain.end.rotation;
             bendHistory[i]=Vector3.ProjectOnPlane(chain.lower.position-chain.upper.position,
@@ -1364,7 +1375,15 @@ public sealed partial class FootballerVisual : MonoBehaviour
         Vector3 aim=goal-hip;
         float minimum=Mathf.Lerp(.10f,Mathf.Abs(femur-tibia)+.012f,slideGround);
         float d=Mathf.Clamp(aim.magnitude,minimum,femur+tibia-Mathf.Lerp(.0005f,.009f,shotWeight));
-        if(kneePole.sqrMagnitude<.001f) d=FlexedDistance(i,d);
+        if(kneePole.sqrMagnitude<.001f)
+        {
+            float flexed=FlexedDistance(i,d);
+            // The sprint tuck runs after the boot solve. Ease into its
+            // shorter leg length from the bend at the previous sample.
+            if(livePose && stepTime>.0001f && stepTime<.075f && priorBend[i]>0f)
+                flexed=Mathf.Max(flexed,Mathf.Min(d,ReachAtBend(Mathf.Min(155f,priorBend[i]+stepTime*720f))));
+            d=flexed;
+        }
         Vector3 axis=aim.normalized;
         Vector3 kneeForward=new Vector3(side*.075f,0,1);
         Vector3 bootForward=bootRotation*Vector3.forward;

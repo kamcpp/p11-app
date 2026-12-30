@@ -312,7 +312,11 @@ namespace P11.Viewer
                             if (runner != null && mark.Z >= 1.45f && mark.Z <= 2.45f &&
                                 Speed(p.X - runner.X, p.Y - runner.Y) <= FastestRun * .1f &&
                                 Speed(mark.X - runner.X, mark.Y - runner.Y) <= .75f &&
-                                Speed(frame.Ball.X - p.X, frame.Ball.Y - p.Y) > .6f)
+                                (Speed(frame.Ball.X - p.X, frame.Ball.Y - p.Y) > .6f ||
+                                 (p.ActionTick == frame.Tick &&
+                                  frame.Ball.Vx * mark.Vx + frame.Ball.Vy * mark.Vy < 0f &&
+                                  Speed(frame.Ball.X - p.X, frame.Ball.Y - p.Y) >
+                                  Speed(mark.X - runner.X, mark.Y - runner.Y))))
                             {
                                 at = simMs - 100;
                                 origin = (mark.X - HalfLength, mark.Y - HalfWidth, mark.Z);
@@ -365,11 +369,17 @@ namespace P11.Viewer
                                 if (receivingNow && distance > .95f &&
                                     nextDistance < .75f && frame.Ball.Z <= .18f)
                                     incoming = true;
+                                // A first-time strike may already be travelling out on
+                                // the announcing packet. If the previous ball was
+                                // unreachable, meet it on this first playable sample.
+                                if ((pass || p.Action == "shot") && distance > KickReach &&
+                                    nextDistance < 1.52f && frame.Ball.Z <= .82f)
+                                    incoming = true;
                                 if (incoming) mark = frame.Ball;
                                 // A descending first-time volley leaves the foot
                                 // between packets. Use the incoming position,
                                 // before the outgoing velocity carries it away.
-                                bool volley = pass && distance <= 1f && mark.Z > .82f && mark.Z <= 1.15f &&
+                                bool volley = (pass || p.Action == "shot") && distance <= 1f && mark.Z > .82f && mark.Z <= 1.15f &&
                                     nextDistance > distance + .16f;
                                 if ((incoming || distance <= KickReach) && (mark.Z <= .82f || volley))
                                 {

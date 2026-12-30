@@ -711,6 +711,9 @@ public sealed partial class FootballerVisual
         return pickup;
     }
 
+    static Vector3 ThrowApproachBall(Vector3 ball,Vector3 stance,Vector3 direction,float remaining) =>
+        Vector3.Lerp(ball,ThrowPickupMark(stance,direction),Ease(-1.25f,-.72f,-remaining));
+
     // Crouch before the leg solve, keeping the locomotion foot locks.
     void LoadLiveThrow()
     {
@@ -781,8 +784,7 @@ public sealed partial class FootballerVisual
             // The server can otherwise relocate it during the approach.
             if (setup)
             {
-                var pickup = ThrowPickupMark(p.handPoint,p.kickDirection);
-                ball = Vector3.Lerp(ball,pickup,Ease(-1.25f,-.72f,time));
+                ball = ThrowApproachBall(ball,p.handPoint,p.kickDirection,p.handIn);
             }
             if (time < -.78f) return ball;
             float lift = Ease(-.45f,-.135f,time);
@@ -840,7 +842,11 @@ public sealed partial class FootballerVisual
                 forward-up*.42f;
             // Include the thickness of the curled fingers on each rig.
             float pad = overhead ? .018f : .011f;
-            if (setup) pad += .13f*(1f-Ease(-.55f,-.45f,time));
+            // Keep space between the incoming sphere and the curling
+            // fingers until the grip closes on the contact sample.
+            if (catching) pad += .022f * Ease(0f,.033f,p.handIn);
+            if (setup) pad += .13f*(1f-Ease(-.55f,-.45f,time)) +
+                .004f*Ease(-.52f,-.45f,time)*(1f-Ease(-.43f,-.38f,time));
             var wrist = GloveTarget(side,target,radial,fingers,pad+.115f*follow,false,out var rotation);
             var pole = radial-forward*.62f-up*(overhead?0f:.55f);
             ReachGlove(arms[i],wrist,rotation,pole,blend);
