@@ -689,6 +689,30 @@ public sealed partial class FootballerVisual
     Vector3 braceToe;
     int braceSide=-1;
 
+    // Give an airborne support foot time to brake at its world-space
+    // mark. A trailing foot needs to start crossing under the hips
+    // before the final two samples of a running pass.
+    public static Vector3 ApproachRunningPlant(Vector3 ankle,Vector3 previous,Vector3 mark,
+        Vector3 travel,float floor,float clock,float speed,float dt)
+    {
+        // Follow a cubic approach from the last rendered position. The
+        // remaining fraction telescopes across samples, reaching the same
+        // footprint at either frame rate with zero terminal velocity.
+        float Remaining(float seconds)
+        {
+            float t=Mathf.Clamp01(seconds/.133f);
+            return t*t*(2f-t);
+        }
+        float start=Remaining(dt-clock);
+        if(start<=.0001f) return ankle;
+        float lead=Vector3.Dot(mark-previous,travel);
+        float weight=Ease(3.2f,5f,speed)*Ease(.55f,.89f,lead/start)*
+            Ease(.014f,.056f,previous.y-floor);
+        mark.y=floor+.003f;
+        var target=Vector3.Lerp(mark,previous,Remaining(-clock)/start);
+        return Vector3.Lerp(ankle,target,weight);
+    }
+
     void ResolveLiveBoots(float dt,bool reset)
     {
         // PoseHeader owns the boots through landing. Feeding the airborne
@@ -818,7 +842,13 @@ public sealed partial class FootballerVisual
             {
                 var line=Vector3.ProjectOnPlane(mark-hip,Vector3.up).normalized;
                 if(line.sqrMagnitude<.1f) line=Vector3.forward;
-                var angle=Quaternion.LookRotation(line)*Quaternion.Euler(-22f,12f*(i*2-1),0f);
+                // Open the boot to use the inside of the instep on a
+                // close volley. The heel can then follow the incoming
+                // ball round the hip instead of recoiling under the knee.
+                var impact=passClock<0f ? mark : transform.InverseTransformPoint(contactPoint);
+                float close=Ease(-.18f,-.044f,passClock)*(1f-Ease(0f,.09f,passClock))*
+                    (1f-Ease(.7f,.94f,(impact-hip).magnitude));
+                var angle=Quaternion.LookRotation(line)*Quaternion.Euler(-22f,(12f+44f*close)*(i*2-1),0f);
                 float volley=Ease(-.235f,-.012f,passClock)*(1f-Ease(0f,.125f,passClock));
                 boot=goal.boot=Quaternion.Slerp(boot,angle,volley);
                 floor=-BootSoleHeight(boot)/scale;
@@ -871,9 +901,14 @@ public sealed partial class FootballerVisual
                 supportMark.y=floor+.003f;
                 ankle=Vector3.Lerp(ankle,supportMark,stance);
             }
+            var from=transform.InverseTransformPoint(previousWorldBoot[i]);
+            if(continuous && preparing && hasKickPlant && !keeper && passFoot!=i &&
+                passWeight>.2f && passClock>-.133f && passClock<0f && !highPass && !cornerPass &&
+                kickPlantKind==MatchFeed.ContactKind.FootRelease && strike<.01f)
+                ankle=ApproachRunningPlant(ankle,from,transform.InverseTransformPoint(kickPlant),
+                    localTravel,floor,passClock,move,dt);
             float extensionLimit=maxLength, flexLimit=0;
             float minReach=0;
-            var from=transform.InverseTransformPoint(previousWorldBoot[i]);
             float previousBend=earlierBend[i];
             earlierBend[i]=continuous ? priorBend[i] : 0f;
             if(!continuous)
@@ -936,10 +971,12 @@ public sealed partial class FootballerVisual
                 float sprintTap=nextTap ? Ease(6.25f,6.65f,previousVelocity.magnitude) : 0f;
                 if(tapAge>-.085f && tapAge<0f)
                     flex=Mathf.Lerp(flex,Mathf.Max(flex,710f),sprintTap);
-                // A folded high pass should ease out of flexion after
-                // impact instead of instantly reversing the knee.
-                if(highPass && passFoot==i && passClock>=0f && passClock<.055f && priorBend[i]>102f)
-                    extend=Mathf.Min(extend,375f);
+                // Brake the upswing before the knee folds for contact,
+                // then open it gradually as the leg follows through.
+                if(highPass && passFoot==i && passClock<-.08f && passClock>-.18f && priorBend[i]<78f && plannedPoint.y>.45f)
+                    extend=Mathf.Min(extend,300f);
+                if(highPass && passFoot==i && passClock>=0f && passClock<.11f && priorBend[i]>92f)
+                    extend=Mathf.Min(extend,Mathf.Lerp(210f,rate,Ease(.033f,.11f,passClock)));
                 float lower=ReachAtBend(Mathf.Min(155f,priorBend[i]+dt*flex));
                 float upper=ReachAtBend(Mathf.Max(16f,priorBend[i]-dt*extend));
                 // Ease through the turning point instead of switching
@@ -1245,8 +1282,11 @@ public sealed partial class FootballerVisual
             }
             goal.ankle=ankle;
         }
+        // Once the first release sample has played, a volley must follow
+        // through instead of reaching out for the departing ball again.
+        bool releasedVolley=highPass && cue==MatchFeed.ContactKind.FootRelease && cueAge>=dt-.0001f;
         if(continuous && (cue==MatchFeed.ContactKind.DribbleTap || cue==MatchFeed.ContactKind.FootRelease) &&
-            cueAge>=0 && cueAge<.018f && !preparing)
+            cueAge>=0 && cueAge<.018f && !preparing && !releasedVolley)
             SettleLiveTouch(radius);
     }
 

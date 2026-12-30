@@ -77,4 +77,52 @@ public class FootContactTests
         foreach (var prior in new[] { Vector3.zero, Vector3.forward, Vector3.up })
             Assert.That(FootballerVisual.ContinuousKneePole(Vector3.forward, prior, target, 15f), Is.EqualTo(target));
     }
+
+    [TestCase(30)]
+    [TestCase(60)]
+    public void RunningPlantBrakesWithoutReversingOrOvershooting(int fps)
+    {
+        float dt = 1f / fps;
+        var mark = new Vector3(.1f, .103f, 1.2f);
+        var previous = new Vector3(.1f, .34f, 0f);
+        float lastStep = float.PositiveInfinity;
+        for (int frames = fps * 2 / 15 - 1; frames >= 0; frames--)
+        {
+            var next = FootballerVisual.ApproachRunningPlant(mark, previous, mark, Vector3.forward,
+                .1f, -frames * dt, 5.5f, dt);
+            Assert.That(next.z, Is.InRange(previous.z, mark.z));
+            Assert.That(next.y, Is.InRange(mark.y, previous.y));
+            float step = Vector3.Distance(previous, next);
+            if (frames * dt < .05f) Assert.That(step, Is.LessThan(lastStep));
+            lastStep = step;
+            previous = next;
+        }
+        Assert.That(Vector3.Distance(previous, mark), Is.LessThan(.0001f));
+    }
+
+    [Test]
+    public void PlantAtOneFrameRateMatchesTwoHalfSteps()
+    {
+        var mark = new Vector3(.1f, .103f, 1.2f);
+        var start = new Vector3(.1f, .34f, 0f);
+        var full = FootballerVisual.ApproachRunningPlant(mark, start, mark, Vector3.forward, .1f, -.1f, 6f, 1f / 30f);
+        var half = FootballerVisual.ApproachRunningPlant(mark, start, mark, Vector3.forward, .1f, -7f / 60f, 6f, 1f / 60f);
+        var split = FootballerVisual.ApproachRunningPlant(mark, half, mark, Vector3.forward, .1f, -.1f, 6f, 1f / 60f);
+        Assert.That(Vector3.Distance(full, split), Is.LessThan(.0001f));
+    }
+
+    [Test]
+    public void RunningPlantLeavesLoadedRetreatingAndOnTimeStepsAlone()
+    {
+        var mark = Vector3.forward;
+        var goal = new Vector3(.1f, .14f, .75f);
+        var loaded = Vector3.up * .101f;
+        var lifted = Vector3.up * .25f;
+        Vector3 Approach(Vector3 previous, Vector3 travel, float speed) =>
+            FootballerVisual.ApproachRunningPlant(goal, previous, mark, travel, .1f, -.07f, speed, 1f / 30f);
+        Assert.That(Approach(loaded, Vector3.forward, 6f), Is.EqualTo(goal));
+        Assert.That(Approach(lifted, Vector3.back, 6f), Is.EqualTo(goal));
+        Assert.That(Approach(lifted, Vector3.forward, 1f), Is.EqualTo(goal));
+        Assert.That(Approach(lifted + .8f * Vector3.forward, Vector3.forward, 6f), Is.EqualTo(goal));
+    }
 }
