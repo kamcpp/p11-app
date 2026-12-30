@@ -282,6 +282,15 @@ public sealed partial class FootballerVisual
             float load = Ease(.064f, .149f, age) * (1f - Ease(.64f, .84f, age));
             goal.ankle += (Vector3.ClampMagnitude(planar, room) - planar) * load;
         }
+        // The slide continues through the contact point. Clear the
+        // departing ball with the leading sole during the sweep.
+        if(livePose && ballAvailable && slideTackle.HasContact &&
+            slideTackle.contactAge>0f && slideTackle.contactAge<.22f)
+        {
+            ref var lead=ref legGoals[slideFoot];
+            var shift=BootBallShift(lead.ankle,contactLocal,lead.boot,slideFoot,Vector3.forward,PitchBall.Radius/scale);
+            lead.ankle.y+=shift.lift;
+        }
     }
 
     void SlideSupportBoot()

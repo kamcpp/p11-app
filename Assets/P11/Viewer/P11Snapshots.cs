@@ -160,7 +160,7 @@ namespace P11.Viewer
             // resumption, before there is a pending return to carry over.
             bool resuming = continuous && f.Restart == null && previous.Restart?.Cause == "foul" &&
                 (previous.Restart.Kind == "direct_free_kick" || previous.Restart.Kind == "indirect_free_kick");
-            bool freeKick = continuous && f.Restart?.Cause == "foul" &&
+            bool freeKick = continuous && (f.Restart?.Cause == "foul" || f.Restart?.Cause == "offside") &&
                 (f.Restart.Kind == "direct_free_kick" || f.Restart.Kind == "indirect_free_kick");
             var foul = continuous && f.Restart == null && f.Events.Count > 0
                 ? f.Events.Find(e => e.Kind == EventKind.Foul && e.Tick == f.Tick)
@@ -183,7 +183,10 @@ namespace P11.Viewer
             bool changingEnds = f.Phase == Phase.HalfTime && sincePrevious == 100 &&
                 (previous.Phase == Phase.FirstHalf || previous.Phase == Phase.HalfTime);
             if (changingEnds && previous.Phase == Phase.FirstHalf) changeEndsStart = simMs;
-            if ((!afterGoal && !goalKick && !freeKick && !changingEnds && !retiringSide.HasValue) ||
+            // A restart can finish a few strides before the last runner
+            // reaches the formation. Only carry existing runs into open play.
+            bool finishingRun = continuous && f.Restart == null && returning.Count > 0;
+            if ((!afterGoal && !goalKick && !freeKick && !changingEnds && !retiringSide.HasValue && !finishingRun) ||
                 foul != null || (freeKick && restartSeenMs == simMs)) returning.Clear();
             foreach (var p in f.Players)
             {
@@ -240,6 +243,13 @@ namespace P11.Viewer
                         RunBack(ref b, before, p, dt, placed, 7f * away, !goalKick);
                     }
                 }
+                else if (finishingRun && returning.ContainsKey(p.PlayerId))
+                {
+                    if (before == null || p.HasBall || p.Holds)
+                        returning.Remove(p.PlayerId);
+                    else
+                        RunBack(ref b, before, p, dt, false, 10f, true, formation: true);
+                }
                 // its call, a text cloud over its head (P11 ADR-0312)
                 if (!string.IsNullOrEmpty(p.Call)) s.Sayings[p.PlayerId] = p.Call;
                 if (actionsCarried) Act(ref b, p, f, simMs);
@@ -271,9 +281,12 @@ namespace P11.Viewer
             switch (p.Action)
             {
                 case "pass": case "shot": case "dribble": case "header": case "punt":
-                    // A dribble can announce the same tick as a subsequent shot.
-                    if (!launches.TryGetValue(p.PlayerId, out var launch) ||
-                        launch.tick != p.ActionTick || launch.kind != p.Action)
+                    // The wire can relabel a keeper's punt as a pass on the
+                    // same tick. Keep the original drop, unlike a tap that
+                    // really is replaced by a shot.
+                    bool known = launches.TryGetValue(p.PlayerId, out var launch) && launch.tick == p.ActionTick;
+                    bool samePunt = known && p.Goalkeeper && launch.kind == "punt" && p.Action == "pass";
+                    if (!known || (launch.kind != p.Action && !samePunt))
                     {
                         // The wire can announce the next tick's action in the frame that
                         // already contains its outgoing velocity. The first sighting owns
@@ -378,7 +391,7 @@ namespace P11.Viewer
                     // A keeper can distribute with a normal pass instead
                     // of a punt. A generic loss of possession must not
                     // supersede that kick with a second hand release.
-                    b.KickKind = launch.dropped ? "punt" : p.Action;
+                    b.KickKind = launch.dropped ? "punt" : launch.kind;
                     break;
                 case "tackle": case "slide":
                     if (!challenges.TryGetValue(p.PlayerId, out var challenge) ||

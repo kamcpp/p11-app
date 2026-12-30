@@ -215,7 +215,31 @@ namespace P11.Tests
             Assert.AreEqual(87.5f - P11Snapshots.HalfLength, last, .001f);
         }
 
-        [TestCase("play")]
+        [TestCase("goal_kick", "goal_line")]
+        [TestCase("kick_off", "goal")]
+        [TestCase("indirect_free_kick", "offside")]
+        public void DisplacedRunnerFinishesReturningAfterPlayResumes(string kind, string cause)
+        {
+            var snapshots = new P11Snapshots();
+            var first = GoalKick(10, 95);
+            if (kind != "goal_kick") first.Restart = null;
+            float last = snapshots.From(first).Players[0].X;
+            for (uint tick = 11; tick <= 35; tick++)
+            {
+                var frame = GoalKick(tick, 85);
+                frame.Restart = tick == 11
+                    ? new RestartFrame { Kind = kind, Side = Side.Away, Cause = cause,
+                        StoppedTick = kind == "goal_kick" ? 10u : 11u }
+                    : null;
+                var runner = snapshots.From(frame).Players[0];
+                Assert.That(last - runner.X, Is.InRange(0f, 1.161f), $"tick {tick}");
+                Assert.AreEqual((runner.X - last) * 10, runner.Vx, .001f);
+                Assert.AreEqual(85f, frame.Players[0].X);
+                last = runner.X;
+            }
+            Assert.AreEqual(85f - P11Snapshots.HalfLength, last, .001f);
+        }
+
         [TestCase("seek")]
         [TestCase("new restart")]
         [TestCase("gap")]
@@ -228,7 +252,6 @@ namespace P11.Tests
             var frame = GoalKick(12, 88.9f);
             switch (change)
             {
-                case "play": frame.Restart = null; break;
                 case "seek": snapshots.Reset(); break;
                 case "new restart": frame.Restart.StoppedTick = 12; break;
                 case "gap": frame.Tick = 16; break;
@@ -380,6 +403,33 @@ namespace P11.Tests
             Assert.AreEqual("kick", cue.kind);
             Assert.AreEqual(offset / 1000f, cue.age, .0001f);
             Assert.IsTrue(start.Players[1].Holds);
+        }
+
+        [Test]
+        public void PassCorrectionDoesNotTurnAPuntIntoASecondHandRelease()
+        {
+            var snapshots = new P11Snapshots();
+            var held = Frame(10, 99.5f, 0);
+            held.Ball.Z = .6f;
+            held.Players[1].Holds = true;
+            var start = snapshots.From(held);
+            var punt = Frame(11, 99f, -5);
+            punt.Players[1].Action = "punt";
+            punt.Players[1].ActionTick = 12;
+            var kick = snapshots.From(punt);
+            Vexus.Viewer.World.StadiumWorld.MarkReleases(start, kick);
+            var correction = Frame(12, 98f, -10);
+            correction.Players[1].Action = "pass";
+            correction.Players[1].ActionTick = 12;
+            var end = snapshots.From(correction);
+            Vexus.Viewer.World.StadiumWorld.MarkReleases(kick, end);
+            Assert.AreEqual("punt", end.Players[1].KickKind);
+            Assert.AreEqual(kick.Players[1].KickedAtMs, end.Players[1].KickedAtMs);
+            Assert.AreEqual("kick", Vexus.Viewer.World.StadiumWorld.ContactOf(end.Players[1], end.SimMs).kind);
+            var next = Frame(13, 97f, -10);
+            next.Players[1].Action = "pass";
+            next.Players[1].ActionTick = 13;
+            Assert.AreEqual("pass", snapshots.From(next).Players[1].KickKind);
         }
 
         [Test]

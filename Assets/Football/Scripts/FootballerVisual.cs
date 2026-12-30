@@ -813,8 +813,13 @@ public sealed partial class FootballerVisual : MonoBehaviour
         PoseFoulFall();
         TrackCushion();
         SteadyNeck(reset,dt);
-        if(keeper && livePose && !reset && !preparing && passWeight<.01f && dt>.0001f && dt<.075f)
-            EaseKeeperKnees(dt);
+        if(livePose && !official && !reset && dt>.0001f && dt<.075f)
+        {
+            if(keeper && (!preparing && passWeight<.01f || preparing && plannedIn>.085f))
+                EaseKeeperKnees(dt);
+            if(!AtlasFootwork && !ReactingToFoul && slideGround<=0f)
+                StabilizeKneeDirections(dt);
+        }
         for(int i=0;i<2;i++)
         {
             ref var plant=ref plants[i];
@@ -1315,6 +1320,27 @@ public sealed partial class FootballerVisual : MonoBehaviour
         float angle=Vector3.SignedAngle(start,desired,axis);
         return Mathf.Abs(angle)<=maxDegrees ? desired :
             Quaternion.AngleAxis(Mathf.Clamp(angle,-maxDegrees,maxDegrees),axis)*start;
+    }
+
+    // Collection, dives and post-contact poses can replace the gait's
+    // knee plane. Check the finished pose, keeping the planted boot fixed.
+    void StabilizeKneeDirections(float dt)
+    {
+        for(int i=0;i<2;i++)
+        {
+            var leg=legs[i];
+            var hip=leg.upper.position;
+            var ankle=leg.end.position;
+            var axis=(ankle-hip).normalized;
+            var bend=Vector3.ProjectOnPlane(leg.lower.position-hip,axis).normalized;
+            var previous=bendHistory[i];
+            if(Vector3.Dot(previous,bend)>.97f) continue;
+            var direction=ContinuousKneePole(axis,previous,bend,dt*870f);
+            if((direction-bend).sqrMagnitude<.00001f) continue;
+            var boot=leg.end.rotation;
+            AimBentLimb(leg,ankle,femur,tibia,direction);
+            leg.end.rotation=boot;
+        }
     }
 
     void SolveLegAim(int i,Vector3 goal,Quaternion bootRotation,Vector3 kneePole=default,float mocap=0f,float stepTime=0f)

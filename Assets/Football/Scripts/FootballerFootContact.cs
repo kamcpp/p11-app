@@ -640,6 +640,11 @@ public sealed partial class FootballerVisual
         else return 0f;
         if(clock<0f && preparing)
             ball=transform.InverseTransformPoint(plannedPoint);
+        else if(clock>0f && cue==MatchFeed.ContactKind.FootRelease && passFoot==i &&
+            contactPoint.y<.31f && (worldBall-contactPoint).sqrMagnitude>.04f)
+            // A fast ground pass has already left the instep. Finish
+            // against the launch point, not the next ball sample.
+            ball=transform.InverseTransformPoint(contactPoint);
         return Ease(-.145f,-.02f,clock)*(1f-Ease(0f,.025f,clock));
     }
 
@@ -1254,6 +1259,14 @@ public sealed partial class FootballerVisual
                 ankle=Vector3.Lerp(ankle,supportMark,stance);
                 ankle=hip+Vector3.ClampMagnitude(ankle-hip,maxLength);
             }
+            // When the planted toe falls outside the reachable arc, step
+            // off the old mark rather than snapping back under the hip.
+            if(continuous && minReach>0f && brace>0f && (ankle-from).sqrMagnitude>dt*dt*25f)
+            {
+                var step=FollowSupportArc(hip,from,ankle,floor+.035f,minReach,extensionLimit,dt*5f);
+                if(LeatherOffset(i,step,boot,contactLocal).magnitude>=radius-.001f)
+                    ankle=step;
+            }
             // During a change of support a flat boot cannot travel with
             // the hip. Settle short shifts, or roll off the forefoot when
             // a new mark lies beyond reach. Preserve the contact surface.
@@ -1280,6 +1293,24 @@ public sealed partial class FootballerVisual
                     }
                 }
             }
+            // The free boot must not dart across the ball when the other
+            // boot takes over a rapid tap.
+            if(continuous && minReach>0f && cue==MatchFeed.ContactKind.DribbleTap &&
+                cueAge>=0f && cueAge<.08f && dribbleTap.valid && i!=dribbleTap.foot && !preparing &&
+                goal.contactLock>.8f && (ankle-from).sqrMagnitude>dt*dt*7f*7f)
+            {
+                // Roll the shoe gradually. Pitching the toe down all at
+                // once raises the ankle floor and forces the knee sideways.
+                var roll=Quaternion.RotateTowards(priorBoot[i],boot,dt*360f);
+                var axis=Vector3.RotateTowards(from-hip,ankle-hip,dt*6f,dt*3f);
+                var step=hip+axis.normalized*Mathf.Clamp(axis.magnitude,minReach,extensionLimit);
+                step=RespectTurf(hip,step,-BootSoleHeight(roll)/scale,minReach);
+                if(LeatherOffset(i,step,roll,contactLocal).magnitude>=radius-.001f)
+                {
+                    ankle=step;
+                    goal.boot=boot=roll;
+                }
+            }
             // The stance can move a boot back through a stationary
             // ball after the sole has already been cleared. Stop on the
             // near side of the ball while bending down for a throw-in.
@@ -1301,13 +1332,20 @@ public sealed partial class FootballerVisual
                 var pickupBall=transform.InverseTransformPoint(ThrowPickupMark(liveThrowStance,liveThrowLane));
                 if(LeatherOffset(i,path,boot,pickupBall).magnitude>=radius-.001f) ankle=path;
             }
+            if(continuous && pickup>0f && liveThrowIn>0f)
+            {
+                // Lift the closing foot until the split stance is settled.
+                float travel=Vector3.ProjectOnPlane(ankle-from,Vector3.up).magnitude;
+                float air=.046f*Ease(dt*.65f,dt*3f,travel);
+                ankle.y=Mathf.Max(ankle.y,floor+air);
+            }
             goal.ankle=ankle;
         }
-        // Once the first release sample has played, a volley must follow
-        // through instead of reaching out for the departing ball again.
-        bool releasedVolley=highPass && cue==MatchFeed.ContactKind.FootRelease && cueAge>=dt-.0001f;
+        // Correct at impact only. Chasing an outgoing pass on the next
+        // sample makes the ankle double back during follow-through.
+        bool released=cue==MatchFeed.ContactKind.FootRelease && cueAge>=dt-.0001f;
         if(continuous && (cue==MatchFeed.ContactKind.DribbleTap || cue==MatchFeed.ContactKind.FootRelease) &&
-            cueAge>=0 && cueAge<.018f && !preparing && !releasedVolley)
+            cueAge>=0 && cueAge<.018f && !preparing && !released)
             SettleLiveTouch(radius);
     }
 

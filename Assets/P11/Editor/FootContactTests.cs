@@ -63,6 +63,23 @@ public class FootContactTests
         Assert.That(Vector3.Distance(pole, target), Is.LessThan(.0001f));
     }
 
+    [TestCase(30)]
+    [TestCase(60)]
+    public void PlantedKeeperKneeDoesNotChangeSidesInOneStep(int fps)
+    {
+        var axis = Vector3.down;
+        var bend = Vector3.forward;
+        var desired = Quaternion.AngleAxis(178f, axis) * bend;
+        for (int frame = 0; frame < fps / 3; frame++)
+        {
+            var next = FootballerVisual.ContinuousKneePole(axis, bend, desired, 870f / fps);
+            Assert.That(Vector3.Angle(bend, next), Is.LessThanOrEqualTo(870f / fps + .01f));
+            Assert.That(Vector3.Angle(next, desired), Is.LessThanOrEqualTo(Vector3.Angle(bend, desired) + .01f));
+            bend = next;
+        }
+        Assert.That(Vector3.Distance(bend, desired), Is.LessThan(.0001f));
+    }
+
     [Test]
     public void HorizontalVolleyKeepsTheLastUsableBendDirection()
     {
