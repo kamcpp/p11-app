@@ -681,6 +681,17 @@ public sealed partial class FootballerVisual
         return hip+Vector3.ClampMagnitude(next-hip,upper);
     }
 
+    // When the high boot sweeps back under the hip, a straight step
+    // can cut through the knee's minimum reach and pop out sideways.
+    // Turn the airborne leg on its arc while allowing the knee to fold.
+    public static Vector3 RecoverVolleyBoot(Vector3 hip,Vector3 from,Vector3 target,
+        float floor,float lower,float upper,float dt)
+    {
+        Vector3 axis=Vector3.RotateTowards(from-hip,target-hip,dt*13f,dt*4f);
+        axis=axis.normalized*Mathf.Clamp(axis.magnitude,lower,upper);
+        return RespectTurf(hip,hip+axis,floor,lower);
+    }
+
     readonly bool[] rollingSole=new bool[2];
     readonly Vector3[] previousWorldBoot=new Vector3[2];
     Vector3 liveThrowStance,liveThrowLane;
@@ -1190,7 +1201,17 @@ public sealed partial class FootballerVisual
                 bool sprint=move>9f && !preparing && passWeight<.01f && cue==MatchFeed.ContactKind.None;
                 bool landing=preparing && passFoot!=i && passWeight>.2f && passClock<0f && passClock>-.12f;
                 float limit=volley ? 13f : reception ? 15f : sprint ? 15f : landing ? 16f : 0f;
-                if(limit>0f && (ankle-from).sqrMagnitude>dt*dt*limit*limit/(scale*scale))
+                // Above-hip volleys still need their upward follow-through.
+                bool recovering=volley && !preparing && passClock>.065f && passClock<.27f &&
+                    from.y>floor+.08f && contactPoint.y<legs[i].upper.position.y &&
+                    (transform.InverseTransformPoint(contactPoint)-hip).sqrMagnitude<.75f*.75f;
+                if(recovering)
+                {
+                    var path=RecoverVolleyBoot(hip,from,ankle,floor,minReach,extensionLimit,dt);
+                    if(LeatherOffset(i,path,boot,contactLocal).magnitude>=radius-.001f)
+                        ankle=path;
+                }
+                else if(limit>0f && (ankle-from).sqrMagnitude>dt*dt*limit*limit/(scale*scale))
                 {
                     var path=FollowSupportArc(hip,from,ankle,floor,minReach,extensionLimit,dt*limit/scale);
                     if(reception && path.y>floor+.10f)

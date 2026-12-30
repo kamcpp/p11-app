@@ -125,4 +125,35 @@ public class FootContactTests
         Assert.That(Approach(lifted, Vector3.forward, 1f), Is.EqualTo(goal));
         Assert.That(Approach(lifted + .8f * Vector3.forward, Vector3.forward, 6f), Is.EqualTo(goal));
     }
+
+    [TestCase(30)]
+    [TestCase(60)]
+    public void HighBootSweepsUnderTheHipWithoutCuttingAcrossTheKnee(int fps)
+    {
+        var hip = Vector3.up * .86f;
+        var ankle = hip + new Vector3(0f, -.3f, .4f);
+        var target = hip + new Vector3(0f, -.3f, -.4f);
+        for (int frame = 0; frame < fps / 4; frame++)
+        {
+            var next = FootballerVisual.RecoverVolleyBoot(hip, ankle, target, .1f, .48f, .6f, 1f / fps);
+            Assert.That(Vector3.Distance(hip, next), Is.EqualTo(.5f).Within(.0001f));
+            Assert.That(next.z, Is.LessThanOrEqualTo(ankle.z + .0001f));
+            Assert.That(next.x, Is.EqualTo(0f).Within(.0001f));
+            Assert.That(Vector3.Distance(ankle, next), Is.LessThan(6.6f / fps));
+            ankle = next;
+        }
+        Assert.That(Vector3.Distance(ankle, target), Is.LessThan(.0001f));
+    }
+
+    [Test]
+    public void VolleyRecoveryRespectsThePitchAndMaximumReach()
+    {
+        var hip = Vector3.up * .86f;
+        var target = Vector3.down;
+        var next = FootballerVisual.RecoverVolleyBoot(hip, Vector3.up * .12f, target, .1f, .45f, .84f, 1f / 30f);
+        Assert.That(next.y, Is.EqualTo(.1f).Within(.0001f));
+        next = FootballerVisual.RecoverVolleyBoot(hip, hip + Vector3.right, hip + 2f * Vector3.right,
+            .1f, .45f, .84f, 1f / 60f);
+        Assert.That(Vector3.Distance(hip, next), Is.EqualTo(.84f).Within(.0001f));
+    }
 }
