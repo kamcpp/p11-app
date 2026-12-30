@@ -559,6 +559,36 @@ public sealed class MatchDirector : MonoBehaviour
         foreach(var player in players) player.SetDaylightPosture(enabled && finish.FeaturedScorer<0);
     }
 
+    float poseTime;
+
+    void PosePlayer(int i, in MatchFeed.PlayerPose p, Vector3 position, Vector3 velocity, float dt)
+    {
+        var player = players[i];
+        finish.SetKeeperReaction(i, player);
+        player.Pose(position, p.facing, velocity, p.contact, p.possession, p.shot, dt);
+        player.Sit(p.sitting, dt);
+        finish.PoseReaction(i, player);
+    }
+
+    // A substep advances the skeleton and its contact history only. Audio,
+    // the camera, boards and the match clock still update once per render.
+    void AnimateBetweenFrames(Vexus.Viewer.World.StadiumSnapshot world)
+    {
+        var sample = feed.FromVexus(world);
+        if (players == null || RosterChanged(sample.players) ||
+            sample.epoch != lastEpoch) return;
+        var play = finish.Present(sample, 2);
+        float dt = play.matchSeconds - poseTime;
+        for (int i = 0; i < players.Length; i++)
+        {
+            var p = play.players[i];
+            players[i].SetMatchContext(play, i);
+            players[i].SetBallContext(play.ball, p.contactKind, p.contactPoint, p.contactAge, p.placed);
+            PosePlayer(i, p, p.position, p.velocity, dt);
+        }
+        poseTime = play.matchSeconds;
+    }
+
     public void ShowMoment(float seconds, float delta)
     {
         // (a P11 Match loading: the lab's bundled clip neither sampled nor built nor labeled meanwhile)
@@ -566,7 +596,9 @@ public sealed class MatchDirector : MonoBehaviour
         partClock.Restart();
         // Restore the exact rig used by the contact and stride solvers.
         SetDaylightPosture(false);
-        var raw = feed.Sample(seconds);
+        poseTime = lastTime;
+        var raw = feed.Sample(seconds, lastLive && players != null ? (long)System.Math.Round(lastTime * 1000.0) : -1,
+            AnimateBetweenFrames);
         frame = finish.Present(raw, feed.IsLive ? 2 : 0);
         Part("the moment's sample");
         // (the pitch-side ads at the match's own time: kam, "the movements and change must be realistic")
@@ -701,6 +733,9 @@ public sealed class MatchDirector : MonoBehaviour
         Vector3 visibleBall=PivotBall(tick);
         Vector3 roll=visibleBall-ball.position;
         float animDt = cut ? 1f / 30f : Mathf.Clamp(elapsed, 0f, .15f);
+        bool continuousLive = feed.IsLive && lastLive && lastTime >= 0f && frame.epoch == lastEpoch &&
+            elapsed >= 0f && elapsed <= .12f;
+        float playerDt = cut && !continuousLive ? animDt : Mathf.Clamp(frame.matchSeconds - poseTime, 0f, .15f);
         var restart = frame.restart;
         bool foulPair = FootballerVisual.ShowingFoulFall(restart) &&
             restart.victim >= 0 && restart.victim < players.Length &&
@@ -734,17 +769,14 @@ public sealed class MatchDirector : MonoBehaviour
             var strideVelocity = p.velocity;
             if (tackler && !cut && elapsed > .001f && !p.slideTackle.valid)
                 strideVelocity = (position - players[i].transform.position) / elapsed;
-            bool keepStride = continuingRestart && (players[i].transform.position - position).sqrMagnitude < .65f*.65f;
+            bool keepStride = continuousLive ||
+                (continuingRestart && (players[i].transform.position - position).sqrMagnitude < .65f*.65f);
             // (a Player placed by the referee begins its pose afresh where it stands: P11 todo 1.5.32)
             Vector3 point=p.contactPoint;
             if(redirect && p.contactKind==MatchFeed.ContactKind.DribbleTap)
                 point+=pivot.Offset(Mathf.Round(tick-p.contactAge*30f));
             players[i].SetBallContext(redirect?visibleBall:frame.ball, p.contactKind, point, p.contactAge, (cut && !keepStride) || p.placed);
-            finish.SetKeeperReaction(i, players[i]);
-            players[i].Pose(position, p.facing, strideVelocity, p.contact, p.possession, p.shot, animDt);
-            // after the final whistle, the tired sitting down on the grass (P11 ADR-0370)
-            players[i].Sit(p.sitting, animDt);
-            finish.PoseReaction(i, players[i]);
+            PosePlayer(i, p, position, strideVelocity, playerDt);
             if (p.contactKind == MatchFeed.ContactKind.ThrowSetup ||
                 (p.contactKind == MatchFeed.ContactKind.HandHold && p.possession))
             {

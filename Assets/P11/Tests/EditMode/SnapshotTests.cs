@@ -54,6 +54,64 @@ namespace P11.Tests
             Assert.IsFalse(snapshots.From(pass).Players[0].KickCorner);
         }
 
+        [TestCase(0, 33, 17)]
+        [TestCase(33, 67, 50)]
+        [TestCase(67, 100, 83)]
+        [TestCase(83, 100, 100)]
+        [TestCase(100, 100, 100)]
+        [TestCase(120, 80, 80)]
+        [TestCase(120, 900, 900)]
+        public void AnimationSamplesFollowTheMatchGridAndSkipDiscontinuities(int start, int end, int next)
+        {
+            Assert.AreEqual(next, P11Snapshots.IntermediateTime(start, end));
+        }
+
+        [TestCase("pass")]
+        [TestCase("shot")]
+        [TestCase("dribble")]
+        [TestCase("punt")]
+        public void AnEarlyActionUsesTheReachableBallAndKeepsItsFirstStamp(string action)
+        {
+            var snapshots = new P11Snapshots();
+            var before = snapshots.From(Frame(10, 52, 0));
+            var frame = Frame(11, 53, 10);
+            frame.Players[0].Action = action;
+            frame.Players[0].ActionTick = 12;
+            var launch = snapshots.From(frame).Players[0];
+            Assert.AreEqual(before.SimMs, launch.KickedAtMs);
+            Assert.AreEqual((-.5f, 0f, .11f), launch.KickOrigin);
+            var repeat = Frame(12, 54, 10);
+            repeat.Players[0].Action = action;
+            repeat.Players[0].ActionTick = 12;
+            var held = snapshots.From(repeat).Players[0];
+            Assert.AreEqual(launch.KickedAtMs, held.KickedAtMs);
+            Assert.AreEqual(launch.KickOrigin, held.KickOrigin);
+        }
+
+        [Test]
+        public void AFutureActionDoesNotClaimTheCurrentBall()
+        {
+            var snapshots = new P11Snapshots();
+            snapshots.From(Frame(10, 52, 0));
+            var frame = Frame(11, 53, 10);
+            frame.Players[0].Action = "shot";
+            frame.Players[0].ActionTick = 15;
+            Assert.IsNull(snapshots.From(frame).Players[0].KickOrigin);
+        }
+
+        [Test]
+        public void AStandingChallengeFollowsThePresentationClockAfterARepeatedTick()
+        {
+            var snapshots = new P11Snapshots();
+            snapshots.From(Frame(10, 52, 0));
+            snapshots.From(Frame(10, 52, 0));
+            var frame = Frame(11, 52, 0);
+            frame.Players[0].Action = "tackle";
+            frame.Players[0].ActionTick = 11;
+            var contact = snapshots.From(frame);
+            Assert.AreEqual(contact.SimMs, contact.Players[0].TackledAtMs);
+        }
+
         [TestCase(8u, 52f)]
         [TestCase(10u, 43f)]
         public void SkipTheLaunchTargetWhenThePreviousBallIsMissingOrOutOfReach(uint tick, float x)
@@ -112,11 +170,11 @@ namespace P11.Tests
             Assert.AreEqual((corner, lofted), (planned.NextKickCorner, planned.NextKickLofted));
             var body = Vexus.Viewer.World.StadiumWorld.Between(release, follow, 1150).Players[0];
             Assert.AreEqual((corner, lofted), (body.KickCorner, body.KickLofted));
-            Assert.AreEqual(corner, planned.NextCornerStance.HasValue);
+            Assert.IsTrue(planned.NextKickStance.HasValue);
             if (corner)
             {
                 var taker = waiting.Players[0];
-                Assert.AreEqual((taker.X, taker.Y, taker.Facing), planned.NextCornerStance);
+                Assert.AreEqual((taker.X, taker.Y, taker.Facing), planned.NextKickStance);
             }
             Assert.AreEqual(waiting.SimMs, planned.NextKickAtMs);
             Assert.AreEqual(waiting.SimMs, body.KickedAtMs);
@@ -143,9 +201,9 @@ namespace P11.Tests
             var buffer = includeMark ? new[] { mark, release } : new[] { release };
             var planned = P11Snapshots.PreviewKicks(approach, buffer).Players[0];
             Assert.IsTrue(planned.NextKickCorner);
-            Assert.AreEqual(includeMark, planned.NextCornerStance.HasValue);
+            Assert.AreEqual(includeMark, planned.NextKickStance.HasValue);
             if (includeMark)
-                Assert.AreEqual((51.5f - P11Snapshots.HalfLength, 0f, .86f), planned.NextCornerStance);
+                Assert.AreEqual((51.5f - P11Snapshots.HalfLength, 0f, .86f), planned.NextKickStance);
         }
 
         [Test]

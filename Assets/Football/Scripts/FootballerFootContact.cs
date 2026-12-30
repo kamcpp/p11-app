@@ -540,4 +540,226 @@ public sealed partial class FootballerVisual
             }
         }
     }
+
+    bool livePose;
+    readonly float[] stepClearance=new float[2];
+    float highTouchTime;
+    int highFoot;
+    Vector3 highPoint;
+
+    // A descending ball above the ground-tap range needs a raised instep.
+    // Keep the same receiving side while consecutive controls settle it.
+    void ReadHighControl(MatchFeed.PlayerPose player,float time)
+    {
+        if(time<matchSampleTime || time>matchSampleTime+.3f) highTouchTime=0;
+        var tap=player.dribblePreview;
+        if(tap.remaining<=0f || tap.remaining>.22f || tap.point.y<.24f || tap.point.y>.84f) return;
+        float contact=time+tap.remaining;
+        if(Mathf.Abs(contact-highTouchTime)<.01f) return;
+        if(highTouchTime<=0 || time-highTouchTime>.24f || time-highTouchTime<-.25f)
+            highFoot=Vector3.Dot(tap.point-tap.playerPosition,transform.right)<0f ? 0 : 1;
+        highTouchTime=contact;
+        highPoint=tap.point;
+    }
+
+    // Final constraints are shared by all live actions. Use the same boot
+    // surface that was used to plan the strike, after the gait has blended in.
+    Vector3 LeatherOffset(int i, Vector3 ankle, Quaternion boot, Vector3 ball)
+    {
+        Vector3 local=Quaternion.Inverse(boot)*(ball-ankle);
+        Vector3 closest=Vector3.zero;
+        float best=float.PositiveInfinity;
+        foreach(var sample in BootContactSamples[i])
+        {
+            Vector3 delta=local-sample;
+            float square=delta.sqrMagnitude;
+            if(square>=best) continue;
+            best=square;
+            closest=delta;
+        }
+        return boot*closest;
+    }
+
+    float LiveStrike(int i,out Vector3 ball)
+    {
+        ball=contactLocal;
+        float clock;
+        if(passWeight>.01f && passFoot==i) clock=passClock;
+        else if(shotWeight>.01f && shotFoot==i) clock=shotClock;
+        else if(dribbleTap.valid && dribbleTap.foot==i)
+        {
+            clock=dribbleTap.Age(matchSampleTime);
+            if(Mathf.Abs(clock)>.095f) return 0f;
+            return Ease(-.090f,-.005f,clock)*(1f-Ease(0f,.038f,clock));
+        }
+        else return 0f;
+        if(clock<0f && preparing)
+            ball=transform.InverseTransformPoint(plannedPoint);
+        return Ease(-.145f,-.02f,clock)*(1f-Ease(0f,.025f,clock));
+    }
+
+    // If the turf prevents the ankle descending, keep enough horizontal
+    // distance from the hip for the two-link chain to retain its bend.
+    static Vector3 RespectTurf(Vector3 hip, Vector3 ankle, float floor, float minLength)
+    {
+        if(ankle.y>=floor || hip.y<=floor) return ankle;
+        float reach=minLength*minLength-(hip.y-floor)*(hip.y-floor);
+        var across=Vector3.ProjectOnPlane(ankle-hip,Vector3.up);
+        if(across.sqrMagnitude<reach) ankle=hip+across.normalized*Mathf.Sqrt(reach);
+        ankle.y=floor;
+        return ankle;
+    }
+
+    void ResolveLiveBoots(float dt,bool reset)
+    {
+        if(!ballAvailable || ReactingToFoul || slideWeight>.01f || headerIn>0f ||
+            (keeper && ((attemptAge>=0 && attemptAge<DiveDuration) || saveTime<.52f))) return;
+        bool continuous=!reset && dt>.0001f && dt<.075f;
+        float radius=PitchBall.Radius/scale;
+        float maxLength=ReachAtBend(16f);
+        for(int i=0;i<2;i++)
+        {
+            ref var goal=ref legGoals[i];
+            var hip=transform.InverseTransformPoint(legs[i].upper.position);
+            var ankle=goal.ankle;
+            var boot=goal.boot;
+            float floor=-BootSoleHeight(boot)/scale;
+            float strike=LiveStrike(i,out var mark);
+            float controlAge=matchSampleTime-highTouchTime;
+            if(i==highFoot && highTouchTime>0 && controlAge>-.23f && controlAge<.17f && !preparing &&
+                !keeper && passWeight<.1f && shotWeight<.1f)
+            {
+                float lift=Ease(-.22f,-.015f,controlAge)*(1f-Ease(.025f,.17f,controlAge));
+                mark=transform.InverseTransformPoint(highPoint);
+                if(controlAge>=0f && (mark-contactLocal).sqrMagnitude<.09f) mark=contactLocal;
+                var line=Vector3.ProjectOnPlane(mark-hip,Vector3.up).normalized;
+                if(line.sqrMagnitude<.1f) line=Vector3.forward;
+                var open=Quaternion.LookRotation(line)*Quaternion.Euler(-14f,(i*2-1)*23f,0);
+                boot=goal.boot=Quaternion.Slerp(boot,open,lift);
+                floor=-BootSoleHeight(boot)/scale;
+                var cushion=mark-line*radius-boot*new Vector3(0,-.035f,.17f);
+                ankle=Vector3.Lerp(ankle,cushion,lift);
+                strike=Mathf.Max(strike,lift);
+            }
+            if(tackleWeight>.01f && tackleFoot==i && tackleReach<1.1f && tackleAge<.07f)
+            {
+                mark=transform.InverseTransformPoint(tacklePoint);
+                strike=Mathf.Max(strike,Ease(-.11f,-.01f,tackleAge)*(1f-Ease(0f,.07f,tackleAge)));
+            }
+            if(strike>0f && mark.y<.85f)
+            {
+                var delta=LeatherOffset(i,ankle,boot,mark);
+                float gap=delta.magnitude-radius;
+                if(gap>.001f)
+                    ankle+=delta.normalized*(strike*Mathf.Min(.52f,gap));
+            }
+
+            float extensionLimit=maxLength;
+            if(!continuous) stepClearance[i]=recoveryLift[i]=0;
+            if(continuous && plants[i].hasSoleSample)
+            {
+                // A loaded heel and toe stay on the same patch of turf. A
+                // long change of mark needs an unloaded swing between them.
+                var plant=plants[i];
+                float previousHeight=Mathf.Max(plant.lastHeel.y,plant.lastToe.y)-transform.position.y;
+                // Limit the angular speed of the two-link chain. At a full
+                // extension a millimetre of ankle travel can flip the knee.
+                bool kick=passWeight>.01f && passFoot==i || shotWeight>.01f && shotFoot==i;
+                // Full-speed recovery needs a faster knee than a control
+                // step, or both boots can stay high while the body advances.
+                float running=Ease(3.2f,5.7f,move)*(1f-Ease(0f,.45f,strike));
+                float rate=Mathf.Lerp(500f,730f,running);
+                float extend=Mathf.Lerp(rate,kick?905f:566f,strike);
+                float flex=Mathf.Lerp(rate,565f,strike);
+                // Open the knee early enough for the final striking arc.
+                if(kick && preparing && plannedIn<.13f)
+                    extend=Mathf.Max(extend,870f*(1f-Ease(.065f,.13f,plannedIn)));
+                float lower=ReachAtBend(Mathf.Min(155f,priorBend[i]+dt*flex));
+                float upper=ReachAtBend(Mathf.Max(16f,priorBend[i]-dt*extend));
+                extensionLimit=upper;
+                var axis=ankle-hip;
+                float length=Mathf.Clamp(axis.magnitude,lower,upper);
+                ankle=hip+axis.normalized*length;
+                // Solving the knee can bring a swinging boot back to the
+                // turf. Settle a reachable plant, otherwise unload it.
+                ankle=RespectTurf(hip,ankle,floor,lower);
+                if(previousHeight<.055f && ankle.y<floor+.05f && strike<.25f)
+                {
+                    var held=transform.InverseTransformPoint((plant.lastHeel+plant.lastToe)*.5f)
+                        -boot*((HeelStud+ForefootStud)*.5f);
+                    held.y=ankle.y;
+                    float distance=(held-hip).magnitude;
+                    float load=(1f-Ease(.014f,.046f,previousHeight))*(1f-Ease(.012f,.04f,ankle.y-floor));
+                    if(distance>=lower && distance<=upper)
+                        ankle=Vector3.Lerp(ankle,held,load*(1f-Ease(.045f,.115f,(ankle-held).magnitude)));
+                    // A small vertical change near extension can move the toe far.
+                    float unload=Ease(.009f,.034f,(ankle-held).magnitude);
+                    var lifted=RespectTurf(hip,ankle,floor+.046f*unload,lower);
+                    held.y=lifted.y;
+                    unload=Mathf.Max(unload,Ease(.023f,.067f,(lifted-held).magnitude));
+                    if(previousHeight<.024f) stepClearance[i]=Mathf.Max(stepClearance[i],.046f*unload);
+                }
+                // Keep clearance through the whole transfer, including
+                // intermediate poses that a slower display will skip.
+                ankle=RespectTurf(hip,ankle,floor+stepClearance[i]*(1f-strike),lower);
+                stepClearance[i]=Mathf.Max(0,stepClearance[i]-dt*.48f);
+            }
+            ankle.y=Mathf.Max(floor,ankle.y);
+            ankle=hip+Vector3.ClampMagnitude(ankle-hip,maxLength);
+            if((ankle-contactLocal).sqrMagnitude<.43f*.43f)
+            {
+                for(int n=0;n<9;n++)
+                {
+                    var delta=LeatherOffset(i,ankle,boot,contactLocal);
+                    float depth=radius-delta.magnitude;
+                    if(depth<=0f) break;
+                    var away=-delta.normalized;
+                    if(ankle.y+away.y*depth<floor+.0001f)
+                    {
+                        // When the boot is trapped below the equator, slide
+                        // around the near side instead of through the pitch.
+                        away=Vector3.ProjectOnPlane(away,Vector3.up).normalized;
+                        var shift=BootBallShift(ankle,contactLocal,boot,i,away,radius);
+                        ankle+=shift.retreat<shift.lift ? away*shift.retreat : Vector3.up*shift.lift;
+                    }
+                    else ankle+=away*(depth+.0005f);
+                    ankle.y=Mathf.Max(floor,ankle.y);
+                    // Roll along the contact surface when the direct
+                    // clearance would straighten a still-flexed leg.
+                    ankle=hip+Vector3.ClampMagnitude(ankle-hip,extensionLimit);
+                }
+            }
+            goal.ankle=ankle;
+        }
+    }
+
+    // Keeper collection and dive poses are applied after the gait. When a
+    // save changes the support mark, roll the shoe out of its prior plant.
+    readonly float[] recoveryLift=new float[2];
+    void UnloadKeeperStep(float dt)
+    {
+        if(dt<=0f || dt>.075f) return;
+        for(int i=0;i<2;i++)
+        {
+            recoveryLift[i]=Mathf.Max(0,recoveryLift[i]-dt*.65f);
+            var plant=plants[i];
+            if(!plant.hasSoleSample) continue;
+            var leg=legs[i];
+            var boot=leg.end.rotation;
+            float floor=transform.position.y-BootSoleHeight(boot);
+            if(leg.end.position.y>floor+.05f) continue;
+            var held=(plant.lastHeel+plant.lastToe)*.5f-boot*((HeelStud+ForefootStud)*(.5f*scale));
+            var step=Vector3.ProjectOnPlane(leg.end.position-held,Vector3.up);
+            float load=1f-Ease(.018f,.062f,Mathf.Max(plant.lastHeel.y,plant.lastToe.y)-transform.position.y);
+            float travel=step.magnitude;
+            if((travel<.01f || load<=0) && recoveryLift[i]<=0f) continue;
+            float release=Ease(.035f,.09f,travel);
+            var target=leg.end.position-step*(load*(1f-release));
+            recoveryLift[i]=Mathf.Max(recoveryLift[i],.048f*load*release);
+            target.y=Mathf.Max(target.y,floor+recoveryLift[i]);
+            var direction=leg.lower.position-(leg.upper.position+leg.end.position)*.5f;
+            AimBentLimb(leg,target,femur,tibia,direction.normalized);
+            leg.end.rotation=boot;
+        }
+    }
 }

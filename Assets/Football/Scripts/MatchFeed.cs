@@ -158,6 +158,7 @@ public sealed class MatchFeed : MonoBehaviour
         public string fieldId;
         public Vector3 ball;
         public bool authoritativeBall;
+        public bool livePose;
         public float ballVerticalSpeed;
         public float ballCurvature;
         public GroundImpact ballImpact;
@@ -427,10 +428,10 @@ public sealed class MatchFeed : MonoBehaviour
             f.p != null && f.p.Length == roster.Length * Fields;
     }
 
-    public Frame Sample(float seconds)
+    public Frame Sample(float seconds, long previousMs = -1, Action<StadiumSnapshot> animate = null)
     {
         Initialize();
-        if (IsLive) return FromVexus(vexus.Sample(Time.realtimeSinceStartupAsDouble));
+        if (IsLive) return FromVexus(vexus.Sample(Time.realtimeSinceStartupAsDouble, previousMs, animate));
         // a clip stops at its end, never starts again (kam, 2026-12-08: "Stop, then the list")
         float replaySeconds = Mathf.Clamp(seconds, 0f, Duration);
         float playhead = Mathf.Min(replaySeconds * clip.hz, clip.frames.Length - 1f);
@@ -458,10 +459,11 @@ public sealed class MatchFeed : MonoBehaviour
     /// <summary>A snapshot of this engine's World as the player's frame (v6 Phase 3): the engine's
     /// pitch x along the length, its y as Unity's z; the ball on the ground (2D football), its center
     /// one radius up; side A the home side.</summary>
-    private Frame FromVexus(StadiumSnapshot s)
+    internal Frame FromVexus(StadiumSnapshot s)
     {
         const float BallRadius = .11f;
         sampled.epoch = 0;
+        sampled.livePose = true;
         sampled.authoritativeBall = false;
         sampled.ballVerticalSpeed = 0f;
         sampled.ballCurvature = 0f;
@@ -573,7 +575,7 @@ public sealed class MatchFeed : MonoBehaviour
                 pose.contactAge = age;
                 pose.contactPoint = hands ? sampled.ball : pose.position + line * .35f;
                 if (p.KickOrigin is { } origin &&
-                    (contact == "kick" || contact == "tap"))
+                    (contact == "kick" || contact == "tap" || contact == "shot"))
                     pose.contactPoint = LaunchPoint(origin);
                 if (hands) pose.handPoint = sampled.ball;
                 pose.kickDirection = line;
@@ -609,7 +611,7 @@ public sealed class MatchFeed : MonoBehaviour
                 pose.kickDirection = line;
                 pose.kickSamplePosition = pose.position;
                 pose.kickSampleFacing = pose.facing;
-                if (corner && p.NextCornerStance is { } stance)
+                if (p.NextKickStance is { } stance)
                 {
                     pose.kickSamplePosition = new Vector3(stance.x, 0f, stance.y);
                     pose.kickSampleFacing = new Vector3(Mathf.Cos(stance.facing), 0f, Mathf.Sin(stance.facing));
@@ -659,7 +661,12 @@ public sealed class MatchFeed : MonoBehaviour
                 {
                     if (body.Slid) StageWorldSlide(ref pose, at, now.SimMs, line);
                     else if (lead <= StandingTackleLead && pose.tacklePreview.remaining == 0f)
+                    {
+                        var ball = new Vector3(next.BallX, Mathf.Max(.11f, next.BallZ), next.BallY);
+                        if (next.SimMs == at && (ball - root).sqrMagnitude <= 1.1f * 1.1f)
+                            cue.point = ball;
                         pose.tacklePreview = cue;
+                    }
                 }
                 else if (body.KickedAtMs == at)
                 {
@@ -1524,6 +1531,7 @@ public sealed class MatchFeed : MonoBehaviour
         if (a.epoch != b.epoch && !whistle) t = t < 1f ? 0f : 1f;
         var moment = t < 1f ? a : b;
         sampled.epoch = moment.epoch;
+        sampled.livePose = false;
         sampled.authoritativeBall = authoritativeBall;
         sampled.ballVerticalSpeed = 0f;
         sampled.ballCurvature = authoritativeBall ? moment.curvature * .00001f : 0f;

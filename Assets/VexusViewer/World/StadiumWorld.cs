@@ -68,7 +68,7 @@ namespace Vexus.Viewer.World
         public bool KickLofted, KickCorner, NextKickLofted, NextKickCorner, NextKnockOn;
         // Last reachable ball center before launch, in stadium coordinates.
         public (float x, float y, float height)? KickOrigin, NextKickOrigin;
-        public (float x, float y, float facing)? NextCornerStance;
+        public (float x, float y, float facing)? NextKickStance;
     }
 
     public sealed class StadiumSnapshot
@@ -503,6 +503,10 @@ namespace Vexus.Viewer.World
             if (p.Holds) return (setup >= 0f ? "throw_setup" : "hold", setup >= 0f ? setup : 0f, p.Facing);
             if (Fresh(tackle)) return (p.Slid ? "slide" : "tackle", tackle, p.TackleDir);
             if (Fresh(parry)) return ("parry", parry, p.KickDir);
+            // The loss of hand possession also generates a generic release on
+            // a punt. Keep the stamped kick through its follow-through.
+            if (Fresh(kick) && p.KickKind == "punt" && (!Fresh(release) || kick <= release + .11f))
+                return ("kick", kick, p.KickDir);
             if (Fresh(release)) return (p.ReleasedThrowIn ? "throw_in" : "hand_release", release, p.Facing);
             if (Fresh(kick)) return (KickKindOf(p.KickKind, p.KickPower), kick, p.KickDir);
             if (Fresh(deflect)) return ("deflection", deflect, p.Facing);

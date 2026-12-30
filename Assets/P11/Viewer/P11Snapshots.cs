@@ -11,6 +11,17 @@ namespace P11.Viewer
 {
     public sealed class P11Snapshots
     {
+        /// <summary>Next buffered animation sample, or the end of the render interval.</summary>
+        public static long IntermediateTime(long previousMs, long nowMs)
+        {
+            long span = nowMs - previousMs;
+            if (span < 23 || span > 75 || previousMs < 0) return nowMs;
+            // Align to the match grid. P11 presents whole milliseconds, so
+            // a rendered 30 Hz interval may be either 33 or 34 ms long.
+            long next = (long)Math.Round((Math.Round(previousMs * .06) + 1) * (1000.0 / 60));
+            return next > previousMs && next < nowMs - 5 ? next : previousMs + span / 2;
+        }
+
         /// <summary>The Pitch's half length and half width, meters.</summary>
         public const float HalfLength = 52.5f, HalfWidth = 34f;
 
@@ -187,10 +198,14 @@ namespace P11.Viewer
                 case "pass": case "shot": case "dribble": case "header": case "punt":
                     if (!launches.TryGetValue(p.PlayerId, out var launch) || launch.tick != p.ActionTick)
                     {
-                        bool recent = p.ActionTick <= frame.Tick && frame.Tick - p.ActionTick <= 1;
+                        // The wire can announce the next tick's action in the frame that
+                        // already contains its outgoing velocity. The first sighting owns
+                        // the launch, even when the next touch replaces it a tick later.
+                        bool recent = Math.Abs((long)p.ActionTick - frame.Tick) <= 1;
                         bool pass = recent && p.Action == "pass";
                         bool continuous = previous != null && previous.Tick + 1 == frame.Tick;
-                        if (pass || p.Action == "dribble")
+                        bool strike = pass || p.Action == "shot" || p.Action == "punt";
+                        if (strike || p.Action == "dribble")
                             at = simMs + ((long)p.ActionTick - frame.Tick) * 100L;
                         bool corner = pass && continuous && previous.Restart?.Kind == "corner_kick" &&
                             previous.Restart.Side == p.Side && frame.Restart == null;
@@ -200,12 +215,25 @@ namespace P11.Viewer
                         // Between() starts moving the ball at the earlier sample. Anchor the
                         // kicking foot there only across one continuous, reachable interval.
                         (float, float, float)? origin = null;
-                        if (recent && continuous && (pass || p.Action == "dribble") &&
-                            previous.Ball.Z <= .38f &&
-                            Speed(previous.Ball.X - p.X, previous.Ball.Y - p.Y) <= KickReach)
+                        if (recent && continuous && (strike || p.Action == "dribble"))
                         {
-                            at = simMs - 100;
-                            origin = (previous.Ball.X - HalfLength, previous.Ball.Y - HalfWidth, previous.Ball.Z);
+                            var runner = previous.Players.Find(q => q.PlayerId == p.PlayerId);
+                            if (runner != null && Speed(p.X - runner.X, p.Y - runner.Y) <= KickReach)
+                            {
+                                var mark = previous.Ball;
+                                float distance = Speed(mark.X - runner.X, mark.Y - runner.Y);
+                                // On a first touch the ball may still be arriving. Use the
+                                // closer endpoint only if it is still within playing range.
+                                float nextDistance = Speed(frame.Ball.X - p.X, frame.Ball.Y - p.Y);
+                                bool incoming = distance > .79f && nextDistance < distance - .08f &&
+                                    nextDistance < 1.1f && p.ActionTick > frame.Tick;
+                                if (incoming) mark = frame.Ball;
+                                if ((incoming || distance <= KickReach) && mark.Z <= .82f)
+                                {
+                                    at = incoming ? simMs : simMs - 100;
+                                    origin = (mark.X - HalfLength, mark.Y - HalfWidth, mark.Z);
+                                }
+                            }
                         }
                         launches[p.PlayerId] = launch = (p.ActionTick, at, lofted, corner, origin);
                     }
@@ -218,7 +246,9 @@ namespace P11.Viewer
                     b.KickKind = p.Action;
                     break;
                 case "tackle": case "slide":
-                    b.TackledAtMs = at;
+                    // A repeated source tick shifts the presentation clock.
+                    // Schedule the standing challenge on that same timeline.
+                    b.TackledAtMs = p.Action == "tackle" ? simMs + ((long)p.ActionTick - frame.Tick) * 100L : at;
                     b.TackleDir = p.ActionDirection;
                     b.Slid = p.Action == "slide";
                     break;
@@ -259,15 +289,15 @@ namespace P11.Viewer
                     actor.NextKickCorner = kick.KickCorner;
                     // Plant from the taker's position at release. The player can
                     // still be several steps away when the run-up starts.
-                    actor.NextCornerStance = null;
-                    if (kick.KickCorner)
+                    actor.NextKickStance = null;
+                    if (kick.KickCorner || kick.KickOrigin.HasValue)
                     {
                         var release = next.SimMs == at ? next : j > 0 ? buffer[j - 1] : null;
                         int slot = release != null && release.SimMs == at ? IndexOf(release, i, kick.Id) : -1;
                         if (slot >= 0)
                         {
                             var stance = release.Players[slot];
-                            actor.NextCornerStance = (stance.X, stance.Y, stance.Facing);
+                            actor.NextKickStance = (stance.X, stance.Y, stance.Facing);
                         }
                     }
                     actor.NextKnockOn = kick.KickKind == "dribble" && at - now.SimMs <= 220 &&

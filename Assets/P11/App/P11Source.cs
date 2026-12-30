@@ -196,7 +196,8 @@ public sealed class P11Source
 
     /// <summary>The snapshot to draw now: the Match in real time, a few frames behind the newest; never past
     /// the newest; a live one jumps on when it falls a second further behind.</summary>
-    public StadiumSnapshot Sample(double realtime)
+    public StadiumSnapshot Sample(double realtime, long previousMs = -1,
+        Action<StadiumSnapshot> animate = null)
     {
         if (worlds.Count == 0) return null;
         long newest = worlds[worlds.Count - 1].SimMs;
@@ -227,11 +228,30 @@ public sealed class P11Source
         lastRealtime = realtime;
         if (playMs > newest) playMs = newest;
         if (!Replaying && playMs < target - 1000) playMs = target;
-        while (worlds.Count > 2 && worlds[1].SimMs <= playMs) worlds.RemoveAt(0);
+        // Fill short render gaps with the same buffered samples a 60 Hz
+        // viewer would have received. Never advance the clock twice or
+        // interpolate across a seek, buffer refill or discontinuity.
+        long nowMs = (long)playMs;
+        if (animate != null && previousMs >= worlds[0].SimMs)
+        {
+            long step = P11Snapshots.IntermediateTime(previousMs, nowMs);
+            while (step > previousMs && step < nowMs)
+            {
+                animate(PoseAt(step));
+                previousMs = step;
+                step = P11Snapshots.IntermediateTime(previousMs, nowMs);
+            }
+        }
+        return PoseAt(nowMs);
+    }
+
+    StadiumSnapshot PoseAt(long sampleMs)
+    {
+        while (worlds.Count > 2 && worlds[1].SimMs <= sampleMs) worlds.RemoveAt(0);
         var a = worlds[0];
         AtVersion = a.Version;
         var b = worlds.Count > 1 ? worlds[1] : null;
-        var now = b == null ? a : StadiumWorld.Between(a, b, (long)playMs);
+        var now = b == null ? a : StadiumWorld.Between(a, b, sampleMs);
         return P11Snapshots.PreviewKicks(now, worlds);
     }
 

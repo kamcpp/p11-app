@@ -761,6 +761,7 @@ public sealed partial class FootballerVisual : MonoBehaviour
         PlantSprintSupport();
         CarryThroughStride(cadence,reset);
         FitActionReach();
+        if(livePose && !official && !AtlasFootwork) ResolveLiveBoots(dt,reset);
         for(int i=0;i<2;i++)
         {
             ref var goal=ref legGoals[i];
@@ -797,6 +798,8 @@ public sealed partial class FootballerVisual : MonoBehaviour
             }
         }
         ApplyGoalAttempt(reset);
+        if(keeper && livePose && !reset && (collectWeight>.01f || attemptAge>=0f && attemptAge<DiveDuration || grip>.01f || saveTime<.72f))
+            UnloadKeeperStep(dt);
         if(keeper) TrackSave(reset,dt);
         PoseFoulFall();
         TrackCushion();
