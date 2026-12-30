@@ -313,6 +313,7 @@ public sealed class P11App : MonoBehaviour
     {
         bool onSettingsButton = target is Button b && b.text == "Settings";
         if (!overlay.InSettings(target) && !onSettingsButton) overlay.CloseSettings();
+        overlay.CloseStatisticsOutside(target);
         // the side's Commands as the settings: a click outside closes them, and so does the Settings button; the
         // Commands button closes the settings in turn (kam: "clicking outside must close Commands too if open,
         // choosing Settings also closes Commands. coosing Commands also closes Settings.")

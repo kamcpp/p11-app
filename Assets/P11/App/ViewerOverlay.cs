@@ -265,6 +265,13 @@ public sealed class ViewerOverlay : VisualElement
     /// <summary>The settings menu closed (kam: "when anywhere outside the settings menu is clicked, it must be closed").</summary>
     public void CloseSettings() => settings.style.display = DisplayStyle.None;
 
+    /// <summary>A click or tap on `target` (none: the stadium) closes the statistics unless it is on them, or on the
+    /// Statistics button, which toggles them itself (P11 todo 2.6a).</summary>
+    public void CloseStatisticsOutside(VisualElement target)
+    {
+        if (!Within(target, statsPanel) && !(target is Button { text: "Statistics" })) statsPanel.style.display = DisplayStyle.None;
+    }
+
     /// <summary>Whether a picked element is the settings menu or within it.</summary>
     public bool InSettings(VisualElement e) => Within(e, settings);
 

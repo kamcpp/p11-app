@@ -38,6 +38,24 @@ public class AppPageTests
     }
 
     [Test]
+    public void AClickOutsideTheStatisticsClosesThem()
+    {
+        var overlay = new ViewerOverlay(() => null);
+        var panel = overlay.Q(className: "stats-panel");
+        bool Open() => panel.style.display == DisplayStyle.Flex;
+        overlay.ToggleStatistics();
+        overlay.CloseStatisticsOutside(panel[0]);
+        Assert.IsTrue(Open(), "a click on them");
+        overlay.CloseStatisticsOutside(new Button { text = "Statistics" });
+        Assert.IsTrue(Open(), "their button toggles them itself");
+        overlay.CloseStatisticsOutside(overlay.Q(className: "events-panel"));
+        Assert.IsFalse(Open(), "a click on another panel");
+        overlay.ToggleStatistics();
+        overlay.CloseStatisticsOutside(null);
+        Assert.IsFalse(Open(), "a tap on the stadium");
+    }
+
+    [Test]
     public void TheViewersOverlayBuildsItsSettingsKeptPerAccount()
     {
         const string account = "p11-app-tests";
