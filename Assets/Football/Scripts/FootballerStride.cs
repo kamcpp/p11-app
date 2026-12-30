@@ -89,7 +89,7 @@ public sealed partial class FootballerVisual
     // drags the next player back to the last world-space footprint.
     Vector3 previousHips;
     Quaternion previousTorso,previousSkull;
-    struct ArmHistory { public Quaternion upper,lower; }
+    struct ArmHistory { public Quaternion upper,lower,returnUpper,returnLower; }
     readonly ArmHistory[] armHistory=new ArmHistory[2];
 
     bool FreeBalance => !keeper && !official && !AtlasFootwork && !ReactingToFoul &&
@@ -114,6 +114,11 @@ public sealed partial class FootballerVisual
         cushionedHead=local*head.rotation;
     }
 
+    Vector3 neckAnchor;
+    Quaternion spineBalance=Quaternion.identity;
+    Quaternion carryRotationStep=Quaternion.identity;
+    float carryStepTime;
+
     void CarryBalance(bool reset,float dt)
     {
         bool duel=BalancingDuel;
@@ -132,6 +137,10 @@ public sealed partial class FootballerVisual
             }
             Vector3 goal=hips.localPosition;
             float limit=duel ? 3.8f : Mathf.Lerp(1.13f,2.4f,Mathf.Max(passWeight,shotWeight));
+            // Let the pelvis follow the recovering boot into the next
+            // stride without springing upright on a quick change of action.
+            if(duel && tackleBrace>.001f)
+                limit=Mathf.Lerp(3.8f,2.35f,Ease(.0f,.074f,tackleAge));
             float weight=Damp(Mathf.Lerp(28f,55f,Mathf.Max(strideFit,shotWeight)),dt);
             hips.localPosition=previousHips+Vector3.ClampMagnitude((goal-previousHips)*weight,limit*dt);
         }
@@ -144,33 +153,170 @@ public sealed partial class FootballerVisual
             // Filter in actor space, independently of hip roll. Feet and the
             // ball follow their original event clock even on a short layoff.
             float drive=duel ? 1f : Mathf.Max(passWeight,shotWeight);
+            // Let the shoulders unwind as the pass takes over, so
+            // the turn does not bunch up after the release.
+            float transfer=Mathf.Max(touchLoad,markerLoad);
+            float settle=Mathf.Max(carryFollow,transfer)*(1f-passWeight*Ease(-.095f,0f,passClock));
+            float torsoRate=Mathf.Lerp(Mathf.Lerp(33f+drive*15f,13f,settle),14f,upperBodyFollow);
+            float turnRate=Mathf.Lerp(245f+120*drive,184f,settle);
             torso=Quaternion.RotateTowards(previousTorso,
-                Quaternion.Slerp(previousTorso,torso,Damp(33f+drive*15f,dt)),(245f+120*drive)*dt);
+                Quaternion.Slerp(previousTorso,torso,Damp(torsoRate,dt)),Mathf.Lerp(turnRate,172f,upperBodyFollow)*dt);
+            // Continue a portion of the last chest turn through quick
+            // changes of support. Cap the extrapolation on late releases.
+            float inertia=transfer*(1f-Damp(16f,dt));
+            if(inertia>.001f)
+            {
+                var last=Quaternion.SlerpUnclamped(Quaternion.identity,carryRotationStep,dt/Mathf.Max(.001f,carryStepTime));
+                var advance=Quaternion.RotateTowards(Quaternion.identity,last,165f*dt);
+                torso=Quaternion.Slerp(torso,advance*previousTorso,inertia);
+                // Keep the dribbling twist from accumulating while the
+                // kicking shoulder winds up, then unwind through release.
+                float finish=passWeight*Ease(-.23f,-.09f,passClock);
+                torso=Quaternion.RotateTowards(previousTorso,torso,
+                    Mathf.Lerp(turnRate,230f,finish*transfer)*dt);
+            }
             skull=Quaternion.RotateTowards(previousSkull,
                 Quaternion.Slerp(previousSkull,skull,Damp(25f+drive*9f,dt)),220f*dt);
-            chest.rotation=transform.rotation*torso;
+            // Dampen the neck's travel in player space without changing
+            // bone length or gaze. Keep this adjustment out of the torso's
+            // angular momentum so it cannot wind up on repeated touches.
+            var balanceGoal=Quaternion.identity;
+            float steady=Mathf.Max(transfer,reception)*(1f-drive);
+            if(steady>.001f && carryStepTime>0f && dt>0f && !ApplyingCushion && headerIn<=0f)
+            {
+                var spine=torso*neck.localPosition;
+                var target=neckAnchor-hips.localPosition;
+                var correction=Quaternion.FromToRotation(spine,target);
+                float hold=steady*(1f-Damp(17f,dt));
+                balanceGoal=Quaternion.RotateTowards(Quaternion.identity,
+                    Quaternion.Slerp(Quaternion.identity,correction,hold),3.6f);
+            }
+            spineBalance=duel || ApplyingCushion || headerIn>0f || dt<=0f ? Quaternion.identity :
+                Quaternion.Slerp(spineBalance,balanceGoal,Damp(23f,dt));
+            chest.rotation=transform.rotation*spineBalance*torso;
             head.rotation=transform.rotation*skull;
         }
+        else spineBalance=Quaternion.identity;
+        neckAnchor=transform.InverseTransformPoint(neck.position);
+        carryStepTime=dt;
+        carryRotationStep=follow ? torso*Quaternion.Inverse(previousTorso) : Quaternion.identity;
         previousTorso=torso;
         previousSkull=skull;
+    }
+
+    Vector3 neckPosition;
+    Quaternion gazeRotation;
+    bool trackingNeck;
+
+    // The final contact pose can change faster than the stance filter,
+    // especially as a trap becomes a first-time pass. Absorb the change
+    // through the spine while preserving the original bone lengths.
+    void SteadyNeck(bool reset,float dt)
+    {
+        bool track=!reset && dt>.0001f && dt<.085f && FreeBalance &&
+            headerIn<=0f && !followingHeader && !wallMember && slideIn<=0f;
+        var position=transform.InverseTransformPoint(neck.position);
+        if(track && trackingNeck)
+        {
+            var travel=position-neckPosition;
+            // The kicking shoulder must still follow the side of the
+            // plant. Keep the vertical and forward damping through release.
+            travel.x*=1f-.76f*Mathf.Max(passWeight,shotWeight);
+            float strength=1f-Damp(21f,dt);
+            // Give the ribs priority over head stability as the ball arrives.
+            if(ApplyingCushion)
+            {
+                float time=bodyContactIn>0f ? -bodyContactIn : cueAge;
+                float chestHeight=Ease(.78f,1.02f,(bodyContactIn>0f ? bodyContactPoint : contactPoint).y-transform.position.y);
+                float contact=Ease(-.078f,-.012f,time)*(1f-Ease(.01f,.077f,time));
+                strength*=1f-chestHeight*contact;
+            }
+            var spine=position-hips.localPosition;
+            var correction=Quaternion.FromToRotation(spine,spine-travel*strength);
+            var face=head.rotation;
+            var left=arms[0].end.position;
+            var right=arms[1].end.position;
+            var bend=Quaternion.RotateTowards(Quaternion.identity,correction,7f);
+            chest.rotation=transform.rotation*bend*Quaternion.Inverse(transform.rotation)*chest.rotation;
+            // The hips can turn underneath a glance. Limit the fastest
+            // changes in world space, but keep the eyes close to their aim.
+            var glance=Quaternion.RotateTowards(gazeRotation,face,370f*dt);
+            head.rotation=Quaternion.RotateTowards(face,glance,9f);
+            // Keep the solved arm swing independent of the spine correction.
+            for(int i=0;i<2;i++)
+            {
+                var arm=arms[i];
+                var wrist=i==0 ? left : right;
+                var swing=Quaternion.FromToRotation(arm.end.position-arm.upper.position,wrist-arm.upper.position);
+                arm.upper.rotation=swing*arm.upper.rotation;
+            }
+            position=transform.InverseTransformPoint(neck.position);
+        }
+        neckPosition=position;
+        gazeRotation=head.rotation;
+        trackingNeck=track;
     }
 
     void FollowArm(int i,bool reset,float dt)
     {
         var arm=arms[i];
         ref var memory=ref armHistory[i];
-        if(!reset && FreeBalance)
+        if(!reset && (FreeBalance || BalancingDuel))
         {
             float rate=Mathf.Lerp(28f+10f*sprintMix,20f,passWeight);
+            rate=Mathf.Lerp(rate,20f,closeStride*(1f-Mathf.Max(passWeight,shotWeight)));
+            float loose=carryFollow*(1f-passWeight);
+            rate=Mathf.Lerp(rate,15f,loose);
             Quaternion Follow(Quaternion from,Quaternion goal,float speed) =>
                 Quaternion.RotateTowards(from,Quaternion.Slerp(from,goal,Damp(rate,dt)),speed*dt);
-            arm.upper.localRotation=Follow(memory.upper,arm.upper.localRotation,275f+185f*sprintMix+120f*shotWeight-70f*passWeight);
+            float counterArm=i==passFoot?0f:passWeight;
+            if(i!=passFoot && !cornerPass && passWeight>0f)
+            {
+                float plant=Ease(-PassLead,-.18f,passClock)*(1f-Ease(-.04f,.08f,passClock));
+                rate=Mathf.Lerp(rate,35f,plant);
+                counterArm+=1.45f*plant;
+                // Give a high running pass enough shoulder speed to crest
+                // before impact. Keep the elbow's existing speed limit.
+                if(!LoftedDelivery)
+                    counterArm+=.9f*runningPassLift*plant;
+            }
+            // Allow the longer shoulder arc to complete within the same
+            // stride. Leave the forearm on its slower recovery clock.
+            float arcSpeed=105f*strideSwing*runEffort+295f*pushArmDrive;
+            // Ease into a cut after a touch. The outside elbow leads and
+            // the inside hand stays nearer the body until the turn develops.
+            if(!preparing && passWeight<.01f && shotWeight<.01f && strikeTime<.42f)
+            {
+                float cut=carryCut*(1f-Ease(.2f,.42f,strikeTime));
+                bool inside=(2*i-1)*turnWeight>0f;
+                rate=Mathf.Lerp(rate,inside?8f:13f,cut);
+                arcSpeed-=cut*(inside?130f:65f);
+            }
+            arm.upper.localRotation=Follow(memory.upper,arm.upper.localRotation,275f+185f*sprintMix+120f*shotWeight-70f*passWeight+146f*counterArm+arcSpeed);
+            // Let the elbow trail the shoulder on the return swing.
+            rate=Mathf.Lerp(rate,10f,loose);
             arm.lower.localRotation=Follow(memory.lower,arm.lower.localRotation,340f+175f*sprintMix+135f*shotWeight-85f*passWeight);
         }
         // Open the returning arm before the hand reaches the shorts.
         // Leave the final finger clearance to the skinned kit check.
         memory.upper=arm.upper.localRotation;
         memory.lower=arm.lower.localRotation;
+        if(armPushTick>0)
+        {
+            // Smooth across the sprint and receiving poses in the runner's
+            // frame so a change of torso yaw doesn't whip the hand around.
+            var root=transform.rotation;
+            var upper=Quaternion.Inverse(root)*arm.upper.rotation;
+            if(pivotArmReturn>.001f)
+            {
+                float t=Damp(23f/pivotArmReturn,dt);
+                upper=Quaternion.Slerp(memory.returnUpper,upper,t);
+                arm.upper.rotation=root*upper;
+                arm.lower.localRotation=Quaternion.Slerp(memory.returnLower,memory.lower,t);
+            }
+            memory.returnUpper=upper;
+            memory.returnLower=arm.lower.localRotation;
+        }
         if(serranoRig && strideFit>0f)
         {
             float p=Mathf.Repeat(phase+i*.5f,1);
@@ -204,6 +350,175 @@ public sealed partial class FootballerVisual
     readonly Vector3[] priorAnkle=new Vector3[2];
     readonly Quaternion[] priorBoot=new Quaternion[2];
     readonly float[] priorBend=new float[2];
+
+    float burstStride, strideDelay;
+
+    float AccelerationCadence(float cadence,bool reset,float dt)
+    {
+        if(reset || dt<=.0001f)
+        {
+            burstStride=strideDelay=0f;
+            return cadence;
+        }
+        bool free=FreeBalance && ballAvailable && !preparing && !ApplyingCushion &&
+            headerIn<=0f && shotWeight<.01f && passWeight<.01f && bodyContactIn<=0f;
+        float chase=free ? Ease(.65f,1.15f,contactLocal.z)*(1f-Ease(2.5f,3.8f,contactLocal.magnitude))*
+            Ease(2.4f,4.6f,move)*Ease(.76f,.97f,localTravel.z)*Ease(.35f,.86f,runEffort) : 0f;
+        burstStride=Mathf.Lerp(burstStride,chase,Damp(chase>burstStride?20f:12f,dt));
+        // Lengthen the first strides without slowing the match. Return to
+        // the original running phase in small increments as the burst ends.
+        float offset=Mathf.MoveTowards(strideDelay,.07f*burstStride,dt*cadence*.095f);
+        float change=(offset-strideDelay)/dt;
+        strideDelay=offset;
+        return cadence-change;
+    }
+
+    readonly Vector3[] pivotReach=new Vector3[2];
+
+    void PlacePivotFoot(bool reset,float dt)
+    {
+        bool free=!reset && dt>.0001f && FreeBalance && ballAvailable && !preparing &&
+            !ApplyingCushion && passWeight<.01f && shotWeight<.01f && bodyContactIn<=0f && headerIn<=0f;
+        for(int i=0;i<2;i++)
+        {
+            ref var offset=ref pivotReach[i];
+            ref var step=ref legGoals[i];
+            if(!free || AtDribbleContact(dribbleTap,i) || AtDribbleContact(recoveringTap,i) ||
+                (SprintTouchActive && sprintFoot==i))
+            {
+                offset=Vector3.zero;
+                continue;
+            }
+            float side=2*i-1;
+            float cut=Ease(.25f,.76f,side*turnWeight)*(1f-Ease(2.6f,4.1f,move))*
+                Mathf.Max(carry,carryCut);
+            if(cut<.001f && offset.sqrMagnitude<.000001f) continue;
+
+            // Reach into the turn on the free step. Keep that extra reach
+            // in world space while the body rotates over the planted foot.
+            float height=step.ankle.y+BootSoleHeight(step.boot)/scale;
+            float flight=Ease(.009f,.044f,height)*(1f-lastTurfLock[i]);
+            float room=Ease(.22f,.44f,(step.ankle-contactLocal).magnitude);
+            // Reserve the widest step for a committed pivot. Ease back to
+            // the normal planting width for lighter changes of direction.
+            float extra=.090f*Ease(.45f,.85f,cut);
+            float width=Mathf.Clamp(.36f+extra-side*step.ankle.x,0f,.14f+extra);
+            Vector3 reach=transform.TransformDirection(new Vector3(side,0f,-.23f))*(width*cut*room);
+            offset=Vector3.MoveTowards(offset,reach,dt*3.1f*flight);
+            if(cut<.01f && lastTurfLock[i]<.10f)
+                offset=Vector3.MoveTowards(offset,Vector3.zero,dt*.72f);
+            step.ankle+=transform.InverseTransformDirection(offset);
+        }
+    }
+
+    void LiftFromPlant(int foot,bool reset,float dt)
+    {
+        if(reset || dt<=.0001f || !FreeBalance || preparing || !ballAvailable ||
+            passWeight>.01f || shotWeight>.01f || ApplyingCushion || headerIn>0f || bodyContactIn>0f)
+            return;
+        ref var goal=ref legGoals[foot];
+        if(goal.contactLock>.1f || AtDribbleContact(dribbleTap,foot) ||
+            AtDribbleContact(recoveringTap,foot)) return;
+        float active=burstStride;
+        if(active<.06f) return;
+        if(SprintTouchActive && sprintFoot==foot)
+            active*=Ease(.05f,.135f,Mathf.Abs(sprintTime-sprintDuration));
+
+        // A delayed landing can overlap the next pickup. Roll off the mark
+        // before accelerating the unloaded boot towards its new target.
+        float floor=-BootSoleHeight(goal.boot)/scale;
+        Vector3 last=transform.InverseTransformPoint(sprintAnkles[foot]);
+        Vector3 sweep=Vector3.ProjectOnPlane(goal.ankle-last,Vector3.up);
+        float low=1f-Ease(.01f,.048f,last.y+BootSoleHeight(priorBoot[foot])/scale);
+        float takeoff=active*low*Ease(1.7f,5.5f,sweep.magnitude/dt)*
+            (1f-Ease(.012f,.083f,goal.ankle.y-floor));
+        if(takeoff<.001f) return;
+        goal.ankle-=sweep*(.72f*takeoff);
+        goal.boot=Quaternion.AngleAxis(12f*takeoff,Vector3.right)*goal.boot;
+        goal.ankle.y+=Mathf.Max(0f,.064f-goal.ankle.y-BootSoleHeight(goal.boot)/scale)*takeoff;
+    }
+
+    void SoftenCarrySwing(int foot,float dt)
+    {
+        if(closeStride<.01f || !FreeBalance || preparing || dt<=0f ||
+            passWeight>.01f || shotWeight>.01f || ApplyingCushion) return;
+        ref var goal=ref legGoals[foot];
+        if(goal.contactLock>.01f || (SprintTouchActive && sprintFoot==foot &&
+            sprintTime-sprintDuration<.028f)) return;
+
+        // Fade out before either scheduled tap. A planted sole and any
+        // leg actually reaching the ball own their exact world positions.
+        float freedom=closeStride;
+        // Let the planned support arc settle onto its mark. Extrapolating
+        // the airborne velocity right up to landing would overshoot it.
+        if(SprintTouchActive && sprintFoot!=foot)
+        {
+            float clock=sprintTime-sprintDuration+(sprintEvent-carryPlantTick)/30f;
+            freedom*=Ease(.016f,.103f,Mathf.Abs(clock));
+        }
+        if(dribbleTap.valid && dribbleTap.foot==foot)
+            freedom*=Ease(.025f,.105f,Mathf.Abs(dribbleTap.Age(matchSampleTime)));
+        if(recoveringTap.valid && recoveringTap.foot==foot)
+            freedom*=Ease(.025f,.105f,Mathf.Abs(recoveringTap.Age(matchSampleTime)));
+        freedom*=Ease(.27f,.52f,(contactLocal-goal.ankle).magnitude);
+        if(freedom<.001f) return;
+
+        // A quick change of receiving foot can return the support leg to
+        // a running cycle that's already in stance. Clear the turf while
+        // the boot is still sweeping forward in world space.
+        var previous=transform.InverseTransformPoint(sprintAnkles[foot]);
+        float speed=Vector3.Dot(goal.ankle-previous,localTravel)/dt;
+        float floor=-BootSoleHeight(goal.boot)/scale;
+        float swing=Ease(1.7f,7f,speed);
+        goal.ankle.y+=Mathf.Max(0f,floor+.09f-goal.ankle.y)*swing*freedom;
+        freedom*=Ease(.003f,.072f,goal.ankle.y-floor);
+        float longStep=Mathf.Max(0f,Mathf.Abs(goal.ankle.z)-.23f);
+        goal.ankle.z-=Mathf.Sign(goal.ankle.z)*longStep*.50f*freedom*(1f-burstStride);
+
+        // Ease the change from an outgoing tap to the next swing using
+        // the motion of the visible ankle over the last two samples.
+        var velocity=transform.InverseTransformVector(sprintAnkles[foot]-sprintLastAnkles[foot])/dt;
+        Vector3 coast=previous+Vector3.ClampMagnitude(velocity,12f)*dt;
+        coast.y=Mathf.Max(coast.y,floor+.045f*swing);
+        goal.ankle=Vector3.Lerp(goal.ankle,coast,freedom*(1f-Damp(29f,dt)));
+    }
+
+    void BlendTouchRecovery(int foot,float dt)
+    {
+        if(!FreeBalance || dt<=0f || ApplyingCushion || shotWeight>.01f ||
+            headerIn>0 || bodyContactIn>0) return;
+        ref var goal=ref legGoals[foot];
+        if(goal.contactLock>.01f && !preparing) return;
+        float floor=-BootSoleHeight(goal.boot)/scale;
+        // A double touch may overlap the wind-up of a pass. Unweight
+        // only the tapping boot, and only if it finishes before release.
+        float lift=BetweenTouchLift(foot);
+        if(preparing)
+        {
+            if(lift>0f && IsFootPass(plannedKick) && plannedIn+dribbleTap.Age(matchSampleTime)>.065f)
+                goal.ankle.y=Mathf.Max(goal.ankle.y,floor+lift);
+            return;
+        }
+        if(passWeight>.01f || closeStride<.01f) return;
+        goal.ankle.y=Mathf.Max(goal.ankle.y,floor+lift);
+        // Ease the boot back into the running cycle in player space. Stop
+        // filtering before contact and leave loaded studs at their mark.
+        float blend=closeStride*(1f-Damp(23f,dt));
+        if(SprintTouchActive && sprintFoot==foot)
+            blend*=Ease(.008f,.098f,Mathf.Abs(sprintTime-sprintDuration));
+        if(dribbleTap.valid && dribbleTap.foot==foot)
+            blend*=Ease(.008f,.092f,Mathf.Abs(dribbleTap.Age(matchSampleTime)));
+        if(recoveringTap.valid && recoveringTap.foot==foot)
+            blend*=Ease(.008f,.092f,Mathf.Abs(recoveringTap.Age(matchSampleTime)));
+        blend*=Ease(.001f,.047f,goal.ankle.y-floor);
+        if(blend<.001f) return;
+        float height=goal.ankle.y;
+        goal.ankle=Vector3.Lerp(goal.ankle,priorAnkle[foot],blend);
+        // Let the toes lift promptly even as the backswing eases out.
+        goal.ankle.y=Mathf.Lerp(goal.ankle.y,height,height>goal.ankle.y?.90f:.35f);
+        goal.boot=Quaternion.Slerp(goal.boot,priorBoot[foot],blend);
+        goal.ankle.y=Mathf.Max(goal.ankle.y,lift-BootSoleHeight(goal.boot)/scale);
+    }
 
     void CarryFreeBoot(int i,float dt)
     {
@@ -248,6 +563,16 @@ public sealed partial class FootballerVisual
     {
         if(!reset && dt>0f) CarryFreeBoot(i,dt);
         ref var target=ref legGoals[i];
+        // A fast stride may already be behind the hips when the kicking
+        // knee starts to fold. Limit only the return, clear of the ball.
+        if(!reset && dt>0f && FreeBalance && i==passFoot && passDrive>0f &&
+            passClock>.11f && passWeight>.01f && !SprintTouchActive && !ApplyingCushion &&
+            target.ankle.z<priorAnkle[i].z && (worldBall-legs[i].end.position).sqrMagnitude>.36f)
+        {
+            float blend=Ease(.25f,.75f,passDrive)*(1f-Ease(.21f,loftedPass?.36f:.286f,passClock));
+            var recovery=Vector3.MoveTowards(priorAnkle[i],target.ankle,dt*6.8f/scale);
+            target.ankle=Vector3.Lerp(target.ankle,recovery,blend);
+        }
         // Let the unloaded leg swing into a tackle and out of its plant.
         // The poking foot owns the contact window.
         bool tackleStep=tackleBrace>=.01f && !ReactingToFoul && slideWeight<.01f &&

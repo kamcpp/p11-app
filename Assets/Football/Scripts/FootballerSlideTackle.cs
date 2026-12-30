@@ -14,6 +14,7 @@ public sealed partial class FootballerVisual
 
     float PrepareSlideTackle(Vector3 ground, float runningYaw, bool reset)
     {
+        bool startingSlide = slideWeight <= 0f;
         slideWeight = slideGround = slideRise = slideTuck = slideRoll = 0f;
         if (reset) slideHasLead = false;
         if (reset && !slideTackle.valid) slideTick = -1;
@@ -34,7 +35,14 @@ public sealed partial class FootballerVisual
             int support = 1 - slideFoot;
             slideHasLaunch = !reset && age < .042f && plants[support].planted;
             if (slideHasLaunch) slideLaunchPlant = legs[support].end.position;
-            slideHasLead = !reset && age < .042f && !AtlasFootwork;
+            slideHasBrace = false;
+            startingSlide = true;
+        }
+        // The zero-weight onset still plays a full running pose. Sample
+        // the last rendered stride when the tackle first drives the boot.
+        if (startingSlide)
+        {
+            slideHasLead = !reset && age < .048f && !AtlasFootwork;
             if (slideHasLead)
             {
                 var leading = legs[slideFoot].end;
@@ -43,7 +51,6 @@ public sealed partial class FootballerVisual
                 slideLeadVelocity = plants[slideFoot].planted ? Vector3.zero : Vector3.ClampMagnitude(
                     (slideLeadStart-sprintLastAnkles[slideFoot])/Mathf.Max(.010f,sprintStepSeconds),8.5f);
             }
-            slideHasBrace = false;
         }
         if (slideTackle.HasContact && slideTackle.hasContactPosition)
         {
@@ -291,9 +298,20 @@ public sealed partial class FootballerVisual
     void BlendSlideBoot(int foot, Vector3 ankle, Quaternion boot, float weight)
     {
         ref var goal = ref legGoals[foot];
+        // Step back onto the lead foot first, keeping the support on its
+        // world mark until the lead sole has landed. Then release the support.
+        float lift = 0f;
+        if (slideHasPlant && slideRise > 0f)
+        {
+            float remaining = slideTackle.duration - slideTackle.age;
+            const float step = .16f;
+            float progress = 1f - Ease(0f, step, remaining - (foot == slideFoot ? step : 0f));
+            weight = 1f - progress;
+            lift = .072f * Mathf.Sin(Mathf.PI * progress);
+        }
         goal.boot = Quaternion.Slerp(goal.boot, boot, weight);
         goal.ankle = Vector3.Lerp(goal.ankle, ankle, weight);
-        goal.ankle.y = Mathf.Max(goal.ankle.y, -BootSoleHeight(goal.boot) / scale + .001f);
+        goal.ankle.y = Mathf.Max(goal.ankle.y, -BootSoleHeight(goal.boot) / scale + .001f) + lift;
     }
 
     void PoseSlideArm(int armIndex)
@@ -320,10 +338,14 @@ public sealed partial class FootballerVisual
         Vector3 currentWrist = transform.InverseTransformPoint(arm.end.position);
         Vector3 currentElbow = transform.InverseTransformDirection((arm.lower.position - arm.upper.position).normalized);
         Vector3 currentPalm = transform.InverseTransformDirection(-arm.end.up);
-        float armWeight = Ease(.032f, .218f, age) * (1f - Ease(slideTackle.duration - .17f, slideTackle.duration, age));
+        // Sweep the supporting arm behind the hip before landing. The free
+        // arm stays up through the slide, then leads the return to running.
+        float reach = grassSide ? Ease(-.016f, .212f, age) : Ease(.006f, .244f, age);
+        float returnTime = grassSide ? .205f : .245f;
+        float armWeight = reach * (1f - Ease(slideTackle.duration - returnTime, slideTackle.duration, age));
         ReachWithArm(armIndex, Vector3.Lerp(currentWrist, wrist, armWeight),
             Vector3.Slerp(currentElbow, slideTurn * pole.normalized, armWeight),
-            Vector3.Slerp(currentPalm, slideTurn * palm.normalized, armWeight), 1f);
+            Vector3.Slerp(currentPalm, slideTurn * palm.normalized, armWeight), 1f, keepTwist:true);
         if (grassSide)
         {
             float planted = armWeight * (1f - Ease(.12f, .91f, slideRoll));

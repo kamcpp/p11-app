@@ -39,6 +39,7 @@ public sealed class P11Source
     public bool Replaying { get; private set; }
     public bool Ended { get; private set; }
     public string Error { get; private set; }
+    internal IReadOnlyList<StadiumSnapshot> BufferedFrames => worlds;
     public bool HasFrames => worlds.Count > 0;
     public bool CanSeek => Replaying;
     public bool Paused;

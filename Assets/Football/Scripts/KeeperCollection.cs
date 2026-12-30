@@ -260,8 +260,15 @@ internal sealed class KeeperCollection
     static float Range(float lo,float hi,float value) =>
         Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(lo,hi,value));
     static float Lift(float age) => Range(.040f,.64f,age);
-    float GatherBend(float age,float rise) => heldSide == 0f ? 1f - rise :
-        Mathf.Lerp(catchBend,1f,Range(0f,.12f,age)) * (1f - rise);
+    float GatherBend(float age,float rise)
+    {
+        if(heldSide!=0f)
+            return Mathf.Lerp(catchBend,1f,Range(0f,.12f,age)) * (1f - rise);
+        // Keep the knees flexed as the gloves lift a low catch. The ball
+        // has its own lift curve and the outlet still uses the feed clock.
+        float low=1f-Range(.34f,.65f,firstHeight);
+        return 1f-Mathf.Lerp(rise,Range(.13f,.79f,age),low);
+    }
 
     void AimDelivery(Vector3 direction,float dt)
     {

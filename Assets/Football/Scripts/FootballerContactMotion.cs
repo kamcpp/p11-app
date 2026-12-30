@@ -4,6 +4,8 @@ using UnityEngine;
 public sealed partial class FootballerVisual
 {
     float targetShield, targetPress, shield, press, pressureSide;
+    Vector3 closingOpponent, receivingMarker;
+    float receivingBrace;
     Vector3 scanOption;
     Vector3 opponentOffset, plannedPoint, plannedDirection, swingDirection=Vector3.forward;
     MatchFeed.ContactKind plannedKick;
@@ -26,7 +28,7 @@ public sealed partial class FootballerVisual
     const float PassLead=.275f, PassLife=.29f, PassPitch=6f;
     const float CornerLead=.46f, CornerLife=.43f;
     const float CushionLife=.24f, CushionPitch=-7f;
-    float passClock, passWeight, cushionWeight;
+    float passClock, passWeight, cushionWeight, runningPassLift, passDrive;
     int passFoot;
     bool sampleCornerLofted, cornerLofted, cornerPass;
     const float LoftedPassLead=.33f, LoftedPassLife=.42f;
@@ -41,7 +43,10 @@ public sealed partial class FootballerVisual
     static Vector3[][] BootContactSamples =>
         bootContactSamples ??= new[]{BuildBootContactSamples(-1),BuildBootContactSamples(1)};
 
-    public void SetMatchContext(MatchFeed.Frame frame,int index)
+    int pivotPushTick;
+
+    public void SetMatchContext(MatchFeed.Frame frame,int index,Vector3 dribbleOffset=default,
+        MatchFeed.TouchPreview pivotPush=default)
     {
         var player=frame.players[index];
         // where it looks away from the ball, its head turned that way (P11 ADR-0368)
@@ -87,15 +92,37 @@ public sealed partial class FootballerVisual
         ReadSprintTouch(reach?player.reachPreview:touch,receive || reach || across);
         ReadBodyCushion(player.bodyIn,player.bodyPoint);
         headerIn=player.headerIn; headerPoint=player.headerPoint;
+        ReadAerialContest(player.aerial);
         bool nextKnockOn=knockOn && (!player.dribblePreview.AtTime(frame.matchSeconds) ||
             player.knockOnPreview.tick<=player.dribblePreview.tick);
         tacklePreview=player.tacklePreview;
         tackleLoss=player.tackleLoss;
+        if(tackleLoss.valid && tackleLossTick!=tackleLoss.tick)
+        {
+            lostToSlide=false;
+            foreach(var opponent in frame.players)
+            {
+                var slide=opponent.slideTackle;
+                if(opponent.team==player.team || !slide.HasContact ||
+                    Mathf.Abs(slide.contactTick-tackleLoss.tick)>1 ||
+                    (slide.contactPoint-tackleLoss.point).sqrMagnitude>.36f) continue;
+                lostToSlide=true;
+                break;
+            }
+        }
         slideTackle=player.slideTackle;
         slideIn=player.slideIn;
         plannedKick=player.upcomingKick;
         plannedIn=player.kickIn;
-        ReadDribbleTap(nextKnockOn?player.knockOnPreview:player.dribblePreview,frame.matchSeconds,nextKnockOn);
+        pivotPushTick=pivotPush.tick;
+        var tap=nextKnockOn ? player.knockOnPreview : player.dribblePreview;
+        int cueTick=tap.tick;
+        if(nextKnockOn && pivotPushTick>0 && pivotPushTick+MatchFeed.PivotAdvanceTicks==cueTick)
+        {
+            tap=pivotPush;
+            tap.remaining=tap.tick/30f-matchSampleTime;
+        }
+        ReadDribbleTap(tap,frame.matchSeconds,nextKnockOn,nextKnockOn ? Vector3.zero : dribbleOffset,cueTick);
         plannedPoint=player.kickPoint;
         plannedDirection=player.kickDirection;
         plannedRoot=player.kickSamplePosition;
@@ -133,17 +160,50 @@ public sealed partial class FootballerVisual
             if(marker.sqrMagnitude>.001f) scanOption=marker;
         }
         targetShield=targetPress=0;
+        closingOpponent=receivingMarker=Vector3.zero;
+        closingPressure=Vector3.zero;
         if(player.keeper || ballDistance>5f || frame.ball.y>.7f) return;
 
         // Pair only players contesting this ball. A teammate crossing behind the
         // carrier or a marker tracking a distant runner should keep their normal gait.
         float nearest=2.2f*2.2f;
+        float closestApproach=1.65f*1.65f;
+        bool receivingSoon=player.possession || sprintPreview.AtTime(matchSampleTime);
         for(int i=0;i<frame.players.Length;i++)
         {
             var other=frame.players[i];
             if(other.team==player.team) continue;
             Vector3 separation=other.position-player.position;
             float distance=separation.sqrMagnitude;
+            // A marker running alongside the receiver can be close even
+            // when the two paths never converge.
+            if(receivingSoon && distance<3.2f*3.2f &&
+                (receivingMarker.sqrMagnitude==0f || distance<receivingMarker.sqrMagnitude))
+                receivingMarker=separation;
+            bool contest=distance<3.2f*3.2f && !other.keeper &&
+                (receivingSoon || other.possession || tacklePreview.AtTime(matchSampleTime) ||
+                 (frame.ball-other.position).sqrMagnitude<1.6f*1.6f);
+            if(contest || (receivingSoon && distance<3.4f*3.4f))
+            {
+                var relative=other.velocity-player.velocity;
+                float until=Mathf.Clamp(-Vector3.Dot(separation,relative)/
+                    Mathf.Max(.01f,relative.sqrMagnitude),0f,.30f);
+                // Both players brace as their paths converge. A receiver
+                // also looks slightly farther ahead for the first touch.
+                if(contest)
+                {
+                    float gap=(separation+relative*Mathf.Min(.24f,until)).magnitude;
+                    float strength=(1f-Ease(.62f,1.30f,gap))*(1f-Ease(1.35f,3.2f,Mathf.Sqrt(distance)));
+                    if(strength*strength>closingPressure.sqrMagnitude)
+                        closingPressure=separation.normalized*strength;
+                }
+                float approach=(separation+relative*until).sqrMagnitude;
+                if(receivingSoon && approach<closestApproach && until>.015f)
+                {
+                    closestApproach=approach;
+                    closingOpponent=separation;
+                }
+            }
             if(distance>=nearest) continue;
             if(!player.possession && !other.possession &&
                (frame.ball-other.position).sqrMagnitude>1.25f*1.25f) continue;
@@ -153,6 +213,36 @@ public sealed partial class FootballerVisual
         float proximity=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.68f,1.95f,Mathf.Sqrt(nearest)));
         if(player.possession) targetShield=proximity;
         else targetPress=proximity;
+    }
+
+    void UpdateReceivingBrace(bool reset,float dt)
+    {
+        if(reset || !FreeBalance || !ballAvailable || preparing || ApplyingCushion ||
+            shotWeight>.01f || passWeight>.01f || headerIn>0f)
+        {
+            receivingBrace=0f;
+            return;
+        }
+        // Prepare the near shoulder while closing. The ordinary shielding
+        // pose takes over once the two players are in contact.
+        float brace=0f;
+        if(closingOpponent.sqrMagnitude>.01f)
+        {
+            Vector3 rival=transform.InverseTransformDirection(closingOpponent);
+            brace=Mathf.Clamp(rival.x/.85f,-1f,1f)*(1f-Ease(1.6f,3.3f,rival.magnitude))*
+                (1f-Ease(1.3f,3.2f,contactLocal.magnitude))*(1f-Ease(.12f,.62f,Mathf.Max(press,shield)));
+        }
+        receivingBrace=Mathf.Lerp(receivingBrace,brace,Damp(Mathf.Abs(brace)>Mathf.Abs(receivingBrace)?16f:7f,dt));
+    }
+
+    void GuardNearShoulder(int arm)
+    {
+        int side=2*arm-1;
+        float guard=side*receivingBrace;
+        if(guard<=.001f) return;
+        // Keep the forearm bent across the near side of the shirt.
+        arms[arm].upper.localRotation*=Quaternion.Euler(-9f*guard,0f,side*27f*guard);
+        arms[arm].lower.localRotation*=Quaternion.Euler(-24f*guard,0f,0f);
     }
 
     void ReadIncomingBall(Vector3 velocityWorld,bool inPossession,float dt)
@@ -263,6 +353,17 @@ public sealed partial class FootballerVisual
                 plannedFoot=PlannedStrikeFoot(velocityWorld,cadence);
                 supportFoot=1-plannedFoot;
                 PlanKickPlant(groundPosition,velocityWorld);
+                if(IsFootPass(plannedKick)) SelectPassTake(plannedKick, preparingLoft, plannedPoint);
+                // Read the approach once, before the hips rotate into the kick.
+                // Redirecting momentum across the body needs a higher counter-arm.
+                float redirect=1f-Vector3.Dot(velocityWorld.normalized,plannedDirection);
+                float stop=Ease(.05f,.36f,braking);
+                runningPassLift=Ease(2.8f,5.6f,move)*
+                    (.18f+.57f*Ease(.025f,.62f,redirect)+.25f*stop);
+                // Keep the approach momentum through release. A late cue or a
+                // quick return leaves less time to draw the heel back.
+                passDrive=plannedKick==MatchFeed.ContactKind.FootRelease && !AtlasFootwork
+                    ? Ease(2.2f,5.1f,move)*Ease(.085f,.21f,plannedIn) : 0f;
             }
             preparedKickAt=atImpact;
             preparedKickPoint=plannedPoint;
@@ -355,11 +456,17 @@ public sealed partial class FootballerVisual
             else if(trap && approachFoot>=0 && reception>.13f) strikingSide=approachFoot;
             else if(priorPreparation && (hitShot||release)) strikingSide=plannedFoot;
             else strikingSide=hasStrikeTarget && Mathf.Abs(strikeLocal.x)>.045f ? (strikeLocal.x<0?0:1) : (phase>.5f?0:1);
+            // A trapped return has to recycle the receiving leg within the
+            // same step. Keep that swing compact even at sprint speed.
+            if(trap && preparing && strikingSide==plannedFoot)
+                passDrive*=Ease(.095f,.19f,plannedIn);
         }
         // With an unbuffered release the direction comes from the samples on
         // either side of the launch. Ignore incoming touch/trap trajectories.
         if((hitShot||release) && !priorPreparation)
         {
+            runningPassLift=0f;
+            passDrive=0f;
             Vector3 outgoing=transform.InverseTransformDirection(cue==MatchFeed.ContactKind.CornerKick &&
                 plannedDirection.sqrMagnitude>.01f ? plannedDirection : worldBall-contactPoint);
             outgoing.y=0;
@@ -370,6 +477,7 @@ public sealed partial class FootballerVisual
         {
             releasedPassLofted=cue==MatchFeed.ContactKind.FootRelease &&
                 (sampleContactPassLofted || (priorPreparation && LoftedPlant));
+            if(release && !priorPreparation) SelectPassTake(cue, releasedPassLofted, contactPoint);
             kickReleaseDirection=priorPreparation?preparedKickDirection:transform.TransformDirection(swingDirection);
             kickReleasePlaced=false;
             kickReleaseVelocity=previousVelocity/scale;
@@ -532,7 +640,7 @@ public sealed partial class FootballerVisual
             ? Ease(-CornerLead,-.17f,passClock)*(1-Ease(.09f,CornerLife,passClock))
             : loftedPass
                 ? Ease(-LoftedPassLead,-.14f,passClock)*(1-Ease(.095f,LoftedPassLife,passClock))
-                : Ease(-PassLead,-.132f,passClock)*(1-Ease(.063f,PassLife,passClock));
+                : Ease(-PassLead,-.132f,passClock)*(1-Ease(.063f+.032f*passDrive,PassLife,passClock));
         if(cornerPass && winding) passWeight*=CornerEntry(passClock);
         cushionWeight=receiving?1-Ease(.027f,CushionLife,strikeTime):0;
 
@@ -594,17 +702,20 @@ public sealed partial class FootballerVisual
         }
         float aim, tilt;
         Vector3 ankle;
-        const float swingSpan=.113f, throughTime=.12f, carriedSpeed=.62f;
+        const float carriedSpeed=.62f;
         float travelYaw=Mathf.Atan2(direction.x,direction.z)*Mathf.Rad2Deg;
         float heel=Ease(105f,160f,Mathf.Abs(Mathf.DeltaAngle(contactYaw,travelYaw)));
-        Vector3 follow=direction*Mathf.Lerp(.18f,.105f,heel);
+        float drive=passDrive*(1f-heel);
+        float swingSpan=.113f+.027f*drive, throughTime=.12f+.028f*drive;
+        Vector3 follow=direction*(Mathf.Lerp(.18f,.105f,heel)+.105f*drive);
         if(passClock<0)
         {
             float swing=Ease(-swingSpan,0,passClock);
             Vector3 backswing=new Vector3(side*.165f,Ankle+.125f,-.025f)-direction*.19f;
+            backswing+=(Vector3.up*.103f-direction*.119f)*drive;
             ankle=ApproachStrike(backswing,impact,follow,swingSpan,throughTime,carriedSpeed,0f,passClock);
             aim=Mathf.LerpAngle(contactYaw-side*28f,contactYaw,swing);
-            tilt=Mathf.Lerp(26f,PassPitch,swing);
+            tilt=Mathf.Lerp(26f+13f*drive,PassPitch,swing);
         }
         else
         {
@@ -613,10 +724,10 @@ public sealed partial class FootballerVisual
             float t=Mathf.Clamp01(passClock/throughTime);
             float through=t*(2-t);
             float turn=Ease(0f,.84f,t);
-            var push=follow*through+Vector3.up*(Mathf.Lerp(.066f,.047f,heel)*turn)+
-                transform.InverseTransformDirection(kickReleaseVelocity)*(carriedSpeed*Mathf.Min(.125f,passClock));
+            var push=follow*through+Vector3.up*((Mathf.Lerp(.066f,.047f,heel)+.118f*drive)*turn)+
+                transform.InverseTransformDirection(kickReleaseVelocity)*(carriedSpeed*Mathf.Min(.125f+.025f*drive,passClock));
             Vector3 next=new Vector3(side*.15f,Ankle+.054f,.19f)+localTravel*.12f;
-            ankle=Vector3.Lerp(impact+push,next,Ease(.105f,.228f,passClock));
+            ankle=Vector3.Lerp(impact+push,next,Ease(.105f+.048f*drive,.228f+.072f*drive,passClock));
             aim=Mathf.Clamp(contactYaw-side*23f*turn,-108f,108f);
             tilt=Mathf.Lerp(PassPitch,-8f,turn);
         }
@@ -651,9 +762,9 @@ public sealed partial class FootballerVisual
             // The knee leads the swing; the heel uncurls late toward the ball.
             float t=Mathf.InverseLerp(-swingSpan,0f,passClock);
             float turn=Mathf.SmoothStep(0f,1f,t);
-            float backswingLength=loftedPass?.34f:lofted?.40f:.23f;
+            float backswingLength=lofted?.41f:.23f;
             Vector3 heel=across*(side*.13f)-direction*backswingLength
-                +Vector3.up*(Ankle+(lofted?.245f:.13f));
+                +Vector3.up*(Ankle+(lofted?.32f:.13f));
             // An immediate lofted return from the receiving foot starts
             // where the trap ended. There is no time for a full backswing.
             float interval=plannedIn+sprintTime-sprintDuration;
@@ -676,9 +787,11 @@ public sealed partial class FootballerVisual
             float t=Mathf.Clamp01(passClock/throughTime);
             float through=t*(2f-t);
             float turn=Ease(0f,.86f,t);
-            float recover=Ease(.10f,lofted?.36f:.29f,passClock);
+            float recover=Ease(.10f+.038f*passDrive,lofted?.36f:.29f,passClock);
             Vector3 sweep=impact+DeliveryFollow(direction,across,side,lofted)*through;
-            sweep+=Vector3.up*(lofted?.225f:.074f)*Ease(0f,1f,t)
+            if(loftedPass && FreeBalance)
+                sweep+=(direction*(.055f+.055f*passDrive)+Vector3.up*(.045f+.038f*passDrive))*Ease(.01f,.16f,passClock);
+            sweep+=Vector3.up*(lofted?.30f:.074f)*Ease(0f,1f,t)
                 +transform.InverseTransformDirection(kickReleaseVelocity)*(carriedSpeed*Mathf.Min(.15f,passClock));
             Vector3 step=across*(side*.15f)+direction*.16f+Vector3.up*(Ankle+.055f);
             impact=Vector3.Lerp(sweep,step,recover);
@@ -692,6 +805,29 @@ public sealed partial class FootballerVisual
 
     static Vector3 DeliveryFollow(Vector3 line,Vector3 across,int side,bool lofted) =>
         line*(lofted?.29f:.17f)-across*(side*(lofted?.115f:.055f));
+
+    // Carry the opposite hand through the swing in the runner's frame.
+    // The torso is rotating too quickly to hold a fixed shoulder angle.
+    void KickCounterbalance(int arm)
+    {
+        if(!FreeBalance || cornerPass || LoftedDelivery || headerIn>0f) return;
+        bool shot=shotWeight>.01f;
+        if(arm==(shot ? shotFoot : passFoot)) return;
+        float clock=shot ? shotClock : passClock;
+        float effort=shot ? shotWeight : passWeight*passDrive;
+        float room=1f-Ease(.15f,.78f,Mathf.Max(press,shield));
+        float reach=room*effort*Ease(-.19f,-.044f,clock)*(1f-Ease(.084f,.235f,clock));
+        if(reach<.001f) return;
+        float side=arm*2-1;
+        float sweep=Ease(-.11f,.16f,clock);
+        var pose=CurrentArmPose(arm);
+        var target=hips.localPosition+new Vector3(side*.87f,.543f-.158f*sweep,.20f-.38f*sweep);
+        // Preserve a soft elbow when the shoulder has already turned away.
+        var shoulder=transform.InverseTransformPoint(arms[arm].upper.position);
+        target=shoulder+Vector3.ClampMagnitude(target-shoulder,.990f*(upperArmLength+forearmLength));
+        var pole=new Vector3(side*.90f,-.42f,-.43f);
+        ReachWithArm(arm,target,pole,pose.fingers,.95f*reach,keepTwist:true);
+    }
 
     void ShapeContactArm(int arm,ref float spread,ref float swing,ref float flex,ref Vector3 hand)
     {
@@ -713,14 +849,40 @@ public sealed partial class FootballerVisual
             // phase so a quick reception cannot reverse both arms at once.
             float open=Ease(-.23f,-.085f,passClock);
             float across=Ease(-.13f,.073f,passClock);
-            float relax=Ease(.028f,.21f,passClock);
+            float relax=Ease(.056f,.22f,passClock);
             // Hold the balance arm out until the ball leaves the instep.
             // A running pass needs more room than a standing layoff.
             float stride=Ease(1f,5.5f,move);
             float weight=passWeight*.93f;
-            float flare=strikeSide ? 17f+21f*open-22f*relax : 21f+(18f+11f*stride)*open-24f*relax;
-            float arc=strikeSide ? 46f-48f*across+6f*relax : -15f+38f*across+4f*relax;
-            float bend=strikeSide ? 46f+14f*open-15f*relax : 40f-10f*across+7f*relax;
+            float flare=strikeSide ? 17f+17f*open-18f*relax : 24f+(32f+8f*stride)*open-38f*relax;
+            float arc=strikeSide ? 41f-51f*across+6f*relax : -19f+44f*across+4f*relax;
+            float bend=strikeSide ? 46f+14f*open-15f*relax : 32f-10f*across+16f*relax;
+            if(FreeBalance && !cornerPass)
+            {
+                // Keep the near elbow tucked as the kicking hip comes through.
+                // A faster approach still needs a longer counterbalance.
+                float delivery=open*(1f-relax);
+                flare-=(strikeSide ? 14f-4f*stride : 13f-5f*stride)*delivery;
+                bend+=(strikeSide ? 6f : 13f-4f*stride)*delivery;
+                if(!strikeSide)
+                {
+                    float plant=Ease(-PassLead,-.175f,passClock)*(1f-Ease(-.065f,.115f,passClock));
+                    plant*=1f-Ease(.18f,.76f,Mathf.Max(press,shield));
+                    weight=Mathf.Max(weight,plant);
+                    flare=Mathf.Lerp(flare,55f+36f*stride,plant);
+                    arc=Mathf.Lerp(arc,-9f+23f*across,plant);
+                    bend=Mathf.Lerp(bend,42f-6f*stride,plant);
+                    // Lead the plant with the elbow. Let the hand crest before
+                    // contact and sweep forward as the striking leg comes through.
+                    float peak=Mathf.Lerp(-.13f,-.18f,runningPassLift);
+                    float lift=runningPassLift*Ease(-PassLead,peak,passClock)*
+                        (1f-Ease(peak+.05f,.012f,passClock))*
+                        (1f-Ease(.12f,.62f,Mathf.Max(press,shield)));
+                    flare+=54f*lift;
+                    arc-=18f*lift;
+                    bend-=3f*lift;
+                }
+            }
             spread=Mathf.Lerp(spread,flare,weight);
             swing=Mathf.Lerp(swing,arc,weight);
             flex=Mathf.Lerp(flex,bend,weight);
@@ -733,6 +895,37 @@ public sealed partial class FootballerVisual
             spread+=absorb*(support?15f:8f);
             swing-=absorb*(support?10f:4f);
             flex+=absorb*5f;
+
+            // The shoulders can prepare before the receiving boot leaves
+            // the turf. Hand off to the committed step, then the trap.
+            if(FreeBalance && ballAvailable && !preparing && !ApplyingCushion)
+            {
+                float lead=0f, lift=0f;
+                bool planted=support;
+                if(SprintTouchActive && (sprintControl || cue==MatchFeed.ContactKind.None))
+                {
+                    float age=sprintTime-sprintDuration;
+                    lead=Ease(-.32f,-.105f,age)*(1f-Ease(0f,.12f,age));
+                    // Peak just before the touch, then give the elbow
+                    // room to drop as the foot takes the pace off the ball.
+                    lift=4f*(1f-Ease(-.105f,0f,age));
+                    if(lead>cushionWeight) planted=arm!=sprintFoot;
+                }
+                else if(sprintFoot<0 && cue==MatchFeed.ContactKind.None &&
+                    sprintPreview.AtTime(matchSampleTime) && sprintPreview.tick>sprintEvent &&
+                    sprintPreview.point.y<=(sprintControlPreview?.405f:.23f))
+                {
+                    lead=1f-Ease(.105f,.32f,sprintPreview.remaining);
+                    lift=4f;
+                }
+                float room=1f-Ease(.10f,.60f,Mathf.Max(press,shield));
+                float open=room*Mathf.Max(lead,cushionWeight);
+                float reach=Mathf.Clamp(47f+lift-spread,0f,(planted?17f:15f)+lift);
+                spread+=open*reach;
+                // Keep a soft bend as the elbows lift so the hands come
+                // up with them, especially on the support side.
+                flex+=open*Mathf.Min(reach*.34f,Mathf.Max(0f,72f-flex));
+            }
         }
     }
 
@@ -930,13 +1123,14 @@ public sealed partial class FootballerVisual
         float clock=preparing?-plannedIn:strikeTime;
         bool shooting=kickPlantKind==MatchFeed.ContactKind.Shot;
         bool crossing=LoftedPlant || (kickPlantKind==MatchFeed.ContactKind.CornerKick && cornerLofted);
-        float weight=Ease(kickPlantLanding-.085f,-.019f,clock)*
+        float approach=crossing && FreeBalance ? .13f : .085f;
+        float weight=Ease(kickPlantLanding-approach,-.019f,clock)*
             (1-Ease(crossing?.065f:shooting?.048f:.027f,crossing?.22f:shooting?.19f:.125f,clock));
         // Absorb the plant underneath the pelvis. A quick side-foot pass has
         // less loading and forward transfer than a full instep strike.
         var step=transform.InverseTransformPoint(kickPlant);
         var plane=new Vector3(step.x,0f,step.z);
-        float amplitude=crossing?.072f:shooting?.076f:.038f;
+        float amplitude=crossing?.072f:shooting?.076f:FreeBalance?.052f:.038f;
         return (Vector3.ClampMagnitude(plane*.24f,amplitude)-Vector3.up*(crossing?.031f:shooting?.029f:.016f))*weight;
     }
 
@@ -951,6 +1145,10 @@ public sealed partial class FootballerVisual
             float span=kickPlantLead+kickPlantLanding;
             float t=Mathf.InverseLerp(-kickPlantLead,kickPlantLanding,clock);
             float lift=16*t*t*(1-t)*(1-t);
+            // Bring the sole down progressively without handing a distant
+            // plant back to the running gait before it is in reach.
+            if(LoftedPlant && FreeBalance)
+                lift*=1f-.76f*Ease(.35f,.86f,t);
             Vector3 ankle=Vector3.Lerp(kickPlantStart,kickPlant,Ease(0,1,t))
                 +kickPlantVelocity*(span*t*(1-t)*(1-t));
             ankle.y+=(crossing?.094f:shooting?.103f:.072f)*scale*lift;
@@ -1041,6 +1239,8 @@ public sealed partial class FootballerVisual
                 float weight=passWeight*(1-handoff);
                 if(loftedPass) DeliveryLeg(side,weight,ref goal,ref footYaw,ref pitch);
                 else PassLeg(side,weight,handoff>.001f,ref goal,ref footYaw,ref pitch);
+                if(passClock>0f && passDrive>0f && FreeBalance)
+                    ExtendPassingLeg(ref goal,ref pitch);
             }
         }
         if(kickStep)
@@ -1110,6 +1310,25 @@ public sealed partial class FootballerVisual
         if((shotLeg || passLeg || kickStep) && !settlingTouch && !onRelease && ballAvailable && contactLocal.y<.52f)
             goal=KeepKickBootClear(i,goal,footYaw,pitch);
         PoseSprintTouch(i,ref goal,ref footYaw,ref pitch);
+    }
+
+    void ExtendPassingLeg(ref Vector3 ankle,ref float pitch)
+    {
+        // Let the shin travel on after the knee slows. Follow the outgoing
+        // ball across the support side, with a shorter arc for cutbacks.
+        var line=ReleaseDirection();
+        float reach=passDrive*Ease(-.28f,.42f,line.z)*
+            Ease(.012f,loftedPass?.134f:.112f,passClock)*
+            (1f-Ease(loftedPass?.110f:.158f,loftedPass?.34f:.30f,passClock));
+        if(reach<=0f) return;
+        var hip=transform.InverseTransformPoint(legs[passFoot].upper.position);
+        var sweep=Vector3.Lerp(line,Vector3.forward,.56f)*(loftedPass?.135f:.156f);
+        sweep.x-=(2*passFoot-1)*.038f;
+        sweep.y=loftedPass?.022f:.041f;
+        // Keep a little flex at maximum extension, even on a long step.
+        float room=FootRoom(ankle-hip,sweep,femur+tibia-.018f);
+        ankle+=sweep*(reach*room);
+        pitch+=9f*reach;
     }
 
     Vector3 KeepKickBootClear(int foot,Vector3 goal,float angle,float pitch)

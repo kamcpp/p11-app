@@ -3,9 +3,11 @@ using UnityEngine;
 public sealed partial class FootballerVisual
 {
     const float ShoulderRecoverySeconds = .45f;
-    float shoulderRecoveryAge = ShoulderRecoverySeconds;
+    const float ShoulderArmSeconds = .56f;
+    float shoulderRecoveryAge = ShoulderArmSeconds;
     float shoulderRecoveryCooldown;
     float shoulderRecoveryStrength, shoulderRecoveryTwist;
+    int shoulderFreeArm;
     Vector3 shoulderRecoveryAway;
     Vector3 shoulderLoadCenter;
     enum RecoveryStep { Waiting, Swing, Stance, Leaving, Done }
@@ -60,6 +62,9 @@ public sealed partial class FootballerVisual
     void StartShoulderRecovery(Vector3 away, Vector3 drag, Vector3 shoulder, float strength)
     {
         shoulderRecoveryAway = away;
+        // Keep the outside arm on the same side of the impact even if the
+        // player turns through the contact normal during the next stride.
+        shoulderFreeArm = Vector3.Dot(chest.right, away) < 0f ? 0 : 1;
         shoulderRecoveryStrength = strength;
         Vector3 lever = shoulder - hips.position;
         shoulderRecoveryTwist = Mathf.Clamp(Vector3.Cross(lever, away + drag).y / (.20f * scale), -1f, 1f);
@@ -203,26 +208,36 @@ public sealed partial class FootballerVisual
     {
         if (reset || ReactingToFoul || slideWeight > .001f)
         {
-            shoulderRecoveryAge = ShoulderRecoverySeconds;
+            shoulderRecoveryAge = ShoulderArmSeconds;
             shoulderRecoveryCooldown = 0f;
             ResetShoulderStep();
             return;
         }
         shoulderRecoveryCooldown = Mathf.Max(0f, shoulderRecoveryCooldown - dt);
-        if (ProtectRecoveryContact()) shoulderRecoveryAge = ShoulderRecoverySeconds;
+        if (ProtectRecoveryContact()) shoulderRecoveryAge = ShoulderArmSeconds;
         float age = shoulderRecoveryAge;
-        shoulderRecoveryAge = Mathf.Min(ShoulderRecoverySeconds, age + dt);
+        shoulderRecoveryAge = Mathf.Min(ShoulderArmSeconds, age + dt);
         Vector3 stepShift = GroundShoulderStep(dt);
         bool loadingStep = stepShift.sqrMagnitude > .0000001f;
-        if ((age <= .0001f || age >= ShoulderRecoverySeconds) && !loadingStep) return;
+        if ((age <= .0001f || age >= ShoulderArmSeconds) && !loadingStep) return;
         float weight = shoulderRecoveryStrength * (1f - Ease(.17f, .49f, reception));
         if (plannedKick != MatchFeed.ContactKind.None && plannedIn >= 0f)
             weight *= Ease(.24f, .40f, plannedIn);
         if (weight <= .001f && !loadingStep) return;
-        float load = weight * Recoil(age, .078f);
-        float catchWeight = weight * Recoil(age, .115f);
+        if (age < ShoulderRecoverySeconds || loadingStep)
+            AbsorbShoulderImpact(dt, age, weight, stepShift);
+        if (age < ShoulderArmSeconds) SettleShoulderArms(age, weight);
+    }
+
+    void AbsorbShoulderImpact(float dt, float age, float weight, Vector3 stepShift)
+    {
+        float load = weight * Recoil(age, .102f);
+        float catchWeight = weight * Recoil(age, .132f);
         Vector3 localAway = transform.InverseTransformDirection(shoulderRecoveryAway);
-        Vector3 shift = localAway * (.120f * catchWeight) + Vector3.down * (.071f * load) + stepShift;
+        // A tackling player is already low over the plant. Let the planted
+        // knee absorb part of the impulse before the upper body rolls away.
+        Vector3 shift = localAway * ((.108f - .046f * tackleBrace) * catchWeight) +
+            Vector3.down * ((.075f - .031f * tackleBrace) * load) + stepShift;
 
         // Store the solved ankles and their pitch before moving the pelvis.
         // Limit the translation against both leg lengths before solving the
@@ -239,17 +254,40 @@ public sealed partial class FootballerVisual
 
         Vector3 roll = Vector3.Cross(Vector3.up, shoulderRecoveryAway);
         // An off-center impact turns the torso in the direction of its torque.
-        float twist = 11f * shoulderRecoveryTwist * weight * Recoil(age, .094f);
-        chest.rotation = Quaternion.AngleAxis(twist, Vector3.up) * Quaternion.AngleAxis(9.5f * catchWeight, roll) * chest.rotation;
-        neck.rotation = Quaternion.AngleAxis(-.55f * twist, Vector3.up) * Quaternion.AngleAxis(-3.0f * catchWeight, roll) * neck.rotation;
-        float side = Vector3.Dot(chest.right, shoulderRecoveryAway);
-        int far = side < 0f ? 0 : 1;
-        var freeArm = arms[far];
-        Vector3 wrist = transform.InverseTransformPoint(freeArm.end.position);
-        Vector3 pole = transform.InverseTransformDirection(freeArm.lower.position - freeArm.upper.position);
-        Vector3 palm = transform.InverseTransformDirection(freeArm.end.rotation * Vector3.down);
-        ReachWithArm(far, wrist + localAway * .13f + Vector3.up * .065f, pole, palm, .87f * catchWeight);
-        KeepHandClear(far);
+        float twist = 8f * shoulderRecoveryTwist * weight * Recoil(age, .154f);
+        float bank = 7f * weight * Recoil(age, .167f);
+        chest.rotation = Quaternion.AngleAxis(twist, Vector3.up) * Quaternion.AngleAxis(bank, roll) * chest.rotation;
+        neck.rotation = Quaternion.AngleAxis(-.55f * twist, Vector3.up) * Quaternion.AngleAxis(-.4f * bank, roll) * neck.rotation;
+    }
+
+    void SettleShoulderArms(float age, float weight)
+    {
+        // Catch the body with a bent elbow. The inside hand stays clear of
+        // the other player until the sleeves separate, then comes forward.
+        for (int i = 0; i < 2; i++)
+        {
+            bool outside = i == shoulderFreeArm;
+            float delay = outside ? .018f : .084f;
+            float follow = weight * Ease(delay, delay + .185f, age)
+                * (1f - Ease(.20f + delay, ShoulderArmSeconds, age));
+            if (!outside) follow *= 1f - shoulderTuck;
+            if (follow < .001f) continue;
+            var pose = CurrentArmPose(i);
+            float sign = i * 2 - 1;
+            Vector3 shoulder = transform.InverseTransformPoint(arms[i].upper.position);
+            // Let the balance arm trail the turning chest. The dispossessed
+            // player catches their weight with the hands a little higher.
+            float depth = outside ? Mathf.Lerp(.21f, pose.wrist.z - shoulder.z, .82f * tackleBrace) : .31f;
+            float height = outside ? -.105f : -.185f;
+            Vector3 catchPoint = shoulder + new Vector3(sign * (outside ? .34f : .115f),
+                height + .142f * Ease(0f, .52f, tackleLossWeight), depth);
+            float lift = follow * (outside ? .67f : .55f);
+            Vector3 wrist = Vector3.Lerp(pose.wrist, catchPoint, lift);
+            Vector3 pole = Vector3.Slerp(pose.elbow, new Vector3(sign*.61f,-.68f,-.39f), lift);
+            ReachWithArm(i, RelaxedReach(shoulder, wrist, follow), pole, pose.fingers, 1f, keepTwist:true);
+            KeepHandClear(i);
+            if (serranoRig) ClearSerranoShirt(i);
+        }
     }
 
     Vector3 GroundShoulderStep(float dt)
@@ -281,7 +319,7 @@ public sealed partial class FootballerVisual
             target.y = 0;
             target = Vector3.ClampMagnitude(target * .38f, .075f) * Mathf.Clamp01(total);
         }
-        shoulderLoadCenter = Vector3.Lerp(shoulderLoadCenter, target, Damp(18f, dt));
+        shoulderLoadCenter = Vector3.Lerp(shoulderLoadCenter, target, Damp(11f, dt));
         return shoulderLoadCenter;
     }
 

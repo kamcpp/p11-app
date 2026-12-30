@@ -191,6 +191,8 @@ public sealed partial class FootballerVisual
             float walkPace=Mathf.Lerp(.72f,1f,Ease(.30f,1.39f,move));
             cadence=Mathf.Lerp(cadence,gaitCycle.Cadence*walkPace,AuthoredGaitWeight());
         }
+        float onBall=Mathf.Lerp(1.52f,2.02f,Ease(2f,7.2f,move));
+        cadence=Mathf.Lerp(cadence,Mathf.Max(cadence,onBall),closeStride);
         if (reset || filteredCadence<=.01f) filteredCadence=cadence;
         else filteredCadence=Mathf.Lerp(filteredCadence,cadence,Damp(12f,dt));
         return Mathf.Lerp(cadence,filteredCadence,locomotionWeight*.80f);

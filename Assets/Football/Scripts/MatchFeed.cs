@@ -109,6 +109,7 @@ public sealed class MatchFeed : MonoBehaviour
         public float slideIn;
         public float nextTouchIn, bodyIn, headerIn;
         public Vector3 bodyPoint, headerPoint;
+        internal AerialContest aerial;
         public ContactKind upcomingHand;
         public ContactKind throwPreparationKind;
         public float throwPreparationIn, throwPreparationReleaseIn;
@@ -442,9 +443,11 @@ public sealed class MatchFeed : MonoBehaviour
         if (replaySeconds > recordedDuration)
             sampled.periodEnd.age += replaySeconds - recordedDuration;
         float tick=sampled.matchSeconds*TickRate;
+        firstPair=lastPair=i+1;
         for(int j=i+2;j<clip.frames.Length && clip.frames[j-1].tick<=tick+ThrowPreviewTicks;j++)
         {
             if(clip.frames[j].epoch!=sampled.epoch) break;
+            lastPair=j;
             ApplySlides(clip.frames[j-1],clip.frames[j],tick,previewOnly: true);
             ApplyUpcomingContacts(clip.frames[j-1],clip.frames[j],tick);
             ApplyUpcomingTouches(clip.frames[j-1],clip.frames[j],tick);
@@ -549,8 +552,8 @@ public sealed class MatchFeed : MonoBehaviour
                 var line = new Vector3(Mathf.Cos(dir), 0f, Mathf.Sin(dir));
                 pose.contactKind = contact switch
                 {
-                    // (a slide shows a standing tackle's lunge: the platform fills no slide's state yet)
-                    "tackle" or "slide" => ContactKind.StandingTackle,
+                    "tackle" => ContactKind.StandingTackle,
+                    "slide" => ContactKind.SlideTackle,
                     "parry" => ContactKind.HandParry,
                     "header" => ContactKind.Header,
                     "tap" => ContactKind.DribbleTap,
@@ -570,10 +573,12 @@ public sealed class MatchFeed : MonoBehaviour
                 pose.kickDirection = line;
                 pose.possession = contact != "tackle" && contact != "slide" && contact != "deflection" && contact != "parry";
             }
+            if (p.Slid && p.TackledAtMs is long slide && slide <= s.SimMs && s.SimMs - slide < 1000)
+                StageWorldSlide(ref pose, slide, s.SimMs, new Vector3(Mathf.Cos(p.TackleDir), 0f, Mathf.Sin(p.TackleDir)));
             // the ball it lost to a tackle (UP27's `lost_at_ms`)
             float lost = StadiumWorld.LostAgo(p, s.SimMs);
             if (lost >= 0f)
-                pose.tackleLoss = new TackleLoss { valid = true, age = lost, point = new Vector3(s.BallX, 0f, s.BallY) };
+                pose.tackleLoss = new TackleLoss { valid = true, tick = Mathf.RoundToInt((sampled.matchSeconds - lost) * TickRate), age = lost, point = new Vector3(s.BallX, 0f, s.BallY) };
             // the kick still to come (its wind-up), from the versions buffered ahead; a corner's
             // while a corner waits
             float kickIn = StadiumWorld.KickIn(p, s.SimMs);
@@ -585,6 +590,7 @@ public sealed class MatchFeed : MonoBehaviour
                 {
                     "shot" => ContactKind.Shot,
                     "tap" => ContactKind.DribbleTap,
+                    "header" => ContactKind.Header,
                     _ => ContactKind.FootRelease,
                 };
                 pose.kickIn = kickIn;
@@ -594,7 +600,105 @@ public sealed class MatchFeed : MonoBehaviour
                 pose.kickSampleFacing = pose.facing;
             }
         }
+        if (vexus != null) PreviewWorldContacts(s, vexus.BufferedFrames);
         return sampled;
+    }
+
+    // P11 stamps contacts in milliseconds. Use only confirmed actions from
+    // the existing playback buffer, with no change to the stream playhead.
+    void PreviewWorldContacts(StadiumSnapshot now, IReadOnlyList<StadiumSnapshot> buffer)
+    {
+        if (now.PlayMode != "play_on") return;
+        for (int j = 0; j < buffer.Count; j++)
+        {
+            var next = buffer[j];
+            if (next.SimMs <= now.SimMs) continue;
+            if (next.SimMs > now.SimMs + 500 || next.PlayMode != now.PlayMode) break;
+            for (int i = 0; i < next.Players.Count; i++)
+            {
+                var body = next.Players[i];
+                if (body.Keeper || body.Id == null) continue;
+                long at = Math.Max(body.TackledAtMs ?? -1, Math.Max(body.KickedAtMs ?? -1, body.CushionedAtMs ?? -1));
+                if (at <= now.SimMs || at > next.SimMs) continue;
+                int index = WorldIndex(now, i, body.Id);
+                if (index < 0 || sampled.players[index].placed) continue;
+                ref var pose = ref sampled.players[index];
+                int tick = Mathf.RoundToInt(at * .001f * TickRate);
+                float lead = tick / TickRate - sampled.matchSeconds;
+                if (lead <= 0f || lead > .39f) continue;
+                var velocity = new Vector3(body.Vx, 0f, body.Vy);
+                var root = new Vector3(body.X, 0f, body.Y) - velocity * ((next.SimMs - at) * .001f);
+                if ((root - pose.position).sqrMagnitude > 25f) continue;
+                bool tackle = body.TackledAtMs == at;
+                float angle = tackle ? body.TackleDir : body.KickDir;
+                var line = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+                var cue = new TouchPreview {
+                    tick = tick, remaining = lead, playerPosition = root, playerVelocity = velocity,
+                    point = root + line * .35f + Vector3.up * .11f
+                };
+                if (tackle)
+                {
+                    if (body.Slid) StageWorldSlide(ref pose, at, now.SimMs, line);
+                    else if (lead <= StandingTackleLead && pose.tacklePreview.remaining == 0f)
+                        pose.tacklePreview = cue;
+                }
+                else if (body.KickedAtMs == at)
+                {
+                    string kind = StadiumWorld.KickKindOf(body.KickKind, body.KickPower);
+                    if (kind == "tap" && lead <= .22f && pose.dribblePreview.remaining == 0f)
+                        pose.dribblePreview = cue;
+                    if (kind == "header" && lead <= .35f && pose.headerIn == 0f)
+                    {
+                        pose.headerIn = lead;
+                        pose.headerPoint = root + line * .15f + Vector3.up *
+                            (next.BallHeightKnown ? Mathf.Clamp(next.BallZ, 1.45f, 2.45f) : 1.85f);
+                        PreviewAerialContest(null, null, index, 0, lead, pose.headerPoint, next);
+                    }
+                }
+                else if (pose.controlPreview.remaining == 0f)
+                {
+                    // A cushion has no kick direction. Use the actual ball
+                    // at reception only if it is within the runner's reach.
+                    var ball = new Vector3(next.BallX, next.BallHeightKnown ? Mathf.Max(.11f, next.BallZ) : .11f, next.BallY);
+                    if ((ball - root).sqrMagnitude > 1.21f) continue;
+                    if (ball.y > .405f)
+                    {
+                        if (lead <= .24f && pose.bodyIn == 0f) { pose.bodyPoint = ball; pose.bodyIn = lead; }
+                        continue;
+                    }
+                    cue.point = ball;
+                    pose.nextTouchIn = lead;
+                    pose.controlPreview = cue;
+                    if (velocity.sqrMagnitude >= 20.25f) pose.touchPreview = cue;
+                }
+            }
+        }
+    }
+
+    static int WorldIndex(StadiumSnapshot world, int hint, string id)
+    {
+        if (hint < world.Players.Count && world.Players[hint].Id == id) return hint;
+        for (int i = 0; i < world.Players.Count; i++)
+            if (world.Players[i].Id == id) return i;
+        return -1;
+    }
+
+    // Only the contact instant is stamped. Start the descent seven pose
+    // ticks earlier and allow the same player time to rise after the slide.
+    static void StageWorldSlide(ref PlayerPose pose, long at, long now, Vector3 line)
+    {
+        if (pose.slideTackle.valid || pose.slideIn > 0f || pose.placed) return;
+        const int load = 7, duration = 34;
+        float age = (now - at) * .001f;
+        float sinceStart = age + load / TickRate;
+        if (sinceStart < 0f) { pose.slideIn = -sinceStart; return; }
+        if (sinceStart >= duration / TickRate) return;
+        int contact = Mathf.RoundToInt(at * .001f * TickRate);
+        pose.slideTackle = new SlideTackleState {
+            valid = true, startTick = contact - load, contactTick = contact, endTick = contact - load + duration,
+            direction = line, age = sinceStart, duration = duration / TickRate, contactAge = age,
+            contactPoint = pose.position + line * .35f
+        };
     }
 
     /// <summary>What stopped play, as P11's frames name it (P11 ADR-0368), as the player's cause.</summary>
@@ -622,6 +726,115 @@ public sealed class MatchFeed : MonoBehaviour
         "penalty_kick" => RestartKind.Penalty,
         _ => RestartKind.None,
     };
+
+    // Only the packed replay provides an uninterrupted future ball path and
+    // ownership at each tick. A streamed World always keeps its own ball.
+    int firstPair, lastPair;
+    internal bool HasPivotTrack => !IsLive && sampled.authoritativeBall && lastPair >= firstPair && firstPair > 0;
+
+    // Check the buffered play up to the confirmed knock-on. Never
+    // redirect a loose ball, a pass or an opponent's intervention.
+    internal bool PivotExit(int index,int touchTick,out Vector3 facing,out int exitTick)
+    {
+        facing=default;
+        exitTick=0;
+        if(!HasPivotTrack) return false;
+        for(int j=firstPair;j<=lastPair;j++)
+        {
+            var a=clip.frames[j-1];
+            var b=clip.frames[j];
+            if(a.owner!=index || b.epoch!=a.epoch || Ball(b).y>.16f) return false;
+            if(a.tick<=touchTick && b.tick>=touchTick)
+                facing=Facing(a,b,index*Fields,Mathf.InverseLerp(a.tick,b.tick,touchTick));
+            if(b.owner==index) continue;
+            if(b.owner>=0 || b.cues==null) return false;
+            for(int k=0;k+5<b.cues.Length;k+=6)
+            {
+                if(b.cues[k]!=index || (ContactKind)b.cues[k+1]!=ContactKind.Touch ||
+                    b.cues[k+2]<=a.tick || !IsOutgoingTouch(a,b,k)) continue;
+                exitTick=b.cues[k+2]-1;
+                return exitTick-touchTick>=6 && facing.sqrMagnitude>.9f;
+            }
+            return false;
+        }
+        return false;
+    }
+
+    internal const int PivotAdvanceTicks=2;
+
+    // Locate the player and ball together before the free roll. Leave at
+    // least two ticks after the last controlling touch for the push.
+    internal bool TryEarlyPush(int index,int release,out TouchPreview push,out Vector3 original)
+    {
+        push=default;
+        original=default;
+        int at=release-PivotAdvanceTicks;
+        if(at<=sampled.matchSeconds*TickRate || ClearRollUntil(release)<release+10) return false;
+        int fields=index*Fields;
+        for(int j=firstPair;j<=lastPair;j++)
+        {
+            var a=clip.frames[j-1];
+            var b=clip.frames[j];
+            if(b.cues!=null)
+                for(int k=0;k+5<b.cues.Length;k+=6)
+                    if((ContactKind)b.cues[k+1]==ContactKind.DribbleTap &&
+                        b.cues[k+2]>at-1 && b.cues[k+2]<=release+1) return false;
+            if(a.tick<=at && at<b.tick)
+            {
+                if(a.owner!=index || b.owner!=index) return false;
+                float t=Mathf.InverseLerp(a.tick,b.tick,at);
+                push=new TouchPreview {
+                    tick=at, point=SampleFlight(a,b,t,out _,out _),
+                    playerPosition=Vector3.Lerp(Ground(a.p,fields),Ground(b.p,fields),t),
+                    playerVelocity=Vector3.Lerp(Ground(a.p,fields+2),Ground(b.p,fields+2),t)
+                };
+            }
+            if(b.tick<=release) continue;
+            original=SampleFlight(a,b,Mathf.InverseLerp(a.tick,b.tick,release),out _,out _);
+            return push.tick==at && push.playerVelocity.sqrMagnitude<20.25f;
+        }
+        return false;
+    }
+
+    int ClearRollUntil(int release)
+    {
+        int clearUntil=release;
+        for(int j=firstPair;j<=lastPair;j++)
+        {
+            var b=clip.frames[j];
+            if(b.tick<=release) continue;
+            if(b.epoch!=sampled.epoch || b.owner>=0 || Ball(b).y>.16f) break;
+            bool contact=false;
+            if(b.cues!=null)
+                for(int k=0;k+5<b.cues.Length;k+=6)
+                    if(b.cues[k+2]>release+1 && b.cues[k+2]>clip.frames[j-1].tick)
+                    {
+                        contact=true;
+                        break;
+                    }
+            if(contact) break;
+            clearUntil=b.tick;
+        }
+        return clearUntil;
+    }
+
+    // Sample farther along the actual ground roll. Ease the lead away
+    // before a challenge, pickup, or change of play in the replay.
+    internal bool TryPivotRunout(float tick,int release,float lead,out Vector3 rolling)
+    {
+        rolling=sampled.ball;
+        float room=ClearRollUntil(release)-tick;
+        if(room<=4f) return false;
+        float target=tick+lead*Mathf.SmoothStep(0f,1f,(room-4f)/12f);
+        for(int j=firstPair;j<=lastPair;j++)
+        {
+            if(clip.frames[j].tick<target) continue;
+            rolling=Vector3.Lerp(Ball(clip.frames[j-1]),Ball(clip.frames[j]),
+                Mathf.InverseLerp(clip.frames[j-1].tick,clip.frames[j].tick,target));
+            return true;
+        }
+        return false;
+    }
 
     private static Vector3 Ground(int[] values, int offset)
     {
@@ -923,6 +1136,52 @@ public sealed class MatchFeed : MonoBehaviour
         }
     }
 
+    internal struct AerialContest
+    {
+        public float remaining, distance;
+        public Vector3 point;
+        public bool challenger;
+    }
+
+    // Choose the closest rival at the header, not the closest runner now.
+    // This keeps the jumping role stable as the players cross paths.
+    void PreviewAerialContest(PackedFrame before,PackedFrame source,int winner,float at,float remaining,Vector3 point,
+        StadiumSnapshot world = null)
+    {
+        if (point.y < 1.42f) return;
+        if (world == null && (before.epoch != source.epoch || at < before.tick || at > source.tick)) return;
+        float blend = world == null ? Mathf.InverseLerp(before.tick,source.tick,at) : 0f;
+        Vector3 ground=new Vector3(point.x,0f,point.z);
+        int challenger=-1;
+        float nearest=1.16f;
+        for(int i=0;i<sampled.players.Length;i++)
+        {
+            ref var player=ref sampled.players[i];
+            if(i==winner || player.keeper || (player.aerial.remaining>0f && player.aerial.remaining<=remaining)) continue;
+            Vector3 position;
+            if (world != null)
+            {
+                if (player.id == null || player.placed) continue;
+                int index = WorldIndex(world, i, player.id);
+                if (index < 0) continue;
+                var body = world.Players[index];
+                position = new Vector3(body.X, 0f, body.Y);
+            }
+            else
+            {
+                int offset=i*Fields;
+                position=Vector3.Lerp(Ground(before.p,offset),Ground(source.p,offset),blend);
+            }
+            float distance=Vector3.Distance(ground,position);
+            if(distance>2.05f) continue;
+            player.aerial=new AerialContest { remaining=remaining, point=point, distance=distance };
+            if(player.team==sampled.players[winner].team || distance>=nearest) continue;
+            nearest=distance;
+            challenger=i;
+        }
+        if(challenger>=0) sampled.players[challenger].aerial.challenger=true;
+    }
+
     private void ApplyUpcomingContacts(PackedFrame before,PackedFrame source,float tick)
     {
         if(source.cues==null) return;
@@ -969,7 +1228,8 @@ public sealed class MatchFeed : MonoBehaviour
             }
             if (sampled.authoritativeBall && (kind == ContactKind.BodyCushion || kind == ContactKind.Header))
             {
-                float secondsToBody = (CueTick(source.cues[k+2],kind,true) - tick) / TickRate;
+                var bodyTick = CueTick(source.cues[k+2],kind,true);
+                float secondsToBody = (bodyTick - tick) / TickRate;
                 int index = source.cues[k];
                 float lead = kind == ContactKind.Header ? .35f : .24f;
                 if (secondsToBody <= 0f || secondsToBody > lead || index < 0 || index >= sampled.players.Length) continue;
@@ -979,6 +1239,7 @@ public sealed class MatchFeed : MonoBehaviour
                     if (receiver.headerIn > 0f && receiver.headerIn <= secondsToBody) continue;
                     receiver.headerIn = secondsToBody;
                     receiver.headerPoint = CuePoint(source.cues,k);
+                    PreviewAerialContest(before,source,index,bodyTick,secondsToBody,receiver.headerPoint);
                 }
                 else
                 {
