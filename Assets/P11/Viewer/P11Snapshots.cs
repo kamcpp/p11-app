@@ -37,6 +37,9 @@ namespace P11.Viewer
         public readonly HashSet<string> Captains = new HashSet<string>();
 
         MatchFrame previous;
+        // The wire repeats the latest action. Remember its original presentation
+        // time and launch trajectory, including through a stopped clock.
+        readonly Dictionary<string, (uint tick, long at, bool lofted, bool corner, (float, float, float)? origin)> launches = new();
         long lastSim = -1;
         readonly Dictionary<string, (long at, float power, float dir)> kicks = new Dictionary<string, (long, float, float)>();
         /// <summary>Whether the stream carries the Players' actions (P11 ADR-0368): then nothing is guessed.</summary>
@@ -155,7 +158,7 @@ namespace P11.Viewer
                 };
                 // its call, a text cloud over its head (P11 ADR-0312)
                 if (!string.IsNullOrEmpty(p.Call)) s.Sayings[p.PlayerId] = p.Call;
-                if (actionsCarried) Act(ref b, p);
+                if (actionsCarried) Act(ref b, p, f, simMs);
                 else if (kicks.TryGetValue(p.PlayerId, out var k))
                 {
                     b.KickedAtMs = k.at;
@@ -176,13 +179,40 @@ namespace P11.Viewer
 
         /// <summary>A Player's latest action as the lab's contact stamps (P11 ADR-0368): a kick (a pass, a shot, a
         /// dribble's tap, a header, a punt), a tackle or a slide, a parry, a keeper's throw or a throw-in.</summary>
-        static void Act(ref StadiumBody b, PlayerFrame p)
+        void Act(ref StadiumBody b, PlayerFrame p, MatchFrame frame, long simMs)
         {
             long at = p.ActionTick * 100L;
             switch (p.Action)
             {
                 case "pass": case "shot": case "dribble": case "header": case "punt":
-                    b.KickedAtMs = at;
+                    if (!launches.TryGetValue(p.PlayerId, out var launch) || launch.tick != p.ActionTick)
+                    {
+                        bool recent = p.ActionTick <= frame.Tick && frame.Tick - p.ActionTick <= 1;
+                        bool pass = recent && p.Action == "pass";
+                        bool continuous = previous != null && previous.Tick + 1 == frame.Tick;
+                        if (pass || p.Action == "dribble")
+                            at = simMs + ((long)p.ActionTick - frame.Tick) * 100L;
+                        bool corner = pass && continuous && previous.Restart?.Kind == "corner_kick" &&
+                            previous.Restart.Side == p.Side && frame.Restart == null;
+                        // Measure upward speed on release. A ball arriving high or
+                        // falling towards the receiver is not a lofted delivery.
+                        bool lofted = pass && frame.Ball.Vz >= 3f && (previous == null || previous.Ball.Z <= .38f);
+                        // Between() starts moving the ball at the earlier sample. Anchor the
+                        // kicking foot there only across one continuous, reachable interval.
+                        (float, float, float)? origin = null;
+                        if (recent && continuous && (pass || p.Action == "dribble") &&
+                            previous.Ball.Z <= .38f &&
+                            Speed(previous.Ball.X - p.X, previous.Ball.Y - p.Y) <= KickReach)
+                        {
+                            at = simMs - 100;
+                            origin = (previous.Ball.X - HalfLength, previous.Ball.Y - HalfWidth, previous.Ball.Z);
+                        }
+                        launches[p.PlayerId] = launch = (p.ActionTick, at, lofted, corner, origin);
+                    }
+                    b.KickOrigin = launch.origin;
+                    b.KickLofted = launch.lofted;
+                    b.KickCorner = launch.corner;
+                    b.KickedAtMs = launch.at;
                     b.KickPower = p.ActionSpeed;
                     b.KickDir = p.ActionDirection;
                     b.KickKind = p.Action;
@@ -201,6 +231,72 @@ namespace P11.Viewer
                     b.ReleasedThrowIn = p.Action == "throw_in";
                     break;
             }
+        }
+
+        // A player may touch the ball several times inside the playback buffer.
+        // Select the first confirmed contact for each player, in time order.
+        public static StadiumSnapshot PreviewKicks(StadiumSnapshot now, IReadOnlyList<StadiumSnapshot> buffer)
+        {
+            for (int j = 0; j < buffer.Count; j++)
+            {
+                var next = buffer[j];
+                if (next.SimMs <= now.SimMs) continue;
+                if (next.SimMs - now.SimMs > StadiumWorld.AheadSeconds * 1000) break;
+                for (int i = 0; i < next.Players.Count; i++)
+                {
+                    var kick = next.Players[i];
+                    if (kick.KickedAtMs is not long at || at <= now.SimMs || at > next.SimMs || kick.Id == null) continue;
+                    int index = IndexOf(now, i, kick.Id);
+                    if (index < 0) continue;
+                    var actor = now.Players[index];
+                    if (actor.NextKickAtMs is long earlier && earlier <= at) continue;
+                    actor.NextKickAtMs = at;
+                    actor.NextKickDir = kick.KickDir;
+                    actor.NextKickPower = kick.KickPower;
+                    actor.NextKickKind = kick.KickKind;
+                    actor.NextKickOrigin = kick.KickOrigin;
+                    actor.NextKickLofted = kick.KickLofted;
+                    actor.NextKickCorner = kick.KickCorner;
+                    actor.NextKnockOn = kick.KickKind == "dribble" && at - now.SimMs <= 220 &&
+                        RunsOntoBall(buffer, j, i, kick, at);
+                    now.Players[index] = actor;
+                }
+            }
+            return now;
+        }
+
+        static int IndexOf(StadiumSnapshot s, int hint, string id)
+        {
+            if (hint < s.Players.Count && s.Players[hint].Id == id) return hint;
+            for (int i = 0; i < s.Players.Count; i++) if (s.Players[i].Id == id) return i;
+            return -1;
+        }
+
+        // A knock-on separates from a runner along the kick direction. Check
+        // three tenths of a second of confirmed roll before committing a boot.
+        static bool RunsOntoBall(IReadOnlyList<StadiumSnapshot> buffer, int start, int index, StadiumBody kick, long at)
+        {
+            float x = MathF.Cos(kick.KickDir), y = MathF.Sin(kick.KickDir);
+            var first = buffer[start];
+            if (first.BallVx * x + first.BallVy * y < 4f) return false;
+            for (int i = start; i < buffer.Count; i++)
+            {
+                var world = buffer[i];
+                if ((i > start && world.SimMs - buffer[i - 1].SimMs > 150) ||
+                    world.SimMs - first.SimMs > 400 || world.PlayMode != "play_on" || world.BallZ > .22f ||
+                    !string.IsNullOrEmpty(world.BallHolder) ||
+                    (!string.IsNullOrEmpty(world.LastTouchActor) && world.LastTouchActor != kick.Id)) return false;
+                int runner = IndexOf(world, index, kick.Id);
+                if (runner < 0 || world.Players[runner].KickedAtMs != at) return false;
+                foreach (var other in world.Players)
+                    if (other.Id != kick.Id && (other.KickedAtMs >= at || other.TackledAtMs >= at)) return false;
+                if (world.SimMs - first.SimMs < 300) continue;
+                var body = world.Players[runner];
+                float dx = world.BallX - body.X, dy = world.BallY - body.Y;
+                return body.Vx * x + body.Vy * y > 1.5f && dx * x + dy * y > 1.2f &&
+                    Math.Abs(dx * y - dy * x) < .85f;
+            }
+            return false;
         }
 
         /// <summary>Who kicked the ball since the frame before: the nearest within reach when it leapt away.</summary>
@@ -250,6 +346,7 @@ namespace P11.Viewer
             previous = null;
             lastSim = -1;
             kicks.Clear();
+            launches.Clear();
             actionsCarried = false;
         }
     }

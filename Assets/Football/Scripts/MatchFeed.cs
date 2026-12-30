@@ -556,6 +556,7 @@ public sealed class MatchFeed : MonoBehaviour
                     "slide" => ContactKind.SlideTackle,
                     "parry" => ContactKind.HandParry,
                     "header" => ContactKind.Header,
+                    "kick" when p.KickCorner => ContactKind.CornerKick,
                     "tap" => ContactKind.DribbleTap,
                     "shot" => ContactKind.Shot,
                     "cushion" => ContactKind.Touch,
@@ -567,8 +568,13 @@ public sealed class MatchFeed : MonoBehaviour
                     _ => ContactKind.FootRelease,
                 };
                 bool hands = contact == "hold" || contact == "throw_setup";
+                pose.contactPassLofted = pose.contactKind == ContactKind.FootRelease && p.KickLofted;
+                pose.cornerLofted = pose.contactKind == ContactKind.CornerKick && p.KickLofted;
                 pose.contactAge = age;
                 pose.contactPoint = hands ? sampled.ball : pose.position + line * .35f;
+                if (p.KickOrigin is { } origin &&
+                    (contact == "kick" || contact == "tap"))
+                    pose.contactPoint = LaunchPoint(origin);
                 if (hands) pose.handPoint = sampled.ball;
                 pose.kickDirection = line;
                 pose.possession = contact != "tackle" && contact != "slide" && contact != "deflection" && contact != "parry";
@@ -585,16 +591,21 @@ public sealed class MatchFeed : MonoBehaviour
             if (kickIn >= 0f)
             {
                 var line = new Vector3(Mathf.Cos(p.NextKickDir), 0f, Mathf.Sin(p.NextKickDir));
-                bool corner = s.RestartMode == "corner_kick" && s.PlayMode != "play_on";
+                bool corner = p.NextKickCorner ||
+                    (string.IsNullOrEmpty(p.NextKickKind) && s.RestartMode == "corner_kick" && s.PlayMode != "play_on");
+                if (corner) pose.cornerLofted = p.NextKickLofted;
+                pose.upcomingPassLofted = !corner && p.NextKickLofted;
                 pose.upcomingKick = corner ? ContactKind.CornerKick : StadiumWorld.KickKindOf(p.NextKickKind, p.NextKickPower) switch
                 {
                     "shot" => ContactKind.Shot,
+                    // A planned dribble already has a swing and support foot.
+                    "tap" when p.NextKickKind == "dribble" => ContactKind.None,
                     "tap" => ContactKind.DribbleTap,
                     "header" => ContactKind.Header,
                     _ => ContactKind.FootRelease,
                 };
                 pose.kickIn = kickIn;
-                pose.kickPoint = new Vector3(s.BallX, 0f, s.BallY);
+                pose.kickPoint = p.NextKickOrigin is { } mark ? LaunchPoint(mark) : new Vector3(s.BallX, 0f, s.BallY);
                 pose.kickDirection = line;
                 pose.kickSamplePosition = pose.position;
                 pose.kickSampleFacing = pose.facing;
@@ -603,6 +614,9 @@ public sealed class MatchFeed : MonoBehaviour
         if (vexus != null) PreviewWorldContacts(s, vexus.BufferedFrames);
         return sampled;
     }
+
+    static Vector3 LaunchPoint((float x, float y, float height) mark) =>
+        new Vector3(mark.x, Mathf.Max(.11f, mark.height), mark.y);
 
     // P11 stamps contacts in milliseconds. Use only confirmed actions from
     // the existing playback buffer, with no change to the stream playhead.
@@ -645,8 +659,14 @@ public sealed class MatchFeed : MonoBehaviour
                 else if (body.KickedAtMs == at)
                 {
                     string kind = StadiumWorld.KickKindOf(body.KickKind, body.KickPower);
-                    if (kind == "tap" && lead <= .22f && pose.dribblePreview.remaining == 0f)
-                        pose.dribblePreview = cue;
+                    if (kind == "tap" && lead <= .22f && pose.dribblePreview.remaining == 0f &&
+                        pose.knockOnPreview.remaining == 0f)
+                    {
+                        var actor = now.Players[index];
+                        if (body.KickOrigin is { } mark) cue.point = LaunchPoint(mark);
+                        if (actor.NextKnockOn && actor.NextKickAtMs == at) pose.knockOnPreview = cue;
+                        else pose.dribblePreview = cue;
+                    }
                     if (kind == "header" && lead <= .35f && pose.headerIn == 0f)
                     {
                         pose.headerIn = lead;

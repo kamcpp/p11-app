@@ -64,6 +64,10 @@ namespace Vexus.Viewer.World
         public long? NextKickAtMs;
         public float NextKickPower, NextKickDir;
         public string NextKickKind;
+        // These describe the delivery at launch, even after the ball has descended.
+        public bool KickLofted, KickCorner, NextKickLofted, NextKickCorner, NextKnockOn;
+        // Last reachable ball center before launch, in stadium coordinates.
+        public (float x, float y, float height)? KickOrigin, NextKickOrigin;
     }
 
     public sealed class StadiumSnapshot
@@ -376,6 +380,7 @@ namespace Vexus.Viewer.World
                 // sample's time, a kick still to come included)
                 m.KickedAtMs = q.KickedAtMs; m.KickPower = q.KickPower; m.KickDir = q.KickDir;
                 m.TackledAtMs = q.TackledAtMs; m.TackleDir = q.TackleDir; m.CushionedAtMs = q.CushionedAtMs;
+                m.KickOrigin = q.KickOrigin; m.KickLofted = q.KickLofted; m.KickCorner = q.KickCorner;
                 m.KickKind = q.KickKind; m.LostAtMs = q.LostAtMs; m.DeflectedAtMs = q.DeflectedAtMs;
                 m.ThrowSetupAtMs = q.ThrowSetupAtMs; m.ReleasedAtMs = q.ReleasedAtMs; m.ReleasedThrowIn = q.ReleasedThrowIn;
                 m.X = Lerp(p.X, q.X, t); m.Y = Lerp(p.Y, q.Y, t);

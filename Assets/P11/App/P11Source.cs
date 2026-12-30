@@ -232,7 +232,7 @@ public sealed class P11Source
         AtVersion = a.Version;
         var b = worlds.Count > 1 ? worlds[1] : null;
         var now = b == null ? a : StadiumWorld.Between(a, b, (long)playMs);
-        return StadiumWorld.WithKicksAhead(now, worlds[worlds.Count - 1]);
+        return P11Snapshots.PreviewKicks(now, worlds);
     }
 
     public void Stop()

@@ -24,6 +24,145 @@ namespace P11.Tests
             },
         };
 
+        [TestCase("pass", .11f, -3f, 11u)]
+        [TestCase("pass", 1.5f, 7f, 11u)]
+        [TestCase("pass", .11f, 7f, 7u)]
+        [TestCase("shot", .11f, 7f, 11u)]
+        public void OnlyAnOutgoingLoftedPassGetsTheDeliveryCue(string action, float incomingHeight, float vz, uint at)
+        {
+            var snapshots = new P11Snapshots();
+            var before = Frame(10, 52, 0);
+            before.Ball.Z = incomingHeight;
+            snapshots.From(before);
+            var contact = Frame(11, 53, 12);
+            contact.Players[0].Action = action;
+            contact.Players[0].ActionTick = at;
+            contact.Ball.Vz = vz;
+            Assert.IsFalse(snapshots.From(contact).Players[0].KickLofted);
+        }
+
+        [Test]
+        public void AnUnrelatedRestartCannotTurnAPassIntoACorner()
+        {
+            var snapshots = new P11Snapshots();
+            var before = Frame(10, 52, 0);
+            before.Restart = new RestartFrame { Kind = "corner_kick", Side = Side.Away };
+            snapshots.From(before);
+            var pass = Frame(11, 53, 10);
+            pass.Players[0].Action = "pass";
+            pass.Players[0].ActionTick = 11;
+            Assert.IsFalse(snapshots.From(pass).Players[0].KickCorner);
+        }
+
+        [TestCase(8u, 52f)]
+        [TestCase(10u, 43f)]
+        public void SkipTheLaunchTargetWhenThePreviousBallIsMissingOrOutOfReach(uint tick, float x)
+        {
+            var snapshots = new P11Snapshots();
+            snapshots.From(Frame(tick, x, 0));
+            var frame = Frame(11, 53, 10);
+            frame.Players[0].Action = "pass";
+            frame.Players[0].ActionTick = 11;
+            var release = snapshots.From(frame);
+            Assert.IsNull(release.Players[0].KickOrigin);
+            Assert.AreEqual(release.SimMs, release.Players[0].KickedAtMs);
+        }
+
+        [Test]
+        public void AGapInTheRollCannotConfirmAKnockOn()
+        {
+            var snapshots = new P11Snapshots();
+            var now = snapshots.From(Frame(9, 51, 0));
+            snapshots.From(Frame(10, 52, 0));
+            var launch = Frame(11, 53, 8);
+            var chase = Frame(14, 56, 6);
+            chase.Players[0].X = 54;
+            foreach (var frame in new[] { launch, chase })
+            {
+                frame.Players[0].Action = "dribble";
+                frame.Players[0].ActionTick = 11;
+            }
+            var frames = new[] { snapshots.From(launch), snapshots.From(chase) };
+            var actor = P11Snapshots.PreviewKicks(now, frames).Players[0];
+            Assert.AreEqual("dribble", actor.NextKickKind);
+            Assert.IsFalse(actor.NextKnockOn);
+        }
+
+        [TestCase(0f, false, false)]
+        [TestCase(8f, false, true)]
+        [TestCase(0f, true, false)]
+        [TestCase(8f, true, true)]
+        public void DeliveryTypePersistsFromWindupThroughFollowThrough(float vz, bool corner, bool lofted)
+        {
+            var snapshots = new P11Snapshots();
+            var approach = snapshots.From(Frame(9, 51, 0));
+            var setup = Frame(10, 52, 0);
+            if (corner) setup.Restart = new RestartFrame { Kind = "corner_kick", Side = Side.Home };
+            var waiting = snapshots.From(setup);
+            var kick = Frame(11, 53, 12);
+            kick.Ball.Vz = vz;
+            kick.Players[0].Action = "pass";
+            kick.Players[0].ActionTick = 11;
+            var release = snapshots.From(kick);
+            var later = Frame(12, 54, 11);
+            later.Players[0].Action = "pass";
+            later.Players[0].ActionTick = 11;
+            var follow = snapshots.From(later);
+            var planned = P11Snapshots.PreviewKicks(approach, new[] { waiting, release, follow }).Players[0];
+            Assert.AreEqual((corner, lofted), (planned.NextKickCorner, planned.NextKickLofted));
+            var body = Vexus.Viewer.World.StadiumWorld.Between(release, follow, 1150).Players[0];
+            Assert.AreEqual((corner, lofted), (body.KickCorner, body.KickLofted));
+            Assert.AreEqual(waiting.SimMs, planned.NextKickAtMs);
+            Assert.AreEqual(waiting.SimMs, body.KickedAtMs);
+            Assert.AreEqual((waiting.BallX, waiting.BallY, waiting.BallZ), planned.NextKickOrigin);
+            Assert.AreEqual(planned.NextKickOrigin, body.KickOrigin);
+            Assert.AreEqual(53f - P11Snapshots.HalfLength, release.BallX);
+        }
+
+        [Test]
+        public void RepeatedClockTickAnchorsTheKickToTheLastReachableBall()
+        {
+            var snapshots = new P11Snapshots();
+            snapshots.From(Frame(0, 52, 0, Phase.PreMatch));
+            var now = snapshots.From(Frame(0, 52, 0));
+            var pass = Frame(1, 53, 10);
+            pass.Players[0].Action = "pass";
+            pass.Players[0].ActionTick = 1;
+            var later = snapshots.From(pass);
+            Assert.AreEqual(now.SimMs, later.Players[0].KickedAtMs);
+            snapshots.Reset();
+            Assert.AreEqual(100, snapshots.From(pass).Players[0].KickedAtMs);
+        }
+
+        [TestCase(1.6f, false, true)]
+        [TestCase(.6f, false, false)]
+        [TestCase(1.6f, true, false)]
+        public void ALongDribbleNeedsClearSeparationAndTheRunnerChasing(float gap, bool challenged, bool knockOn)
+        {
+            var snapshots = new P11Snapshots();
+            var now = snapshots.From(Frame(9, 51, 0));
+            snapshots.From(Frame(10, 52, 0));
+            var frames = new System.Collections.Generic.List<Vexus.Viewer.World.StadiumSnapshot>();
+            for (uint tick = 11; tick <= 15; tick++)
+            {
+                float root = 51.5f + (tick - 10) * .45f;
+                var frame = Frame(tick, root + gap, 7);
+                frame.Players[0].X = root;
+                frame.Players[0].Action = tick < 15 ? "dribble" : "pass";
+                frame.Players[0].ActionTick = tick < 15 ? 11u : 15u;
+                if (tick == 13 && challenged)
+                {
+                    frame.Players[1].Action = "tackle";
+                    frame.Players[1].ActionTick = 13;
+                }
+                if (tick == 14) frame.Players.Reverse();
+                frames.Add(snapshots.From(frame));
+            }
+            var actor = P11Snapshots.PreviewKicks(now, frames).Players[0];
+            Assert.AreEqual("dribble", actor.NextKickKind);
+            Assert.AreEqual(knockOn, actor.NextKnockOn);
+        }
+
         [Test]
         public void EachStoppageAndEachKickOffTakenIsTheRefereesCallItsAgeOnTheViewersClock()
         {
