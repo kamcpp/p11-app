@@ -30,6 +30,7 @@ public sealed class InvitationsPage : VisualElement, IReloads
             foreach (var t in club.Teams ?? new List<TeamSummary>())
                 if (await api.GetTeam(t.Id) is TeamOut team)
                     all.Add((team, await api.Fixtures(t.Id, 100) ?? new List<MatchOut>()));
+        FriendlyWatcher.Tell(all.Sum(t => Invitations.Waiting(t.Item2)));
         return all;
     }
 

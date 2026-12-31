@@ -539,12 +539,11 @@ public sealed class P11App : MonoBehaviour
         VisualElement page = tab switch
         {
             0 => new WatchPage(Watch, OpenMatch),
-            // a Team's invitations, after Watch and before Clubs (P11 todo 1.5.71, ADR-0397)
-            1 => new InvitationsPage(this),
-            2 => new ClubsPage(this),
-            3 => new WalletPage(this),
-            4 => new LeaguesPage(this),
-            5 => new MarketPage(this),
+            1 => new ClubsPage(this),
+            2 => new LeaguesPage(this),
+            3 => new MarketPage(this),
+            4 => new InvitationsPage(this),
+            5 => new WalletPage(this),
             _ => new AccountPage(this),
         };
         ShowPage(tab, page);

@@ -10,6 +10,21 @@
 .topbar .user { color: var(--off-white); -unity-font-definition: var(--action-font); font-size: 15px; border-left-width: 1px; border-color: var(--line); padding: 3px 0 3px 22px; margin: 0 0 0 20px; min-width: 0; max-width: 320px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .frame .bell .icon { width: 24px; height: 24px; }
 .frame .bell-unread { position: absolute; right: -2px; top: 0; margin: 0; padding: 0 4px; min-width: 19px; height: 19px; background-color: var(--cyan); color: var(--ink); -unity-font-definition: var(--numeric-font); -unity-text-align: middle-center; font-size: 12px; }
+/* how many invitations wait: on the menu's icon, and in More's row (P11 todo 2.25) */
+.frame .nav-count, .sheet-list .nav-count { margin: 0; padding: 0 4px; min-width: 19px; height: 19px; background-color: var(--cyan); color: var(--ink); -unity-font-definition: var(--numeric-font); -unity-text-align: middle-center; font-size: 12px; white-space: nowrap; }
+.frame .nav-count { position: absolute; left: 17px; top: -6px; }
+.sheet-list .nav-count { margin-right: 12px; flex-shrink: 0; }
+/* a phone's friendlies: one floating button over the page's corner, its two choices above it (P11 todo 2.27) */
+.float-play, .float-shade { display: none; position: absolute; right: 0; bottom: 0; }
+.with-dock .top-play { display: none; }
+.with-dock .float-play { display: flex; right: 16px; bottom: 16px; align-items: stretch; width: 132px; }
+.with-dock .float-shade.open { display: flex; left: 0; top: 0; background-color: rgba(7, 10, 20, 0.72); }
+.float-play .action { margin: 10px 0 0; height: 52px; min-height: 52px; font-size: 16px; white-space: nowrap; }
+.float-play > #float-friendly, .float-play > #float-bot { display: none; }
+.float-play.open > #float-friendly, .float-play.open > #float-bot { display: flex; }
+/* the last row clear of it */
+.with-dock .page-scroll > #unity-content-and-vertical-scroll-container > #unity-content-viewport > #unity-content-container,
+.with-dock .watch-parts > #unity-content-and-vertical-scroll-container > #unity-content-viewport > #unity-content-container { padding-bottom: 84px; }
 .body { flex-direction: row; flex: 1; min-height: 0; }
 .rail { width: 108px; flex-grow: 0; flex-shrink: 0; border-right-width: 1px; border-color: var(--line); }
 .slim-rail .rail { width: 96px; }

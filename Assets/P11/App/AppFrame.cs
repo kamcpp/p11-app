@@ -14,20 +14,21 @@ public interface IReloads
 /// <summary>The signed-in shell. Page changes replace the content, leaving the navigation mounted.</summary>
 public sealed class AppFrame : VisualElement
 {
+    // the phone's order everywhere (kam; P11 todo 2.24)
     public static readonly (string path, string icon, string label)[] Destinations =
     {
         ("watch", P11Icons.Watch, "Watch"),
-        ("invitations", P11Icons.Invitations, "Invitations"),
         ("clubs", P11Icons.Clubs, "Clubs"),
-        ("wallet", P11Icons.Wallet, "Wallet"),
         ("leagues", P11Icons.Leagues, "Leagues and Cups"),
         ("market", P11Icons.Market, "Market"),
+        ("invitations", P11Icons.Invitations, "Invitations"),
+        ("wallet", P11Icons.Wallet, "Wallet"),
         ("account", P11Icons.Account, "Account")
     };
     public static int IndexOf(string path) => Array.FindIndex(Destinations, item => item.path == path);
 
-    static readonly int[] Primary = { 0, 2, 4, 5 };
-    static readonly int[] Secondary = { 1, 3, 6 };
+    static readonly int[] Primary = { 0, 1, 2, 3 };
+    static readonly int[] Secondary = { 4, 5, 6 };
 
     readonly Action<int> navigate;
     readonly Action<string> open;
@@ -43,6 +44,9 @@ public sealed class AppFrame : VisualElement
     Notice newest;
     bool narrow;
     readonly Button more;
+    // on a phone the friendlies float over the page's corner (kam; P11 todo 2.27)
+    readonly VisualElement floatShade = new VisualElement(), floatPlay = new VisualElement();
+    readonly Button floatButton;
     readonly VisualElement railMarker = Marker(), dockMarker = Marker();
     readonly Button[] items = new Button[Destinations.Length];
     readonly Button[] shortcuts = new Button[Primary.Length];
@@ -73,8 +77,8 @@ public sealed class AppFrame : VisualElement
         // a friendly started from any page, and the Tokens (kam, 2026-12-31; P11 todo 2.13)
         var play = new VisualElement();
         play.AddToClassList("top-play");
-        play.Add(TopAction("Play Friendly", "top-friendly", FriendlyDialogs.Invite, outline: false));
-        play.Add(TopAction("Play Bot", "top-bot", FriendlyDialogs.PlayBot, outline: true));
+        play.Add(PlayAction("Play Friendly", "top-friendly", FriendlyDialogs.Invite, outline: false));
+        play.Add(PlayAction("Play Bot", "top-bot", FriendlyDialogs.PlayBot, outline: true));
         header.Add(play);
         balance = new Button(ShowTokens) { name = "top-tokens", tooltip = "Tokens" };
         balance.AddToClassList("top-tokens");
@@ -107,6 +111,23 @@ public sealed class AppFrame : VisualElement
         body.Add(rail);
         content.AddToClassList("content");
         body.Add(content);
+        floatShade.AddToClassList("float-shade");
+        floatShade.RegisterCallback<ClickEvent>(_ => OpenPlay(false));
+        body.Add(floatShade);
+        floatPlay.AddToClassList("float-play");
+        floatPlay.Add(PlayAction("Friendly", "float-friendly", FriendlyDialogs.Invite, outline: true));
+        floatPlay.Add(PlayAction("Bot", "float-bot", FriendlyDialogs.PlayBot, outline: true));
+        floatButton = Kit.Button("Play", () => OpenPlay(!floatPlay.ClassListContains("open")));
+        floatButton.name = "float-play";
+        floatPlay.Add(floatButton);
+        floatPlay.RegisterCallback<NavigationCancelEvent>(e =>
+        {
+            if (!floatPlay.ClassListContains("open")) return;
+            e.StopPropagation();
+            OpenPlay(false);
+            floatButton.Focus();
+        });
+        body.Add(floatPlay);
         Add(body);
         dock.AddToClassList("dock");
         for (int i = 0; i < Primary.Length; i++)
@@ -116,17 +137,18 @@ public sealed class AppFrame : VisualElement
         Add(dock);
 
         RegisterCallback<GeometryChangedEvent>(e => Resize(e.newRect.size));
-        RegisterCallback<AttachToPanelEvent>(_ => { Notices.Changed += RefreshBell; RefreshBell(); ReadBalance(); });
-        RegisterCallback<DetachFromPanelEvent>(_ => { Notices.Changed -= RefreshBell; CloseSheet(); });
+        RegisterCallback<AttachToPanelEvent>(_ => { Notices.Changed += RefreshBell; FriendlyWatcher.WaitingChanged += ShowWaiting; RefreshBell(); ShowWaiting(); ReadBalance(); });
+        RegisterCallback<DetachFromPanelEvent>(_ => { Notices.Changed -= RefreshBell; FriendlyWatcher.WaitingChanged -= ShowWaiting; CloseSheet(); });
     }
 
     /// <summary>A friendly's button: its dialog over the User's own Teams, read as it is pressed; the page behind reads
     /// its data again once it is made.</summary>
-    Button TopAction(string label, string name, Action<P11Rest, System.Collections.Generic.List<OwnTeam>, Action> dialog, bool outline)
+    Button PlayAction(string label, string name, Action<P11Rest, System.Collections.Generic.List<OwnTeam>, Action> dialog, bool outline)
     {
         Button button = null;
         button = Kit.Button(label, async () =>
         {
+            OpenPlay(false);
             if (api == null || !button.enabledSelf) return;
             button.SetEnabled(false);
             try
@@ -145,6 +167,35 @@ public sealed class AppFrame : VisualElement
         }, outline);
         button.name = name;
         return button;
+    }
+
+    /// <summary>The floating Play's two choices shown or put away.</summary>
+    void OpenPlay(bool open)
+    {
+        floatPlay.EnableInClassList("open", open);
+        floatShade.EnableInClassList("open", open);
+        floatButton.text = open ? "Close" : "Play";
+    }
+
+    /// <summary>How many invitations wait, on Invitations in the left menu and on the dock's More (P11 todo 2.25).</summary>
+    void ShowWaiting()
+    {
+        foreach (var label in this.Query<Label>(className: "nav-count").ToList()) WriteWaiting(label);
+    }
+
+    static Label WaitingCount()
+    {
+        var label = Kit.Text("", "nav-count");
+        label.pickingMode = PickingMode.Ignore;
+        WriteWaiting(label);
+        return label;
+    }
+
+    static void WriteWaiting(Label label)
+    {
+        int n = FriendlyWatcher.Waiting;
+        label.text = n > 99 ? "99+" : n.ToString();
+        label.style.display = n == 0 ? DisplayStyle.None : DisplayStyle.Flex;
     }
 
     /// <summary>The Tokens the User has, the Wallet's and every Club's, read again.</summary>
@@ -236,8 +287,9 @@ public sealed class AppFrame : VisualElement
         }) { name = (bottom ? "dock-" : "rail-") + (index < 0 ? "more" : Destinations[index].path), tooltip = label };
         item.AddToClassList("nav-item");
         var icon = P11Icons.Of(index < 0 ? "more" : Destinations[index].icon, bottom ? 25 : 26);
+        if (index < 0 || Destinations[index].path == "invitations") icon.Add(WaitingCount());
         item.Add(icon);
-        var text = Kit.Text(bottom && index == 4 ? "Leagues" : label, "nav-label");
+        var text = Kit.Text(bottom && index == IndexOf("leagues") ? "Leagues" : label, "nav-label");
         text.pickingMode = PickingMode.Ignore;
         item.Add(text);
         item.Add(Decoration("nav-focus"));
@@ -276,6 +328,7 @@ public sealed class AppFrame : VisualElement
     public void SetPage(int tab, VisualElement page)
     {
         CloseSheet();
+        OpenPlay(false);
         selected = tab;
         Select(items[selected], railMarker);
         Select(CurrentShortcut(), dockMarker);
@@ -300,7 +353,11 @@ public sealed class AppFrame : VisualElement
         var focused = panel.focusController.focusedElement as VisualElement;
         bool restore = changed && (ActiveSheet?.More == true ||
             (focused != null && (rail.Contains(focused) || dock.Contains(focused))));
-        if (changed) CloseSheet();
+        if (changed)
+        {
+            CloseSheet();
+            OpenPlay(false);
+        }
         compact = bottom;
         EnableInClassList("with-dock", compact);
         // The same five shortcuts fit along the short edge with room for a full touch target each.
@@ -364,6 +421,7 @@ public sealed class AppFrame : VisualElement
             row.EnableInClassList("on", i == selected);
             row.Add(P11Icons.Of(d.icon));
             row.Add(Kit.Text(d.label, "option-label"));
+            if (d.path == "invitations") row.Add(WaitingCount());
             row.Add(P11Icons.Of("next", 16));
             menu.List.Add(row);
         }

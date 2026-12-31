@@ -65,6 +65,7 @@ public sealed class WatchPage : VisualElement
             verticalScrollerVisibility = ScrollerVisibility.Hidden,
             style = { flexGrow = 1, flexBasis = 0, minHeight = 0 }
         };
+        parts.AddToClassList("watch-parts");
         live = new MatchPart("Live now", "No live matches right now.", this);
         past = new MatchPart("Replays", "No replays found.", this);
         parts.RegisterCallback<GeometryChangedEvent>(_ => Render());

@@ -144,6 +144,16 @@ public class ComponentStateTests
     }
 
     [Test]
+    public void AnAnswersTimesKeepTheirZoneAndShowInTheUsersOwn()
+    {
+        // P11 todo 2.28
+        var m = Rest.MatchOut.FromJson(P11.Protocol.Transport.HttpJson.Read(@"{""id"":""m"",""kickoff_at"":""2027-01-04T09:20:00Z""}"));
+        Assert.AreEqual("2027-01-04T09:20:00Z", m.KickoffAt);
+        var local = new System.DateTime(2027, 1, 4, 9, 20, 0, System.DateTimeKind.Utc).ToLocalTime();
+        Assert.AreEqual(local.ToString("dd MMM yyyy · HH:mm", System.Globalization.CultureInfo.InvariantCulture), Fmt.LocalTime(m.KickoffAt));
+    }
+
+    [Test]
     public void TheLeaguesPageOpensAtTheFirstClubsCountry()
     {
         // P11 todo 2.15
@@ -176,7 +186,11 @@ public class ComponentStateTests
             frame.style.width = width;
             frame.style.height = height;
             for (int i = 0; i < 5; i++) Tick();
-            var shown = new[] { "top-friendly", "top-bot", "top-tokens" }.Select(n => (VisualElement)frame.Q<Button>(n)).Append(frame.Q(className: "bell")).ToArray();
+            // a phone's friendlies float over the page instead (P11 todo 2.27)
+            bool docked = width <= 1040;
+            Assert.AreEqual(docked ? DisplayStyle.None : DisplayStyle.Flex, frame.Q(className: "top-play").resolvedStyle.display);
+            Assert.AreEqual(docked ? DisplayStyle.Flex : DisplayStyle.None, frame.Q(className: "float-play").resolvedStyle.display);
+            var shown = (docked ? new[] { "top-tokens" } : new[] { "top-friendly", "top-bot", "top-tokens" }).Select(n => (VisualElement)frame.Q<Button>(n)).Append(frame.Q(className: "bell")).ToArray();
             float at = 0;
             foreach (var part in shown)
             {
@@ -193,6 +207,61 @@ public class ComponentStateTests
         Submit(AppDialog.Host.Q<Button>(className: "button"));
         Assert.AreEqual(AppFrame.IndexOf("wallet"), went);
         Assert.Zero(AppDialog.Host.childCount);
+    }
+
+    [TestCase(390, 844)]
+    [TestCase(320, 568)]
+    [TestCase(844, 390)]
+    public void AFloatingPlayOpensFriendlyOrBotOnAPhone(int width, int height)
+    {
+        // P11 todo 2.27
+        var frame = MountFrame();
+        frame.style.width = width;
+        frame.style.height = height;
+        frame.style.flexGrow = frame.style.flexShrink = 0;
+        frame.style.flexBasis = StyleKeyword.Auto;
+        for (int i = 0; i < 4; i++) Tick();
+        var play = frame.Q<Button>("float-play");
+        var choices = new[] { frame.Q<Button>("float-friendly"), frame.Q<Button>("float-bot") };
+        var content = frame.Q(className: "content").worldBound;
+        Assert.LessOrEqual(play.worldBound.xMax, content.xMax);
+        Assert.LessOrEqual(play.worldBound.yMax, content.yMax, "above the dock");
+        Assert.Greater(play.worldBound.xMin, content.center.x, "on the right");
+        foreach (var c in choices) Assert.AreEqual(DisplayStyle.None, c.resolvedStyle.display);
+        Submit(play);
+        Tick();
+        foreach (var c in choices)
+        {
+            Assert.AreEqual(DisplayStyle.Flex, c.resolvedStyle.display);
+            Assert.GreaterOrEqual(c.worldBound.height, P11Design.Target);
+            Assert.GreaterOrEqual(c.worldBound.yMin, content.yMin);
+            Assert.LessOrEqual(c.worldBound.yMax, play.worldBound.yMin);
+        }
+        frame.SetPage(1, new VisualElement());
+        Tick();
+        foreach (var c in choices) Assert.AreEqual(DisplayStyle.None, c.resolvedStyle.display, "another page: put away");
+    }
+
+    [Test]
+    public void TheInvitationsWaitingShowInTheMenuAndOnMore()
+    {
+        // P11 todo 2.25
+        try
+        {
+            FriendlyWatcher.Tell(0);
+            var frame = MountFrame();
+            var counts = new[] { "rail-invitations", "dock-more" }.Select(n => frame.Q(n).Q<Label>(className: "nav-count")).ToArray();
+            foreach (var c in counts) Assert.AreEqual(DisplayStyle.None, c.style.display.value);
+            FriendlyWatcher.Tell(3);
+            foreach (var c in counts)
+            {
+                Assert.AreEqual("3", c.text);
+                Assert.AreEqual(DisplayStyle.Flex, c.style.display.value);
+            }
+            Submit(frame.Q<Button>("dock-more"));
+            Assert.AreEqual("3", AppDialog.Host.Q("more-invitations").Q<Label>(className: "nav-count").text);
+        }
+        finally { FriendlyWatcher.Tell(0); }
     }
 
     [TestCase(960, 540)]
@@ -378,7 +447,7 @@ public class ComponentStateTests
     {
         var frame = MountFrame();
         yield return null;
-        frame.SetPage(3, new Label("Wallet"));
+        frame.SetPage(AppFrame.IndexOf("wallet"), new Label("Wallet"));
         var more = frame.Q<Button>("dock-more");
         Submit(more);
         yield return null;

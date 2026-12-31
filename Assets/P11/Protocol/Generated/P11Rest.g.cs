@@ -2499,7 +2499,7 @@ namespace P11.Protocol.Rest
             JToken decoded = null;
             if (!string.IsNullOrEmpty(text))
             {
-                try { decoded = JToken.Parse(text); }
+                try { decoded = Transport.HttpJson.Read(text); }
                 catch (Newtonsoft.Json.JsonException) { decoded = text; }
             }
             return new RestAnswer { Status = (int)res.StatusCode, Body = decoded };
