@@ -880,6 +880,38 @@ public class ManagerFlowTests
     }
 
     [UnityTest]
+    public IEnumerator SquadRowsKeepTheirHeightAcrossNamesAndNationalities()
+    {
+        SetUpLineup();
+        offline.Replies["GET /config/nationalities"] =
+            "[{'code':'NL','name':'The Netherlands'},{'code':'SI','name':'Slovenia'}]";
+        const string roster = "GET /teams/t/players";
+        offline.Replies[roster] = offline.Replies[roster]
+            .Replace("'Sam'", "'Sam','nationality':'SI'")
+            .Replace("'Alex','last_name':'Costa'", "'Mees','last_name':'Van Leeuwen','nationality':'NL'")
+            .Replace("'Lee'", "'Van der Meer de la Cruz','nationality':'NL'");
+        app.ShowPage(7, new TeamPage(app, "t"));
+        yield return Until(() => root.Query<Label>(className: "squad-detail").ToList()
+            .Any(l => l.text == "The Netherlands"));
+        var grid = root.Q(className: "roster");
+        var rows = grid.Query(className: "roster-row").ToList();
+        Assert.AreEqual(3, rows.Count);
+        foreach (var (width, mode) in new[] { (598, "wide-cards"), (1100, "table-roster"), (358, "stacked-cards") })
+        {
+            grid.style.width = width;
+            yield return Until(() => grid.ClassListContains(mode) && rows[0].layout.height > 0);
+            foreach (var row in rows)
+            {
+                Assert.AreEqual(rows[0].layout.height, row.layout.height, 1f, mode);
+                Assert.AreEqual(row.layout.height, row.Q<Button>(className: "link").layout.height, 1f, mode);
+                var name = row.Q<Label>(className: "player-name");
+                Assert.AreEqual(WhiteSpace.NoWrap, name.resolvedStyle.whiteSpace, mode);
+                Assert.LessOrEqual(name.worldBound.xMax, row.Q(className: "col-score").worldBound.xMin, mode);
+            }
+        }
+    }
+
+    [UnityTest]
     public IEnumerator SquadFiltersAndSortsLocallyAndCancelLeavesTheLineupUnchanged()
     {
         SetUpLineup();

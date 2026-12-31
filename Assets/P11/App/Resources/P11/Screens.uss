@@ -623,7 +623,12 @@ Button.event-entry:hover, Button.event-entry:focus { background-color: #16414F; 
 
 /* Profile and Compare remain separate keyboard targets across layouts. */
 .roster { flex-shrink: 0; }
-.roster .squad-card { margin-bottom: 10px; align-items: stretch; }
+/* Each roster field gets one line, including after country codes resolve to names. */
+.roster .squad-card Label { white-space: nowrap; }
+.roster .squad-bio { min-width: 0; }
+.roster .squad-bio .player-name, .roster .nationality .squad-detail, .roster .squad-bio .xi-status {
+    min-width: 0; flex-shrink: 1; overflow: hidden; text-overflow: ellipsis;
+}
 .squad-labels, .squad-card .col-shirt { display: none; }
 .col-player, .col-score, .col-condition { flex-direction: row; align-items: center; }
 .squad-card .col-player { padding-right: 88px; }
@@ -635,6 +640,7 @@ Button.event-entry:hover, Button.event-entry:focus { background-color: #16414F; 
 .small .squad-card .squad-line Label, .small .squad-card .squad-bottom Label { font-size: 12px; }
 .small .squad-card .shirt-id { width: 38px; }
 .table-roster .squad-labels, .table-roster .squad-card { flex-direction: row; align-items: center; margin: 0; padding: 9px 14px; }
+.table-roster .squad-card { min-height: 86px; }
 .table-roster .squad-labels { display: flex; padding: 12px 16px; background-color: #222638; }
 .table-roster .squad-labels Label { color: var(--muted); font-size: 13px; margin: 0; padding: 0; }
 .table-roster .col-shirt { display: flex; width: 60px; }
@@ -734,17 +740,20 @@ Button.event-entry:hover, Button.event-entry:focus { background-color: #16414F; 
 .side-dock .team-heading .page-title { font-size: 24px; }
 .side-dock .team-toolbar .tabs .tab { flex: 1; padding: 0; }
 .wide-cards .squad-card {
-    flex-direction: row; align-items: center; padding: 6px 8px; margin-bottom: 5px;
+    flex-direction: row; align-items: center; padding: 6px; min-height: 72px;
 }
 .wide-cards .col-player { flex: 1; min-width: 0; padding: 0; }
-.wide-cards .squad-data { width: 43%; min-width: 222px; }
+.wide-cards .nationality .flag { margin-right: 4px; }
+.wide-cards .roster-face { max-width: 40px; max-height: 40px; }
+.wide-cards .squad-data { width: 40%; min-width: 212px; }
+.wide-cards .fitness-track { margin: 0 5px; }
 .wide-cards .squad-line { margin: 0 0 4px; }
 .wide-cards .squad-bottom { padding-top: 3px; }
-.wide-cards .col-score { position: relative; top: auto; right: auto; margin-left: 10px; }
+.wide-cards .col-score { position: relative; top: auto; right: auto; margin-left: 6px; width: 75px; justify-content: space-between; }
 .wide-cards .squad-card .col-height, .wide-cards .squad-card .col-xp { margin-left: 6px; }
-.wide-cards .squad-card .player-name, .stacked-cards .squad-card .player-name { margin-bottom: 1px; font-size: 16px; }
+.wide-cards .squad-card .player-name { margin-bottom: 1px; font-size: 16px; }
+.stacked-cards .squad-card .player-name { margin-bottom: 1px; font-size: 14px; }
 .wide-cards .squad-line .shirt-id, .stacked-cards .squad-line .shirt-id { font-size: 15px; width: 36px; }
-.roster .nationality .squad-detail { flex-shrink: 1; }
 .stacked-cards .squad-card { padding: 4px 8px; margin-bottom: 4px; }
 .stacked-cards FacePortrait { max-height: 42px; max-width: 42px; }
 .stacked-cards .squad-line { margin: 1px 0 3px; }
@@ -1256,7 +1265,7 @@ Button.open-card Label { -unity-text-align: middle-left; }
 .vertical-tools .roster-select { width: 100%; }
 .roster-row { margin-bottom: 4px; background-color: var(--surface); }
 .roster-row .squad-card { flex: 1; min-width: 0; margin: 0; }
-.roster-row .link { margin: 0; padding: 0 6px; min-height: 56px; font-size: 14px; }
+.roster-row .link { align-self: stretch; margin: 0; padding: 0 6px; min-height: 56px; font-size: 14px; }
 .roster .squad-card .xi-status { font-size: 13px; color: var(--muted); }
 .roster .squad-card .starter { color: var(--cyan); }
 .roster .squad-card .row-fitness { display: none; }
@@ -1276,7 +1285,7 @@ Button.open-card Label { -unity-text-align: middle-left; }
 .stacked-cards .roster-row .col-score .metric-value { margin-left: 4px; font-size: 17px; }
 .stacked-cards .roster-row .col-score .metric-label { min-width: 0; font-size: 11px; }
 .stacked-cards .roster-row .row-fitness { bottom: 4px; font-size: 13px; }
-.stacked-cards .squad-card .col-player { padding-right: 63px; }
+.stacked-cards .squad-card .col-player { padding-right: 84px; }
 .table-roster .squad-labels { padding-right: 91px; }
 .comparison { margin: 10px 0; }
 .comparison-line { border-bottom-color: #363b53; border-bottom-width: 1px; min-height: 42px; }
