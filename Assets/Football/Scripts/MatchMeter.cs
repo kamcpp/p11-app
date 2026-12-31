@@ -77,7 +77,7 @@ public sealed class MatchMeter : MonoBehaviour
 
     void Log()
     {
-        if (!(logged ??= P11App.Arg("-p11Meter") != null)) return;
+        if (!(logged ??= DevelopmentArgs.Arg("-p11Meter") != null)) return;
         logSince += Time.unscaledDeltaTime;
         logLongest = Mathf.Max(logLongest, Time.unscaledDeltaTime);
         logFrames++;

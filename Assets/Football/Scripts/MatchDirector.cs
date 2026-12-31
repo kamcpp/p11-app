@@ -181,7 +181,16 @@ public sealed class MatchDirector : MonoBehaviour
     bool lastLive;
     readonly MatchHud hud = new MatchHud();
     PresentationLens hudLens;
-    public bool ManualPlayback { get; set; }
+    bool manualPlayback;
+    public bool ManualPlayback
+    {
+        get => manualPlayback;
+        set
+        {
+            manualPlayback = value;
+            if (value && Application.isPlaying) Prepare();
+        }
+    }
     public bool CaptureHud { get; set; }
 #if UNITY_EDITOR
     public bool SkipShoulderContestsForCapture { get; set; }
@@ -342,8 +351,8 @@ public sealed class MatchDirector : MonoBehaviour
         void Step(string what) { Debug.Log($"[p11] {what}: {clock.ElapsedMilliseconds} ms"); clock.Restart(); }
         Application.targetFrameRate = 60;
         feed = gameObject.AddComponent<MatchFeed>();
-        feed.Initialize();
-        Step("the clip read");
+        // The bundled recording is loaded only by offline playback.
+        Step("the feed");
         // (the list a clip ends on: kam, "Stop, then the list", "In-app list, as the Match Viewer")
         // (the replay's slider: UP13, "Live and replay, with a slider for the replay")
         // (the replay's controls are the app's, over the stadium: the lab's own bar is gone)
@@ -376,9 +385,36 @@ public sealed class MatchDirector : MonoBehaviour
         hudLens.DrawHud = RenderHud;
         pitchAudio = gameObject.AddComponent<PitchAudio>();
         pitchAudio.Begin(presentation.MatchCamera,System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-footballSilent") >= 0);
-        // the rest a step a frame, after the app's "Loading P11…" shows: built in one frame it held the app 5.9 s
-        // before anything was drawn (measured; kam: "ALSO THE INTI BLOCKS UI, ALL SUCHTASKS MUST BE HANDLED ASYNC")
-        StartCoroutine(Build(args));
+    }
+
+    // P11 hides the director before Start. Editor previews without the app still
+    // build automatically, while the app explicitly requests the first match.
+    void Start() => Prepare();
+
+    bool preparing;
+    public System.Exception BuildFailure { get; private set; }
+
+    public void Prepare()
+    {
+        if (preparing || Ready || BuildFailure != null) return;
+        preparing = true;
+        StartCoroutine(PrepareParts());
+    }
+
+    System.Collections.IEnumerator PrepareParts()
+    {
+        var parts = Build(System.Environment.GetCommandLineArgs());
+        while (true)
+        {
+            try { if (!parts.MoveNext()) yield break; }
+            catch (System.Exception error)
+            {
+                BuildFailure = error;
+                Debug.LogException(error);
+                yield break;
+            }
+            yield return parts.Current;
+        }
     }
 
     /// <summary>The stadium built: its ground, its pitch, touchline, ball and first moment, one a frame.</summary>
@@ -421,7 +457,7 @@ public sealed class MatchDirector : MonoBehaviour
         clock.Restart();
         if (System.Array.IndexOf(args, "-footballAtlasPassage") >= 0)
             PlayAtlasMidfieldPassage();
-        else ShowMoment(0, 1f / 60);
+        else if (enabled || ManualPlayback) ShowMoment(0, 1f / 60);
         Step("the first moment");
         yield return null;
         clock.Restart();
@@ -1168,5 +1204,6 @@ public sealed class MatchDirector : MonoBehaviour
     {
         if (hudLens != null && hudLens.DrawHud == RenderHud) hudLens.DrawHud = null;
         hud.Dispose();
+        PlayerHeads.ClearCache();
     }
 }

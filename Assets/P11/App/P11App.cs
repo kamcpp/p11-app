@@ -9,7 +9,7 @@ using System.Linq;
 using UnityEngine;
 using UnityEngine.UIElements;
 
-public sealed class P11App : MonoBehaviour
+public sealed partial class P11App : MonoBehaviour
 {
     /// <summary>The local stack's address.</summary>
     public const string LocalServer = "http://localhost:58080";
@@ -218,7 +218,7 @@ public sealed class P11App : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Begin()
     {
-        if (FindAnyObjectByType<P11App>() != null) return;
+        if (FindAnyObjectByType<P11App>() != null || FindAnyObjectByType<MatchDirector>() == null) return;
         var go = new GameObject("P11 app");
         DontDestroyOnLoad(go);
         go.AddComponent<P11App>();
@@ -233,13 +233,8 @@ public sealed class P11App : MonoBehaviour
         Tokens = KeychainTokenStore.ForPlatform();
         // the viewer's settings in the secure store too, a set per account (kam)
         ViewerSettings.Store = KeychainTokenStore.ForPlatform("settings");
-        var director = FindAnyObjectByType<MatchDirector>();
-        stadium = director != null ? director.gameObject : null;
-        feed = director != null ? director.GetComponent<MatchFeed>() : null;
-        ShowStadium(false);
-        // the lab's developer keys off (its camera keys 1 to 5 and C moved the camera while a box was typed in)
-        MatchDirector.LabKeys = false;
-        if (director != null && director.GetComponent<MatchPresentation>() is MatchPresentation look) look.KeyboardControls = false;
+        BindStadium(FindAnyObjectByType<MatchDirector>());
+        Application.lowMemory += ReleaseHiddenStadium;
         var panel = ScriptableObject.CreateInstance<PanelSettings>();
         P11Design.Configure(panel);
         panel.scaleMode = PanelScaleMode.ScaleWithScreenSize;
@@ -313,26 +308,17 @@ public sealed class P11App : MonoBehaviour
     /// <summary>A launch argument's value, or null (the development arguments: <c>-p11Server</c>,
     /// <c>-p11Login</c>, <c>-p11Password</c>, <c>-p11Match</c>, <c>-p11Screenshots</c> a folder,
     /// <c>-p11ShotAt</c> seconds, comma-separated, <c>-p11QuitAt</c> seconds).</summary>
-    public static string Arg(string name)
-    {
-        var args = System.Environment.GetCommandLineArgs();
-        for (int i = 0; i + 1 < args.Length; i++)
-            if (args[i] == name) return args[i + 1];
-        // (iOS hands an app no arguments: there the same name without its dash, from the environment)
-        return Application.isMobilePlatform ? System.Environment.GetEnvironmentVariable(name.TrimStart('-')) : null;
-    }
+    public static string Arg(string name) => DevelopmentArgs.Arg(name);
 
 #endif
 
     async void Start()
     {
-        // (behind "Loading P11…": the stadium's first frame, so a Match opens without a freeze)
+        // Restore the session before allocating stadium geometry or player rigs.
         Debug.Log($"[p11] start at {Time.realtimeSinceStartup:0.0} s");
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
         TraceShaders();
 #endif
-        await WarmStadium();
-        Debug.Log($"[p11] the stadium warmed at {Time.realtimeSinceStartup:0.0} s");
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
         // the development arguments, never in a release build (kam): signed in and the Match opened at once
         // (a local stack's test account), screenshots
@@ -419,13 +405,16 @@ public sealed class P11App : MonoBehaviour
         try
         {
             Use(server);
+            var restoring = Session;
             bool other = false;
             while (!other)
             {
                 try
                 {
-                    if (!await Session.Restore()) break;
-                    if (!other) ShowHome();
+                    bool restored = await restoring.Restore();
+                    if (this == null || restoring != Session || other) return;
+                    if (!restored) break;
+                    ShowHome();
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
                     // (the kept sign-in's newest replay, for the meter: P11 todo 2.34)
                     if (Arg("-p11Match") == "newest" && (await ClubWatch.List(null, null, false)).Past is { Count: > 0 } past) OpenMatch(past[0]);
@@ -436,9 +425,10 @@ public sealed class P11App : MonoBehaviour
                 catch (System.Exception e)
                 {
                     Debug.Log("[p11] the kept sign-in not checked yet: " + e.Message);
-                    if (other) return;
+                    if (this == null || restoring != Session || other) return;
                     ShowLoading("P11 cannot be reached. Trying again…", ("Sign in again", () => { other = true; ShowSignIn(server); }));
                     await System.Threading.Tasks.Task.Delay(3000);
+                    if (this == null || restoring != Session) return;
                 }
             }
             if (other) return;
@@ -452,8 +442,14 @@ public sealed class P11App : MonoBehaviour
     }
 
     /// <summary>The P11 at an address, its APIs for the pages and the viewer.</summary>
-    public void Use(string server)
+    public void Use(string server) => UseSession(new P11Session(server, Tokens));
+
+    internal void UseSession(P11Session session, System.Net.Http.HttpClient client = null)
     {
+        Session?.EndInteraction();
+        if (viewerBar != null && viewerBar.style.display == DisplayStyle.Flex) CloseMatch();
+        watcher?.Forget();
+        friendlies?.Forget();
         trail.Clear();
         destinations.Clear();
         managerClub = null;
@@ -467,24 +463,26 @@ public sealed class P11App : MonoBehaviour
         ClubSetupId = null;
         SentOffers = new();
         signedOut = false;
-        Session = new P11Session(server, Tokens);
+        Session = session;
         // a refused renewal signs out: the sign-in page, opened on the app's own thread (P11 todo 1.5.85)
         var current = Session;
         Session.SignedOut += () => { if (Session == current) signedOut = true; };
-        Watch = new P11Watch(Session);
-        Live = new P11Live(Session);
-        Info = new P11MatchInfo(Session);
+        Watch = new P11Watch(Session, client);
+        Live = new P11Live(Session, client);
+        Info = new P11MatchInfo(Session, client);
         ViewerContext.Session = Session;
         ViewerContext.Live = Live;
-        ViewerContext.Ads = new P11Ads(server);
+        ViewerContext.Ads = new P11Ads(Session.Server);
     }
 
     public async Task<string> SignIn(string server, string login, string password)
     {
         Use(server.Trim().TrimEnd('/'));
+        var signingIn = Session;
         try
         {
-            await Session.SignIn(login, password);
+            await signingIn.SignIn(login, password);
+            if (this == null || signingIn != Session || signingIn.Api.Lifetime.IsCancellationRequested) return null;
             Notices.Use();
             Countries.Forget();
             if (!testRun)
@@ -521,6 +519,7 @@ public sealed class P11App : MonoBehaviour
 
     public async void SignOut()
     {
+        Session?.EndInteraction();
         CloseMatch();
         watcher?.Forget();
         friendlies?.Forget();
@@ -596,6 +595,7 @@ public sealed class P11App : MonoBehaviour
     /// <summary>Signed out by a refused renewal (P11 todo 1.5.85): whatever was open closed, the sign-in page, and why.</summary>
     void SignedOutByTheServer()
     {
+        Session?.EndInteraction();
         CloseMatch();
         watcher?.Forget();
         friendlies?.Forget();
@@ -632,83 +632,26 @@ public sealed class P11App : MonoBehaviour
             Debug.Log($"[p11] a frame of {Time.unscaledDeltaTime * 1000:0} ms on {Where()} (frame {Time.frameCount}, {Time.realtimeSinceStartup:0.0} s)");
     }
 
-    /// <summary>The stadium drawn once behind the loading page, muted: its first frame compiles its shaders and uploads
-    /// its textures (a second of the app's thread, which Unity cannot move off it), so opening a Match later does not
-    /// freeze (kam: "NOTHING IN THE APP MUST BLOCK THE UI THREAD").</summary>
-    /// <summary>The stadium's shader states, recorded by a development run (<c>-p11TracePso</c>) and shipped:
-    /// compiled as a job on worker threads, never the app's (its first frame on the GPU held it 5.7 s, measured).</summary>
-    const string StatesFile = "P11/stadium.graphicsstate";
-
-    static async System.Threading.Tasks.Task WarmShaders()
+    void OnDestroy()
     {
-        var path = Path.Combine(Application.streamingAssetsPath, StatesFile);
-        if (!File.Exists(path)) return;
-        var states = new UnityEngine.Rendering.GraphicsStateCollection();
-        if (!states.LoadFromFile(path)) return;
-        var clock = System.Diagnostics.Stopwatch.StartNew();
-        var job = states.WarmUp(default);
-        while (!job.IsCompleted) await Awaitable.NextFrameAsync();
-        job.Complete();
-        Debug.Log($"[p11] {states.totalGraphicsStateCount} shader states warmed in {clock.ElapsedMilliseconds} ms");
-    }
-
-#if DEVELOPMENT_BUILD || UNITY_EDITOR
-    /// <summary>The shader states a run uses, recorded to ship (the development arguments, <c>-p11TracePso</c> a file):
-    /// saved when the run quits.</summary>
-    static UnityEngine.Rendering.GraphicsStateCollection tracing;
-
-    static void TraceShaders()
-    {
-        if (Arg("-p11TracePso") is not string file) return;
-        tracing = new UnityEngine.Rendering.GraphicsStateCollection();
-        Debug.Log($"[p11] tracing the shader states: {tracing.BeginTrace()}");
-        Application.quitting += () =>
+        Application.lowMemory -= ReleaseHiddenStadium;
+        if (root == null) return;
+        Session?.EndInteraction();
+        watcher?.Forget();
+        friendlies?.Forget();
+        ClearTraining();
+        if (feed != null) feed.DisconnectLive();
+        if (ViewerContext.Session == Session)
         {
-            tracing.EndTrace();
-            Debug.Log($"[p11] {tracing.totalGraphicsStateCount} shader states traced, saved: {tracing.SaveToFile(file)}");
-        };
-    }
-#endif
-
-    async System.Threading.Tasks.Task WarmStadium()
-    {
-        if (stadium == null) return;
-        await WarmShaders();
-        // the stadium built a step a frame behind "Loading P11…" first
-        var director = stadium.GetComponent<MatchDirector>();
-        while (director != null && !director.Ready) await Awaitable.NextFrameAsync();
-        foreach (var c in cameras) c.enabled = true;
-        await Awaitable.NextFrameAsync();
-        await Awaitable.NextFrameAsync();
-        if (!stadiumShown) foreach (var c in cameras) c.enabled = false;
-    }
-
-    Camera[] cameras = new Camera[0];
-    Behaviour[] stadiumScripts = new Behaviour[0];
-    bool stadiumShown = true;
-
-    /// <summary>The stadium shown or not, never switched off: a switch of its whole tree (crowds, rigs, boards) took a
-    /// second of the app's thread each time (measured). Hidden: its cameras draw nothing, its scripts and their
-    /// on-screen labels stop, its sound pauses; nothing of it behind the pages (kam: "sign in page must be sign in
-    /// page").</summary>
-    void ShowStadium(bool shown)
-    {
-        if (stadium == null || shown == stadiumShown) return;
-        // (its cameras gathered each time: the stadium's build adds some after the start)
-        cameras = stadium.GetComponentsInChildren<Camera>(true);
-        if (stadiumScripts.Length == 0)
-        {
-            stadiumScripts = new Behaviour[]
-            {
-                stadium.GetComponent<MatchDirector>(), stadium.GetComponent<MatchPresentation>(),
-                stadium.GetComponent<AdClicks>(), stadium.GetComponent<PlayerTagsOverlay>(),
-            };
+            ViewerContext.Session = null;
+            ViewerContext.Live = null;
+            ViewerContext.Ads = null;
         }
-        stadiumShown = shown;
-        foreach (var c in cameras) if (c != null) c.enabled = shown;
-        foreach (var b in stadiumScripts) if (b != null) b.enabled = shown;
-        AudioListener.pause = !shown;
-        if (shown) Phone.HeardInSilentMode();
+        ViewerContext.Typing = null;
+        ViewerContext.OverApp = null;
+        AppDialog.Host = null;
+        PlayerTagsLayer.Shown = null;
+        AudioListener.pause = false;
     }
 
     void OnApplicationFocus(bool focused)
@@ -756,6 +699,10 @@ public sealed class P11App : MonoBehaviour
 
     void ShowSignIn(string server, string message = null)
     {
+        Session?.EndInteraction();
+        ViewerContext.Session = null;
+        ViewerContext.Live = null;
+        ViewerContext.Ads = null;
         lookup++;
         trail.Clear();
         destinations.Clear();
@@ -1003,100 +950,8 @@ public sealed class P11App : MonoBehaviour
         overlay.style.display = layer == viewerBar ? DisplayStyle.Flex : DisplayStyle.None;
         // the stadium runs only while a Match is open: nothing playing, drawn or heard behind the pages
         ViewerContext.PointerInside = layer == viewerBar;
-        ShowStadium(layer == viewerBar);
+        ShowStadium(layer == viewerBar && feed != null && feed.Source != null);
         Phone.Turn(this, layer == viewerBar);
-    }
-
-    /// <summary>A Match chosen on Watch: the stadium uncovered, live or replayed.</summary>
-    Button commandsButton;
-    CommandsPanel commands;
-    MatchWatcher watcher;
-    FriendlyWatcher friendlies;
-
-    void ToggleCommands()
-    {
-        if (commands == null) return;
-        commands.style.display = commands.style.display == DisplayStyle.None ? DisplayStyle.Flex : DisplayStyle.None;
-    }
-
-    /// <summary>The commands for this Match: only for its live side's User (the web's "commanding").</summary>
-    void CommandsFor(WatchItem m)
-    {
-        commands?.RemoveFromHierarchy();
-        commands = null;
-        bool mine = m.Live && !string.IsNullOrEmpty(m.TeamId);
-        overlay.HasCommands = mine;
-        commandsButton.style.display = mine ? DisplayStyle.Flex : DisplayStyle.None;
-        if (!mine) return;
-        commands = new CommandsPanel(Live, Session.Api, () => feed != null ? feed.Source : null, m.MatchId, m.TeamId);
-        commands.style.display = DisplayStyle.None;
-        overlay.AddCommands(commands);
-    }
-
-    int matchRequest;
-
-    public async void OpenMatch(WatchItem m)
-    {
-        lookup++;
-        if (feed == null) return;
-        int request = ++matchRequest;
-        overlay.BeginMatch();
-        viewerTitle.text = $"{m.HomeName}  –  {m.AwayName}{(m.Live ? "" : "    replay")}".ToUpperInvariant();
-        Show(viewerBar);
-        CommandsFor(m);
-        MatchWatcher.Watching = m.MatchId;
-        // P11's scoreboard in place of the lab's; the settings kept for the account
-        ViewerContext.Scoreboard = false;
-        await ViewerSettings.LoadAsync(Session?.Me?.Id);
-        if (request != matchRequest || this == null) return;
-        // the account's camera, Director and look on the Match opened (P11 ADR-0341)
-        stadium.GetComponent<MatchDirector>()?.ReapplyViewerChoices();
-        // in the kits the sides wear (P11 ADR-0340)
-        feed.OpenInstance(m.MatchId, !m.Live, m.HomeName, m.AwayName, new[] { m.HomeShirt, m.HomeTrim, m.AwayShirt, m.AwayTrim });
-        overlay.Open(new MatchInfo
-        {
-            MatchId = m.MatchId, HomeName = m.HomeName, AwayName = m.AwayName, HomeCountry = m.HomeCountry, AwayCountry = m.AwayCountry,
-            HomeFlag = m.HomeFlag, AwayFlag = m.AwayFlag, StartedAt = m.KickoffAt,
-            HomeShirt = m.HomeShirt, HomeTrim = m.HomeTrim, AwayShirt = m.AwayShirt, AwayTrim = m.AwayTrim,
-        }, !m.Live);
-        Show(viewerBar);
-        // the sides' Teams and their Players' names, for the labels and the scorers
-        try
-        {
-            var info = await Info.Info(m.MatchId);
-            if (request != matchRequest || this == null) return;
-            overlay.Open(info, !m.Live);
-            // the Ability categories, for the inspector's Ability Diagram (P11 ADR-0343); not read, the names still are
-            try
-            {
-                var config = await Session.Api.ConfigAbilities();
-                if (request != matchRequest || this == null) return;
-                overlay.Categories = (config?["categories"] as Newtonsoft.Json.Linq.JArray ?? new Newtonsoft.Json.Linq.JArray())
-                    .Select(c => ((string)c["name"], (c["abilities"] as Newtonsoft.Json.Linq.JArray ?? new Newtonsoft.Json.Linq.JArray())
-                        .Select(a => ((string)a["id"], (string)a["name"])).ToList()))
-                    .ToList();
-            }
-            catch (System.Exception e) { Debug.Log($"[p11] the Ability categories not read: {e.Message}"); }
-            if (request != matchRequest || this == null) return;
-            // every Player's Abilities, both sides, a Club's or a Bot's, as the engine plays them (P11 todo 1.5.58)
-            foreach (var side in new[] { info.HomeAbilities, info.AwayAbilities })
-                foreach (var kv in side)
-                    overlay.Abilities[kv.Key] = kv.Value;
-            foreach (var team in new[] { info.HomeTeamId, info.AwayTeamId })
-            {
-                if (string.IsNullOrEmpty(team)) continue;
-                var people = await Info.People(team);
-                if (request != matchRequest || this == null) return;
-                // the Players' Abilities, for the inspector's Ability Diagram (P11 ADR-0343)
-                foreach (var kv in people.Abilities) overlay.Abilities[kv.Key] = kv.Value;
-                if (feed.Source != null)
-                {
-                    foreach (var kv in people.Names) feed.Source.Names[kv.Key] = kv.Value;
-                    if (people.CaptainId != null) feed.Source.Captains.Add(people.CaptainId);
-                }
-            }
-        }
-        catch (System.Exception e) { Debug.Log($"[p11] the Match's sides not read: {e.Message}"); }
     }
 
     int lookup;
@@ -1198,6 +1053,9 @@ public sealed class P11App : MonoBehaviour
         lookup++;
         matchRequest++;
         MatchWatcher.Watching = null;
+        overlay.ChangeDelay = null;
+        commands?.RemoveFromHierarchy();
+        commands = null;
         if (feed != null) feed.DisconnectLive();
         if (viewerBar.style.display == DisplayStyle.Flex) Show(pages);
     }

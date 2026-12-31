@@ -15,9 +15,6 @@ public static class TeamLook
     static readonly Dictionary<string, string> idByName = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
     static readonly HashSet<string> asked = new HashSet<string>();
 
-    /// <summary>Raised when a crest arrives, for what shows it to draw again.</summary>
-    public static event Action CrestArrived;
-
     /// <summary>A Team's crest by the name the screen shows, or null.</summary>
     public static Texture2D Crest(string name) =>
         name != null && idByName.TryGetValue(name, out var id) && crestsById.TryGetValue(id, out var c) ? c : null;

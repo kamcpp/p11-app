@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>Shows the presented match positions on a fixed, overhead pitch.</summary>
-internal static class MatchRadar
+public static class MatchRadar
 {
     // Give markers the same dark backing on grass and grandstand shadow.
     static readonly Color Panel = new Color(.06f, .075f, .135f, .94f);
@@ -43,7 +43,7 @@ internal static class MatchRadar
         return new Vector2(pitch.x + pitch.width * x, pitch.y + pitch.height * y);
     }
 
-    public static void Draw(MatchHudPainter paint, MatchFeed.Frame frame, Rect safeArea, float screenHeight,
+    internal static void Draw(MatchHudPainter paint, MatchFeed.Frame frame, Rect safeArea, float screenHeight,
         float length, float width)
     {
         Rect pitch = Layout(safeArea, screenHeight, length, width, out float scale);

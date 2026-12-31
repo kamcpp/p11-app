@@ -34,7 +34,7 @@ namespace P11.Protocol.Transport
 
         static async Task<byte[]> UnaryHere(HttpClient http, string url, string token, byte[] request)
         {
-            var req = new HttpRequestMessage(HttpMethod.Post, url) { Content = new ByteArrayContent(Frame(request)) };
+            using var req = new HttpRequestMessage(HttpMethod.Post, url) { Content = new ByteArrayContent(Frame(request)) };
             req.Content.Headers.ContentType = new MediaTypeHeaderValue(ContentType);
             req.Headers.Add("x-grpc-web", "1");
             if (!string.IsNullOrEmpty(token)) req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -118,7 +118,10 @@ namespace P11.Protocol.Transport
     /// </summary>
     public sealed class GrpcWebCall : IDisposable
     {
-        readonly ConcurrentQueue<Action> inbox = new ConcurrentQueue<Action>();
+        // Backpressure the worker when the viewer pauses or falls behind. Dispose
+        // cancels a blocked producer even if the caller never pumps again.
+        readonly BlockingCollection<Action> inbox = new(64);
+        void Enqueue(Action dispatch) => inbox.Add(dispatch, cancel.Token);
         readonly CancellationTokenSource cancel = new CancellationTokenSource();
 
         public event Action<byte[]> OnMessage;
@@ -141,13 +144,13 @@ namespace P11.Protocol.Transport
             {
                 if (decode == null)
                 {
-                    c.inbox.Enqueue(() => c.OnMessage?.Invoke(m));
+                    c.Enqueue(() => c.OnMessage?.Invoke(m));
                     return;
                 }
                 var item = decode(m);
-                if (item != null) c.inbox.Enqueue(() => c.OnDecoded?.Invoke(item));
+                if (item != null) c.Enqueue(() => c.OnDecoded?.Invoke(item));
             };
-            dec.OnTrailers += (s, msg) => c.inbox.Enqueue(() => c.Finish(s, msg));
+            dec.OnTrailers += (s, msg) => c.Enqueue(() => c.Finish(s, msg));
             var body = GrpcWeb.Frame(request);
             _ = Task.Run(() => c.Run(http, url, token, body, dec));
             return c;
@@ -170,24 +173,28 @@ namespace P11.Protocol.Transport
                         if (int.TryParse(v, out var s) && s != 0)
                         {
                             var m = resp.Headers.TryGetValues("grpc-message", out var mm) ? string.Join(",", mm) : "";
-                            inbox.Enqueue(() => Finish(s, Uri.UnescapeDataString(m)));
+                            Enqueue(() => Finish(s, Uri.UnescapeDataString(m)));
                             return;
                         }
                     }
                 }
                 if (!resp.IsSuccessStatusCode)
                 {
-                    inbox.Enqueue(() => Finish(14, $"HTTP {(int)resp.StatusCode}"));
+                    Enqueue(() => Finish(14, $"HTTP {(int)resp.StatusCode}"));
                     return;
                 }
                 using var stream = await resp.Content.ReadAsStreamAsync().ConfigureAwait(false);
                 var buf = new byte[16384];
                 int n;
                 while ((n = await stream.ReadAsync(buf, 0, buf.Length, cancel.Token).ConfigureAwait(false)) > 0) dec.Feed(buf, n);
-                inbox.Enqueue(() => Finish(0, "")); // the stream closed without trailers
+                Enqueue(() => Finish(0, "")); // the stream closed without trailers
             }
             catch (OperationCanceledException) { }
-            catch (Exception e) { inbox.Enqueue(() => Finish(14, e.Message)); }
+            catch (Exception e)
+            {
+                try { Enqueue(() => Finish(14, e.Message)); }
+                catch (OperationCanceledException) { }
+            }
         }
 
         void Finish(int status, string message)
@@ -199,10 +206,10 @@ namespace P11.Protocol.Transport
 
         /// <summary>Hands out what arrived, in order, on the caller's thread: at most <paramref name="budgetMs"/>
         /// milliseconds' worth (at least one), the rest on the next call.</summary>
-        public void Pump(double budgetMs = 6)
+        public void Pump(double budgetMs = 6, int maxMessages = int.MaxValue)
         {
             var clock = System.Diagnostics.Stopwatch.StartNew();
-            while (inbox.TryDequeue(out var a))
+            while (maxMessages-- > 0 && inbox.TryTake(out var a))
             {
                 a();
                 if (clock.Elapsed.TotalMilliseconds >= budgetMs) break;
@@ -210,7 +217,7 @@ namespace P11.Protocol.Transport
         }
 
         /// <summary>Whether anything waits to be handed out.</summary>
-        public bool Waiting => !inbox.IsEmpty;
+        public bool Waiting => inbox.Count != 0;
 
         public void Dispose() => cancel.Cancel();
     }

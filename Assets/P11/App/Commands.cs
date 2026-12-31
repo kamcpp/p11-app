@@ -109,7 +109,7 @@ public sealed class CommandsPanel : VisualElement
             if (told.Lasts == TextLasts.Permanent)
             {
                 try { await api.SetPlayerText(told.PlayerId, new TextIn { Text = told.Text }); }
-                catch (Exception e) { Notices.Add(e is ApiException x ? x.Message : $"The text was not saved: {e.Message}", error: true); return; }
+                catch (Exception e) { if (!api.Lifetime.IsCancellationRequested) Notices.Add(e is ApiException x ? x.Message : $"The text was not saved: {e.Message}", error: true); return; }
             }
             await Send(() => commands.SetPlayerText(matchId, teamId, Id(), told.PlayerId, told.Text, told.Lasts));
         });
@@ -137,7 +137,7 @@ public sealed class CommandsPanel : VisualElement
         return (1f, string.IsNullOrEmpty(player.Condition) ? null : (float?)Fmt.Billionths(player.Condition));
     }
 
-    HashSet<string> Replaced() => new HashSet<string>((source()?.Events() ?? Array.Empty<MatchEvent>())
+    HashSet<string> Replaced() => new HashSet<string>((source()?.ReceivedEvents() ?? Array.Empty<MatchEvent>())
         .Where(e => e.Kind == EventKind.Substitution).Select(e => e.PlayerOff));
 
     void Draw()
@@ -231,13 +231,15 @@ public sealed class CommandsPanel : VisualElement
         body.Add(refresh);
     }
 
-    static async System.Threading.Tasks.Task Send(Func<System.Threading.Tasks.Task<CommandAnswer>> call)
+    async System.Threading.Tasks.Task Send(Func<System.Threading.Tasks.Task<CommandAnswer>> call)
     {
         try
         {
+            if (api.Lifetime.IsCancellationRequested || source()?.Delayed == true) return;
             var a = await call();
+            if (api.Lifetime.IsCancellationRequested) return;
             Notices.Add(a.Accepted ? $"Command accepted: from tick {a.AppliesAtTick}" : $"Command rejected: {a.Reason}", error: !a.Accepted);
         }
-        catch (Exception e) { Notices.Add(e is ApiException x ? x.Message : $"The command was not sent: {e.Message}", error: true); }
+        catch (Exception e) { if (!api.Lifetime.IsCancellationRequested) Notices.Add(e is ApiException x ? x.Message : $"The command was not sent: {e.Message}", error: true); }
     }
 }

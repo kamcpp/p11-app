@@ -27,6 +27,10 @@ public sealed class P11Source
     readonly string matchId;
     readonly bool delayed;
     readonly P11Snapshots snapshots = new P11Snapshots();
+    readonly StadiumWorld.Interpolator interpolator = new();
+    // A tick can be repeated throughout half-time. Associate each presentation
+    // sample with the exact message that produced it, rather than looking up its tick.
+    readonly Queue<MatchFrame> frames = new();
     readonly List<StadiumSnapshot> worlds = new List<StadiumSnapshot>();
     readonly List<(long simMs, double realSeconds)> paced = new List<(long, double)>();
     const int PaceOver = 81;
@@ -45,6 +49,14 @@ public sealed class P11Source
     public bool HasFrames => worlds.Count > 0;
     public bool CanSeek => Replaying;
     public bool Paused;
+    public bool Delayed => delayed;
+    public MatchFrame Displayed { get; private set; }
+    public SideMonitoring DisplayedHome { get; private set; }
+    public SideMonitoring DisplayedAway { get; private set; }
+    public int BufferedCount => worlds.Count;
+    public int Revision { get; private set; }
+    bool HasLookahead => Replaying && worlds.Count > 1 &&
+        worlds[^1].SimMs - worlds[0].SimMs >= (LeadSeconds + 1) * speed * 1000;
     public long StartMs => 0;
     /// <summary>The end of a replay: the Match's 15 minutes of ticks.</summary>
     public long EndMs => Replaying ? 9000 * 100L : newestMs;
@@ -55,7 +67,7 @@ public sealed class P11Source
     internal long ResumeMs => playMs >= 0 ? AtMs : requestedTick * 100L;
     public string InstanceId => matchId;
 
-    /// <summary>The newest frame received: the scoreboard's score, phase, clock and cautions.</summary>
+    /// <summary>Newest server state for live command validation. The overlay uses Displayed.</summary>
     public MatchFrame Latest { get; private set; }
 
     /// <summary>The newest Monitoring received of each side, null for one not the User's or not Jev's: a frame a second carries
@@ -63,11 +75,12 @@ public sealed class P11Source
     public SideMonitoring HomeMonitoring { get; private set; }
     public SideMonitoring AwayMonitoring { get; private set; }
 
-    /// <summary>The goals seen, oldest first, for the scoreboard's scorers.</summary>
+    /// <summary>Goals reached by the presentation clock, oldest first.</summary>
     public readonly List<MatchEvent> Goals = new List<MatchEvent>();
-    /// <summary>Every event seen so far, in order, for the events panel (P11 ADR-0344); the stream adds to it from its
-    /// own thread, so read it by <see cref="Events"/>.</summary>
+    // Received events validate live commands. Only presented events belong in the HUD.
     readonly List<MatchEvent> seen = new List<MatchEvent>();
+    readonly List<MatchEvent> received = new();
+    public MatchEvent[] ReceivedEvents() => received.ToArray();
 
     /// <summary>The events seen so far, in order (P11 ADR-0344).</summary>
     public MatchEvent[] Events()
@@ -132,7 +145,7 @@ public sealed class P11Source
         // DisconnectLive stops this coroutine when the manager leaves the match.
         while (!stopped)
         {
-            if (!Ended)
+            if (!Ended && !HasLookahead)
             {
                 try { stream?.Pump(); }
                 catch (Exception e) { Error = e.Message; Ended = true; }
@@ -187,14 +200,8 @@ public sealed class P11Source
             Latest = f;
             HomeMonitoring = f.HomeMonitoring ?? HomeMonitoring;
             AwayMonitoring = f.AwayMonitoring ?? AwayMonitoring;
-            foreach (var e in f.Events)
-                if (e.Kind == EventKind.Goal && !Goals.Exists(g => g.Tick == e.Tick && g.PlayerId == e.PlayerId)) Goals.Add(e);
-            lock (seen)
-                foreach (var e in f.Events)
-                    if (!seen.Exists(x => x.Tick == e.Tick && x.Kind == e.Kind && x.PlayerId == e.PlayerId && x.Target == e.Target &&
-                                          x.PlayerOn == e.PlayerOn && x.Restart == e.Restart))
-                        seen.Add(e);
-            foreach (var s in snapshots.Span(f)) Add(s);
+            if (!Replaying) Record(received, f);
+            foreach (var s in snapshots.Span(f)) Add(s, f);
         };
         current.Ended += why =>
         {
@@ -204,7 +211,26 @@ public sealed class P11Source
         };
     }
 
-    void Add(StadiumSnapshot s)
+    static void Record(List<MatchEvent> list, MatchFrame f)
+    {
+        foreach (var e in f.Events)
+            if (!list.Exists(x => x.Tick == e.Tick && x.Kind == e.Kind && x.PlayerId == e.PlayerId &&
+                x.Target == e.Target && x.PlayerOn == e.PlayerOn && x.Restart == e.Restart))
+                list.Add(e);
+    }
+
+    void Present(MatchFrame f)
+    {
+        if (Displayed == f) return;
+        Displayed = f;
+        DisplayedHome = f.HomeMonitoring ?? DisplayedHome;
+        DisplayedAway = f.AwayMonitoring ?? DisplayedAway;
+        foreach (var e in f.Events)
+            if (e.Kind == EventKind.Goal && !Goals.Exists(g => g.Tick == e.Tick && g.PlayerId == e.PlayerId)) Goals.Add(e);
+        lock (seen) Record(seen, f);
+    }
+
+    void Add(StadiumSnapshot s, MatchFrame f)
     {
         if (worlds.Count > 0 && s.SimMs <= worlds[worlds.Count - 1].SimMs) return;
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
@@ -222,6 +248,7 @@ public sealed class P11Source
         StadiumWorld.MarkReleases(worlds.Count > 0 ? worlds[worlds.Count - 1] : null, s);
         newestMs = s.SimMs;
         worlds.Add(s);
+        frames.Enqueue(f);
     }
 
     /// <summary>Moves a replay to a time of the Match (ms): P11 asked again from that tick.</summary>
@@ -241,7 +268,12 @@ public sealed class P11Source
 
     void Restart(uint fromTick)
     {
+        Revision++;
         worlds.Clear();
+        frames.Clear();
+        Displayed = Latest = null;
+        DisplayedHome = DisplayedAway = HomeMonitoring = AwayMonitoring = null;
+        AtVersion = fromTick;
         paced.Clear();
         snapshots.Reset();
         playMs = -1;
@@ -337,11 +369,18 @@ public sealed class P11Source
 
     StadiumSnapshot PoseAt(long sampleMs)
     {
-        while (worlds.Count > 2 && worlds[1].SimMs <= sampleMs) worlds.RemoveAt(0);
+        int consumed = 0;
+        while (consumed + 1 < worlds.Count && worlds[consumed + 1].SimMs <= sampleMs)
+        {
+            Present(frames.Dequeue());
+            consumed++;
+        }
+        if (consumed > 0) worlds.RemoveRange(0, consumed);
+        Present(frames.Peek());
         var a = worlds[0];
         AtVersion = a.Version;
         var b = worlds.Count > 1 ? worlds[1] : null;
-        var now = b == null ? a : StadiumWorld.Between(a, b, sampleMs);
+        var now = interpolator.Sample(a, b, sampleMs);
         return P11Snapshots.PreviewKicks(now, worlds);
     }
 

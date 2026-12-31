@@ -49,6 +49,8 @@ internal static class PlayerHeads
 
     static Head[] roster, sideline, squad;
 
+    internal static void ClearCache() => roster = sideline = squad = null;
+
     public static Head SelectSquad(int index)
     {
         squad ??= Load("SquadHeads");
@@ -71,7 +73,11 @@ internal static class PlayerHeads
     {
         var asset = Resources.Load<TextAsset>(resource);
         if (!asset) return System.Array.Empty<Head>();
-        using var reader = new BinaryReader(new MemoryStream(asset.bytes, false));
+        // The decoded heads are cached. Release the original native blob as
+        // soon as we have the managed copy (about 29 MiB for SquadHeads).
+        var bytes = asset.bytes;
+        if (Application.isPlaying) Resources.UnloadAsset(asset);
+        using var reader = new BinaryReader(new MemoryStream(bytes, false));
         int version=reader.ReadInt32();
         if (version!=1 && version!=2) throw new InvalidDataException("Unsupported footballer head format.");
         var heads = new Head[reader.ReadInt32()];

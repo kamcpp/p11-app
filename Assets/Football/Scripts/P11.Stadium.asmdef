@@ -1,0 +1,8 @@
+{
+  "name": "P11.Stadium",
+  "references": [
+    "P11.Playback",
+    "P11.Protocol",
+    "VexusViewer"
+  ]
+}

@@ -23,6 +23,11 @@ namespace P11.Protocol
         readonly object storage = new object();
         int generation;
         volatile bool ended;
+        CancellationTokenSource lifetime = new();
+        internal CancellationToken Lifetime => lifetime.Token;
+
+        // Stop local UI continuations. Already submitted server operations can still settle.
+        public void EndInteraction() => lifetime.Cancel();
         Rest.P11Rest api;
 
         /// <summary>P11's REST API, generated from openapi/ (ADR-0300), its calls signed by this session.</summary>
@@ -45,6 +50,8 @@ namespace P11.Protocol
         public async Task<Me> SignIn(string login, string password)
         {
             int current = Interlocked.Increment(ref generation);
+            EndInteraction();
+            lifetime = new CancellationTokenSource();
             ended = false;
             var t = await HttpJson.Send(http, HttpMethod.Post, Url("/api/v1/sessions"), null, new JObject { ["login"] = login, ["password"] = password });
             if (!await Keep(t, current)) throw new OperationCanceledException();
@@ -118,6 +125,7 @@ namespace P11.Protocol
                 // a refused renewal signs out (as on the web), and says so
                 if (ended || current != Volatile.Read(ref generation)) return false;
                 ended = true;
+                EndInteraction();
                 await Forget().ConfigureAwait(false);
                 SignedOut?.Invoke();
                 return false;
@@ -129,6 +137,7 @@ namespace P11.Protocol
 
         public async Task SignOut()
         {
+            EndInteraction();
             var token = AccessToken;
             ended = true;
             Interlocked.Increment(ref generation);
@@ -454,7 +463,8 @@ namespace P11.Protocol
             call.OnEnd += (status, message) => Ended?.Invoke(status == 0 ? null : (string.IsNullOrEmpty(message) ? $"gRPC status {status}" : message));
         }
 
-        public void Pump() => call.Pump();
+        // Bound each burst even when messages are inexpensive to decode.
+        public void Pump() => call.Pump(maxMessages: 16);
         public void Dispose() => call.Dispose();
     }
 

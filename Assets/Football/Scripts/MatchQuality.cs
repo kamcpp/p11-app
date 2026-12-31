@@ -21,7 +21,7 @@ public static class MatchQuality
     static Level? Asked()
     {
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
-        if (Enum.TryParse(P11App.Arg("-p11Quality"), true, out Level asked)) return asked;
+        if (Enum.TryParse(DevelopmentArgs.Arg("-p11Quality"), true, out Level asked)) return asked;
 #endif
         return null;
     }
@@ -30,7 +30,7 @@ public static class MatchQuality
     static int Asked(string name, int otherwise)
     {
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
-        if (int.TryParse(P11App.Arg(name), out int asked)) return asked;
+        if (int.TryParse(DevelopmentArgs.Arg(name), out int asked)) return asked;
 #endif
         return otherwise;
     }

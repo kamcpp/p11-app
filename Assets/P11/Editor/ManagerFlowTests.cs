@@ -1721,6 +1721,8 @@ public class ManagerFlowTests
         Assert.AreEqual(5L, (long)Newtonsoft.Json.Linq.JObject.Parse(offline.Bodies[checkout])["amount_eur"]);
         Assert.IsFalse(offline.Calls.Contains(plan));
         Press(Find("wallet-invest"));
+        // The refreshed wallet can render its disclosure before the prices request finishes.
+        yield return Until(() => root.Q<TextField>("euros") != null);
         root.Q<TextField>("euros").value = "25";
         Press(Find("Set as monthly"));
         Press(Find("Start monthly"));
@@ -3206,5 +3208,151 @@ public class ManagerFlowTests
             viewer.RemoveFromHierarchy();
             ViewerContext.Inspected = previous;
         }
+    }
+
+    [Test]
+    public void PausedReplayKeepsScoreAndBoundedLookahead()
+    {
+        var connections = new MatchConnections();
+        var source = connections.Create(true);
+        var run = source.Run();
+        var viewer = new ViewerOverlay(() => source);
+        bool old = ViewerContext.BodiesStand;
+        root.Add(viewer);
+        try
+        {
+            viewer.Open(new MatchInfo { MatchId = "m", HomeName = "Home", AwayName = "Away" }, true);
+            ViewerContext.BodiesStand = true;
+            run.MoveNext();
+            void Feed(uint tick)
+            {
+                var f = new MatchFrame { Tick = tick, ClockMs = tick * 100, HomeGoals = tick >= 21 ? 1 : 0, Phase = Phase.FirstHalf };
+                if (tick == 21) f.Events.Add(new MatchEvent { Kind = EventKind.Goal, Tick = tick, PlayerId = "9", Side = Side.Home });
+                connections.Active.Next = f;
+                run.MoveNext();
+            }
+            string Score()
+            {
+                viewer.Refresh();
+                return viewer.Q<Label>(className: "sb-score").text;
+            }
+            for (uint i = 0; i < 20; i++) Feed(i);
+            source.Sample(0);
+            source.Sample(0.2);
+            source.Paused = true;
+            Assert.AreEqual("0 – 0", Score());
+            for (uint i = 20; i < 620; i++)
+            {
+                Feed(i);
+                source.Sample(i * 0.1);
+            }
+            var pose = source.Sample(62);
+            Assert.AreEqual(200, source.AtMs);
+            Assert.LessOrEqual(source.BufferedCount, 26);
+            Assert.AreEqual(1, source.Latest.HomeGoals);
+            Assert.Zero(pose.ScoreA);
+            Assert.AreEqual("0 – 0", Score());
+            Assert.IsEmpty(source.Goals);
+            Assert.IsEmpty(source.Events());
+            source.Paused = false;
+            source.Sample(64);
+            Assert.AreEqual("1 – 0", Score());
+            Assert.AreEqual(1, source.Goals.Count);
+            Assert.AreEqual(1, source.Events().Length);
+            source.Seek(0);
+            Assert.IsNull(source.Displayed);
+            Assert.IsEmpty(source.Events());
+            Feed(0);
+            source.Sample(65);
+            Assert.AreEqual("0 – 0", Score());
+        }
+        finally
+        {
+            source.Stop();
+            viewer.RemoveFromHierarchy();
+            ViewerContext.BodiesStand = old;
+        }
+    }
+
+    [TestCase(1u)]
+    [TestCase(4u)]
+    [TestCase(16u)]
+    public void RepeatedHalfTimeTicksAdvanceOnlyWithThePresentationClock(uint rate)
+    {
+        var connections = new MatchConnections();
+        var source = connections.Create(true);
+        try
+        {
+            var run = source.Run();
+            run.MoveNext();
+            source.Speed = rate;
+            for (uint i = 1; i <= 3; i++)
+            {
+                connections.Active.Next = new MatchFrame { Tick = 4500, Phase = Phase.HalfTime, PauseFrame = i };
+                run.MoveNext();
+            }
+            source.Sample(0);
+            Assert.AreEqual(1, source.Displayed.PauseFrame);
+            source.Sample(.5 / rate);
+            Assert.AreEqual(2, source.Displayed.PauseFrame);
+            source.Sample(1.0 / rate);
+            Assert.AreEqual(3, source.Displayed.PauseFrame);
+            Assert.AreEqual(4500, source.AtVersion);
+        }
+        finally { source.Stop(); }
+    }
+
+    [Test]
+    public void WarmedInterpolationOfTwentyTwoPlayersDoesNotAllocate()
+    {
+        var a = new Vexus.Viewer.World.StadiumSnapshot { SimMs=100 };
+        var b = new Vexus.Viewer.World.StadiumSnapshot { SimMs=200 };
+        for (int i = 0; i < 22; i++)
+        {
+            a.Players.Add(new Vexus.Viewer.World.StadiumBody { Id=i.ToString(), X=i });
+            b.Players.Add(new Vexus.Viewer.World.StadiumBody { Id=i.ToString(), X=i+1 });
+        }
+        var renderer = new Vexus.Viewer.World.StadiumWorld.Interpolator();
+        for (int i = 0; i < 50; i++) renderer.Sample(a,b,150);
+        using var r = new Unity.Profiling.ProfilerRecorder("GC.Alloc", 1,
+            Unity.Profiling.ProfilerRecorderOptions.SumAllSamplesInFrame |
+            Unity.Profiling.ProfilerRecorderOptions.CollectOnlyOnCurrentThread);
+        Assert.IsTrue(r.Valid);
+        r.Start();
+        for (int i = 0; i < 1000; i++) renderer.Sample(a,b,150);
+        r.Stop();
+        var count = r.Count == 0 ? 0 : r.GetSample(0).Count;
+        Debug.Log($"Interpolation allocations over 1,000 calls: {count}");
+        Assert.Zero(count);
+    }
+    [UnityTest]
+    public IEnumerator SignedOutActionsCannotPublishOrInvokeCallbacks()
+    {
+        var pending = new TaskCompletionSource<string>();
+        bool callback = false;
+        var action = Act.Run<string>(app.Session.Api, () => pending.Task, "Example player released", () => callback = true);
+        app.SignOut();
+        yield return Until(() => root.Q<SignInPage>() != null);
+        Assert.IsEmpty(Notices.All);
+        pending.SetResult("done");
+        yield return Until(() => action.IsCompleted);
+        Assert.IsFalse(callback || Notices.All.Any(), "An action from the old session updated the signed-out UI.");
+    }
+
+    [UnityTest]
+    public IEnumerator ChangingAccountsSilencesLateFailureAndCancelsPolling()
+    {
+        var original = app.Session.Api;
+        var held = new TaskCompletionSource<string>();
+        var action = Act.Run(original, () => held.Task, "Previous account");
+        Sagas.Follow(original, "Previous account", "stale");
+        app.UseSession(new P11Session("https://offline.invalid", new MemoryTokenStore(), client), client);
+        Notices.Use();
+        held.SetException(new System.InvalidOperationException("Old error"));
+        yield return Until(() => action.IsCompleted);
+        Assert.IsTrue(original.Lifetime.IsCancellationRequested);
+        Assert.IsFalse(app.Session.Api.Lifetime.IsCancellationRequested);
+        Assert.IsEmpty(Notices.All);
+        Assert.IsFalse(offline.Calls.Contains("GET /sagas/stale"));
     }
 }

@@ -80,7 +80,7 @@ public sealed class PlayerTagsLayer : VisualElement
     }
 
     readonly List<Tag> tags = new List<Tag>();
-    readonly Label tooltip;
+    readonly Label tipLabel;
     int used;
 
     public PlayerTagsLayer()
@@ -90,13 +90,13 @@ public sealed class PlayerTagsLayer : VisualElement
         style.position = Position.Absolute;
         style.left = style.top = style.right = style.bottom = 0;
         style.overflow = Overflow.Hidden;
-        tooltip = Text(TipColor, Color.white);
-        tooltip.name = "player-tooltip";
-        tooltip.style.position = Position.Absolute;
-        tooltip.style.unityTextAlign = TextAnchor.UpperLeft;
-        tooltip.style.unityFontStyleAndWeight = FontStyle.Normal;
-        tooltip.style.display = DisplayStyle.None;
-        Add(tooltip);
+        tipLabel = Text(TipColor, Color.white);
+        tipLabel.name = "player-tooltip";
+        tipLabel.style.position = Position.Absolute;
+        tipLabel.style.unityTextAlign = TextAnchor.UpperLeft;
+        tipLabel.style.unityFontStyleAndWeight = FontStyle.Normal;
+        tipLabel.style.display = DisplayStyle.None;
+        Add(tipLabel);
     }
 
     /// <summary>The app's units in a screen pixel.</summary>
@@ -134,23 +134,23 @@ public sealed class PlayerTagsLayer : VisualElement
     public void End()
     {
         for (int i = used; i < tags.Count; i++) Show(tags[i].Holder, false);
-        Show(tooltip, false);
+        Show(tipLabel, false);
     }
 
     /// <summary>The tooltip beside the pointer, kept on the screen.</summary>
     public void Tooltip(Vector2 pointer, string text, float scale)
     {
         float units = Units, s = scale * units;
-        if (!Say(tooltip, text)) return;
-        tooltip.style.fontSize = 12f * s;
-        tooltip.style.paddingLeft = tooltip.style.paddingRight = 8f * s;
-        tooltip.style.paddingTop = tooltip.style.paddingBottom = 5f * s;
+        if (!Say(tipLabel, text)) return;
+        tipLabel.style.fontSize = 12f * s;
+        tipLabel.style.paddingLeft = tipLabel.style.paddingRight = 8f * s;
+        tipLabel.style.paddingTop = tipLabel.style.paddingBottom = 5f * s;
         var at = pointer * units;
-        var size = tooltip.layout.size;
+        var size = tipLabel.layout.size;
         float w = float.IsNaN(size.x) ? 0f : size.x, h = float.IsNaN(size.y) ? 0f : size.y;
         float x = Mathf.Min(at.x + 14f * s, layout.width - w - 4f), y = at.y + 18f * s;
         if (y + h > layout.height - 4f) y = at.y - h - 8f * s;
-        tooltip.style.translate = new Translate(x, y);
+        tipLabel.style.translate = new Translate(x, y);
     }
 
     /// <summary>None shown.</summary>

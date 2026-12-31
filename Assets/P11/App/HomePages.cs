@@ -1144,6 +1144,7 @@ public sealed class MarketPage : VisualElement, IReloads
         }, async request =>
         {
             var offer = await api.MakeOffer(l.Id, request);
+            api.Lifetime.ThrowIfCancellationRequested();
             if (offer == null) throw new InvalidOperationException("The offer could not be verified.");
             sent[(l.Id, request.ClubId)] = new Receipt
             {

@@ -352,70 +352,108 @@ namespace Vexus.Viewer.World
         public static StadiumSnapshot Between(StadiumSnapshot a, StadiumSnapshot b, long simMs)
         {
             if (b == null || b.SimMs <= a.SimMs) return a;
-            float t = (float)(simMs - a.SimMs) / (b.SimMs - a.SimMs);
-            t = t < 0f ? 0f : t > 1f ? 1f : t;
-            var s = new StadiumSnapshot
+            return new Interpolator().Sample(a, b, simMs);
+        }
+
+        /// <summary>One scratch pose per playback. Consume it before the next sample.
+        /// The buffered input snapshots belong to the stream and are never overwritten.</summary>
+        public sealed class Interpolator
+        {
+            readonly StadiumSnapshot s = new StadiumSnapshot();
+            readonly Dictionary<string, StadiumBody> later = new(24);
+            readonly Dictionary<string, StadiumBody> laterFigures = new(8);
+
+            public StadiumSnapshot Sample(StadiumSnapshot a, StadiumSnapshot b, long simMs)
             {
-                Version = a.Version, SimMs = simMs,
-                HasBall = a.HasBall || b.HasBall,
-                BallX = Lerp(a.BallX, b.BallX, t), BallY = Lerp(a.BallY, b.BallY, t),
-                BallZ = Lerp(a.BallZ, b.BallZ, t), BallHeightKnown = a.BallHeightKnown && b.BallHeightKnown,
-                BallVx = Lerp(a.BallVx, b.BallVx, t), BallVy = Lerp(a.BallVy, b.BallVy, t),
-                LaunchVx = b.LaunchVx, LaunchVy = b.LaunchVy,
-                ScoreA = a.ScoreA, ScoreB = a.ScoreB, Period = a.Period,
-                PlayingMs = a.PlayingMs + (long)((b.PlayingMs - a.PlayingMs) * t),
-                PlayMode = a.PlayMode, RestartMode = a.RestartMode, RestartTeam = a.RestartTeam,
-                BallHolder = a.BallHolder, LastTouchActor = b.LastTouchActor, LastTouchAtMs = b.LastTouchAtMs,
-                LastCall = a.LastCall, LastCallAtMs = a.LastCallAtMs,
-                NameA = a.NameA, NameB = a.NameB, Length = a.Length, Width = a.Width,
-                FieldId = a.FieldId, TeamIdA = a.TeamIdA, TeamIdB = a.TeamIdB, PrimaryA = a.PrimaryA, SecondaryA = a.SecondaryA,
-                PrimaryB = a.PrimaryB, SecondaryB = a.SecondaryB,
-            };
-            foreach (var kv in a.Sayings) s.Sayings[kv.Key] = kv.Value;
-            foreach (var kv in b.StatsA) s.StatsA[kv.Key] = kv.Value;
-            foreach (var kv in b.StatsB) s.StatsB[kv.Key] = kv.Value;
-            var later = new Dictionary<string, StadiumBody>();
-            foreach (var p in b.Players) later[p.Id] = p;
-            foreach (var p in a.Players)
-            {
-                if (!later.TryGetValue(p.Id, out var q)) { s.Players.Add(p); continue; }
-                var m = p;
-                // (a contact is a time: the later version's facts, each read against the
-                // sample's time, a kick still to come included)
-                m.KickedAtMs = q.KickedAtMs; m.KickPower = q.KickPower; m.KickDir = q.KickDir;
-                m.TackledAtMs = q.TackledAtMs; m.TackleDir = q.TackleDir; m.CushionedAtMs = q.CushionedAtMs;
-                // A punt starts at the last reachable ball position. The
-                // preceding holder flag must not hide that first kick sample.
-                if (p.Holds && !q.Holds && q.KickKind == "punt" &&
-                    q.KickedAtMs >= a.SimMs && q.KickedAtMs <= simMs)
+                b ??= a;
+                float t = b.SimMs <= a.SimMs ? 0f : Math.Clamp((float)(simMs - a.SimMs) / (b.SimMs - a.SimMs), 0f, 1f);
+                s.Players.Clear();
+                s.Figures.Clear();
+                s.Sayings.Clear();
+                s.StatsA.Clear();
+                s.StatsB.Clear();
+                later.Clear();
+                laterFigures.Clear();
+                s.RestartCause = a.RestartCause;
+                s.RestartStoppedMs = a.RestartStoppedMs;
+                s.Version = a.Version;
+                s.SimMs = simMs;
+                s.HasBall = a.HasBall || b.HasBall;
+                s.BallX = Lerp(a.BallX, b.BallX, t);
+                s.BallY = Lerp(a.BallY, b.BallY, t);
+                s.BallZ = Lerp(a.BallZ, b.BallZ, t);
+                s.BallHeightKnown = a.BallHeightKnown && b.BallHeightKnown;
+                s.BallVx = Lerp(a.BallVx, b.BallVx, t);
+                s.BallVy = Lerp(a.BallVy, b.BallVy, t);
+                s.LaunchVx = b.LaunchVx;
+                s.LaunchVy = b.LaunchVy;
+                s.ScoreA = a.ScoreA;
+                s.ScoreB = a.ScoreB;
+                s.Period = a.Period;
+                s.PlayingMs = a.PlayingMs + (long)((b.PlayingMs - a.PlayingMs) * t);
+                s.PlayMode = a.PlayMode;
+                s.RestartMode = a.RestartMode;
+                s.RestartTeam = a.RestartTeam;
+                s.BallHolder = a.BallHolder;
+                s.LastTouchActor = b.LastTouchActor;
+                s.LastTouchAtMs = b.LastTouchAtMs;
+                s.LastCall = a.LastCall;
+                s.LastCallAtMs = a.LastCallAtMs;
+                s.NameA = a.NameA;
+                s.NameB = a.NameB;
+                s.Length = a.Length;
+                s.Width = a.Width;
+                s.FieldId = a.FieldId;
+                s.TeamIdA = a.TeamIdA;
+                s.TeamIdB = a.TeamIdB;
+                s.PrimaryA = a.PrimaryA;
+                s.SecondaryA = a.SecondaryA;
+                s.PrimaryB = a.PrimaryB;
+                s.SecondaryB = a.SecondaryB;
+                foreach (var kv in a.Sayings) s.Sayings[kv.Key] = kv.Value;
+                foreach (var kv in a.StatsA) s.StatsA[kv.Key] = kv.Value;
+                foreach (var kv in a.StatsB) s.StatsB[kv.Key] = kv.Value;
+                foreach (var p in b.Players) later[p.Id] = p;
+                foreach (var p in a.Players)
                 {
-                    m.Holds = false;
-                    if (s.BallHolder == p.Id) s.BallHolder = null;
+                    if (!later.TryGetValue(p.Id, out var q)) { s.Players.Add(p); continue; }
+                    var m = p;
+                    // (a contact is a time: the later version's facts, each read against the
+                    // sample's time, a kick still to come included)
+                    m.KickedAtMs = q.KickedAtMs; m.KickPower = q.KickPower; m.KickDir = q.KickDir;
+                    m.TackledAtMs = q.TackledAtMs; m.TackleDir = q.TackleDir; m.CushionedAtMs = q.CushionedAtMs;
+                    // A punt starts at the last reachable ball position. The
+                    // preceding holder flag must not hide that first kick sample.
+                    if (p.Holds && !q.Holds && q.KickKind == "punt" &&
+                        q.KickedAtMs >= a.SimMs && q.KickedAtMs <= simMs)
+                    {
+                        m.Holds = false;
+                        if (s.BallHolder == p.Id) s.BallHolder = null;
+                    }
+                    m.KickOrigin = q.KickOrigin; m.KickLofted = q.KickLofted; m.KickCorner = q.KickCorner;
+                    m.KickKind = q.KickKind; m.LostAtMs = q.LostAtMs; m.DeflectedAtMs = q.DeflectedAtMs;
+                    m.ThrowSetupAtMs = q.ThrowSetupAtMs; m.ReleasedAtMs = q.ReleasedAtMs; m.ReleasedThrowIn = q.ReleasedThrowIn;
+                    m.X = Lerp(p.X, q.X, t); m.Y = Lerp(p.Y, q.Y, t);
+                    m.Vx = Lerp(p.Vx, q.Vx, t); m.Vy = Lerp(p.Vy, q.Vy, t);
+                    m.Facing = LerpAngle(p.Facing, q.Facing, t);
+                    m.Stamina = p.Stamina < 0f || q.Stamina < 0f ? q.Stamina : Lerp(p.Stamina, q.Stamina, t);
+                    m.Condition = p.Condition < 0f || q.Condition < 0f ? q.Condition : Lerp(p.Condition, q.Condition, t);
+                    s.Players.Add(m);
                 }
-                m.KickOrigin = q.KickOrigin; m.KickLofted = q.KickLofted; m.KickCorner = q.KickCorner;
-                m.KickKind = q.KickKind; m.LostAtMs = q.LostAtMs; m.DeflectedAtMs = q.DeflectedAtMs;
-                m.ThrowSetupAtMs = q.ThrowSetupAtMs; m.ReleasedAtMs = q.ReleasedAtMs; m.ReleasedThrowIn = q.ReleasedThrowIn;
-                m.X = Lerp(p.X, q.X, t); m.Y = Lerp(p.Y, q.Y, t);
-                m.Vx = Lerp(p.Vx, q.Vx, t); m.Vy = Lerp(p.Vy, q.Vy, t);
-                m.Facing = LerpAngle(p.Facing, q.Facing, t);
-                m.Stamina = p.Stamina < 0f || q.Stamina < 0f ? q.Stamina : Lerp(p.Stamina, q.Stamina, t);
-                m.Condition = p.Condition < 0f || q.Condition < 0f ? q.Condition : Lerp(p.Condition, q.Condition, t);
-                s.Players.Add(m);
+                foreach (var f in b.Figures) laterFigures[f.Id] = f;
+                foreach (var f in a.Figures)
+                {
+                    if (!laterFigures.TryGetValue(f.Id, out var g)) { s.Figures.Add(f); continue; }
+                    var m = f;
+                    m.X = Lerp(f.X, g.X, t); m.Y = Lerp(f.Y, g.Y, t);
+                    m.Vx = Lerp(f.Vx, g.Vx, t); m.Vy = Lerp(f.Vy, g.Vy, t);
+                    m.Facing = LerpAngle(f.Facing, g.Facing, t);
+                    m.Stamina = f.Stamina < 0f || g.Stamina < 0f ? g.Stamina : Lerp(f.Stamina, g.Stamina, t);
+                    m.Sign = f.Sign ?? g.Sign;
+                    s.Figures.Add(m);
+                }
+                return s;
             }
-            var laterFigures = new Dictionary<string, StadiumBody>();
-            foreach (var f in b.Figures) laterFigures[f.Id] = f;
-            foreach (var f in a.Figures)
-            {
-                if (!laterFigures.TryGetValue(f.Id, out var g)) { s.Figures.Add(f); continue; }
-                var m = f;
-                m.X = Lerp(f.X, g.X, t); m.Y = Lerp(f.Y, g.Y, t);
-                m.Vx = Lerp(f.Vx, g.Vx, t); m.Vy = Lerp(f.Vy, g.Vy, t);
-                m.Facing = LerpAngle(f.Facing, g.Facing, t);
-                m.Stamina = f.Stamina < 0f || g.Stamina < 0f ? g.Stamina : Lerp(f.Stamina, g.Stamina, t);
-                m.Sign = f.Sign ?? g.Sign;
-                s.Figures.Add(m);
-            }
-            return s;
         }
 
         /// <summary>The ball's height for the eye (v6 Phase 4, UP28; kam, 2026-12-08: "Bounded, with

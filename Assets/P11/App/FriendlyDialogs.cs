@@ -111,6 +111,7 @@ public static class FriendlyDialogs
         }, async request =>
         {
             var r = await api.CreateFriendly(request);
+            api.Lifetime.ThrowIfCancellationRequested();
             // its notification opens its viewer for the minute before the kick-off (kam)
             if (r.Status == 201 && MatchOut.FromJson(r.Body) is MatchOut m)
                 Notices.Add("Friendly against a Bot made: kick-off in a minute", $"/matches/{m.Id}/live?team={request.TeamId}");

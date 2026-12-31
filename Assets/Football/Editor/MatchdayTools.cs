@@ -124,6 +124,14 @@ public static class MatchdayTools
     {
         // (vexus-player's f32a357 also plays its Scenario Lab, which the Stadium Viewer leaves out: UP14)
         var path = EditorSceneManager.GetActiveScene().path;
+        // The Test Framework owns its temporary bootstrap scene. Overriding it
+        // launches the real app and leaves the PlayMode runner waiting forever.
+        if (Array.IndexOf(Environment.GetCommandLineArgs(), "-runTests") >= 0 ||
+            path.StartsWith("Assets/InitTestScene", StringComparison.Ordinal))
+        {
+            EditorSceneManager.playModeStartScene = null;
+            return;
+        }
         SetPlayScene(path == MidfieldReferenceExport.ScenePath ||
             path == MidfieldReferenceExport.StagingPath ? path : ScenePath);
     }

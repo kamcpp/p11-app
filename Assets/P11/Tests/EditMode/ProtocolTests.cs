@@ -157,7 +157,9 @@ namespace P11.Tests
             Assert.AreEqual(("a2", "r2", 0), (session.AccessToken, store.Load(Server), signedOut));
             // a renewal refused: signed out, and said so
             refused = true;
+            var interaction = session.Api.Lifetime;
             Assert.IsFalse(await session.Refresh());
+            Assert.IsTrue(interaction.IsCancellationRequested);
             Assert.AreEqual(((string)null, (string)null, 1), (session.AccessToken, store.Load(Server), signedOut));
         }
 
@@ -272,6 +274,28 @@ namespace P11.Tests
             Assert.AreEqual(new uint[] { 1, 2 }, frames.Select(f => f.Tick).ToArray());
             Assert.IsNull(end, "the stream ended as the Match did");
             Assert.AreEqual("/p11.live.v1.LiveMatchService/Watch", p11.Asked.Single().path);
+        }
+
+        [Test]
+        public void ReplayBurstDrainsInOrderAcrossBoundedPumps()
+        {
+            var ticks = Enumerable.Range(1, 192).Select(t => (uint)t).ToArray();
+            var messages = ticks.Select(t => new Pb.WatchResponse { Frame = Frame(t) }).ToArray();
+            using var http = new HttpClient(new FakeP11((r, body) => FakeP11.GrpcWeb(messages)));
+            var live = new P11Live(new P11Session(Server, new MemoryTokenStore(), http), http);
+            using var stream = live.Replay("m1", 0, 1);
+            var received = new List<uint>();
+            stream.Frame += f => received.Add(f.Tick);
+            var until = DateTime.UtcNow.AddSeconds(5);
+            while (!stream.HasEnded && DateTime.UtcNow < until)
+            {
+                int before = received.Count;
+                stream.Pump();
+                Assert.LessOrEqual(received.Count - before, 16);
+                if (before == received.Count) Thread.Sleep(1);
+            }
+            Assert.IsTrue(stream.HasEnded);
+            CollectionAssert.AreEqual(ticks, received);
         }
 
         [Test]

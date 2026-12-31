@@ -1,0 +1,22 @@
+{
+  "name": "P11.PlayModeTests",
+  "references": [
+    "P11.App",
+    "P11.Stadium",
+    "P11.Playback",
+    "P11.Protocol",
+    "VexusViewer",
+    "UnityEngine.TestRunner",
+    "UnityEditor.TestRunner"
+  ],
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "nunit.framework.dll",
+    "Newtonsoft.Json.dll",
+    "Google.Protobuf.dll"
+  ],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS"
+  ]
+}

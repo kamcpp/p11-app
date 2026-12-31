@@ -1,0 +1,10 @@
+{
+  "name": "P11.App",
+  "references": [
+    "P11.Playback",
+    "P11.Stadium",
+    "P11.Protocol",
+    "P11.Viewer",
+    "VexusViewer"
+  ]
+}

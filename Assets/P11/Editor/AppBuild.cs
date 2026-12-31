@@ -27,7 +27,8 @@ public static class AppBuild
             scenes = new[] { Scene },
             target = BuildTarget.StandaloneOSX,
             locationPathName = development ? "Builds/Debug/P11.app" : "Builds/Release/P11.app",
-            options = development ? BuildOptions.Development : BuildOptions.None,
+            // Lossless block compression preserves the authored stadium and face textures.
+            options = development ? BuildOptions.Development : BuildOptions.CompressWithLz4HC,
         });
         Debug.Log($"[p11] the macOS build: {report.summary.result}, {report.summary.totalSize / (1024 * 1024)} MB, {report.summary.totalErrors} errors");
         EditorApplication.Exit(report.summary.result == BuildResult.Succeeded ? 0 : 1);

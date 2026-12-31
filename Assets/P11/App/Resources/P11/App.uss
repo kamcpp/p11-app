@@ -345,6 +345,7 @@ TextField { margin: 0; }
 
 /* the text caret white (kam); it blinks by Caret in Kit.cs */
 .unity-base-text-field__input { --unity-cursor-color: #F5F7FC; }
+.p11 .p11-caret-hidden { --unity-cursor-color: transparent; }
 /* the Club Finder (P11 todo 1.5.67) */
 .finder { width: 720px; height: 80%; }
 .finder-tags { flex-direction: row; flex-wrap: wrap; margin: 8px 0; }

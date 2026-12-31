@@ -191,9 +191,22 @@ public static class StadiumBowl
             var go = new GameObject(new[] {"North gallery","North-east curve","East end","South-east curve","South gallery","South-west curve","West end","North-west curve"}[section]);
             go.transform.SetParent(root.transform, false);
             var builder = new Stand(dims, section, seated);
-            builder.Generate(blueHourCanopy);
+            // Keep the loading UI responsive even on the two long stands.
+            // Yield between bays, then between crowd mesh uploads.
+            var budget = System.Diagnostics.Stopwatch.StartNew();
+            foreach (var _ in builder.Generate(blueHourCanopy))
+            {
+                if (budget.ElapsedMilliseconds < 8) continue;
+                yield return null;
+                budget.Restart();
+            }
             builder.stone.Finish(go.transform, "Terraces and cantilever", concrete, owner).receiveShadows = true;
-            builder.BuildCrowd(go.transform, supporters, owner);
+            foreach (var _ in builder.BuildCrowd(go.transform, supporters, owner))
+            {
+                if (budget.ElapsedMilliseconds < 8) continue;
+                yield return null;
+                budget.Restart();
+            }
             builder.lights.Finish(go.transform, "Aisle and entry lighting", utility, owner);
             owner.DaylightDetail(builder.entry.Finish(go.transform, "Tunnel framing", concrete, owner));
             owner.DaylightDetail(builder.entryLights.Finish(go.transform, "Tunnel lighting", utility, owner));
@@ -365,7 +378,7 @@ public static class StadiumBowl
             mesh.Quad(At(a,depth1,y1),At(b,depth1,y1),At(b,depth2,y2),At(a,depth2,y2),ceiling ? -side : side,color);
         }
 
-        public void Generate(Mesh[] blueHourCanopy)
+        public IEnumerable<int> Generate(Mesh[] blueHourCanopy)
         {
             for (int bay = 0; bay < bays; bay++)
             {
@@ -421,6 +434,7 @@ public static class StadiumBowl
                 if (!layout.blueHour || straightStand) SupporterColors(a,b,bay);
                 if (!layout.blueHour && section == 0) NorthArch(a,b,bay);
                 if (bay%2 == 1 || bay == bays-1) FinishCrowdChunk();
+                yield return bay;
             }
         }
 
@@ -446,7 +460,7 @@ public static class StadiumBowl
             renderer.SetPropertyBlock(supporterEnd);
         }
 
-        public void BuildCrowd(Transform parent, Material material, BowlSightline owner)
+        public IEnumerable<int> BuildCrowd(Transform parent, Material material, BowlSightline owner)
         {
             for (int i = 0; i < chunks.Count; i++)
             {
@@ -477,6 +491,7 @@ public static class StadiumBowl
                 else group.SetLODs(new[] { new LOD(.035f,new[]{ detail }), new LOD(0f,new[]{ distantPeople }) });
                 group.localReferencePoint = block.transform.InverseTransformPoint(detail.bounds.center);
                 group.size = 1.40f;
+                yield return i;
             }
         }
 

@@ -213,3 +213,28 @@ changed it last, cleaned to desktop and mobile (ADR-0288, ADR-0296): see
 - Git LFS holds the binary assets (`.gitattributes`); install it before cloning.
 - Open the folder in Unity 6000.6.9f1. From p11's root, `make app-macos` builds the `.app` into `Builds/`
   after the client check and the EditMode tests (ADR-0297, to come in step 1.6.8).
+
+### Playback and verification
+
+The manager opens without building the stadium. The first match prepares the ground in stages.
+The ground stays ready between matches. A low memory warning releases the hidden stadium.
+If preparation fails, retry from the viewer or return to the manager. Live viewers can select
+**30 seconds behind** in Settings. Commands are available only in the live view of your own team.
+
+`P11.App` owns navigation and match requests. `P11.Stadium` builds and renders the ground.
+Both reference `P11.Playback`, which owns the stream, buffering and presentation time. Use
+`Displayed` for the overlay and `Latest` for live command checks. The protocol assembly stays
+independent of Unity.
+
+Before a release, run the following in a closed app checkout with the paired P11 backend,
+Node.js, protoc, Python 3 and the project Unity version installed.
+
+```sh
+python3 scripts/check-release.py /path/to/p11
+```
+
+Set `UNITY` to the editor executable outside the default macOS Hub location. The check regenerates
+both clients in temporary storage, verifies byte equality and runs the EditMode and PlayMode suites.
+It fails on missing, empty, skipped or failing results. Each run writes fresh logs and XML under
+`Builds/Checks`. The PlayMode flow uses offline services. Check shader warm-up, touch controls,
+frame time and memory on the target hardware before shipping.
