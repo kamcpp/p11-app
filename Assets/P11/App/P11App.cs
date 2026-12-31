@@ -166,6 +166,13 @@ public sealed class P11App : MonoBehaviour
             int index = AppFrame.IndexOf(route);
             var button = Kit.Tab(index == 8 ? "My matches" : AppFrame.Destinations[index].label,
                 () => { if (index != active) ShowTab(index); });
+            if (index == 0)
+            {
+                button.name = "match-watch";
+                var signal = SportsUI.Group("watch-signal");
+                signal.pickingMode = PickingMode.Ignore;
+                button.Add(signal);
+            }
             if (index == 1) { button.name = "match-invitations"; button.text = FriendlyTab; }
             button.EnableInClassList("on", index == active);
             tabs.Add(button);
@@ -844,7 +851,6 @@ public sealed class P11App : MonoBehaviour
             return true;
         }
         if (frame == null) return false;
-        if (frame.ClosePlay()) return true;
         if (frame.Selected == 0 && trail.Count > 0 && trail[^1].tab != 0)
         {
             lookup++;
@@ -939,8 +945,15 @@ public sealed class P11App : MonoBehaviour
             }
             // A direct link may arrive before Home, or the account may have several teams.
             var picker = Kit.Page();
-            picker.Add(Kit.Title(AppFrame.Destinations[tab].label));
-            if (tab == 8) picker.Add(MatchTabs(8));
+            Button play = null;
+            if (tab == 8)
+            {
+                play = AppFrame.MatchPlay();
+                play.style.display = DisplayStyle.None;
+                picker.Add(Head.Of("Matches", null, play));
+                picker.Add(MatchTabs(8));
+            }
+            else picker.Add(Kit.Title(AppFrame.Destinations[tab].label));
             var api = Session.Api;
             picker.Add(new Loaded<System.Collections.Generic.List<P11.Protocol.Rest.ClubOut>>(
                 api.ManagerClubs, clubs =>
@@ -953,6 +966,7 @@ public sealed class P11App : MonoBehaviour
                             choices.Add(Kit.Button($"{club.Name} · {team.Name}",
                                 () => ShowPage(tab, new TeamPage(this, team.Id, pane, homeClub: club)), outline: true));
                     }
+                    if (play != null) play.style.display = choices.childCount > 0 ? DisplayStyle.Flex : DisplayStyle.None;
                     if (choices.childCount == 0)
                     {
                         choices.Add(Kit.Text("Finish club setup on Home to manage your team.", "empty"));

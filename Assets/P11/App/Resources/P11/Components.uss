@@ -349,10 +349,6 @@ Toggle:checked .unity-toggle__checkmark { -unity-background-image-tint-color: va
 .short-finder .form-field > Label { width: 156px; margin: 0; padding: 0; }
 .short-finder .form-field .unity-base-field__input { flex: 1; }
 
-/* The top bar's friendlies and Tokens: beside the brand on desktop, the brand's words and the User's name giving way on a phone. */
-.top-play { flex-direction: row; flex-shrink: 0; align-items: center; margin-left: 16px; }
-.top-play .action { margin: 0 8px 0 0; height: 44px; min-height: 44px; font-size: 15px; white-space: nowrap; }
-.top-play .action.button { padding: 0 34px 0 16px; }
 .top-tokens {
     flex-direction: row; flex-shrink: 0; align-items: center; justify-content: center; height: var(--target); min-height: var(--target); min-width: var(--target);
     margin: 0 4px; padding: 0 10px; border-width: 2px; border-color: transparent; background-image: none; background-color: transparent;

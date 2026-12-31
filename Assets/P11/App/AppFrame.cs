@@ -39,18 +39,17 @@ public sealed class AppFrame : VisualElement
     internal readonly VisualElement NoticeSlot = new VisualElement();
     readonly P11Rest api;
     readonly Label balanceText;
-    readonly Button balance, floatButton;
-    readonly VisualElement floatShade = new VisualElement(), floatPlay = new VisualElement();
+    readonly Button balance;
     long? total;
     int balanceRead;
     Notice newest;
     bool narrow;
     readonly Button bell;
     readonly Label count;
-    readonly Button club, watch, account, wallet;
+    readonly Button club, account, wallet;
     readonly Label clubName;
     readonly Label[] invitationBadges, offerBadges;
-    readonly VisualElement live;
+    Button watchOpener;
     internal VisualElement Current => content.childCount == 0 ? null : content[content.childCount - 1];
     internal int Selected => selected;
     string clubId;
@@ -102,15 +101,6 @@ public sealed class AppFrame : VisualElement
         SetClub(null, null);
         NoticeSlot.AddToClassList("notice-slot");
         header.Add(new VisualElement { style = { flexGrow = 1 } });
-        watch = Tool("watch", P11Icons.Watch, "Watch");
-        watch.Add(Kit.Text("Watch"));
-        live = Decoration("watch-signal");
-        watch.Add(live);
-        SetLive(false);
-        var play = SportsUI.Group("top-play",
-            PlayAction("Play Friendly", "top-friendly", FriendlyDialogs.Invite, outline: false),
-            PlayAction("Play Bot", "top-bot", FriendlyDialogs.PlayBot, outline: true));
-        header.Add(play);
         wallet = Tool("wallet", P11Icons.Wallet, "Wallet");
         wallet.Add(Kit.Text("Wallet", "wallet-label"));
         balance = new Button(ShowTokens) { name = "top-tokens", tooltip = "Wallet and club balances" };
@@ -147,24 +137,6 @@ public sealed class AppFrame : VisualElement
         body.Add(rail);
         content.AddToClassList("content");
         body.Add(content);
-        floatShade.AddToClassList("float-shade");
-        floatShade.RegisterCallback<ClickEvent>(_ => OpenPlay(false));
-        body.Add(floatShade);
-        floatPlay.AddToClassList("float-play");
-        floatPlay.Add(PlayAction("Invite team", "float-friendly", FriendlyDialogs.Invite, outline: true));
-        floatPlay.Add(PlayAction("Play Bot", "float-bot", FriendlyDialogs.PlayBot, outline: true));
-        floatButton = Kit.Button("Play", () => OpenPlay(!floatPlay.ClassListContains("open")), outline: true);
-        floatButton.name = "float-play";
-        header.Insert(header.IndexOf(wallet), floatButton);
-        floatPlay.RegisterCallback<NavigationCancelEvent>(e =>
-        {
-            if (!floatPlay.ClassListContains("open")) return;
-            e.StopPropagation();
-            AppDialog.ClosedFrame = Time.frameCount;
-            OpenPlay(false);
-            floatButton.Focus();
-        });
-        body.Add(floatPlay);
         Add(body);
         dock.AddToClassList("dock");
         for (int i = 0; i < Primary.Length; i++)
@@ -187,54 +159,53 @@ public sealed class AppFrame : VisualElement
         RegisterCallback<DetachFromPanelEvent>(_ => { Notices.Changed -= RefreshBell; FriendlyWatcher.WaitingChanged -= ShowWaiting; CloseSheet(); });
     }
 
-    /// <summary>A friendly's button: its dialog over the User's own Teams, read as it is pressed; the page behind reads
-    /// its data again once it is made.</summary>
-    Button PlayAction(string label, string name, Action<P11Rest, System.Collections.Generic.List<OwnTeam>, Action> dialog, bool outline)
+    internal static Button MatchPlay()
     {
-        Button button = null;
-        button = Kit.Button(label, async () =>
+        var play = Kit.Button("Play", null);
+        play.name = "match-play";
+        play.clicked += () => play.GetFirstAncestorOfType<AppFrame>()?.OpenPlay(play);
+        return play;
+    }
+
+    void OpenPlay(Button play)
+    {
+        if (ActiveSheet != null || AppDialog.Host == null || api == null) return;
+        var origin = Current;
+        var menu = Sheet("Play");
+        menu.AddToClassList("play-sheet");
+        void Choice(string label, string name, Action<P11Rest, System.Collections.Generic.List<OwnTeam>, Action> dialog)
         {
-            OpenPlay(false);
-            if (api == null || !button.enabledSelf) return;
-            var origin = Current;
-            button.SetEnabled(false);
-            try
+            var choice = Kit.Busy(label, async () =>
             {
-                var own = FriendlyDialogs.OwnTeams(await api.ManagerClubs());
-                if (panel == null || Current != origin || AppDialog.Host == null || AppDialog.Host.childCount > 0) return;
-                if (own.Count > 0) dialog(api, own, () =>
+                menu.List.SetEnabled(false);
+                try
                 {
-                    if (panel == null || Current != origin) return;
-                    if (origin is TeamPage team && !team.IsMatches) return;
-                    (origin as IReloads)?.Reload();
-                });
-                else
-                {
-                    Notices.Add("Create a Club first: a friendly needs a Team");
-                    navigate(IndexOf("clubs"));
+                    var own = FriendlyDialogs.OwnTeams(await api.ManagerClubs());
+                    if (panel == null || Current != origin || AppDialog.Top != menu) return;
+                    menu.Close();
+                    if (own.Count == 0)
+                    {
+                        Notices.Add("Finish club setup on Home to play a friendly.");
+                        navigate(IndexOf("clubs"));
+                        return;
+                    }
+                    dialog(api, own, () =>
+                    {
+                        if (panel != null && Current == origin) (origin as IReloads)?.Reload();
+                    });
                 }
-            }
-            catch (Exception e) { Notices.Add($"{label}: {e.Message}", error: true); }
-            finally { button.SetEnabled(true); }
-        }, outline);
-        button.name = name;
-        return button;
-    }
-
-    /// <summary>The floating Play's choices put away; false when they were not shown.</summary>
-    public bool ClosePlay()
-    {
-        if (!floatPlay.ClassListContains("open")) return false;
-        OpenPlay(false);
-        return true;
-    }
-
-    /// <summary>The floating Play's two choices shown or put away.</summary>
-    void OpenPlay(bool open)
-    {
-        floatPlay.EnableInClassList("open", open);
-        floatShade.EnableInClassList("open", open);
-        floatButton.text = open ? "Close" : "Play";
+                catch (Exception e)
+                {
+                    if (AppDialog.Top == menu) { menu.Close(); Notices.Add(e.Message, error: true); }
+                }
+                finally { menu.List.SetEnabled(true); }
+            }, outline: true);
+            choice.name = name;
+            menu.List.Add(choice);
+        }
+        Choice("Invite a team", "match-invite", FriendlyDialogs.Invite);
+        Choice("Play a bot", "match-bot", FriendlyDialogs.PlayBot);
+        menu.Open(compact ? null : play);
     }
 
     void ShowWaiting() => SetInvitations(FriendlyWatcher.Waiting);
@@ -360,8 +331,10 @@ public sealed class AppFrame : VisualElement
 
     internal void SetLive(bool active)
     {
-        live.style.display = active ? DisplayStyle.Flex : DisplayStyle.None;
-        watch.tooltip = active ? "Watch · Live now" : "Watch";
+        EnableInClassList("has-live", active);
+        int matches = IndexOf("matches");
+        items[matches].tooltip = shortcuts[Array.IndexOf(Primary, matches)].tooltip =
+            active ? "Matches · Live now" : "Matches";
     }
 
     Button Item(int index, bool bottom)
@@ -371,6 +344,7 @@ public sealed class AppFrame : VisualElement
         item.AddToClassList("nav-item");
         var icon = P11Icons.Of(glyph, bottom ? 22 : 26);
         item.Add(icon);
+        if (path == "matches") icon.Add(Decoration("watch-signal"));
         var text = Kit.Text(label, "nav-label");
         text.pickingMode = PickingMode.Ignore;
         item.Add(text);
@@ -406,7 +380,6 @@ public sealed class AppFrame : VisualElement
     internal void SelectTab(int tab)
     {
         selected = tab;
-        watch.EnableInClassList("on", tab == 0);
         wallet.EnableInClassList("on", tab == 3);
         account.EnableInClassList("on", tab == 6);
         int at = Array.IndexOf(Primary, PrimaryTab);
@@ -426,9 +399,9 @@ public sealed class AppFrame : VisualElement
 
     public void SetPage(int tab, VisualElement page)
     {
-        ClosePlay();
         CloseSheet();
         SelectTab(tab);
+        watchOpener = null;
         content.Clear();
         content.Add(page);
         if (page is not WalletPage && balanceRead == 0) ReadBalance();
@@ -437,9 +410,9 @@ public sealed class AppFrame : VisualElement
     // Only Watch may temporarily cover another page. Keep the original panel and its inputs alive.
     internal void Preview(VisualElement page)
     {
-        ClosePlay();
         CloseSheet();
         // Preserve the measured viewport. display:none resets ScrollView offsets on the next layout.
+        watchOpener = panel?.focusController?.focusedElement as Button;
         Current.style.visibility = Visibility.Hidden;
         page.AddToClassList("watch-preview");
         content.Add(page);
@@ -451,7 +424,22 @@ public sealed class AppFrame : VisualElement
         Current.RemoveFromHierarchy();
         Current.style.visibility = StyleKeyword.Null;
         SelectTab(tab);
-        watch.Focus();
+        // Visibility is inherited. Restore keyboard focus after the page is visible again.
+        var origin = Current;
+        var target = watchOpener != null && origin.Contains(watchOpener) ? watchOpener : origin.Q<Button>("match-watch");
+        watchOpener = null;
+        if (target == null) return;
+        void RestoreFocus()
+        {
+            if (Current == origin && target.panel == panel && panel.focusController.focusedElement == null &&
+                AppDialog.Top == null) target.Focus();
+        }
+        // The first scheduled update can run before inherited styles have been recomputed.
+        schedule.Execute(() =>
+        {
+            if (target.canGrabFocus) RestoreFocus();
+            else schedule.Execute(RestoreFocus);
+        });
     }
 
     void RevealSelection()
@@ -471,7 +459,7 @@ public sealed class AppFrame : VisualElement
         measured = true;
         var focused = panel.focusController.focusedElement as VisualElement;
         bool restore = changed && focused != null && (rail.Contains(focused) || dock.Contains(focused));
-        if (changed) { ClosePlay(); CloseSheet(); }
+        if (changed) CloseSheet();
         compact = bottom;
         EnableInClassList("with-dock", compact);
         // The same five shortcuts fit along the short edge with room for a full touch target each.
@@ -480,8 +468,8 @@ public sealed class AppFrame : VisualElement
         EnableInClassList("narrow", size.x - (sideDock ? 72 : 0) <= 650);
         EnableInClassList("phone-header", size.x <= 470);
         EnableInClassList("small", size.x <= 365);
-        // Keep the five phone controls at touch size, truncating only the club name.
-        club.style.maxWidth = size.x <= 470 ? new StyleLength(Mathf.Clamp(size.x - (size.x <= 365 ? 252 : 302), 66, 116))
+        // Leave room for Wallet, notifications and Account, then let the club name use the rest.
+        club.style.maxWidth = size.x <= 470 ? new StyleLength(Mathf.Clamp(size.x - 194, 66, 220))
             : StyleKeyword.Null;
         // the top bar's buttons and Tokens before the name and the wordmark
         bool tightTop = size.x - (sideDock ? 72 : 0) <= 820;
@@ -523,7 +511,6 @@ public sealed class AppFrame : VisualElement
 
     ShellSheet Sheet(string title, string icon = null, bool notifications = false)
     {
-        ClosePlay();
         var menu = new ShellSheet(title, icon, notifications);
         currentSheet = menu;
         menu.RegisterCallback<DetachFromPanelEvent>(_ => { if (currentSheet == menu) currentSheet = null; });
@@ -554,7 +541,7 @@ public sealed class AppFrame : VisualElement
     }
 }
 
-/// <summary>One focus scope for the notification list or token balances.</summary>
+/// <summary>Shared dialog for Play, notifications and token balances.</summary>
 sealed class ShellSheet : AppDialog
 {
     public readonly ScrollView List = new ScrollView();

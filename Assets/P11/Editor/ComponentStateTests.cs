@@ -184,7 +184,7 @@ public class ComponentStateTests
     }
 
     [UnityTest]
-    public IEnumerator TopBarFitsItsFriendliesAndTokensOnEveryWidthAndOpensTheBalances()
+    public IEnumerator TopBarFitsTheClubAndAccountControlsOnEveryWidthAndOpensTheBalances()
     {
         // P11 todo 2.13: the Wallet's and every Club's Tokens together
         using var http = new HttpClient(new FriendlyApi { Earned = 1234000, Bought = 500, Club = 65 });
@@ -208,12 +208,10 @@ public class ComponentStateTests
             frame.style.width = width;
             frame.style.height = height;
             for (int i = 0; i < 5; i++) Tick();
-            // The compact Play menu sits in the header, above the pitch and the dock.
-            bool docked = width <= 1040;
-            Assert.AreEqual(docked ? DisplayStyle.None : DisplayStyle.Flex, frame.Q(className: "top-play").resolvedStyle.display);
-            Assert.AreEqual(docked ? DisplayStyle.Flex : DisplayStyle.None, frame.Q(className: "float-play").resolvedStyle.display);
-            var actions = docked ? new[] { "float-play" } : new[] { "top-friendly", "top-bot" };
-            var shown = new[] { "header-club", "header-watch" }.Concat(actions).Append("header-wallet")
+            Assert.IsNull(frame.Q("header-watch"));
+            Assert.IsNull(frame.Q("float-play"));
+            Assert.IsNull(frame.Q(className: "top-play"));
+            var shown = new[] { "header-club", "header-wallet" }
                 .Select(n => (VisualElement)frame.Q<Button>(n)).ToList();
             var totals = frame.Q<Button>("top-tokens");
             Assert.AreEqual(width <= 650 ? DisplayStyle.None : DisplayStyle.Flex, totals.resolvedStyle.display);
@@ -228,7 +226,7 @@ public class ComponentStateTests
                 at = part.worldBound.xMax;
             }
             Assert.LessOrEqual(at, frame.worldBound.xMax + .5f, $"the account at {width}");
-            if (width >= 390) Assert.AreEqual(DisplayStyle.Flex, frame.Q("header-watch").Q(className: "icon").resolvedStyle.display);
+            if (width == 390) Assert.Greater(club.worldBound.width, 120, "long club name can use the released space");
             Assert.AreEqual(width <= 820 || height < 400 ? "1.2M" : "1,234,565", number.text, $"at {width}");
         }
         frame.style.width = 1440;
@@ -245,34 +243,26 @@ public class ComponentStateTests
     [TestCase(390, 844)]
     [TestCase(320, 568)]
     [TestCase(844, 390)]
-    public void HeaderPlayOpensFriendlyOrBotWithoutCoveringThePageWhenClosed(int width, int height)
+    public void MatchSignalStaysOnMatchesAndClearOfTheInvitationCount(int width, int height)
     {
-        // P11 todo 2.27
         var frame = MountFrame();
         frame.style.width = width;
         frame.style.height = height;
         frame.style.flexGrow = frame.style.flexShrink = 0;
         frame.style.flexBasis = StyleKeyword.Auto;
-        for (int i = 0; i < 4; i++) Tick();
-        var play = frame.Q<Button>("float-play");
-        var choices = new[] { frame.Q<Button>("float-friendly"), frame.Q<Button>("float-bot") };
-        var content = frame.Q(className: "content").worldBound;
-        Assert.LessOrEqual(play.worldBound.xMax, content.xMax);
-        Assert.LessOrEqual(play.worldBound.yMax, content.yMax, "above the dock");
-        Assert.LessOrEqual(play.worldBound.yMax, content.yMin + .5f, "above the page");
-        foreach (var c in choices) Assert.AreEqual(DisplayStyle.None, c.resolvedStyle.display);
-        Submit(play);
+        var matches = frame.Q<Button>("dock-matches");
+        var dot = matches.Q(className: "watch-signal");
+        var count = matches.Q<Label>(className: "match-count");
+        frame.AddToClassList("has-live");
+        count.style.display = DisplayStyle.Flex;
+        count.text = "3";
+        for (int i = 0; i < 5; i++) Tick();
+        Assert.AreEqual(DisplayStyle.Flex, dot.resolvedStyle.display);
+        Assert.IsTrue(matches.worldBound.Contains(dot.worldBound.center));
+        Assert.IsFalse(dot.worldBound.Overlaps(count.worldBound));
+        frame.RemoveFromClassList("has-live");
         Tick();
-        foreach (var c in choices)
-        {
-            Assert.AreEqual(DisplayStyle.Flex, c.resolvedStyle.display);
-            Assert.GreaterOrEqual(c.worldBound.height, P11Design.Target);
-            Assert.GreaterOrEqual(c.worldBound.yMin, content.yMin);
-            Assert.LessOrEqual(c.worldBound.yMax, content.yMax);
-        }
-        frame.SetPage(1, new VisualElement());
-        Tick();
-        foreach (var c in choices) Assert.AreEqual(DisplayStyle.None, c.resolvedStyle.display, "another page: put away");
+        Assert.AreEqual(DisplayStyle.None, dot.resolvedStyle.display);
     }
 
     [Test]
@@ -462,7 +452,8 @@ public class ComponentStateTests
             Submit(b);
             Assert.AreEqual(b.tooltip, frame.Section);
         }
-        foreach (var path in new[] { "watch", "wallet", "account" })
+        Assert.IsNull(frame.Q<Button>("header-watch"));
+        foreach (var path in new[] { "wallet", "account" })
         {
             var tool = frame.Q<Button>("header-" + path);
             Assert.GreaterOrEqual(tool.layout.width, P11Design.Target);

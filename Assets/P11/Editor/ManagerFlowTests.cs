@@ -359,14 +359,14 @@ public class ManagerFlowTests
     }
 
     [UnityTest]
-    public IEnumerator HeaderWatchReturnsToTheSameUnsavedLineupAndRosterFilter()
+    public IEnumerator WatchLinkReturnsToTheSameUnsavedLineupAndRosterFilter()
     {
         SetUpLineup();
         offline.Replies["GET /watch"] = "{'live':[],'past':[]}";
         yield return OpenLineup();
         var pick = root.Q<LineupSlot>("slot-2");
         pick.Index = 2;
-        Press(Find("header-watch"));
+        app.Open("/watch");
         yield return Until(() => Find("Refresh matches") != null);
         Assert.IsTrue(Find("dock-matches").ClassListContains("on"));
         Press(Find("‹  Back to Tactics"));
@@ -380,7 +380,7 @@ public class ManagerFlowTests
         var field = root.Q<TextField>("roster-search");
         field.value = "Costa";
         Press(Find("roster-rest"));
-        Press(Find("header-watch"));
+        app.Open("/watch");
         yield return Until(() => Find("‹  Back to Players") != null);
         Press(Find("‹  Back to Players"));
         yield return null;
@@ -437,7 +437,7 @@ public class ManagerFlowTests
         yield return Until(() => scroll.verticalScroller.highValue > 300);
         scroll.verticalScroller.value = 250;
         yield return null;
-        Press(Find("header-watch"));
+        app.Open("/watch");
         yield return Until(() => Find("‹  Back to Market") != null);
         // Exercise the same shell transition the stadium uses, without starting a live stream.
         var flags = BindingFlags.Instance | BindingFlags.NonPublic;
@@ -866,7 +866,7 @@ public class ManagerFlowTests
         yield return OpenLineup();
         var pick = root.Q<LineupSlot>("slot-2");
         pick.Index = 2;
-        Press(Find("header-watch"));
+        app.Open("/watch");
         yield return Until(() => Find("Refresh matches") != null);
         yield return null;
         Assert.IsTrue(app.GoBack());
@@ -941,7 +941,7 @@ public class ManagerFlowTests
         Assert.AreEqual("42", field.value);
         Press(Find("‹  Back to Friendlies"));
         Assert.AreSame(origin, root.Q<InvitationsPage>());
-        Press(Find("header-watch"));
+        Press(Find("match-watch"));
         yield return Until(() => root.Q<WatchPage>() != null);
         Press(Find("header-wallet"));
         yield return Until(() => Find("wallet-move") != null);
@@ -1010,6 +1010,46 @@ public class ManagerFlowTests
             team.Reload();
             yield return Until(() => toggle.panel == null && Find("Show next 2") != null && Visible() == 7);
         }
+    }
+
+    [UnityTest]
+    public IEnumerator MatchesOwnsPlayAndWatchAndRestoresFocusAfterReturning()
+    {
+        SetUpWallet();
+        offline.Replies["GET /fixtures"] = "[{'id':'m','status':'live','kind':'league'}]";
+        offline.Replies["GET /watch"] = "{'live':[],'past':[]}";
+        app.Open("/clubs");
+        yield return Until(() => Find("Watch live") != null);
+        Assert.IsNull(Find("header-watch"));
+        Assert.IsNull(Find("match-play"));
+        Assert.IsTrue(root.Q<AppFrame>().ClassListContains("has-live"));
+        Press(Find("dock-matches"));
+        yield return Until(() => Find("match-play") != null && Find("match-watch") != null);
+        var watch = Find("match-watch");
+        var play = Find("match-play");
+        Assert.IsNull(root.Q(className: "topbar").Q("match-play"));
+        Assert.NotNull(watch.Q(className: "watch-signal"));
+        Press(play);
+        yield return Until(() => Find("match-invite") != null && Find("match-bot") != null);
+        AppDialog.Top.Back();
+        Assert.AreSame(play, root.focusController.focusedElement);
+        foreach (var choice in new[] { "match-invite", "match-bot" })
+        {
+            Press(play);
+            Press(Find(choice));
+            yield return Until(() => Find("payment-submit") != null);
+            if (choice == "match-invite") Assert.NotNull(Find("Choose a Club"));
+            else Assert.NotNull(AppDialog.Host.Q<TextField>());
+            AppDialog.Top.Back();
+            Press(Find("Cancel payment"));
+            yield return Until(() => AppDialog.Top == null);
+        }
+        Press(watch);
+        yield return Until(() => Find("‹  Back to My matches") != null && Find("Refresh matches") != null);
+        Press(Find("‹  Back to My matches"));
+        yield return Until(() => root.focusController.focusedElement == watch);
+        Assert.AreSame(play, Find("match-play"));
+        Assert.IsTrue(offline.Calls.All(key => key.StartsWith("GET ")));
     }
 
     [UnityTest]

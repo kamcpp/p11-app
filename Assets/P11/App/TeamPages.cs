@@ -266,6 +266,7 @@ public sealed class TeamPage : VisualElement, IReloads
             fromHome ? Kit.Link("‹  Home", () => app.Open("/clubs")) :
                 Kit.Link("‹  Club", () => app.Open($"/clubs/{team.ClubId}")),
             title);
+        var play = AppFrame.MatchPlay();
         var refresh = P11Icons.Action(P11Icons.Refresh, "Refresh", () => Reload());
         head.Add(refresh);
         var saveSlot = SportsUI.Group("save-slot");
@@ -347,6 +348,8 @@ public sealed class TeamPage : VisualElement, IReloads
             title.text = IsMatches ? "MATCHES" : "SQUAD";
             tabs.style.display = IsMatches ? DisplayStyle.None : DisplayStyle.Flex;
             games.style.display = IsMatches ? DisplayStyle.Flex : DisplayStyle.None;
+            if (IsMatches) head.Insert(head.IndexOf(refresh), play);
+            else if (play.parent != null) play.RemoveFromHierarchy();
             for (int k = 0; k < panes.Length; k++)
             {
                 buttons[k]?.EnableInClassList("on", k == i);

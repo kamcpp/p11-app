@@ -30,11 +30,10 @@ architecture page's "The p11-app" section.
 The signed-in `AppFrame` keeps five destinations on both the desktop rail and the dock
 at 1,040 layout points or less. Home shows the current fixture, team shortcuts and
 outstanding decisions. Club activity expands to show the last result, cups and friendlies.
-The header keeps the club name, Watch, Play, Wallet, notifications and Account in reach.
+The header keeps the club name, Wallet, notifications and Account in reach.
 Feedback uses one row below the header. The bell retains the full text.
 Switching destinations restores the previous task. Tap the active destination again to
 open its root. Explicit links still open their requested route. Signing out clears this state.
-On a phone, Play opens a choice between inviting another team and playing a bot.
 The Wallet icon opens personal and club balances directly. Larger headers also show
 a token total that opens the breakdown. On phones, expand Move Tokens or Invest to
 show the form. One-time and monthly reviews repeat the base Tokens and estimated bonus
@@ -64,7 +63,9 @@ Android Back closes the current dialog, menu or viewer before returning to the p
   and participants beside the result. Check rewards reads the drill again while settlement
   is pending. The response supplies settlement status without amounts. Earlier settled results
   stay accessible for this team during the current sign-in.
-- Matches groups My matches, Watch and Friendlies. The original `/watch` and `/invitations`
+- Matches groups My matches, Watch and Friendlies. Play on My matches opens a choice
+  between inviting another team and playing a bot. The red dot on Matches and Watch
+  indicates live games. The original `/watch` and `/invitations`
   routes still work. In a single column, My matches shows the next two fixtures first.
   Expand Upcoming for the full list. The badge counts invitations awaiting your reply or confirmation.
   Friendlies groups received and sent invitations. Tap a row to show its actions on phones.
@@ -86,7 +87,7 @@ Android Back closes the current dialog, menu or viewer before returning to the p
   loan forms estimate the fee and net proceeds at the asking price. Review listing
   shows the terms before posting and lets the manager return to the draft.
 
-Opening Watch in the header keeps the previous page mounted. Use Back to return to the
+Opening Watch from Matches or a direct link keeps the previous page mounted. Use Back to return to the
 same draft, filters and scroll position. Selecting another destination leaves that preview.
 The red indicator covers public live games. Only your games are followed for notifications.
 The stadium keeps its own controls. An existing account with multiple teams can select a
