@@ -463,7 +463,7 @@ public class ManagerFlowTests
     }
 
     [UnityTest]
-    public IEnumerator ExistingClubsAndYouthTeamsKeepTheirManagementRoutes()
+    public IEnumerator FirstClubOpensHomeAndKeepsItsOwnTeamsReachable()
     {
         offline.Replies["GET /clubs/c"] = "{'id':'c','name':'Atlas FC','teams':[{'id':'t','kind':'main','name':'Atlas FC'}," +
             "{'id':'j','kind':'youth','name':'Academy'}]}";
@@ -472,14 +472,76 @@ public class ManagerFlowTests
         offline.Replies["GET /clubs/c/signing-offers"] = "{'offers':[]}";
         offline.Replies["GET /prices"] = "{}";
         app.Open("/clubs");
-        yield return Until(() => root.Q<Button>(className: "club-card") != null);
-        Assert.AreEqual(2, root.Query<Button>().ToList().Count(b => b.ClassListContains("club-card")));
+        yield return Until(() => Find("home-players") != null);
+        Assert.IsNull(root.Q(className: "club-card"));
         Assert.IsNull(Find("Create Club"));
-        Press(root.Q<Button>(className: "club-card"));
+        StringAssert.Contains("Atlas FC", Find("header-club").tooltip);
+        Press(Find("header-club"));
         yield return Until(() => root.Q<Button>(className: "team-card") != null);
         Assert.AreEqual(2, root.Query<Button>().ToList().Count(b => b.ClassListContains("team-card")));
         Assert.IsNull(Find("Create Team"));
         Assert.IsNull(Find("Create youth team"));
+    }
+
+    [UnityTest]
+    public IEnumerator OnlyTheFirstClubAppearsAcrossManagerScreens()
+    {
+        SetUpMarket();
+        offline.Replies["GET /clubs"] = "[" + offline.Replies["GET /clubs/c"] +
+            ",{'id':'a','name':'Aardvark FC','teams':[{'id':'u','kind':'main','name':'Aardvark FC'}]}]";
+        offline.Replies["GET /wallet"] = offline.Replies["GET /wallet"].Replace("'clubs':[",
+            "'clubs':[{'club_id':'a','total':8000,'earned':5000,'bought':3000},");
+        offline.Replies["GET /ledger"] = "[{'id':'1','club_id':'a','reason':'hidden_fee'}," +
+            "{'id':'2','club_id':'c','reason':'bonus'},{'id':'3','reason':'purchase'}]";
+        offline.Replies["GET /market/listings"] = "[{'id':'other-owned','seller_club_id':'a','player_name':'Hidden Player'," +
+            "'status':'open','price':100,'kind':'sale'}," + offline.Replies["GET /market/listings"].Substring(1);
+        offline.Replies["GET /watch"] = "{'live':[{'mine':true,'team_id':'u','home_name':'Aardvark FC','away_name':'Away','match_id':'x'}]," +
+            "'past':[{'mine':true,'team_id':'t','home_name':'Atlas FC','away_name':'Visitors','match_id':'y'}]}";
+        bool Named(string name) => root.Query<Label>().ToList().Any(l => l.text?.Contains(name) == true);
+        app.Open("/clubs");
+        yield return Until(() => Find("home-players") != null && Named("3,750"));
+        StringAssert.Contains("Atlas FC", Find("header-club").tooltip);
+        Assert.IsFalse(Named("Aardvark"));
+        Press(Find("dock-squad"));
+        yield return Until(() => root.Q(className: "squad-card") != null);
+        Assert.IsFalse(offline.Calls.Contains("GET /teams/u"));
+        app.Open("/clubs/a");
+        yield return Until(() => Find("home-players") != null);
+        Assert.IsFalse(offline.Calls.Contains("GET /clubs/a"));
+        app.Open("/teams/u");
+        yield return Until(() => Find("home-players") != null);
+        Assert.IsFalse(offline.Calls.Contains("GET /teams/u"));
+        app.Open("/wallet");
+        yield return Until(() => root.Query(className: "ledger").ToList().Count == 2);
+        Assert.AreEqual("Total · 3,750", root.Q<Label>(className: "wallet-combined").text);
+        Assert.IsNull(root.Q("transfer-club"));
+        Assert.IsFalse(Named("8,000"));
+        Assert.IsFalse(Named("Aardvark"));
+        app.Open("/market");
+        yield return Until(() => Find("market-sales") != null);
+        Assert.IsFalse(Named("Hidden Player"));
+        Assert.IsFalse(offline.Calls.Contains("GET /market/listings/other-owned/offers"));
+        int fixtures = offline.Calls.Count(c => c == "GET /fixtures");
+        app.Open("/invitations");
+        yield return Until(() => Find("Invite a team") != null && offline.Calls.Count(c => c == "GET /fixtures") > fixtures);
+        Assert.AreEqual(fixtures + 1, offline.Calls.Count(c => c == "GET /fixtures"));
+        app.Open("/watch");
+        yield return Until(() => root.Query<Label>(className: "fixture-name").ToList().Any(l => l.text == "Atlas FC"));
+        Assert.IsFalse(Named("Aardvark"));
+        Assert.IsTrue(offline.Calls.All(key => key.StartsWith("GET ")));
+    }
+
+    [UnityTest]
+    public IEnumerator FirstClubWithoutATeamKeepsSetupInsteadOfSwitchingToAnotherClub()
+    {
+        offline.Replies["GET /clubs"] = "[{'id':'c','name':'First','teams':[]}," +
+            "{'id':'b','name':'United','teams':[{'id':'u','name':'United'}]}]";
+        app.Open("/clubs");
+        yield return Until(() => root.Q(className: "club-card") != null);
+        Assert.AreEqual(1, root.Query(className: "club-card").ToList().Count);
+        StringAssert.Contains("First", Find("header-club").tooltip);
+        Assert.IsNull(Find("Create Club"));
+        Assert.IsNull(Find("home-players"));
     }
 
     [UnityTest]
@@ -867,7 +929,7 @@ public class ManagerFlowTests
         yield return Until(() => Find("wallet-move") != null);
         Assert.IsTrue(Find("header-wallet").ClassListContains("on"));
         Assert.IsNull(root.Q(className: "token-all"));
-        Assert.AreEqual("All funds · 3,750", root.Q<Label>(className: "wallet-combined").text);
+        Assert.AreEqual("Total · 3,750", root.Q<Label>(className: "wallet-combined").text);
         var field = root.Q<TextField>("transfer-amount");
         var form = root.Q(className: "wallet-transfers");
         yield return Until(() => form.resolvedStyle.display == DisplayStyle.None);
@@ -2263,7 +2325,7 @@ public class ManagerFlowTests
         Assert.IsTrue(root.Query<Label>().ToList().Any(l => l.text == "Balance unavailable"));
         offline.Fail.Add("GET /clubs");
         app.Open("/wallet");
-        yield return Until(() => Find("Refresh clubs") != null && Find("Invest") != null);
+        yield return Until(() => Find("Refresh club") != null && Find("Invest") != null);
         Assert.IsNull(Find("Review transfer"));
         Assert.IsTrue(root.Query<Label>().ToList().Any(l => l.text == "3,000 Tokens"));
         Assert.IsTrue(offline.Calls.All(c => c.StartsWith("GET ")));
@@ -2780,7 +2842,7 @@ public class ManagerFlowTests
     }
 
     [UnityTest]
-    public IEnumerator OpeningTheSquadFromHomeReusesOnlyTheMatchingClubKitUntilRefresh()
+    public IEnumerator HomeReusesTheActiveKitAndBlocksARosterThatChangedClubs()
     {
         offline.Replies["GET /clubs"] = "[" + offline.Replies["GET /clubs/c"] + "]";
         app.Open("/clubs");
@@ -2799,10 +2861,11 @@ public class ManagerFlowTests
         Press(Find("‹  Home"));
         yield return Until(() => Find("home-players") != null);
         offline.Replies["GET /teams/t"] = "{'id':'t','name':'Atlas FC','club_id':'other'}";
-        offline.Replies["GET /clubs/other"] = "{'id':'other'}";
         Press(Find("home-players"));
-        yield return Until(() => root.Q(className: "squad-card") != null);
-        Assert.AreEqual(1, offline.Calls.Count(c => c == "GET /clubs/other"));
+        yield return Until(() => root.Query<Label>().ToList().Any(l => l.text?.Contains("outside your active club") == true));
+        Assert.IsNull(root.Q(className: "squad-card"));
+        Assert.IsFalse(offline.Calls.Contains("GET /clubs/other"));
+        Assert.AreEqual(2, offline.Calls.Count(c => c == "GET /teams/t/players"));
     }
 
     [UnityTest]

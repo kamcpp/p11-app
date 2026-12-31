@@ -62,7 +62,7 @@ public sealed class FriendlyWatcher : VisualElement
         if (!current()) return;
         var warned = string.IsNullOrEmpty(kept) ? new HashSet<string>() : JsonConvert.DeserializeObject<HashSet<string>>(kept);
         var now = new HashSet<string>();
-        foreach (var club in await session.Api.MyClubs() ?? new List<P11.Protocol.Rest.ClubOut>())
+        foreach (var club in await session.Api.ManagerClubs())
             foreach (var t in club.Teams ?? new List<P11.Protocol.Rest.TeamSummary>())
             {
                 if (!current()) return;
@@ -103,7 +103,7 @@ public sealed class FriendlyWatcher : VisualElement
             bool first = seen == null;
             var now = new Dictionary<string, FriendlySeen>();
             int waiting = 0;
-            foreach (var club in await session.Api.MyClubs() ?? new List<P11.Protocol.Rest.ClubOut>())
+            foreach (var club in await session.Api.ManagerClubs())
                 foreach (var team in club.Teams ?? new List<P11.Protocol.Rest.TeamSummary>())
                 {
                     if (!Current()) return;

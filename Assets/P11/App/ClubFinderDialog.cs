@@ -110,6 +110,8 @@ public sealed class ClubFinderDialog : AppDialog
                 grid.Add(Kit.Text("The server did not answer the Club Finder; try again later.", "error"));
                 return;
             }
+            // A friendly against another owned club can charge both clubs.
+            rows.RemoveAll(r => r.Mine == true);
             if (rows.Count == 0) grid.Add(Kit.Text("No Club found", "muted"));
             foreach (var r in rows)
             {

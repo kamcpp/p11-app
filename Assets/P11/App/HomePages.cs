@@ -38,8 +38,32 @@ public sealed class LedgerList : VisualElement
     readonly Label range = new Label();
     readonly VisualElement pager = SportsUI.Group("pager"), rows = new VisualElement();
     readonly Button prev, next;
+    readonly List<long> offsets = new() { 0 };
     int page;
     bool turning;
+
+    // Keep personal entries and the active club in server order. Hidden rows still consume server offsets.
+    internal static async Task<List<LedgerEntry>> Read(P11Rest api, Dictionary<string, string> clubs, long offset = 0)
+    {
+        var entries = new List<LedgerEntry>();
+        var seen = new HashSet<string>();
+        int limit = PageSize + 1, visible = 0;
+        while (true)
+        {
+            var batch = await api.LedgerEntries(limit: limit, offset: offset) ??
+                throw new InvalidOperationException("Ledger unavailable.");
+            foreach (var e in batch)
+            {
+                if (e.Id != null && !seen.Add(e.Id)) return entries;
+                entries.Add(e);
+                if (e.ClubId == null || clubs.ContainsKey(e.ClubId)) visible++;
+                if (visible > PageSize) return entries;
+            }
+            if (batch.Count < limit || batch.All(e => e.Id == null)) return entries;
+            offset += batch.Count;
+            limit = 100;
+        }
+    }
 
     public LedgerList(P11Rest api, List<LedgerEntry> first, Dictionary<string, string> clubs)
     {
@@ -67,7 +91,7 @@ public sealed class LedgerList : VisualElement
         prev.SetEnabled(false);
         next.SetEnabled(false);
         int to = Math.Max(0, page + delta);
-        var got = await Act.Run(api, () => api.LedgerEntries(limit: PageSize + 1, offset: (long)to * PageSize));
+        var got = await Act.Run(api, () => Read(api, clubs, offsets[to]));
         turning = false;
         if (got != null) page = to;
         Show(got ?? shown);
@@ -78,15 +102,18 @@ public sealed class LedgerList : VisualElement
     void Show(List<LedgerEntry> entries)
     {
         shown = entries;
-        int count = Math.Min(PageSize, entries.Count);
-        bool more = entries.Count > PageSize;
+        var visible = entries.Where(e => e.ClubId == null || clubs.ContainsKey(e.ClubId)).Take(PageSize + 1).ToList();
+        int count = Math.Min(PageSize, visible.Count);
+        bool more = visible.Count > PageSize;
+        if (offsets.Count > page + 1) offsets.RemoveRange(page + 1, offsets.Count - page - 1);
+        if (more) offsets.Add(offsets[page] + entries.IndexOf(visible[PageSize]));
         range.text = count == 0 ? "" : $"{page * PageSize + 1}–{page * PageSize + count}";
         prev.SetEnabled(page > 0);
         next.SetEnabled(more);
         pager.style.display = page > 0 || more ? DisplayStyle.Flex : DisplayStyle.None;
         rows.Clear();
         if (count == 0) rows.Add(Kit.Text("No transactions yet.", "muted"));
-        foreach (var e in entries.Take(PageSize)) rows.Add(Row(e));
+        foreach (var e in visible.Take(PageSize)) rows.Add(Row(e));
     }
 
     VisualElement Row(LedgerEntry e)
@@ -128,9 +155,9 @@ public sealed class WalletPage : VisualElement, IReloads
             if (!Verified(wallet?.Wallet))
                 throw new InvalidOperationException("Couldn’t verify your Wallet balance.");
             List<ClubOut> clubs = null;
-            try { clubs = await api.MyClubs(); }
+            try { clubs = await api.ManagerClubs(); }
             catch (Exception) { /* Keep balances and monthly controls available without club names. */ }
-            return (wallet, clubs);
+            return (ActiveClub.Funds(wallet, clubs?.FirstOrDefault()?.Id), clubs);
         }, Build, "Loading the Wallet…", "Couldn’t load your balances. Try again shortly.");
         Add(loaded);
     }
@@ -192,7 +219,7 @@ public sealed class WalletPage : VisualElement, IReloads
         page.AddToClassList("wallet-page");
         page.RegisterCallbackOnce<AttachToPanelEvent>(_ => page.GetFirstAncestorOfType<AppFrame>()?.ShowTotal(d.w));
         page.Add(Head.Of("Wallet", Reload));
-        combined.text = AppFrame.Total(d.w) is long sum && d.w.Clubs?.Count > 0 ? $"All funds · {sum:N0}" : "";
+        combined.text = AppFrame.Total(d.w) is long sum && d.w.Clubs?.Count > 0 ? $"Total · {sum:N0}" : "";
         var total = Balance("Personal Wallet", d.w.Wallet, wallet: true);
         var balances = SportsUI.Group("balances");
         foreach (var b in d.w?.Clubs ?? new List<BalanceOut>())
@@ -222,8 +249,8 @@ public sealed class WalletPage : VisualElement, IReloads
         WalletActions.MonthlyPlan(investment, api, d.w.Plan, Reload);
         if (d.clubs == null)
         {
-            transfers.Add(Kit.Text("Couldn’t load your clubs for transfers.", "wrap"));
-            transfers.Add(Kit.Button("Refresh clubs", Reload, outline: true));
+            transfers.Add(Kit.Text("Couldn’t load your club for transfers.", "wrap"));
+            transfers.Add(Kit.Button("Refresh club", Reload, outline: true));
         }
         else if (d.clubs.Count > 0)
         {
@@ -235,8 +262,8 @@ public sealed class WalletPage : VisualElement, IReloads
                 Reload();
             });
         }
-        history.Add(new Loaded<List<LedgerEntry>>(async () => await api.LedgerEntries(limit: LedgerList.PageSize + 1)
-            ?? throw new InvalidOperationException("Ledger unavailable."), entries => new LedgerList(api, entries, names),
+        history.Add(new Loaded<List<LedgerEntry>>(() => LedgerList.Read(api, names),
+            entries => new LedgerList(api, entries, names),
             "Checking recent activity…", "Couldn’t load recent transactions. Your balances are still visible above."));
         return page;
     }
@@ -311,7 +338,7 @@ public sealed class LeaguesPage : VisualElement, IReloads
         {
             return (await api.Countries() ?? throw new InvalidOperationException("Countries unavailable."),
                 await api.Cups() ?? new List<CupOut>(),
-                await api.MyClubs() ?? throw new InvalidOperationException("Club details unavailable."));
+                await api.ManagerClubs());
         }, Build, "Loading the leagues and cups…");
         Add(loaded);
     }
@@ -735,7 +762,7 @@ public sealed class MarketPage : VisualElement, IReloads
         sent = app.SentOffers;
         style.flexGrow = 1;
         loaded = new Loaded<(List<ListingOut>, List<ClubOut>)>(async () =>
-            (await api.Listings() ?? throw new InvalidOperationException("Listings unavailable."), await api.MyClubs() ?? throw new InvalidOperationException("Clubs unavailable.")), Build, "Loading the market…");
+            (await api.Listings() ?? throw new InvalidOperationException("Listings unavailable."), await api.MyClubs() ?? throw new InvalidOperationException("Club unavailable.")), Build, "Loading the market…");
         Add(loaded);
     }
 
@@ -758,6 +785,9 @@ public sealed class MarketPage : VisualElement, IReloads
 
     VisualElement Build((List<ListingOut> listings, List<ClubOut> clubs) d)
     {
+        // An inactive club's own listings must not become purchase targets for the active club.
+        var hidden = new HashSet<string>(d.clubs.Skip(1).Select(c => c.Id));
+        d.clubs = ActiveClub.Only(d.clubs);
         var mine = new HashSet<string>(d.clubs.Select(c => c.Id));
         var page = position.Page();
         page.Add(Head.Of("Market", Reload));
@@ -805,11 +835,12 @@ public sealed class MarketPage : VisualElement, IReloads
         var results = SportsUI.Group("market-results");
         var filters = SportsUI.Group("market-filters", search, kinds);
         filters.RegisterCallback<GeometryChangedEvent>(e => filters.EnableInClassList("side-by-side", e.newRect.width >= 480));
-        var cards = d.listings.Select(listing => (listing, card: Listing(listing, d.clubs, mine.Contains(listing.SellerClubId)))).ToList();
+        var cards = d.listings.Where(l => !hidden.Contains(l.SellerClubId))
+            .Select(listing => (listing, card: Listing(listing, d.clubs, mine.Contains(listing.SellerClubId)))).ToList();
         foreach (var (label, value) in new[] { ("All", (string)null), ("Sales", "sale"), ("Loans", "loan") })
             kinds.Add(Kit.Chip(label, kind == value, () => { kind = value; Render(); }));
         search.RegisterValueChangedCallback(e => { query = e.newValue; Render(); });
-        if (d.listings.Count > 0) listings.Add(filters);
+        if (cards.Count > 0) listings.Add(filters);
         listings.Add(results);
         void Render()
         {

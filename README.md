@@ -13,9 +13,10 @@ architecture page's "The p11-app" section.
   (macOS Keychain first, ADR-0292). Desktop remembers the last successful server. Phones use
   prompteleven.com and Android protects the session through Keystore.
 - **Home** opens after sign-in or session restoration. The existing `/clubs` route serves Home.
-  A manager can create a first club with one squad. The app preserves access to existing clubs
-  and teams and lets an empty club recover its first team. The server still supports multiple clubs.
-  A single team opens directly to Players, Tactics, Matches or Training from the Home shortcuts.
+  Unity manages the first club returned by the server, currently the oldest by creation time.
+  Other clubs remain on the account. The selected club keeps its existing teams and can recover
+  a missing first team. Home shortcuts open its main team. Wallet totals and history include
+  the personal Wallet and the selected club only. New managers can create a first club with one squad.
 - **Watch**, as the web app's: live and past Matches, the User's own first, paged, in parts, searched.
 - **The Stadium Viewer**: the earlier lab's stadium, footballers, referees and ad boards, moved onto P11's
   engine; it does everything P11's web viewer does, no web interface needed (ADR-0294).

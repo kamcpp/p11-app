@@ -83,6 +83,47 @@ public sealed class P11App : MonoBehaviour
     VisualElement root, pages, viewerBar, cards;
     AppFrame frame;
     P11.Protocol.Rest.ClubOut managerClub;
+    // A notification or a restored link can arrive before Home has set the header.
+    internal async Task<P11.Protocol.Rest.ClubOut> CurrentClub()
+    {
+        if (managerClub != null) return managerClub;
+        return (await Session.Api.ManagerClubs()).FirstOrDefault();
+    }
+
+    internal async Task CheckManagerClub(string id)
+    {
+        if (id == null) return;
+        var active = await CurrentClub();
+        if (active != null && active.Id != id)
+            throw new System.InvalidOperationException("This link is outside your active club. Return to Home.");
+    }
+
+    // Watch ownership on the server covers the account. Only the active club can issue commands here.
+    internal IWatchApi ClubWatch => new ManagerWatch(this, Watch);
+    sealed class ManagerWatch : IWatchApi
+    {
+        readonly P11App app;
+        readonly IWatchApi source;
+
+        public ManagerWatch(P11App app, IWatchApi source)
+        {
+            this.app = app;
+            this.source = source;
+        }
+
+        public async Task<WatchList> List(string query, string kind, bool mine)
+        {
+            var list = await source.List(query, kind, mine);
+            if (!mine && !list.Live.Concat(list.Past).Any(m => m.Mine || m.TeamId != null)) return list;
+            var club = await app.CurrentClub();
+            bool Outside(WatchItem match) => (mine || match.Mine || match.TeamId != null) &&
+                club?.Teams?.Any(t => t.Id == match.TeamId) != true;
+            list.Live.RemoveAll(Outside);
+            list.Past.RemoveAll(Outside);
+            return list;
+        }
+    }
+
     bool hasTeam = true;
     internal void SetManagerClub(P11.Protocol.Rest.ClubOut club, bool anyTeam)
     {
@@ -151,7 +192,7 @@ public sealed class P11App : MonoBehaviour
             lookup++;
             shell.Resume(previous);
         }
-        browser = new WatchPage(Watch, OpenMatch, browseAll: !mine, navigation: MatchTabs(0),
+        browser = new WatchPage(ClubWatch, OpenMatch, browseAll: !mine, navigation: MatchTabs(0),
             back: Kit.Link("‹  Back to " + label, Return), liveSignal: LiveSignal, leagueOnly: leagueOnly, hasTeam: hasTeam || leagueOnly);
         browser.RegisterCallback<NavigationCancelEvent>(e => { e.StopPropagation(); AppDialog.ClosedFrame = Time.frameCount; Return(); });
         shell.Preview(browser);
@@ -380,7 +421,7 @@ public sealed class P11App : MonoBehaviour
                     if (!other) ShowHome();
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
                     // (the kept sign-in's newest replay, for the meter: P11 todo 2.34)
-                    if (Arg("-p11Match") == "newest" && (await Watch.List(null, null, false)).Past is { Count: > 0 } past) OpenMatch(past[0]);
+                    if (Arg("-p11Match") == "newest" && (await ClubWatch.List(null, null, false)).Past is { Count: > 0 } past) OpenMatch(past[0]);
 #endif
                     return;
                 }
@@ -740,7 +781,16 @@ public sealed class P11App : MonoBehaviour
         int tab = AppFrame.IndexOf(s[0]);
         if (s.Length == 1 && tab >= 0) ShowTab(tab);
         else if (s.Length == 3 && s[0] == "matches" && s[2] == "live") _ = OpenMatchById(s[1]);
-        else if (s.Length == 2 && Pages.TryGetValue(s[0], out var page)) ShowPage(TabOf(s[0]), page(s[1]));
+        else if (s.Length == 2 && Pages.TryGetValue(s[0], out var page))
+        {
+            if (managerClub != null && ((s[0] == "clubs" && s[1] != managerClub.Id) ||
+                (s[0] == "teams" && managerClub.Teams?.Any(t => t.Id == s[1]) != true)))
+            {
+                ShowHome();
+                return;
+            }
+            ShowPage(TabOf(s[0]), page(s[1]));
+        }
     }
 
     /// <summary>The pages opened by an id (a Club, a Team, a Player), each lighting its home tab.</summary>
@@ -893,7 +943,7 @@ public sealed class P11App : MonoBehaviour
             if (tab == 8) picker.Add(MatchTabs(8));
             var api = Session.Api;
             picker.Add(new Loaded<System.Collections.Generic.List<P11.Protocol.Rest.ClubOut>>(
-                api.MyClubs, clubs =>
+                api.ManagerClubs, clubs =>
                 {
                     var choices = SportsUI.Group("team-options");
                     foreach (var club in clubs)
@@ -915,7 +965,7 @@ public sealed class P11App : MonoBehaviour
         }
         VisualElement page = tab switch
         {
-            0 => new WatchPage(Watch, OpenMatch, browseAll: true, navigation: MatchTabs(0), liveSignal: LiveSignal, hasTeam: hasTeam),
+            0 => new WatchPage(ClubWatch, OpenMatch, browseAll: true, navigation: MatchTabs(0), liveSignal: LiveSignal, hasTeam: hasTeam),
             1 => new InvitationsPage(this),
             2 => new ClubsPage(this),
             4 => new LeaguesPage(this, managerClub?.Country),
@@ -1045,7 +1095,7 @@ public sealed class P11App : MonoBehaviour
         bool Current() => this != null && Session == session && request == lookup;
         try
         {
-            var list = await Watch.List(null, null, false);
+            var list = await ClubWatch.List(null, null, false);
             if (!Current()) return;
             var m = System.Linq.Enumerable.FirstOrDefault(System.Linq.Enumerable.Concat(list.Live, list.Past), x => x.MatchId == id);
             if (m != null) OpenMatch(m);
@@ -1084,7 +1134,7 @@ public sealed class P11App : MonoBehaviour
         string club = null, team = null, player = null;
         try
         {
-            var clubs = await api.MyClubs();
+            var clubs = await api.ManagerClubs();
             club = clubs?.FirstOrDefault()?.Id;
             team = clubs?.FirstOrDefault()?.Teams?.FirstOrDefault()?.Id;
             if (team != null) player = (await api.TeamPlayers(team))?.FirstOrDefault()?.Id;
@@ -1095,7 +1145,7 @@ public sealed class P11App : MonoBehaviour
         {
             var link = stop == "@club" ? $"/clubs/{club}" : stop == "@team" ? $"/teams/{team}" : stop == "@player" ? $"/players/{player}" : stop;
             // the friendly's dialogs, seen as well as the pages
-            if (stop == "@invite") FriendlyDialogs.Invite(api, FriendlyDialogs.OwnTeams(await api.MyClubs()), () => { });
+            if (stop == "@invite") FriendlyDialogs.Invite(api, FriendlyDialogs.OwnTeams(await api.ManagerClubs()), () => { });
             else if (stop == "@tokens") frame?.ShowTokens();
             else if (stop == "@finder") _ = ClubFinderDialog.Show(api, team);
             else if (stop != "@tactics") Open(link);

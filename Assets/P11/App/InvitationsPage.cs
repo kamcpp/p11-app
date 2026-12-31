@@ -24,7 +24,7 @@ public sealed class InvitationsPage : VisualElement, IReloads
         heading.AddToClassList("friendly-head");
         Add(heading);
         Add(app.MatchTabs(1));
-        loaded = new Loaded<List<OwnTeam>>(async () => FriendlyDialogs.OwnTeams(await api.MyClubs()),
+        loaded = new Loaded<List<OwnTeam>>(async () => FriendlyDialogs.OwnTeams(await api.ManagerClubs()),
             Build, "Checking teams…");
         Add(loaded);
     }

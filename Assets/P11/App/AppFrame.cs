@@ -113,7 +113,7 @@ public sealed class AppFrame : VisualElement
         header.Add(play);
         wallet = Tool("wallet", P11Icons.Wallet, "Wallet");
         wallet.Add(Kit.Text("Wallet", "wallet-label"));
-        balance = new Button(ShowTokens) { name = "top-tokens", tooltip = "All balances" };
+        balance = new Button(ShowTokens) { name = "top-tokens", tooltip = "Wallet and club balances" };
         balance.AddToClassList("top-tokens");
         balance.Add(P11Icons.Of("coin", 20));
         balanceText = Kit.Text("Tokens", "top-tokens-number");
@@ -200,7 +200,7 @@ public sealed class AppFrame : VisualElement
             button.SetEnabled(false);
             try
             {
-                var own = FriendlyDialogs.OwnTeams(await api.MyClubs());
+                var own = FriendlyDialogs.OwnTeams(await api.ManagerClubs());
                 if (panel == null || Current != origin || AppDialog.Host == null || AppDialog.Host.childCount > 0) return;
                 if (own.Count > 0) dialog(api, own, () =>
                 {
@@ -246,7 +246,9 @@ public sealed class AppFrame : VisualElement
         try
         {
             var w = await api.Wallet();
-            if (read == balanceRead) ShowTotal(w);
+            var id = clubId;
+            if (id == null && w?.Clubs?.Count > 0) id = (await api.ManagerClubs()).FirstOrDefault()?.Id;
+            if (read == balanceRead) ShowTotal(ActiveClub.Funds(w, id));
         }
         catch (Exception) { /* the last one read stays; the next page reads it again */ }
     }
@@ -270,14 +272,14 @@ public sealed class AppFrame : VisualElement
         if (total is not long n)
         {
             balanceText.text = "Tokens";
-            balance.tooltip = "All balances";
+            balance.tooltip = "Wallet and club balances";
             return;
         }
         balanceText.text = narrow ? Fmt.Brief(n) : n.ToString("#,0", System.Globalization.CultureInfo.InvariantCulture);
-        balance.tooltip = "All balances · " + Fmt.Tokens(n);
+        balance.tooltip = "Wallet and club balances · " + Fmt.Tokens(n);
     }
 
-    /// <summary>The Tokens in detail: the User's, each Club's and all together, and the way to the Wallet.</summary>
+    /// <summary>Personal and active club balances, their total and the link to Wallet.</summary>
     internal async void ShowTokens()
     {
         if (api == null) { open?.Invoke("/wallet"); return; }
@@ -290,9 +292,9 @@ public sealed class AppFrame : VisualElement
         try
         {
             var wallet = api.Wallet();
-            var clubs = api.MyClubs();
+            var clubs = api.ManagerClubs();
             await Task.WhenAll(wallet, clubs);
-            var w = wallet.Result;
+            var w = ActiveClub.Funds(wallet.Result, clubs.Result.FirstOrDefault()?.Id);
             if (read == balanceRead) ShowTotal(w);
             if (Total(w) is not long sum) throw new InvalidOperationException("Balance unavailable.");
             if (menu.parent == null) return;

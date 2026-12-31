@@ -1,4 +1,4 @@
-// Home, first-club setup and club management. Existing clubs and teams remain addressable.
+// Home, first-club setup and club management.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -58,7 +58,28 @@ public static class Countries
     public static string Count(long n, string noun) => $"{n} {noun}{(n == 1 ? "" : "s")}";
 }
 
-/// <summary>The User's Clubs as cards, and creating one.</summary>
+/// <summary>Unity manages the first club in server creation order. Keep the REST account data intact.</summary>
+static class ActiveClub
+{
+    internal static List<ClubOut> Only(List<ClubOut> clubs)
+    {
+        if (clubs == null || (clubs.Count > 0 && string.IsNullOrEmpty(clubs[0]?.Id)))
+            throw new InvalidOperationException("Couldn’t verify your club.");
+        return clubs.Take(1).ToList();
+    }
+
+    internal static async Task<List<ClubOut>> ManagerClubs(this P11Rest api) => Only(await api.MyClubs());
+
+    // Wallet balances have their own ordering. Never use a balance's position to select the club.
+    internal static WalletOut Funds(WalletOut wallet, string clubId) => wallet == null ? null : new WalletOut
+    {
+        Wallet = wallet.Wallet,
+        Plan = wallet.Plan,
+        Clubs = wallet.Clubs?.Where(b => clubId != null && b?.ClubId == clubId).ToList()
+    };
+}
+
+/// <summary>Open the first club, start setup or recover a missing first team.</summary>
 public sealed class ClubsPage : VisualElement, IReloads
 {
     readonly P11App app;
@@ -79,7 +100,7 @@ public sealed class ClubsPage : VisualElement, IReloads
     async Task<List<ClubOut>> Load()
     {
         if (app.ClubSetupId != null) return null;
-        return await api.MyClubs() ?? throw new InvalidOperationException("Could not check your clubs.");
+        return await api.ManagerClubs();
     }
 
     async Task<Payment> Quote()
@@ -116,8 +137,8 @@ public sealed class ClubsPage : VisualElement, IReloads
 
     VisualElement Build(List<ClubOut> clubs)
     {
-        var single = clubs?.Count == 1 ? clubs[0] : null;
-        bool hasTeam = clubs?.Any(c => c.Teams?.Count > 0) == true;
+        var single = clubs?.FirstOrDefault();
+        bool hasTeam = single?.Teams?.Count > 0;
         // A slow /clubs response must never replace a newer account's header.
         if (panel != null) app.SetManagerClub(single, hasTeam);
         else RegisterCallbackOnce<AttachToPanelEvent>(_ => app.SetManagerClub(single, hasTeam));
@@ -141,12 +162,12 @@ public sealed class ClubsPage : VisualElement, IReloads
                 }, "Checking setup and prices…", "Club setup is unavailable. You can still watch matches.");
             return ClubHome.Welcome(app, purchase);
         }
-        if (clubs.Count == 1 && clubs[0].Teams?.Count > 0)
-            return ClubHome.Dashboard(app, clubs[0], Reload, position.Page(), activityOpen, open => activityOpen = open);
+        if (hasTeam)
+            return ClubHome.Dashboard(app, single, Reload, position.Page(), activityOpen, open => activityOpen = open);
 
         var page = Kit.Page();
         page.AddToClassList("clubs-page");
-        var head = Kit.Row(Kit.Title(clubs.Count == 1 ? "My Club" : "My Clubs"));
+        var head = Kit.Row(Kit.Title("My Club"));
         head.AddToClassList("page-head");
         head.AddToClassList("clubs-head");
         head.Add(new VisualElement { style = { flexGrow = 1 } });
@@ -154,7 +175,7 @@ public sealed class ClubsPage : VisualElement, IReloads
         page.Add(head);
         var cards = new VisualElement();
         SportsUI.Columns(cards, 1, 322);
-        foreach (var c in clubs) cards.Add(ClubCard(c, () => app.Open($"/clubs/{c.Id}"), api));
+        cards.Add(ClubCard(single, () => app.Open($"/clubs/{single.Id}"), api));
         page.Add(cards);
         return page;
     }
@@ -189,7 +210,7 @@ public sealed class ClubsPage : VisualElement, IReloads
         dialog.ReviewContext = () => $"{name.value.Trim()} · {city.value.Trim()} · {country.value}";
         dialog.Requote = async () =>
         {
-            var clubs = await api.MyClubs() ?? throw new InvalidOperationException("Couldn’t verify your clubs.");
+            var clubs = await api.MyClubs() ?? throw new InvalidOperationException("Couldn’t verify your club.");
             if (clubs.Count > 0)
             {
                 Reload();
@@ -294,6 +315,7 @@ public sealed class ClubPage : VisualElement, IReloads
 
     async Task<ClubOut> Load()
     {
+        await app.CheckManagerClub(clubId);
         return await api.GetClub(clubId) ?? throw new InvalidOperationException("Couldn’t load your club.");
     }
 

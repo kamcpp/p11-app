@@ -226,8 +226,12 @@ public sealed class TeamPage : VisualElement, IReloads
         this.returnPlayer = returnPlayer;
         this.returnIndex = returnIndex;
         style.flexGrow = 1;
-        loaded = new Loaded<TeamOut>(async () => await api.GetTeam(teamId) ??
-            throw new InvalidOperationException("Could not load your team."), Build, "Loading your team…");
+        loaded = new Loaded<TeamOut>(async () =>
+        {
+            var team = await api.GetTeam(teamId) ?? throw new InvalidOperationException("Could not load your team.");
+            await app.CheckManagerClub(team.ClubId);
+            return team;
+        }, Build, "Loading your team…");
         Add(loaded);
     }
 
@@ -1483,7 +1487,9 @@ public sealed class PlayerPage : VisualElement, IReloads
     async Task<(PlayerOut, ClubOut, JToken)> Load()
     {
         var p = await api.GetPlayer(playerId);
-        return (p, p.ClubId == null ? null : await api.GetClub(p.ClubId), await api.ConfigAbilities());
+        var club = p.ClubId == null ? null : await api.GetClub(p.ClubId);
+        if (club?.Mine == true) await app.CheckManagerClub(p.ClubId);
+        return (p, club, await api.ConfigAbilities());
     }
 
     public void Reload() => loaded.Reload();

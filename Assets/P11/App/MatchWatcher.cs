@@ -72,7 +72,7 @@ public sealed class MatchWatcher : VisualElement
                 if (!Active()) return;
                 told = new HashSet<string>((kept ?? "").Split(',').Where(x => x.Length > 0));
             }
-            var list = await app.Watch.List(null, null, false);
+            var list = await app.ClubWatch.List(null, null, false);
             if (!Active()) return;
             app.LiveSignal(list.Live.Count > 0);
             bool changed = false;
