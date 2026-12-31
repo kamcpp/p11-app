@@ -26,6 +26,27 @@ public static class MatchQuality
         return null;
     }
 
+    /// <summary>A whole number a development run asks for, or `otherwise`.</summary>
+    static int Asked(string name, int otherwise)
+    {
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+        if (int.TryParse(P11App.Arg(name), out int asked)) return asked;
+#endif
+        return otherwise;
+    }
+
+    /// <summary>The 3D Match's share of the screen's resolution each way; the controls and texts over it stay at the screen's own.</summary>
+    static float Scale => Asked("-p11Scale", Now == Level.Light ? 65 : 100) / 100f;
+
+    /// <summary>The Match's camera drawn at that share (Metal and Vulkan; elsewhere nothing changes).</summary>
+    public static void Draw(Camera camera)
+    {
+        if (Scale >= 1f) return;
+        camera.allowDynamicResolution = true;
+        ScalableBufferManager.ResizeBuffers(Scale, Scale);
+        Debug.Log($"[p11] the 3D drawn at {ScalableBufferManager.widthScaleFactor:0.00} of {camera.pixelWidth}x{camera.pixelHeight}");
+    }
+
     /// <summary>The settings before the stadium's lights are made.</summary>
     public static void Apply()
     {
@@ -38,6 +59,8 @@ public static class MatchQuality
         QualitySettings.shadowCascades = light ? 2 : 4;
         QualitySettings.pixelLightCount = light ? 1 : Mathf.Max(5, QualitySettings.pixelLightCount);
         QualitySettings.anisotropicFiltering = light ? AnisotropicFiltering.Enable : AnisotropicFiltering.ForceEnable;
-        Debug.Log($"[p11] the picture: {Now}, {SystemInfo.systemMemorySize} MB, {SystemInfo.deviceModel}");
+        // the stadium's and the Players' textures at half their size: a quarter of their memory (the pages' art keeps its own)
+        QualitySettings.globalTextureMipmapLimit = Asked("-p11Mips", light ? 1 : 0);
+        Debug.Log($"[p11] the picture: {Now}, 3D at {Scale:0.00}, textures {QualitySettings.globalTextureMipmapLimit}, {SystemInfo.systemMemorySize} MB, {SystemInfo.deviceModel}");
     }
 }
