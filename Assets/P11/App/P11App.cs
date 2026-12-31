@@ -982,7 +982,7 @@ public sealed class P11App : MonoBehaviour
             0 => new WatchPage(ClubWatch, OpenMatch, browseAll: true, navigation: MatchTabs(0), liveSignal: LiveSignal, hasTeam: hasTeam),
             1 => new InvitationsPage(this),
             2 => new ClubsPage(this),
-            4 => new LeaguesPage(this, managerClub?.Country),
+            4 => new LeaguesPage(this),
             5 => new MarketPage(this),
             _ => new AccountPage(this),
         };

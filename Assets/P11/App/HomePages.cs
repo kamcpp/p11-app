@@ -315,82 +315,45 @@ public sealed class WalletPage : VisualElement, IReloads
 
 }
 
-/// <summary>Leagues and Cups: a country's levels and their standings, the cups and entering one.</summary>
+/// <summary>Standings for the active club’s country and cup entry.</summary>
 public sealed class LeaguesPage : VisualElement, IReloads
 {
     readonly PagePosition position = new();
     readonly P11Rest api;
-    readonly Loaded<(List<CountryOut> countries, List<CupOut> cups, List<ClubOut> clubs)> loaded;
-    string country;
-
-    bool showCups;
-    string homeCountry;
+    readonly Loaded<(ClubOut club, List<CupOut> cups)> loaded;
     readonly P11App app;
+    bool showCups;
 
-    public LeaguesPage(P11App app, string initialCountry = null, bool cups = false)
+    public LeaguesPage(P11App app, bool cups = false)
     {
         this.app = app;
-        country = homeCountry = initialCountry;
         showCups = cups;
         api = app.Session.Api;
         style.flexGrow = 1;
-        loaded = new Loaded<(List<CountryOut>, List<CupOut>, List<ClubOut>)>(async () =>
-        {
-            return (await api.Countries() ?? throw new InvalidOperationException("Countries unavailable."),
-                await api.Cups() ?? new List<CupOut>(),
-                await api.ManagerClubs());
-        }, Build, "Loading the leagues and cups…");
+        loaded = new Loaded<(ClubOut, List<CupOut>)>(async () =>
+            ((await api.ManagerClubs()).FirstOrDefault(), await api.Cups() ?? new List<CupOut>()),
+            Build, "Loading competitions…");
         Add(loaded);
     }
 
     public void Reload() => loaded.Reload();
 
-    VisualElement Build((List<CountryOut> countries, List<CupOut> cups, List<ClubOut> clubs) d)
+    VisualElement Build((ClubOut club, List<CupOut> cups) d)
     {
         var page = position.Page();
         page.AddToClassList("leagues-page");
         var head = Head.Of("Competitions", Reload);
         head.AddToClassList("league-head");
         page.Add(head);
-        homeCountry ??= d.clubs.Count == 1 ? d.clubs[0].Country : null;
-        country ??= homeCountry;
-        var clubTeams = new HashSet<string>(d.clubs.SelectMany(c => c.Teams ?? new List<TeamSummary>())
-            .Select(t => t.Id).Where(id => !string.IsNullOrEmpty(id)));
-        var labels = d.countries.Select(c => $"{c.Name}: {Countries.Count(c.Levels ?? 0, "level")}, {Countries.Count(c.Teams ?? 0, "Team")}").ToList();
-        // the first Club's country's League, until another is chosen (P11 todo 2.15)
-        country ??= HomeCountry(d.clubs, d.countries);
-        string CountryName(string code) => d.countries.FirstOrDefault(c => c.Country == code)?.Name ?? Countries.Name(code);
-        bool hasHome = !string.IsNullOrEmpty(homeCountry) && clubTeams.Count > 0;
-        var pick = new DropdownField(labels, d.countries.FindIndex(c => c.Country == country));
-        pick.AddToClassList("form-field");
-        pick.AddToClassList("country-selector");
-        pick.formatSelectedValueCallback = v => string.IsNullOrEmpty(v) ? "Standings by country" : v;
-        var picker = SportsUI.Group("league-selector", pick, P11Icons.Of("globe", 18));
-        bool beside = false;
-        page.RegisterCallback<GeometryChangedEvent>(_ =>
-        {
-            float width = page.contentViewport.layout.width;
-            bool wide = width >= 510;
-            head.EnableInClassList("compact-head", width < 904);
-            picker.style.width = wide ? Mathf.Min(350, width - 278) : StyleKeyword.Auto;
-            if (wide == beside) return;
-            beside = wide;
-            if (wide) head.Insert(2, picker);
-            else page.Insert(1, picker);
-        });
+        var code = d.club?.Country;
+        var teams = (d.club?.Teams ?? new List<TeamSummary>()).Where(t => !string.IsNullOrEmpty(t?.Id))
+            .Select(t => (club: d.club, team: t)).ToList();
+        var clubTeams = new HashSet<string>(teams.Select(t => t.team.Id));
         var cupList = SportsUI.Group("cup-list");
         var cupSection = SportsUI.Group("cup-section", Kit.Heading("Cups"), cupList);
         var league = new VisualElement();
         var tabs = SportsUI.Group("tabs");
-        void ReturnHome()
-        {
-            int home = d.countries.FindIndex(c => c.Country == homeCountry);
-            pick.SetValueWithoutNotify(home < 0 ? null : labels[home]);
-            Show(homeCountry);
-        }
-        Button leagueTab = null;
-        leagueTab = Kit.Tab(hasHome && country == homeCountry ? "My league" : "Standings", () => Select(false));
-        tabs.Add(leagueTab);
+        tabs.Add(Kit.Tab("My league", () => Select(false)));
         tabs.Add(Kit.Tab("Cups", () => Select(true)));
         page.Add(tabs);
         void Select(bool cups)
@@ -398,31 +361,30 @@ public sealed class LeaguesPage : VisualElement, IReloads
             showCups = cups;
             tabs[0].EnableInClassList("on", !cups);
             tabs[1].EnableInClassList("on", cups);
-            league.style.display = picker.style.display = cups ? DisplayStyle.None : DisplayStyle.Flex;
+            league.style.display = cups ? DisplayStyle.None : DisplayStyle.Flex;
             cupSection.style.display = cups ? DisplayStyle.Flex : DisplayStyle.None;
-            if (cups || league.childCount > 0) return;
-            if (!string.IsNullOrEmpty(country)) Show(country);
-            else league.Add(Kit.Text(labels.Count == 0 ? "No league tables available." :
-                "Choose a country to browse its standings.", "empty"));
+            if (!cups && league.childCount == 0) ShowLeague();
         }
-        void Show(string code)
+        void ShowLeague()
         {
-            country = code;
             league.Clear();
-            bool home = hasHome && code == homeCountry;
-            leagueTab.text = home ? "My league" : "Standings";
-            if (!home && hasHome)
-                league.Add(Kit.Link($"‹  My league · {CountryName(homeCountry)}", ReturnHome));
+            if (string.IsNullOrWhiteSpace(code) || clubTeams.Count == 0)
+            {
+                league.Add(Kit.Text(d.club == null ? "Create a club to see your league." :
+                    "Your team’s league is unavailable.", "empty"));
+                league.Add(Kit.Link("Go to Home", () => app.Open("/clubs")));
+                return;
+            }
             var routes = SportsUI.Group("league-actions");
-            if (clubTeams.Count > 0) routes.Add(Kit.Link("Club fixtures", () =>
+            routes.Add(Kit.Link("Club fixtures", () =>
             {
                 if (clubTeams.Count == 1) app.ShowPage(8, new TeamPage(app, clubTeams.First(), 2, fromHome: true,
-                    homeClub: d.clubs.First(c => c.Teams?.Count > 0)));
+                    homeClub: d.club));
                 else app.Open("/matches");
             }));
-            routes.Add(Kit.Link(home ? "Watch our league" : "Watch leagues", () => app.WatchLeague(home)));
+            routes.Add(Kit.Link("Watch our league", () => app.WatchLeague(mine: true)));
             league.Add(routes);
-            string name = CountryName(code);
+            string name = Countries.Name(code);
             async Task<List<LevelOut>> Read()
             {
                 try { return await api.CountryLeague(code) ?? throw new InvalidOperationException("Standings unavailable."); }
@@ -436,26 +398,19 @@ public sealed class LeaguesPage : VisualElement, IReloads
                 var result = Levels(code, levels, clubTeams);
                 var rows = levels.SelectMany(l => l.Standings ?? new List<StandingRow>()).ToList();
                 string message = rows.Count == 0 ? $"{name} · No standings published yet." :
-                    home && !rows.Any(r => clubTeams.Contains(r.TeamId)) ?
+                    !rows.Any(r => clubTeams.Contains(r.TeamId)) ?
                     $"{name} · Your team isn’t in the published standings. Placement is unconfirmed." : null;
                 if (message != null)
                     result.Insert(0, SportsUI.Group("league-empty", Kit.Text(message, "league-summary"),
-                        Kit.Link("Refresh standings", () => Show(code))));
+                        Kit.Link("Refresh standings", ShowLeague)));
                 return result;
             }, "Loading the league…", $"{name} · Couldn’t load standings."));
         }
-        pick.RegisterValueChangedCallback(e =>
-        {
-            int i = labels.IndexOf(e.newValue);
-            if (i >= 0) Show(d.countries[i].Country);
-        });
-        page.Add(picker);
         page.Add(league);
         page.Add(cupSection);
         if (d.cups.Count == 0) cupList.Add(Kit.Text("No cups available right now.", "empty"));
         Select(showCups);
         SportsUI.Columns(cupList, 2, 250, gap: 8);
-        var teams = d.clubs.SelectMany(c => (c.Teams ?? new List<TeamSummary>()).Select(t => (club: c, team: t))).ToList();
         Task<PricesOut> prices = null;
         foreach (var c in d.cups.OrderByDescending(Available).ThenBy(c => c.StartsAt))
         {
@@ -503,13 +458,6 @@ public sealed class LeaguesPage : VisualElement, IReloads
     internal static string Places(CupOut cup) => cup.MaxEntries is long limit && cup.Entries is long taken
         ? Available(cup) ? $"{limit - taken} places left · {taken}/{limit} entered" : $"{taken} of {limit} entries"
         : "Entry count unavailable";
-
-    /// <summary>The country of the User's first Club, if it has a League; none without a Club.</summary>
-    public static string HomeCountry(List<ClubOut> clubs, List<CountryOut> countries)
-    {
-        string home = clubs.FirstOrDefault()?.Country;
-        return home != null && countries.Any(c => c.Country == home) ? home : null;
-    }
 
     static VisualElement Levels(string code, List<LevelOut> levels, HashSet<string> clubTeams)
     {

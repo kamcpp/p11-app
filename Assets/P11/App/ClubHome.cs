@@ -129,7 +129,7 @@ static class ClubHome
             catch (Exception) { /* Keep My league available for retry. */ }
         }
         head.Insert(2, league);
-        head.Insert(3, Kit.Link("All cups", () => app.ShowPage(4, new LeaguesPage(app, club.Country, cups: true))));
+        head.Insert(3, Kit.Link("All cups", () => app.ShowPage(4, new LeaguesPage(app, cups: true))));
         page.Add(head);
         var actions = SportsUI.Group("home-actions");
         void Open(int tab) => app.ShowPage(AppFrame.IndexOf("clubs"),
@@ -226,7 +226,7 @@ static class ClubHome
                 cups.Add(new Loaded<List<CupOut>>(api.Cups, list =>
                 {
                     var cup = list?.FirstOrDefault(LeaguesPage.Available);
-                    if (cup == null) return Kit.Link("Browse cups", () => app.ShowPage(4, new LeaguesPage(app, club.Country, true)));
+                    if (cup == null) return Kit.Link("Browse cups", () => app.ShowPage(4, new LeaguesPage(app, cups: true)));
                     var summary = Kit.Text(LeaguesPage.Places(cup), "muted");
                     summary.RegisterCallbackOnce<AttachToPanelEvent>(async _ =>
                     {

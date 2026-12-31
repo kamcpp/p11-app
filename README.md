@@ -77,8 +77,8 @@ Android Back closes the current dialog, menu or viewer before returning to the p
   the account has no teams. Failed refreshes on Home and Watch label the last scores and show the local
   update time. Live substitutions require review of both players and recheck eligibility
   when the manager confirms.
-- Competitions opens the club country's league and includes a Cups tab. Managers can
-  browse other countries without changing their club. Standings link to club fixtures
+- Competitions shows My league for the active club’s country and a Cups tab.
+  Standings link to club fixtures
   and league-filtered Watch. Missing standings do not confirm a team's placement.
 - Market groups Browse, Signings, Offers and Listings. Home highlights the first open
   bid it finds. Received shows pending bids as each listing loads. Sent shows receipts

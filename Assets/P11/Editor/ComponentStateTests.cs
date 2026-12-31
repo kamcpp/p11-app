@@ -172,17 +172,6 @@ public class ComponentStateTests
         Assert.AreEqual(local.ToString("dd MMM yyyy · HH:mm", System.Globalization.CultureInfo.InvariantCulture), Fmt.LocalTime(m.KickoffAt));
     }
 
-    [Test]
-    public void TheLeaguesPageOpensAtTheFirstClubsCountry()
-    {
-        // P11 todo 2.15
-        var countries = new List<Rest.CountryOut> { new Rest.CountryOut { Country = "DE" }, new Rest.CountryOut { Country = "NL" } };
-        List<Rest.ClubOut> Clubs(params string[] codes) => codes.Select(c => new Rest.ClubOut { Country = c }).ToList();
-        Assert.AreEqual("NL", LeaguesPage.HomeCountry(Clubs("NL", "DE"), countries));
-        Assert.IsNull(LeaguesPage.HomeCountry(Clubs(), countries));
-        Assert.IsNull(LeaguesPage.HomeCountry(Clubs("FR"), countries), "no League there");
-    }
-
     [UnityTest]
     public IEnumerator TopBarFitsTheClubAndAccountControlsOnEveryWidthAndOpensTheBalances()
     {

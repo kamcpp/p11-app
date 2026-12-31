@@ -478,8 +478,6 @@ Button.event-entry:hover, Button.event-entry:focus { background-color: #16414F; 
 .team-summary { flex: 1; min-width: 0; }
 .team-summary .card-title { white-space: normal; }
 .narrow .team-card .team-strip { height: 94px; }
-.country-selector { width: 350px; max-width: 100%; margin-bottom: 8px; }
-.country-selector .unity-base-field__input { background-color: #192b3c; border-left-color: var(--cyan); }
 .competition.across { flex-direction: row; align-items: flex-start; }
 .competition.across > .cup-section { padding-left: 22px; }
 .cup-card { overflow: hidden; min-height: 232px; padding: 20px; border-width: 1px; border-color: #39425a; justify-content: center; background-color: #1c2a43; }
@@ -532,9 +530,6 @@ Button.event-entry:hover, Button.event-entry:focus { background-color: #16414F; 
 .across .cloth { width: 46%; max-width: 372px; }
 .across .cloth-space { max-width: 320px; }
 .league-head { flex-wrap: nowrap; }
-.league-selector { justify-content: center; max-width: 100%; }
-.league-selector > .icon { position: absolute; left: 12px; top: 16px; -unity-background-image-tint-color: var(--cyan); }
-.league-selector .country-selector .unity-base-field__input { padding-left: 36px; }
 .small .league-head .display { font-size: 24px; }
 .narrow .league-head .p11-mark { display: none; }
 .market-copy { flex: 1; min-width: 0; padding-right: 8px; }
@@ -681,7 +676,6 @@ Button.event-entry:hover, Button.event-entry:focus { background-color: #16414F; 
 .invitation-empty .icon { -unity-background-image-tint-color: var(--cyan); margin-bottom: 8px; }
 .invitation-empty Label { white-space: normal; -unity-text-align: middle-center; margin: 3px 0; }
 
-.league-selector > .icon { left: 10px; top: 15px; }
 .fixture-when { color: var(--muted); font-size: 13px; white-space: normal; }
 .matches-page .heading, .market-page .heading { margin: 0; }
 .matches-page .section-row, .market-page .section-row { margin: 8px 0; }
@@ -707,7 +701,6 @@ Button.event-entry:hover, Button.event-entry:focus { background-color: #16414F; 
 .small .team-heading .link { margin-right: 3px; padding: 0; }
 .small .team-heading .page-title { font-size: 22px; }
 .small .save-slot .action { margin: 0; }
-.small .league-selector .country-selector .unity-base-popup-field__text { font-size: 13px; }
 .across .club-banner { min-height: 168px; }
 .balances .token-value { color: var(--off-white); }
 .narrow .balances .token-card { padding: 12px; }
@@ -949,13 +942,6 @@ Button.open-card Label { -unity-text-align: middle-left; }
 .narrow .invitation-page .invitation-actions > Button { flex-grow: 1; }
 
 /* Competition summaries */
-.leagues-page .compact-head .display { font-size: 23px; }
-.leagues-page .compact-head .league-selector { min-width: 0; margin: 0; }
-.leagues-page .league-head .country-selector { margin-bottom: 0; }
-.leagues-page .compact-head .country-selector { width: 100%; }
-.leagues-page .league-selector .country-selector .unity-base-popup-field__text { flex: 1; margin: 0; padding: 0; }
-.leagues-page .compact-head .country-selector .unity-base-popup-field__text { font-size: 13px; }
-.leagues-page .league-selector .country-selector .unity-base-popup-field__arrow { flex-shrink: 0; }
 .leagues-page .compact-cup { min-height: 178px; padding: 11px; }
 .leagues-page .compact-cup .page-title { font-size: 23px; }
 .leagues-page .compact-cup Label, .leagues-page .league-copy Label { padding: 0; margin: 0; }

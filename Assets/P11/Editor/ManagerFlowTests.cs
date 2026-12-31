@@ -398,7 +398,6 @@ public class ManagerFlowTests
         SetUpMarket();
         offline.Replies["GET /clubs"] = "[{'id':'c','name':'Atlas FC','country':'ES','teams':[{'id':'t','name':'Atlas FC'}]}]";
         offline.Replies["GET /teams/t"] = "{'id':'t','fit':9,'squad':22}";
-        offline.Replies["GET /countries"] = "[{'country':'ES','name':'Spain'}]";
         offline.Replies["GET /countries/ES/league"] = "[{'name':'Spain','standings':[{'team_id':'t','position':2}]}]";
         offline.Replies["GET /fixtures"] = "[{'id':'s','status':'scheduled','kickoff_at':'2027-01-02T18:30:00Z'}]";
         app.Open("/clubs");
@@ -1535,11 +1534,33 @@ public class ManagerFlowTests
     }
 
     [UnityTest]
+    public IEnumerator CompetitionsUsesOnlyTheFirstClubsCountryEvenWhenOpenedFromCups()
+    {
+        offline.Replies["GET /clubs"] = "[{'id':'c','country':'NL','teams':[{'id':'t'}]}," +
+            "{'id':'other','country':'DE','teams':[{'id':'other-team'}]}]";
+        const string table = "GET /countries/NL/league";
+        offline.Replies[table] = "[{'name':'Netherlands','standings':[{'team_id':'t','position':1}]}]";
+        var page = new LeaguesPage(app, cups: true);
+        app.ShowPage(4, page);
+        yield return Until(() => Find("Cups")?.ClassListContains("on") == true);
+        Assert.IsFalse(offline.Calls.Any(key => key.StartsWith("GET /countries")));
+        Press(Find("My league"));
+        yield return Until(() => root.Q(className: "own-standing") != null);
+        Assert.IsNull(page.Q<DropdownField>());
+        offline.Replies["GET /clubs"] = "[]";
+        page.Reload();
+        yield return Until(() => Find("Go to Home") != null);
+        Assert.IsNull(page.Q(className: "standings"));
+        Assert.IsNull(page.Q<DropdownField>());
+        CollectionAssert.AreEqual(new[] { table }, offline.Calls.Where(key => key.StartsWith("GET /countries")));
+    }
+
+    [UnityTest]
     public IEnumerator LeagueShowsPublicationGapsAndKeepsTheAssignedCountry()
     {
         const string table = "GET /countries/ES/league";
         offline.Replies["GET /clubs"] = "[{'id':'c','country':'ES','teams':[{'id':'t'}]}]";
-        offline.Replies["GET /countries"] = "[{'country':'ES','name':'Spain'},{'country':'PT','name':'Portugal'}]";
+        offline.Fail.Add("GET /countries");
         offline.Replies["GET /watch"] = "{'live':[],'past':[]}";
         offline.Replies[table] = "[]";
         app.Open("/leagues");
@@ -1549,11 +1570,13 @@ public class ManagerFlowTests
         Press(Find("Refresh standings"));
         yield return Until(() => root.Q(className: "standings") != null);
         StringAssert.Contains("unconfirmed", root.Q<Label>(className: "league-summary").text);
-        root.Q<DropdownField>(className: "country-selector").index = 1;
-        yield return Until(() => Find("‹  My league · Spain") != null);
-        Assert.IsTrue(Find("Standings").ClassListContains("on"));
+        Assert.IsNull(root.Q(className: "leagues-page").Q<DropdownField>());
+        Press(Find("Cups"));
+        Press(Find("My league"));
+        Assert.AreEqual(2, offline.Calls.Count(key => key == table));
+        Assert.IsFalse(offline.Calls.Contains("GET /countries"));
         offline.Fail.Add(table);
-        Press(Find("‹  My league · Spain"));
+        Press(Find("Refresh standings"));
         yield return Until(() => Find("Retry") != null);
         Assert.IsTrue(Find("My league").ClassListContains("on"));
         Assert.IsNull(Find("Refresh standings"));
@@ -1679,11 +1702,10 @@ public class ManagerFlowTests
     public IEnumerator OpenCupShowsVerifiedPriceAndRemainingPlacesBeforeAnyPayment()
     {
         SetUpWallet();
-        offline.Replies["GET /countries"] = "[]";
         offline.Replies["GET /cups"] = "[{'id':'full','status':'open','name':'Full','entries':16,'max_entries':16}," +
             "{'id':'new','status':'open','name':'New','entries':12,'max_entries':16,'fee_item':'cup_entry'}]";
         offline.Replies["GET /prices"] = "{'prices':{'cup_entry':350}}";
-        app.ShowPage(4, new LeaguesPage(app, "ES", cups: true));
+        app.ShowPage(4, new LeaguesPage(app, cups: true));
         yield return Until(() => root.Query<Label>().ToList().Any(l => l.text == "Entry · 350 Tokens"));
         var first = root.Q(className: "cup-card");
         Assert.IsTrue(first.Query<Label>().ToList().Any(l => l.text.Contains("4 places left")));
