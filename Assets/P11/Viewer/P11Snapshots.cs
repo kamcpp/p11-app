@@ -74,6 +74,22 @@ namespace P11.Viewer
         long callAtMs = -1;
         bool kickOffWaiting;
 
+        /// <summary>Half-time's break has a frame every half second, five snapshots' time.</summary>
+        const int BreakSnapshots = 5;
+        /// <summary>Lost frames of the break are made up for so far, 5 seconds.</summary>
+        const int MostSnapshots = 50;
+
+        /// <summary>The snapshots of the time a frame stands for, 100 ms each: one, but in half-time's break, so the Players
+        /// change ends in real time (each frame taken for 100 ms, they ran a tenth of a second and stood for four: kam, "in
+        /// the half break, why are they lagging when changing the sides?", P11 todo 2.6j).</summary>
+        public IEnumerable<StadiumSnapshot> Span(MatchFrame f)
+        {
+            int spans = 1;
+            if (f.Phase == Phase.HalfTime && previous?.Phase == Phase.HalfTime && previous.Tick == f.Tick && f.PauseFrame > previous.PauseFrame)
+                spans = (int)Math.Min(MostSnapshots, (f.PauseFrame - previous.PauseFrame) * BreakSnapshots);
+            for (int i = 0; i < spans; i++) yield return From(f);
+        }
+
         /// <summary>The snapshot of a frame, the one before it giving velocities and kicks.</summary>
         public StadiumSnapshot From(MatchFrame f)
         {
@@ -211,7 +227,6 @@ namespace P11.Viewer
                     Keeper = p.Goalkeeper,
                     Captain = Captains.Contains(p.PlayerId),
                     Cautioned = p.Cautioned,
-                    Bot = p.PlayerId.StartsWith("bot-", StringComparison.Ordinal),
                     X = p.X - HalfLength,
                     Y = p.Y - HalfWidth,
                     Facing = p.Heading,

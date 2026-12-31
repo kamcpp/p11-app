@@ -20,16 +20,6 @@ namespace P11.Protocol
         };
     }
 
-    /// <summary>A Team's line on its Club's card: its kind and its Players, its name only when it is not the Club's.</summary>
-    public static class TeamLine
-    {
-        public static string Of(string club, string team, string kind, string players)
-        {
-            string what = kind == "youth" ? "youth team" : "Team";
-            return team == club ? $"{char.ToUpperInvariant(what[0])}{what.Substring(1)}, {players}" : $"{team}: {what}, {players}";
-        }
-    }
-
     public static class Friendlies
     {
         /// <summary>Whether a Match is a friendly between Clubs (both sides a Team).</summary>
@@ -51,6 +41,10 @@ namespace P11.Protocol
             asap ? "as soon as both confirm"
                 : DateTime.TryParse(at, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal, out var t)
                     ? t.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) : at;
+
+        /// <summary>Whether Jev plays the side <c>teamId</c> of a friendly (P11 ADR-0470); the API tells it to the User who
+        /// holds the side only.</summary>
+        public static bool JevOf(MatchOut m, string teamId) => (m.HomeTeamId == teamId ? m.HomeJev : m.AwayJev) == true;
 
         /// <summary>Where a friendly between Clubs stands, seen from the side <c>teamId</c>.</summary>
         public static string State(MatchOut m, string teamId)

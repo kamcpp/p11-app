@@ -7,24 +7,24 @@ using P11.Protocol;
 using P11.Protocol.Rest;
 using UnityEngine.UIElements;
 
-public sealed class InvitationsPage : VisualElement
+public sealed class InvitationsPage : VisualElement, IReloads
 {
     readonly P11Rest api;
     readonly P11App app;
-    readonly Loaded<(List<OwnTeam> own, List<(TeamOut team, List<MatchOut> fixtures)> teams)> loaded;
+    readonly Loaded<List<(TeamOut team, List<MatchOut> fixtures)>> loaded;
 
     public InvitationsPage(P11App app)
     {
         this.app = app;
         api = app.Session.Api;
         style.flexGrow = 1;
-        loaded = new Loaded<(List<OwnTeam>, List<(TeamOut, List<MatchOut>)>)>(Load, Build, "Loading the invitations…");
+        loaded = new Loaded<List<(TeamOut, List<MatchOut>)>>(Load, Build, "Loading the invitations…");
         Add(Kit.Title("Matches"));
         Add(app.MatchTabs(1));
         Add(loaded);
     }
 
-    async Task<(List<OwnTeam>, List<(TeamOut, List<MatchOut>)>)> Load()
+    async Task<List<(TeamOut team, List<MatchOut> fixtures)>> Load()
     {
         var all = new List<(TeamOut, List<MatchOut>)>();
         var clubs = await api.MyClubs() ?? new List<ClubOut>();
@@ -32,31 +32,22 @@ public sealed class InvitationsPage : VisualElement
             foreach (var t in club.Teams ?? new List<TeamSummary>())
                 if (await api.GetTeam(t.Id) is TeamOut team)
                     all.Add((team, await api.Fixtures(t.Id, 100) ?? new List<MatchOut>()));
-        return (FriendlyDialogs.OwnTeams(clubs), all);
+        return all;
     }
 
     internal static bool NeedsReply(MatchOut match, string teamId) =>
         match.Status == "invited" ? match.AwayTeamId == teamId :
         match.Status == "accepted" && (match.HomeTeamId == teamId ? match.HomeConfirmed : match.AwayConfirmed) != true;
 
-    void Reload() => loaded.Reload("Loading the invitations…");
+    public void Reload() => loaded.Reload("Loading the invitations…");
 
-    VisualElement Build((List<OwnTeam> own, List<(TeamOut team, List<MatchOut> fixtures)> teams) d)
+    VisualElement Build(List<(TeamOut team, List<MatchOut> fixtures)> teams)
     {
-        var (own, teams) = d;
         var page = Kit.Page();
         page.AddToClassList("invitation-page");
         var head = Head.Of("Invitations", null);
         head.AddToClassList("invitation-head");
         page.Add(head);
-        // a friendly invited from here too, as on the Clubs page (kam, 2026-12-30)
-        if (own.Count > 0)
-        {
-            var invite = Kit.Row(Kit.Button("Invite a team", () => FriendlyDialogs.Invite(api, own, Reload)),
-                Kit.Button("Play a bot", () => FriendlyDialogs.PlayBot(api, own, Reload), outline: true));
-            invite.name = "invitations-friendly";
-            head.Add(invite);
-        }
         int count = teams.Sum(t => Invitations.Open(t.fixtures, t.team.Id).Count);
         int replies = teams.Sum(t => Invitations.Open(t.fixtures, t.team.Id).Count(m => NeedsReply(m, t.team.Id)));
         if (panel != null) app.InvitationCount(replies);
@@ -115,7 +106,7 @@ public sealed class InvitationsPage : VisualElement
         {
             try
             {
-                int n = Invitations.Waiting(await api.Fixtures(teamId, 100));
+                int n = (await api.Fixtures(teamId, 100))?.Count(m => NeedsReply(m, teamId)) ?? 0;
                 if (n == 0) return;
                 count.text = n == 1 ? "1 invitation" : $"{n} invitations";
                 count.style.display = DisplayStyle.Flex;

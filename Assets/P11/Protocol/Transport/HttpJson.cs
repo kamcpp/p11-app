@@ -32,8 +32,17 @@ namespace P11.Protocol.Transport
                 catch (Newtonsoft.Json.JsonException) { }
                 throw new ApiException((int)resp.StatusCode, code, message);
             }
-            return string.IsNullOrWhiteSpace(text) ? JValue.CreateNull() : JToken.Parse(text);
+            return string.IsNullOrWhiteSpace(text) ? JValue.CreateNull() : Read(text);
         }
+
+        static readonly Newtonsoft.Json.JsonSerializerSettings AsWritten = new Newtonsoft.Json.JsonSerializerSettings
+        {
+            DateParseHandling = Newtonsoft.Json.DateParseHandling.None
+        };
+
+        /// <summary>An answer with its times as written: Json.NET would turn "…T09:20:00Z" into a date and give it back
+        /// without its zone, so every time was shown in UTC instead of the User's own (P11 todo 2.28).</summary>
+        public static JToken Read(string text) => Newtonsoft.Json.JsonConvert.DeserializeObject<JToken>(text, AsWritten);
 
         public static async Task<byte[]> Bytes(HttpClient http, string url, string token)
         {

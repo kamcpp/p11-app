@@ -175,6 +175,40 @@ namespace P11.Tests
         }
 
         [Test]
+        public void ThePlayersChangeEndsInRealTimeThoughABreakFrameComesEveryHalfSecond()
+        {
+            var snapshots = new P11Snapshots();
+            snapshots.From(Frame(499, 3f, 0f));
+            var whistle = snapshots.Span(Frame(500, 101f, 0f, Phase.HalfTime)).Single();
+            float at = whistle.Players[0].X;
+            long time = whistle.SimMs;
+            // 35 seconds of the break, one of its frames lost on the way
+            for (uint n = 1; n <= 70; n++)
+            {
+                if (n == 9) continue;
+                var frame = Frame(500, 101f, 0f, Phase.HalfTime);
+                frame.PauseFrame = n;
+                foreach (var s in snapshots.Span(frame))
+                {
+                    Assert.AreEqual(time + 100, s.SimMs, "no gap");
+                    Assert.That(s.Players[0].X - at, Is.InRange(0f, .361f), "a jog");
+                    (time, at) = (s.SimMs, s.Players[0].X);
+                }
+                Assert.AreEqual(whistle.SimMs + n * 500, time, "as long as it took");
+            }
+            Assert.AreEqual(100.5f - P11Snapshots.HalfLength, at, "across the pitch");
+            Assert.AreEqual(1, snapshots.Span(Frame(501, 52f, 0f, Phase.SecondHalf)).Count());
+        }
+
+        [Test]
+        public void ABreakJoinedPartwayBeginsWithOneSnapshot()
+        {
+            var frame = Frame(500, 101f, 0f, Phase.HalfTime);
+            frame.PauseFrame = 200;
+            Assert.AreEqual(1, new P11Snapshots().Span(frame).Count());
+        }
+
+        [Test]
         public void JoiningAtHalfTimeUsesTheCurrentFormation()
         {
             var frame = Frame(500, 101f, 0f, Phase.HalfTime);
@@ -1012,7 +1046,7 @@ namespace P11.Tests
             var s = snapshots.From(f);
             var p9 = s.Players.Single(p => p.Id == "p9");
             Assert.AreEqual((true, true, false), (p9.Captain, p9.Cautioned, p9.Bot));
-            Assert.IsTrue(s.Players.Single(p => p.Id == "bot-m1-a-7").Bot);
+            Assert.IsFalse(s.Players.Single(p => p.Id == "bot-m1-a-7").Bot, "nothing tells a Bot's Player (P11 ADR-0483)");
             // on the label over the head (as the web viewer's)
             Assert.AreEqual("A9 (C) <color=#FFD21F>▮</color>", Vexus.Viewer.World.ViewerLabels.Marked("A9", true, true, false));
             Assert.AreEqual("<color=#FF8FC8>B7</color>", Vexus.Viewer.World.ViewerLabels.Marked("B7", false, false, true));

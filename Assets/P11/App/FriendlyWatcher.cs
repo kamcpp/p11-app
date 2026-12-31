@@ -12,8 +12,20 @@ public sealed class FriendlyWatcher : VisualElement
 {
     readonly P11App app;
     Dictionary<string, FriendlySeen> seen;
-    string account;
+    string account, looked;
     bool checking;
+
+    /// <summary>How many invitations wait for an answer over all the User's Teams, as last looked at: the number on the
+    /// menu's Invitations and on More (P11 todo 2.25).</summary>
+    public static int Waiting { get; private set; }
+    public static event Action WaitingChanged;
+
+    public static void Tell(int waiting)
+    {
+        if (Waiting == waiting) return;
+        Waiting = waiting;
+        WaitingChanged?.Invoke();
+    }
 
     public FriendlyWatcher(P11App app)
     {
@@ -21,13 +33,22 @@ public sealed class FriendlyWatcher : VisualElement
         pickingMode = PickingMode.Ignore;
         style.position = Position.Absolute;
         schedule.Execute(Look).Every(15000);
+        // signed in: looked at once, not up to 15 s later
+        schedule.Execute(() =>
+        {
+            var me = string.IsNullOrEmpty(app.Session?.AccessToken) ? null : app.Session.Me?.Id;
+            if (me == looked || checking) return;
+            looked = me;
+            Look();
+        }).Every(1000);
     }
 
     /// <summary>Signed out or another account: nothing kept any more.</summary>
     public void Forget()
     {
         seen = null;
-        account = null;
+        account = looked = null;
+        Tell(0);
     }
 
     static string Key(string account) => $"seen friendlies {account}";
@@ -81,6 +102,7 @@ public sealed class FriendlyWatcher : VisualElement
             }
             bool first = seen == null;
             var now = new Dictionary<string, FriendlySeen>();
+            int waiting = 0;
             foreach (var club in await session.Api.MyClubs() ?? new List<P11.Protocol.Rest.ClubOut>())
                 foreach (var team in club.Teams ?? new List<P11.Protocol.Rest.TeamSummary>())
                 {
@@ -90,6 +112,7 @@ public sealed class FriendlyWatcher : VisualElement
                     foreach (var m in fixtures)
                     {
                         if (!Friendlies.BetweenClubs(m)) continue;
+                        if (InvitationsPage.NeedsReply(m, team.Id)) waiting++;
                         string key = $"{m.Id}/{team.Id}";
                         var news = first ? null : Friendlies.News(seen.TryGetValue(key, out var was) ? was : null, m, team.Id);
                         if (news != null) Notices.Add(news, $"/teams/{team.Id}");
@@ -98,6 +121,7 @@ public sealed class FriendlyWatcher : VisualElement
                 }
             if (!Current()) return;
             seen = now;
+            Tell(waiting);
             var keep = JsonConvert.SerializeObject(now);
             await Task.Run(() => ViewerSettings.Store.Save(Key(me), keep));
             if (Current()) await LookAtFitness(session, me, Current);

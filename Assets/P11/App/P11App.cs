@@ -39,6 +39,15 @@ public sealed class P11App : MonoBehaviour
     /// <summary>The server the sign-in page shows at first: the local stack (kam: "local by default").</summary>
     public const string DefaultServer = LocalServer;
 
+    /// <summary>A phone's one server (kam; P11 todo 2.29): nothing to choose there.</summary>
+    public const string PhoneServer = "https://prompteleven.com";
+
+    /// <summary>The server to begin with: a phone's own, else the one last signed in to.</summary>
+    static string FirstServer => Phone.On ? PhoneServer : PlayerPrefs.GetString(ServerKey, DefaultServer);
+
+    /// <summary>A development run signed in by its arguments: it changes nothing the User's own P11 remembers.</summary>
+    bool testRun;
+
     const string ServerKey = "p11.server";
 
     public ITokenStore Tokens { get; private set; }
@@ -90,6 +99,7 @@ public sealed class P11App : MonoBehaviour
     internal void InvitationCount(int count)
     {
         invitations = count;
+        FriendlyWatcher.Tell(count);
         frame?.SetInvitations(count);
         if (frame?.Current?.Q<Button>("match-invitations") is Button tab)
             tab.text = FriendlyTab;
@@ -138,7 +148,7 @@ public sealed class P11App : MonoBehaviour
         }
         browser = new WatchPage(Watch, OpenMatch, browseAll: true, navigation: MatchTabs(0),
             back: Kit.Link("‹  Back to " + label, Return), liveSignal: LiveSignal);
-        browser.RegisterCallback<NavigationCancelEvent>(e => { e.StopPropagation(); Return(); });
+        browser.RegisterCallback<NavigationCancelEvent>(e => { e.StopPropagation(); AppDialog.ClosedFrame = Time.frameCount; Return(); });
         shell.Preview(browser);
         browser.Q<Button>(className: "link").Focus();
     }
@@ -209,6 +219,8 @@ public sealed class P11App : MonoBehaviour
         pages = new VisualElement();
         pages.AddToClassList("page");
         Phone.Pad(pages);
+        // the Players' labels lowest, under the pages and every panel (kam, P11 todo 2.6i)
+        root.Add(PlayerTagsLayer.Shown = new PlayerTagsLayer());
         root.Add(pages);
         BuildViewerBar();
         // the scoreboard, the replay's controls and the settings over the stadium (step 1.6.6a)
@@ -275,14 +287,22 @@ public sealed class P11App : MonoBehaviour
         if (Arg("-p11Server") is string devServer && Arg("-p11Login") is string login && Arg("-p11Password") is string password)
         {
             // a test run keeps nothing in the Keychain (no prompt on the User's screen, no User's token touched)
-            Tokens = new MemoryTokenStore();
+            // (or in an item of its own, to see a sign-in remembered: -p11Keychain)
+            testRun = true;
+            Tokens = Arg("-p11Keychain") is string kept ? new KeychainTokenStore("tokens", kept) : new MemoryTokenStore();
             ViewerSettings.Store = new MemoryTokenStore();
             var refused = await SignIn(devServer, login, password);
             if (refused == null)
             {
                 if (Arg("-p11Match") is string match)
                 {
-                    await OpenMatchById(match);
+                    // (several, comma-separated: each open 6 s before the next, as a User goes from one to another)
+                    var matches = match.Split(',');
+                    for (int m = 0; m < matches.Length; m++)
+                    {
+                        if (m > 0) await System.Threading.Tasks.Task.Delay(6000);
+                        await OpenMatchById(matches[m]);
+                    }
                     if (Arg("-p11Settings") is string settingsAt)
                     {
                         overlay.ToggleSettings(Session?.Me?.Id);
@@ -293,6 +313,14 @@ public sealed class P11App : MonoBehaviour
                             if (list != null) list.verticalScroller.value = list.verticalScroller.highValue;
                         }).Every(500);
                     }
+                    // a replay from a moment of the Match (seconds), such as half-time
+                    if (int.TryParse(Arg("-p11SeekAt"), out var seekTo))
+                    {
+                        while (feed.Source?.Latest == null) await Awaitable.NextFrameAsync();
+                        await System.Threading.Tasks.Task.Delay(3000);
+                        feed.Source?.Seek(seekTo * 1000L);
+                        Debug.Log($"[p11] the replay moved to {seekTo} s");
+                    }
                     if (Arg("-p11Inspect") != null)
                     {
                         while (feed.Source?.Latest == null) await Awaitable.NextFrameAsync();
@@ -300,7 +328,8 @@ public sealed class P11App : MonoBehaviour
                     }
                     // (the Match opened again with its sides' names closes them)
                     if (Arg("-p11Panels") != null) await System.Threading.Tasks.Task.Delay(6000);
-                    if (Arg("-p11Panels") != null) { overlay.ToggleEvents(); overlay.ToggleStatistics(); }
+                    if (Arg("-p11Panels") == "monitoring") overlay.ToggleMonitoring();
+                    else if (Arg("-p11Panels") != null) { overlay.ToggleEvents(); overlay.ToggleStatistics(); }
                     // the side's commands opened, and a mentality sent, for a test run
                     if (Arg("-p11Commands") != null && commands != null)
                     {
@@ -319,21 +348,47 @@ public sealed class P11App : MonoBehaviour
             Debug.Log("[p11] the development sign-in refused: " + refused);
         }
 #endif
+        string startServer = null;
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+        // a run after that one, with no name and password: what it kept
+        if (Arg("-p11Keychain") is string item && Arg("-p11Login") == null)
+        {
+            testRun = true;
+            Tokens = new KeychainTokenStore("tokens", item);
+            ViewerSettings.Store = new MemoryTokenStore();
+            startServer = Arg("-p11Server");
+        }
+#endif
         // signed in before on this server: straight to Home; a loading page meanwhile, the secure store read off
         // the app's thread (it may ask the User for leave first)
-        var server = PlayerPrefs.GetString(ServerKey, DefaultServer);
+        var server = startServer ?? FirstServer;
         ShowLoading("Signing in…");
         try
         {
-            if (await Task.Run(() => Tokens.Load(server)) != null)
+            Use(server);
+            bool other = false;
+            while (!other)
             {
-                Use(server);
-                if (await Session.Restore())
+                try
                 {
-                    ShowHome();
+                    if (!await Session.Restore()) break;
+                    if (!other) ShowHome();
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+                    // (the kept sign-in's newest replay, for the meter: P11 todo 2.34)
+                    if (Arg("-p11Match") == "newest" && (await Watch.List(null, null, false)).Past is { Count: > 0 } past) OpenMatch(past[0]);
+#endif
                     return;
                 }
+                // not reached, or an error of the server's: still signed in, tried again (P11 todo 2.29)
+                catch (System.Exception e)
+                {
+                    Debug.Log("[p11] the kept sign-in not checked yet: " + e.Message);
+                    if (other) return;
+                    ShowLoading("P11 cannot be reached. Trying again…", ("Sign in again", () => { other = true; ShowSignIn(server); }));
+                    await System.Threading.Tasks.Task.Delay(3000);
+                }
             }
+            if (other) return;
         }
         catch (System.Exception)
         {
@@ -346,6 +401,7 @@ public sealed class P11App : MonoBehaviour
     /// <summary>The P11 at an address, its APIs for the pages and the viewer.</summary>
     public void Use(string server)
     {
+        trail.Clear();
         managerClub = null;
         invitations = 0;
         PendingListing = null;
@@ -375,8 +431,12 @@ public sealed class P11App : MonoBehaviour
         {
             await Session.SignIn(login, password);
             Notices.Use();
-            PlayerPrefs.SetString(ServerKey, Session.Server);
-            PlayerPrefs.Save();
+            Countries.Forget();
+            if (!testRun)
+            {
+                PlayerPrefs.SetString(ServerKey, Session.Server);
+                PlayerPrefs.Save();
+            }
             ShowHome();
             return null;
         }
@@ -421,7 +481,7 @@ public sealed class P11App : MonoBehaviour
     /// <summary>What is on screen, for the slow-frame log: the viewer, or the page's section.</summary>
     string Where() => viewerBar.style.display == DisplayStyle.Flex ? "the viewer" : frame?.Section ?? "the pages";
 
-    Button settingsButton, statisticsButton;
+    Button settingsButton;
 
     void BuildViewerBar()
     {
@@ -452,7 +512,9 @@ public sealed class P11App : MonoBehaviour
         commandsButton = Tool("commands", "Commands", ToggleCommands);
         commandsButton.style.display = DisplayStyle.None;
         Tool("events", "Events", () => overlay.ToggleEvents());
-        statisticsButton = Tool("statistics", "Statistics", () => overlay.ToggleStatistics());
+        Tool("statistics", "Statistics", () => overlay.ToggleStatistics());
+        // the device's own readings, in every Match (P11 ADR-0486), and the calls to Jev where Jev manages a side of the User's
+        Tool("monitoring", "Monitoring", () => overlay.ToggleMonitoring());
         settingsButton = Tool("settings", "Settings", () => overlay.ToggleSettings(Session?.Me?.Id));
         viewerBar.style.display = DisplayStyle.None;
         overlay?.BindTools(viewerBar);
@@ -464,7 +526,7 @@ public sealed class P11App : MonoBehaviour
     {
         bool onSettingsButton = ViewerOverlay.Within(target, settingsButton);
         if (!overlay.InSettings(target) && !onSettingsButton) overlay.CloseSettings();
-        if (!ViewerOverlay.Within(target, statisticsButton)) overlay.CloseStatisticsOutside(target);
+        overlay.CloseStatisticsOutside(target);
         // the side's Commands as the settings: a click outside closes them, and so does the Settings button; the
         // Commands button closes the settings in turn (kam: "clicking outside must close Commands too if open,
         // choosing Settings also closes Commands. coosing Commands also closes Settings.")
@@ -488,6 +550,15 @@ public sealed class P11App : MonoBehaviour
     void Update()
     {
         Phone.Tick();
+#if UNITY_ANDROID && !UNITY_EDITOR
+        // back, a button or a swipe from the edge; from the first page the app goes behind the others, still running
+        if (Input.GetKeyDown(KeyCode.Escape) && !GoBack())
+        {
+            using var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
+            using var activity = player.GetStatic<AndroidJavaObject>("currentActivity");
+            activity.Call<bool>("moveTaskToBack", true);
+        }
+#endif
         if (signedOut)
         {
             signedOut = false;
@@ -596,7 +667,7 @@ public sealed class P11App : MonoBehaviour
     }
 
     /// <summary>A wait as a page: the wordmark and what is being done (never a hang, kam).</summary>
-    void ShowLoading(string what)
+    void ShowLoading(string what, (string label, System.Action click)? way = null)
     {
         frame?.CloseSheet();
         frame = null;
@@ -617,6 +688,12 @@ public sealed class P11App : MonoBehaviour
         var text = new Label(what);
         text.AddToClassList("loading-text");
         page.Add(text);
+        if (way is (string, System.Action) w)
+        {
+            var button = Kit.Button(w.label, w.click, outline: true);
+            button.style.marginTop = 16;
+            page.Add(button);
+        }
         pages.Add(page);
         Show(pages);
     }
@@ -624,6 +701,7 @@ public sealed class P11App : MonoBehaviour
     void ShowSignIn(string server, string message = null)
     {
         lookup++;
+        trail.Clear();
         managerClub = null;
         invitations = 0;
         PendingListing = null;
@@ -668,14 +746,60 @@ public sealed class P11App : MonoBehaviour
         if (frame == null)
         {
             pages.Clear();
-            frame = new AppFrame(Session?.Me?.Username, ShowTab, Open);
+            frame = new AppFrame(Session?.Me?.Username, ShowTab, Open, Session?.Api);
             pages.Add(frame);
+            void UpdateWaiting() => InvitationCount(FriendlyWatcher.Waiting);
+            FriendlyWatcher.WaitingChanged += UpdateWaiting;
+            frame.RegisterCallback<DetachFromPanelEvent>(_ => FriendlyWatcher.WaitingChanged -= UpdateWaiting);
         }
         if (viewerBar.style.display == DisplayStyle.Flex) CloseMatch();
         if (page is TeamPage team) tab = team.IsMatches ? 8 : 7;
         if (page is PlayerPage) tab = 7;
+        int same = trail.FindIndex(t => t.page.GetType() == page.GetType());
+        if (same >= 0) trail.RemoveRange(same, trail.Count - same);
+        trail.Add((tab, page));
         frame.SetPage(tab, page);
         Show(pages);
+    }
+
+    /// <summary>The pages from a home tab to the one shown, for Android's back button.</summary>
+    readonly System.Collections.Generic.List<(int tab, VisualElement page)> trail = new System.Collections.Generic.List<(int, VisualElement)>();
+
+    /// <summary>Android's back (P11 todo 2.1.6): what is open over the page or the Match closed first, then the Match, then the page
+    /// before, then Home. False when there is nothing left to go back to.</summary>
+    public bool GoBack()
+    {
+        // (a list of choices, and some dialogs, close by themselves on the same press)
+        if (AppDialog.ClosedFrame == Time.frameCount) return true;
+        if (root.panel?.visualTree.Q(className: GenericDropdownMenu.ussClassName) != null) return true;
+        if (AppDialog.Top is AppDialog dialog)
+        {
+            dialog.Back();
+            return true;
+        }
+        if (viewerBar.style.display == DisplayStyle.Flex)
+        {
+            if (!overlay.CloseOpen(commands)) CloseMatch();
+            return true;
+        }
+        if (frame == null) return false;
+        if (frame.ClosePlay()) return true;
+        if (frame.Selected == 0 && trail.Count > 0 && trail[^1].tab != 0)
+        {
+            lookup++;
+            frame.Resume(trail[^1].tab);
+            return true;
+        }
+        if (trail.Count > 1)
+        {
+            trail.RemoveAt(trail.Count - 1);
+            var (tab, page) = trail[^1];
+            frame.SetPage(tab, page);
+            return true;
+        }
+        if (trail.Count == 0 || trail[0].page is ClubsPage) return false;
+        ShowHome();
+        return true;
     }
 
     /// <summary>A destination of the rail or dock, its page in the app's frame.</summary>
@@ -683,12 +807,14 @@ public sealed class P11App : MonoBehaviour
     {
         if (viewerBar.style.display == DisplayStyle.Flex) CloseMatch();
         if (tab == 0 && frame != null) { BrowseMatches(); return; }
+        trail.Clear();
         if (tab == 7 || tab == 8)
         {
             int pane = tab == 8 ? 2 : 0;
             if (frame?.Current is TeamPage current && current.SwitchSection(pane))
             {
                 lookup++;
+                trail.Add((tab, current));
                 frame.SelectTab(tab);
                 return;
             }
@@ -803,7 +929,7 @@ public sealed class P11App : MonoBehaviour
         overlay.Open(new MatchInfo
         {
             MatchId = m.MatchId, HomeName = m.HomeName, AwayName = m.AwayName, HomeCountry = m.HomeCountry, AwayCountry = m.AwayCountry,
-            HomeFlag = m.HomeFlag, AwayFlag = m.AwayFlag, HomeTeamId = m.HomeBot ? null : "", AwayTeamId = m.AwayBot ? null : "", StartedAt = m.KickoffAt,
+            HomeFlag = m.HomeFlag, AwayFlag = m.AwayFlag, StartedAt = m.KickoffAt,
             HomeShirt = m.HomeShirt, HomeTrim = m.HomeTrim, AwayShirt = m.AwayShirt, AwayTrim = m.AwayTrim,
         }, !m.Live);
         Show(viewerBar);
@@ -874,7 +1000,7 @@ public sealed class P11App : MonoBehaviour
         Directory.CreateDirectory(folder);
         foreach (var at in (Arg("-p11ShotAt") ?? "5").Split(','))
             if (float.TryParse(at, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var seconds))
-                StartCoroutine(Shot(Path.Combine(folder, $"p11-{seconds:0}s.png"), seconds));
+                StartCoroutine(Shot(Path.Combine(folder, $"p11-{seconds.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)}s.png"), seconds));
         if (float.TryParse(Arg("-p11QuitAt"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var quit))
             StartCoroutine(QuitAt(quit));
     }
@@ -907,9 +1033,24 @@ public sealed class P11App : MonoBehaviour
             var link = stop == "@club" ? $"/clubs/{club}" : stop == "@team" ? $"/teams/{team}" : stop == "@player" ? $"/players/{player}" : stop;
             // the friendly's dialogs, seen as well as the pages
             if (stop == "@invite") FriendlyDialogs.Invite(api, FriendlyDialogs.OwnTeams(await api.MyClubs()), () => { });
+            else if (stop == "@tokens") frame?.ShowTokens();
             else if (stop == "@finder") _ = ClubFinderDialog.Show(api, team);
-            else Open(link);
-            await System.Threading.Tasks.Task.Delay(6000);
+            else if (stop != "@tactics") Open(link);
+            // the Tactics with a place's Players open, and a long notification over them
+            if (stop == "@tactics")
+            {
+                pages.Q<TeamPage>()?.ShowTactics();
+                await System.Threading.Tasks.Task.Delay(1000);
+                var place = pages.Q<DropdownField>("slot-2");
+                place?.Focus();
+                await System.Threading.Tasks.Task.Delay(100);
+                using var press = NavigationSubmitEvent.GetPooled();
+                press.target = place;
+                place?.SendEvent(press);
+                Notices.Add("Command rejected: both Players must be of the side, and this one is longer than any bar", error: true);
+                await System.Threading.Tasks.Task.Delay(1000);
+            }
+            else await System.Threading.Tasks.Task.Delay(6000);
             var path = Path.Combine(folder, $"tour-{i++}-{stop.Trim('/', '@').Replace('/', '-')}.png");
             ScreenCapture.CaptureScreenshot(path);
             Debug.Log("[p11] screenshot " + path);

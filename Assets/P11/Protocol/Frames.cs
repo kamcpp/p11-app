@@ -19,6 +19,7 @@ namespace P11.Protocol
             {
                 MatchId = f.MatchId,
                 Tick = f.Tick,
+                PauseFrame = f.PauseFrame,
                 ClockMs = f.ClockMs,
                 Phase = PhaseOf(f.Phase),
                 HomeGoals = (int)(f.Score?.Home ?? 0),
@@ -26,6 +27,8 @@ namespace P11.Protocol
                 Restart = RestartOf(f.Restart),
                 HomeStats = StatsOf(f.Stats?.Home),
                 AwayStats = StatsOf(f.Stats?.Away),
+                HomeMonitoring = MonitoringOf(f.HomeMonitoring),
+                AwayMonitoring = MonitoringOf(f.AwayMonitoring),
                 Ball = new BallFrame
                 {
                     X = f.Ball?.Position?.X ?? 0,
@@ -142,6 +145,9 @@ namespace P11.Protocol
                         ev.Target = e.Save.ShooterPlayerId;
                         ev.Caught = e.Save.Caught;
                         break;
+                    case Pb.MatchEvent.KindOneofCase.Abandoned:
+                        ev.Kind = EventKind.Abandoned;
+                        break;
                     default:
                         continue;
                 }
@@ -172,6 +178,38 @@ namespace P11.Protocol
             Offsides = (int)s.Offsides,
             Saves = (int)s.Saves,
             Violations = (int)s.Violations,
+        };
+
+        /// <summary>Monitoring of a side, if carried (P11 todo 2.6).</summary>
+        static SideMonitoring MonitoringOf(Pb.JevMonitoring m) => m == null ? null : new SideMonitoring
+        {
+            Decisions = (int)m.Decisions,
+            NotAsked = (int)m.NotAsked,
+            Calls = (int)m.Calls,
+            Answered = (int)m.Answered,
+            Waiting = (int)m.Waiting,
+            Used = (int)m.Used,
+            Late = (int)m.Late,
+            Refused = (int)m.Refused,
+            Outdated = (int)m.Outdated,
+            Gone = (int)m.Gone,
+            Unreplied = (int)m.Unreplied,
+            Unreachable = (int)m.Unreachable,
+            TooMany = (int)m.TooMany,
+            Overloaded = (int)m.Overloaded,
+            KeyRefused = (int)m.KeyRefused,
+            BadRequest = (int)m.BadRequest,
+            Unreadable = (int)m.Unreadable,
+            TookMeanMs = (int)m.TookMeanMs,
+            TookMedianMs = (int)m.TookMedianMs,
+            TookP95Ms = (int)m.TookP95Ms,
+            TookMostMs = (int)m.TookMostMs,
+            InputTokens = (long)m.InputTokens,
+            PriceNanodollars = (long)m.PriceNanodollars,
+            UnusedNanodollars = (long)m.UnusedNanodollars,
+            ExpectedNanodollars = (long)m.ExpectedNanodollars,
+            WholeMatch = m.WholeMatch,
+            Texts = m.Texts.Select(t => new PlayerText { PlayerId = t.PlayerId, Text = t.Text, Lasts = (TextLasts)(int)t.Lasts }).ToList(),
         };
 
         /// <summary>The restart under way, if any (P11 ADR-0368).</summary>

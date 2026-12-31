@@ -132,6 +132,167 @@ public class ComponentStateTests
         return frame;
     }
 
+    [TestCase("main,youth", "")]
+    [TestCase("main", "Create youth team")]
+    [TestCase("youth", "Create Team")]
+    [TestCase("", "Create Team,Create youth team")]
+    public void AClubOffersOnlyTheTeamsItDoesNotHave(string has, string offered)
+    {
+        // P11 todo 2.15
+        var club = new Rest.ClubOut { Teams = has.Split(',').Where(k => k.Length > 0).Select(k => new Rest.TeamSummary { Kind = k }).ToList() };
+        Assert.AreEqual(offered, string.Join(",", ClubPage.Creation(club, _ => { }).Query<Button>().ToList().Select(b => b.text)));
+    }
+
+    [Test]
+    public void AClubsAndATeamsCardsAreTheButtonsThemselves()
+    {
+        // P11 todo 2.23: no Manage button, no "Team, 22 Players" on a Club's card
+        var team = new Rest.TeamSummary { Id = "t1", Name = "Kami FC", Kind = "main", Players = 22 };
+        var club = new Rest.ClubOut { Id = "c1", Name = "Kami FC", City = "Amsterdam", Country = "NL", Teams = new List<Rest.TeamSummary> { team } };
+        int clubs = 0, teams = 0;
+        var clubCard = ClubsPage.ClubCard(club, () => clubs++);
+        var teamCard = ClubPage.TeamCard(team, club, () => teams++);
+        root.Add(clubCard);
+        root.Add(teamCard);
+        Tick();
+        foreach (var card in new[] { clubCard, teamCard }) Assert.Zero(card.Query<Button>().ToList().Count(b => b != card));
+        Assert.IsFalse(clubCard.Query<Label>().ToList().Any(l => l.text.Contains("Players")));
+        Submit(clubCard);
+        Submit(teamCard);
+        Assert.AreEqual((1, 1), (clubs, teams));
+    }
+
+    [Test]
+    public void AnAnswersTimesKeepTheirZoneAndShowInTheUsersOwn()
+    {
+        // P11 todo 2.28
+        var m = Rest.MatchOut.FromJson(P11.Protocol.Transport.HttpJson.Read(@"{""id"":""m"",""kickoff_at"":""2027-01-04T09:20:00Z""}"));
+        Assert.AreEqual("2027-01-04T09:20:00Z", m.KickoffAt);
+        var local = new System.DateTime(2027, 1, 4, 9, 20, 0, System.DateTimeKind.Utc).ToLocalTime();
+        Assert.AreEqual(local.ToString("dd MMM yyyy · HH:mm", System.Globalization.CultureInfo.InvariantCulture), Fmt.LocalTime(m.KickoffAt));
+    }
+
+    [Test]
+    public void TheLeaguesPageOpensAtTheFirstClubsCountry()
+    {
+        // P11 todo 2.15
+        var countries = new List<Rest.CountryOut> { new Rest.CountryOut { Country = "DE" }, new Rest.CountryOut { Country = "NL" } };
+        List<Rest.ClubOut> Clubs(params string[] codes) => codes.Select(c => new Rest.ClubOut { Country = c }).ToList();
+        Assert.AreEqual("NL", LeaguesPage.HomeCountry(Clubs("NL", "DE"), countries));
+        Assert.IsNull(LeaguesPage.HomeCountry(Clubs(), countries));
+        Assert.IsNull(LeaguesPage.HomeCountry(Clubs("FR"), countries), "no League there");
+    }
+
+    [UnityTest]
+    public IEnumerator TopBarFitsItsFriendliesAndTokensOnEveryWidthAndOpensTheBalances()
+    {
+        // P11 todo 2.13: the Wallet's and every Club's Tokens together
+        using var http = new HttpClient(new FriendlyApi { Earned = 1234000, Bought = 500, Club = 65 });
+        root.style.flexGrow = 1;
+        root.AddToClassList("reduced-motion");
+        int went = -1;
+        AppFrame frame = null;
+        frame = new AppFrame("AlejandroFernandezDeLaCruz", i => went = i, null, new P11Rest(http, "https://offline.invalid", null));
+        root.Add(frame);
+        AddDialogHost();
+        frame.SetPage(0, new VisualElement());
+        frame.style.flexGrow = frame.style.flexShrink = 0;
+        frame.style.flexBasis = StyleKeyword.Auto;
+        var club = frame.Q<Button>("header-club");
+        club.style.display = DisplayStyle.Flex;
+        club.Q<Label>(className: "manager-name").text = "Sportvereniging Noordwest Amsterdam";
+        var number = frame.Q<Label>(className: "top-tokens-number");
+        yield return Until(() => number.text.Length > 0 && number.text != "Wallet");
+        foreach (var (width, height) in new[] { (1440, 900), (1041, 700), (900, 700), (700, 600), (844, 390), (430, 900), (390, 844), (360, 740), (320, 568) })
+        {
+            frame.style.width = width;
+            frame.style.height = height;
+            for (int i = 0; i < 5; i++) Tick();
+            // The compact Play menu sits in the header, above the pitch and the dock.
+            bool docked = width <= 1040;
+            Assert.AreEqual(docked ? DisplayStyle.None : DisplayStyle.Flex, frame.Q(className: "top-play").resolvedStyle.display);
+            Assert.AreEqual(docked ? DisplayStyle.Flex : DisplayStyle.None, frame.Q(className: "float-play").resolvedStyle.display);
+            var shown = (docked ? new[] { "top-tokens" } : new[] { "top-friendly", "top-bot", "top-tokens" }).Select(n => (VisualElement)frame.Q<Button>(n)).Append(frame.Q(className: "bell")).ToArray();
+            float at = 0;
+            foreach (var part in shown)
+            {
+                Assert.GreaterOrEqual(part.worldBound.xMin, at - .5f, $"{part.name} at {width}");
+                Assert.GreaterOrEqual(part.worldBound.height, 43.5f, $"{part.name} at {width}");
+                at = part.worldBound.xMax;
+            }
+            Assert.LessOrEqual(at, frame.worldBound.xMax + .5f, $"the bell at {width}");
+            if (width >= 390)
+            {
+                var account = frame.Q<Button>("header-account");
+                Assert.GreaterOrEqual(account.worldBound.xMin, at - .5f, $"the account at {width}");
+                Assert.LessOrEqual(account.worldBound.xMax, frame.worldBound.xMax + .5f, $"the account at {width}");
+            }
+            Assert.AreEqual(width <= 820 || height < 400 ? "1.2M" : "1,234,565", number.text, $"at {width}");
+        }
+        Submit(frame.Q<Button>("top-tokens"));
+        yield return Until(() => AppDialog.Host.Q(className: "token-all") != null);
+        Assert.IsFalse(AppDialog.Host.Query<Button>().ToList().Any(b => b.text == "Clear all"));
+        Assert.AreEqual("1,234,565 Tokens", AppDialog.Host.Q(className: "token-all").Q<Label>(className: "token-number").text);
+        Submit(AppDialog.Host.Q<Button>(className: "button"));
+        Assert.AreEqual(AppFrame.IndexOf("wallet"), went);
+        Assert.Zero(AppDialog.Host.childCount);
+    }
+
+    [TestCase(390, 844)]
+    [TestCase(320, 568)]
+    [TestCase(844, 390)]
+    public void HeaderPlayOpensFriendlyOrBotWithoutCoveringThePageWhenClosed(int width, int height)
+    {
+        // P11 todo 2.27
+        var frame = MountFrame();
+        frame.style.width = width;
+        frame.style.height = height;
+        frame.style.flexGrow = frame.style.flexShrink = 0;
+        frame.style.flexBasis = StyleKeyword.Auto;
+        for (int i = 0; i < 4; i++) Tick();
+        var play = frame.Q<Button>("float-play");
+        var choices = new[] { frame.Q<Button>("float-friendly"), frame.Q<Button>("float-bot") };
+        var content = frame.Q(className: "content").worldBound;
+        Assert.LessOrEqual(play.worldBound.xMax, content.xMax);
+        Assert.LessOrEqual(play.worldBound.yMax, content.yMax, "above the dock");
+        Assert.LessOrEqual(play.worldBound.yMax, content.yMin + .5f, "above the page");
+        foreach (var c in choices) Assert.AreEqual(DisplayStyle.None, c.resolvedStyle.display);
+        Submit(play);
+        Tick();
+        foreach (var c in choices)
+        {
+            Assert.AreEqual(DisplayStyle.Flex, c.resolvedStyle.display);
+            Assert.GreaterOrEqual(c.worldBound.height, P11Design.Target);
+            Assert.GreaterOrEqual(c.worldBound.yMin, content.yMin);
+            Assert.LessOrEqual(c.worldBound.yMax, content.yMax);
+        }
+        frame.SetPage(1, new VisualElement());
+        Tick();
+        foreach (var c in choices) Assert.AreEqual(DisplayStyle.None, c.resolvedStyle.display, "another page: put away");
+    }
+
+    [Test]
+    public void ActionableInvitationCountsShowOnMatchesAcrossLayouts()
+    {
+        // P11 todo 2.25
+        try
+        {
+            FriendlyWatcher.Tell(0);
+            var frame = MountFrame();
+            var counts = new[] { "rail-matches", "dock-matches" }.Select(n => frame.Q(n).Q<Label>(className: "match-count")).ToArray();
+            foreach (var c in counts) Assert.AreEqual(DisplayStyle.None, c.style.display.value);
+            FriendlyWatcher.Tell(3);
+            foreach (var c in counts)
+            {
+                Assert.AreEqual("3", c.text);
+                Assert.AreEqual(DisplayStyle.Flex, c.style.display.value);
+            }
+            FriendlyWatcher.Tell(0);
+            foreach (var c in counts) Assert.AreEqual(DisplayStyle.None, c.style.display.value);
+        }
+        finally { FriendlyWatcher.Tell(0); }
+    }
+
     [TestCase(960, 540)]
     [TestCase(1440, 900)]
     public void DesktopScoreboardLeavesSpaceForTheCenteredRadar(int width, int height)
@@ -233,7 +394,7 @@ public class ComponentStateTests
         }
         foreach (var path in new[] { "watch", "wallet", "account" })
         {
-            var tool = frame.Q<Button>("header-" + path);
+            var tool = frame.Q<Button>(path == "wallet" ? "top-tokens" : "header-" + path);
             Assert.GreaterOrEqual(tool.layout.width, P11Design.Target);
             Assert.GreaterOrEqual(tool.layout.height, P11Design.Target);
             Assert.LessOrEqual(tool.worldBound.xMax, frame.worldBound.xMax);
@@ -509,7 +670,7 @@ public class ComponentStateTests
         Submit(cancel);
         yield return null;
         Assert.AreEqual(1, AppDialog.Host.Query<ConfirmDialog>().ToList().Count);
-        Assert.AreEqual("Nothing will be paid.", AppDialog.Host.Q<ConfirmDialog>().Q<Label>(className: "muted").text);
+        Assert.AreEqual("No Tokens are spent.", AppDialog.Host.Q<ConfirmDialog>().Q<Label>(className: "muted").text);
         var no = AppDialog.Host.Q<ConfirmDialog>().Q<Button>(className: "button-outline");
         Assert.AreSame(no, root.focusController.focusedElement);
         using (var repeat = NavigationSubmitEvent.GetPooled()) no.SendEvent(repeat);
@@ -1118,7 +1279,7 @@ public class ComponentStateTests
                     Assert.IsTrue(pay.enabledInHierarchy && cancel.enabledInHierarchy && field.enabledInHierarchy);
                     Assert.IsFalse(locked.enabledInHierarchy);
                     Assert.AreEqual("Rivermere", field.value);
-                    Assert.AreEqual("Pay", pay.text);
+                    Assert.AreEqual("Create", pay.text); // (named by what it does: P11 todo 2.12)
                     gate = new TaskCompletionSource<object>();
                 }
                 else gate.SetResult(null);
@@ -1167,6 +1328,7 @@ public class ComponentStateTests
                 case "/api/v1/teams/two/players":
                     Interlocked.Increment(ref Lookups);
                     return await SecondTeam.Task;
+                case "/api/v1/clubs": return CupApi.Reply(@"[{""id"":""a"",""name"":""Rivermere"",""teams"":[]}]");
                 case "/api/v1/transfers":
                     Transfer = await req.Content.ReadAsStringAsync();
                     var move = Newtonsoft.Json.Linq.JObject.Parse(Transfer);
@@ -1250,6 +1412,8 @@ public class ComponentStateTests
         try
         {
             dialog.Q<Toggle>().value = true;
+            Assert.IsFalse(dialog.Q<Toggle>("friendly-jev").value, "off by default");
+            dialog.Q<Toggle>("friendly-jev").value = true;
             Submit(dialog.Q<Button>(className: "button"));
             yield return null;
             Submit(AppDialog.Host.Q<ConfirmDialog>().Q<Button>(className: "button"));
@@ -1258,6 +1422,73 @@ public class ComponentStateTests
             Assert.AreEqual(1, fake.Matches);
             StringAssert.Contains(@"""opponent_team_id"":""away""", fake.Match);
             StringAssert.Contains(@"""asap"":true", fake.Match);
+            StringAssert.Contains(@"""jev"":true", fake.Match);
+        }
+        finally
+        {
+            Notices.All.Clear();
+            Notices.All.AddRange(notices);
+        }
+    }
+
+    /// <summary>Records what is sent about a friendly, in order.</summary>
+    sealed class SentApi : HttpMessageHandler
+    {
+        public readonly List<string> Sent = new List<string>();
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage req, CancellationToken token)
+        {
+            var body = Newtonsoft.Json.Linq.JObject.Parse(await req.Content.ReadAsStringAsync());
+            Sent.Add($"{req.RequestUri.AbsolutePath.Split('/').Last()} {body["team_id"]} {body["on"]}".Trim());
+            return CupApi.Reply("{}");
+        }
+    }
+
+    [UnityTest]
+    public IEnumerator EachSideSwitchesItsOwnJevAsItAcceptsAndInTheMatchSettings()
+    {
+        // P11 ADR-0470
+        var fake = new SentApi();
+        using var client = new HttpClient(fake);
+        AddDialogHost();
+        var api = new P11Rest(client, "https://offline.invalid", null);
+        var notices = Notices.All.ToArray();
+        VisualElement Row(P11.Protocol.Rest.MatchOut m, string side)
+        {
+            var row = new VisualElement();
+            AppDialog.Host.Add(row);
+            TeamPage.FriendlyActions(api, () => { }, row, m, new P11.Protocol.Rest.TeamOut { Id = side });
+            return row;
+        }
+        Button Named(VisualElement at, string text) => at.Query<Button>().ToList().FirstOrDefault(b => b.text == text);
+        P11.Protocol.Rest.MatchOut Friendly(string status, bool? home, bool? away) => new P11.Protocol.Rest.MatchOut
+        {
+            Id = "f1", Kind = "friendly", HomeTeamId = "h", AwayTeamId = "a", HomeName = "Home FC", AwayName = "Away FC",
+            KickoffAt = "2030-01-01T12:00:00Z", Status = status, HomeJev = home, AwayJev = away,
+        };
+        try
+        {
+            Submit(Named(Row(Friendly("invited", null, false), "a"), "Accept"));
+            yield return null;
+            var dialog = AppDialog.Host.Q<FormDialog>();
+            Assert.IsNotNull(dialog);
+            Assert.IsEmpty(fake.Sent, "asked in the dialog first");
+            dialog.Q<Toggle>("friendly-jev").value = true;
+            Submit(Named(dialog, "Accept"));
+            yield return Until(() => dialog.panel == null);
+            CollectionAssert.AreEqual(new[] { "jev a True", "accept" }, fake.Sent);
+
+            fake.Sent.Clear();
+            Submit(Named(Row(Friendly("scheduled", true, null), "h"), "Match settings (Jev on)"));
+            yield return null;
+            dialog = AppDialog.Host.Q<FormDialog>();
+            Assert.IsTrue(dialog.Q<Toggle>("friendly-jev").value);
+            dialog.Q<Toggle>("friendly-jev").value = false;
+            Submit(Named(dialog, "Save"));
+            yield return Until(() => dialog.panel == null);
+            CollectionAssert.AreEqual(new[] { "jev h False" }, fake.Sent);
+
+            Assert.IsNull(Named(Row(Friendly("live", true, null), "h"), "Match settings (Jev on)"), "none once kicked off");
         }
         finally
         {
@@ -1300,6 +1531,7 @@ public class ComponentStateTests
             StringAssert.Contains(@"""earned"":60", fake.Transfer);
             StringAssert.Contains(@"""team_id"":""one""", fake.Match);
             StringAssert.Contains(@"""bot_condition"":""100000000""", fake.Match);
+            StringAssert.Contains(@"""jev"":false", fake.Match);
         }
         finally
         {
@@ -1696,7 +1928,9 @@ public class ComponentStateTests
             Submit(pay);
             yield return null;
             var confirm = AppDialog.Host.Q<ConfirmDialog>();
-            Assert.AreEqual("Pay 1,250 Tokens?", confirm.Q<Label>(className: "dialog-title").text);
+            StringAssert.DoesNotContain("Pay", confirm.Q<Label>(className: "dialog-title").text);
+            StringAssert.Contains("1,250 Tokens", confirm.Q<Label>(className: "dialog-title").text);
+            StringAssert.Contains("1,000 Tokens", confirm.Q<Label>(className: "muted").text);
             Assert.AreEqual("250 Tokens", dialog.Q<Label>(className: "payment-balance").text);
             Submit(confirm.Q<Button>(className: "button"));
             yield return Until(() => dialog.panel == null);

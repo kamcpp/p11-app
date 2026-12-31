@@ -19,11 +19,17 @@ public sealed class CommandsPanel : VisualElement
     readonly Func<P11Source> source;
     readonly string matchId, teamId;
     readonly VisualElement body;
+    readonly ScrollView scroll;
     List<PlayerOut> squad = new List<PlayerOut>();
+    /// <summary>The Players the Match was started with, the only ones who can come on (P11 todo 2.32b); null not known.</summary>
+    List<string> entered;
     JObject tactics = new JObject();
     int sent;
     /// <summary>The Players on the pitch the lists were drawn for (P11 todo 1.5.61).</summary>
     string drawnFor;
+    PlayerPick off, sub;
+    /// <summary>The texts for Jev, once it is seen to play the side (P11 todo 2.9b).</summary>
+    PlayerTexts.InMatch texts;
 
     public CommandsPanel(ICommandApi commands, P11Rest api, Func<P11Source> source, string matchId, string teamId)
     {
@@ -40,6 +46,7 @@ public sealed class CommandsPanel : VisualElement
         var scroll = Kit.Scroll();
         scroll.AddToClassList("panel-scroll");
         scroll.Add(body);
+        this.scroll = scroll;
         Add(scroll);
         Load();
     }
@@ -50,15 +57,63 @@ public sealed class CommandsPanel : VisualElement
         {
             squad = await api.TeamPlayers(teamId) ?? new List<PlayerOut>();
             tactics = (await api.GetTeam(teamId))?.Tactics as JObject ?? new JObject();
+            await ReadEntered();
             Draw();
             // the lists follow the pitch: drawn again once the frames show it, and as it changes (P11 todo 1.5.61)
-            schedule.Execute(() => { if (Lineup.Key(OnPitch()) != drawnFor) Draw(); }).Every(1000);
+            schedule.Execute(() =>
+            {
+                if (Lineup.Key(OnPitch()) != drawnFor)
+                {
+                    Draw();
+                    // (opened as it kicked off, before its start was logged)
+                    if (entered == null) ReadEntered(Draw);
+                }
+                off?.Refresh();
+                sub?.Refresh();
+                texts?.Player.Refresh();
+                if (texts == null && Own() != null) AddTexts();
+            }).Every(1000);
         }
         catch (Exception e)
         {
             body.Clear();
             body.Add(Kit.Text(e is ApiException a ? a.Message : e.Message, "error"));
         }
+    }
+
+    bool checking;
+    async System.Threading.Tasks.Task ReadEntered()
+    {
+        if (checking) return;
+        checking = true;
+        try { entered = (await api.LiveMatch(matchId))?.Entered is { Count: > 0 } ids ? ids : null; }
+        catch (Exception e) { UnityEngine.Debug.Log($"[p11] The Players entered not read: {e.Message}"); }
+        finally { checking = false; }
+    }
+
+    async void ReadEntered(Action then)
+    {
+        await ReadEntered();
+        if (entered != null) then();
+    }
+
+    /// <summary>Monitoring of the User's side: only its own is received, and only if Jev plays it.</summary>
+    SideMonitoring Own() => source()?.HomeMonitoring ?? source()?.AwayMonitoring;
+
+    /// <summary>Apart from the lists drawn anew as the pitch changes, so nothing being written is lost.</summary>
+    void AddTexts()
+    {
+        texts = new PlayerTexts.InMatch(squad, Now, () => Own()?.Texts, async told =>
+        {
+            // a permanent one is kept with the Club too
+            if (told.Lasts == TextLasts.Permanent)
+            {
+                try { await api.SetPlayerText(told.PlayerId, new TextIn { Text = told.Text }); }
+                catch (Exception e) { Notices.Add(e is ApiException x ? x.Message : $"The text was not saved: {e.Message}", error: true); return; }
+            }
+            await Send(() => commands.SetPlayerText(matchId, teamId, Id(), told.PlayerId, told.Text, told.Lasts));
+        });
+        scroll.Add(texts);
     }
 
     string Id() => $"{DateTime.UtcNow.Ticks}-{sent++}";
@@ -72,6 +127,18 @@ public sealed class CommandsPanel : VisualElement
 
     /// <summary>The User's Players on the pitch now, by the newest frame (its side the one its squad plays on).</summary>
     HashSet<string> OnPitch() => Lineup.OnPitch(source()?.Latest?.Players, squad.Select(p => p.Id));
+
+    /// <summary>A Player's Stamina and Condition now: the newest frame's on the pitch; on the bench its Stamina full, as a
+    /// substitute comes on, and its Condition as the squad was read.</summary>
+    (float?, float?) Now(PlayerOut player)
+    {
+        var p = source()?.Latest?.Players.Find(q => q.PlayerId == player.Id);
+        if (p != null) return (p.StaminaUnavailable ? null : p.Stamina, p.ConditionUnavailable ? null : p.Condition);
+        return (1f, string.IsNullOrEmpty(player.Condition) ? null : (float?)Fmt.Billionths(player.Condition));
+    }
+
+    HashSet<string> Replaced() => new HashSet<string>((source()?.Events() ?? Array.Empty<MatchEvent>())
+        .Where(e => e.Kind == EventKind.Substitution).Select(e => e.PlayerOff));
 
     void Draw()
     {
@@ -89,34 +156,52 @@ public sealed class CommandsPanel : VisualElement
         body.Add(row);
         var onPitch = OnPitch();
         drawnFor = Lineup.Key(onPitch);
-        string Label(PlayerOut p)
-        {
-            string shirt = p.ShirtNumber.HasValue ? $"#{p.ShirtNumber} " : "";
-            return $"{shirt}{p.FirstName} {p.LastName} ({Fmt.Words(p.RoleId)})";
-        }
         var on = squad.Where(p => onPitch.Contains(p.Id)).ToList();
-        var bench = squad.Where(p => !onPitch.Contains(p.Id)).ToList();
-        var off = new DropdownField("Off", on.Select(Label).ToList(), -1);
-        var sub = new DropdownField("On", bench.Select(Label).ToList(), -1);
-        // Keep the full role in the popup. On a phone prioritise the selected shirt and name.
-        if (Phone.On)
+        if (entered == null || on.Count == 0)
         {
-            string Selected(string value)
-            {
-                int at = value?.LastIndexOf(" (", StringComparison.Ordinal) ?? -1;
-                return at < 0 ? value : value.Substring(0, at);
-            }
-            off.formatSelectedValueCallback = sub.formatSelectedValueCallback = Selected;
+            off = sub = null;
+            body.Add(Kit.Text(entered == null ? "Match roster unavailable. Retry to check eligible substitutes." :
+                "Waiting for the players on the pitch…", "player-text-note"));
+            if (entered == null) body.Add(Kit.Busy("Retry roster", async () => { await ReadEntered(); Draw(); }, outline: true));
+            return;
         }
-        off.AddToClassList("form-field");
-        sub.AddToClassList("form-field");
+        var gone = Replaced();
+        var bench = squad.Where(p => Lineup.Eligible(entered, onPitch, gone, p.Id)).ToList();
+        off = new PlayerPick("Off", on, Now, off?.Chosen?.Id);
+        sub = new PlayerPick("On", bench, Now, sub?.Chosen?.Id);
+        // one's cards at a time, so the panel stays low
+        PlayerPick goes = off, comes = sub;
+        goes.Toggled += open => { if (open) comes.Show(false); };
+        comes.Toggled += open => { if (open) goes.Show(false); };
         body.Add(off);
         body.Add(sub);
+        var left = squad.Where(p => !onPitch.Contains(p.Id) && !Lineup.CanComeOn(entered, p.Id)).Select(p => p.LastName).ToList();
+        if (left.Count > 0)
+        {
+            var why = Kit.Text(Lineup.NotEntered(left), "player-text-note");
+            why.enableRichText = false;
+            body.Add(why);
+        }
+        if (squad.Any(p => gone.Contains(p.Id)))
+            body.Add(Kit.Text("Players already taken off cannot return.", "player-text-note"));
+        if (bench.Count == 0)
+        {
+            body.Add(Kit.Text("No eligible substitutes left.", "player-text-note"));
+            return;
+        }
         body.Add(Kit.Busy("Substitute", async () =>
         {
-            int a = off.index, b = sub.index;
-            if (a < 0 || b < 0) { Notices.Add("Choose who goes off and who comes on.", error: true); return; }
-            await Send(() => commands.Substitute(matchId, teamId, Id(), on[a].Id, bench[b].Id));
+            PlayerOut a = off.Chosen, b = sub.Chosen;
+            if (a == null || b == null) { Notices.Add("Choose who goes off and who comes on.", error: true); return; }
+            var current = OnPitch();
+            if (!current.Contains(a.Id) || !Lineup.Eligible(entered, current, Replaced(), b.Id))
+            {
+                Notices.Add("The lineup changed. Check your substitution again.", error: true);
+                Draw();
+                return;
+            }
+            await Send(() => commands.Substitute(matchId, teamId, Id(), a.Id, b.Id));
+            off = sub = null;
             Draw(); // the pitch and the bench as they are now
         }));
         var refresh = Kit.Link("The pitch as it is now", Draw);

@@ -29,9 +29,9 @@
 .search-box > .icon { position: absolute; left: 12px; -unity-background-image-tint-color: var(--muted); }
 .search-box .search > .unity-text-field__input { padding-left: 38px; background-color: var(--surface); }
 .p11 .search-box .search:focus > .unity-text-field__input { padding-left: 37px; }
-.small .search-box > .icon { display: none; }
-.small .search-box .search > .unity-text-field__input { padding-left: 8px; font-size: 14px; }
-.p11 .small .search-box .search:focus > .unity-text-field__input { padding-left: 7px; }
+.small .search-box > .icon { left: 9px; }
+.small .search-box .search > .unity-text-field__input { padding-left: 32px; font-size: 14px; }
+.p11 .small .search-box .search:focus > .unity-text-field__input { padding-left: 31px; }
 .watch-error { white-space: normal; margin: 20px 0; padding: 18px; background-color: var(--surface); }
 .fixture-pitch { position: absolute; left: 0; top: 0; bottom: 0; right: 0; }
 .fixture-grid { flex-direction: row; flex-wrap: wrap; }
@@ -199,17 +199,14 @@
 .club-copy { flex: 1; min-width: 0; }
 .club-banner { margin: -16px -16px 10px; min-height: 106px; }
 .club-banner .page-title { font-size: 31px; white-space: normal; }
-.club-team { min-height: 46px; border-bottom-width: 1px; border-color: var(--line); }
-.club-team .icon, .money-title .icon, .match-row > .icon { -unity-background-image-tint-color: var(--cyan); margin-right: 10px; }
-.club-team > Label { white-space: normal; flex-shrink: 1; }
-.club-team > Label.invitation-count {
+.money-title .icon, .match-row > .icon { -unity-background-image-tint-color: var(--cyan); margin-right: 10px; }
+.club-card .invitation-count { align-self: flex-start; margin: 8px 0 0; }
+.invitation-count {
     color: var(--ink); background-color: var(--cyan); -unity-font-definition: var(--action-font);
-    white-space: nowrap; flex-shrink: 0; font-size: 12px; padding: 4px 6px; margin: 0 0 0 6px;
+    white-space: nowrap; flex-shrink: 0; font-size: 12px; padding: 4px 6px;
 }
-.small .club-teams { padding-left: 10px; padding-right: 10px; }
 .adaptive-grid .club-card, .adaptive-grid .team-card { padding: 16px; flex-shrink: 0; height: auto; min-height: 0; overflow: hidden; }
 .adaptive-grid .team-card { background-color: #192A39; }
-.adaptive-grid .card-action { align-self: stretch; }
 .adaptive-grid .card { justify-content: space-between; }
 .money-title .player-name { font-size: 19px; flex: 1; white-space: normal; }
 .token-card { padding: 14px 16px; }
@@ -232,9 +229,6 @@
 .narrow .match-row.invitation { flex-wrap: wrap; }
 .narrow .match-row.invitation > VisualElement { width: 100%; }
 .narrow .match-row.invitation > Button { flex-grow: 1; margin: 6px 5px 0 0; }
-.narrow #clubs-friendly > .action { flex: 1; margin-right: 6px; min-width: 0; padding: 0 5px; font-size: 13px; }
-.narrow #clubs-friendly > .button { padding-right: 24px; }
-.narrow #invitations-friendly .action { flex-grow: 1; margin: 12px 0; }
 .standings { background-color: var(--surface); border-width: 1px; border-color: var(--line); max-width: 960px; margin: 10px 0; }
 .standings .standing, .standings .standing-head { padding: 7px; min-height: 40px; }
 .standings .st-team { flex: 1; min-width: 0; }
@@ -327,10 +321,6 @@ Button.event-entry:hover, Button.event-entry:focus { background-color: #16414F; 
 .match-overlay .stats-home, .match-overlay .stats-away, .match-overlay .stats-label { font-size: 14px; }
 .phone .match-overlay .stats-home, .phone .match-overlay .stats-away, .phone .match-overlay .stats-label { font-size: 12px; }
 .match-overlay .viewer-buffering { top: 50%; left: 50%; right: auto; translate: -50% -50%; padding: 6px 12px; background-color: #111421EF; }
-.phone .match-overlay .commands .form-field { flex-direction: row; align-items: center; min-height: 48px; margin: 0 0 4px; }
-.phone .match-overlay .commands .form-field > Label { width: 36px; margin: 0; }
-.phone .match-overlay .commands .unity-base-popup-field__input { flex: 1; min-width: 0; margin: 0; }
-.phone .match-overlay .commands .unity-base-popup-field__text { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .phone .match-overlay .commands-title { margin: 4px 0; }
 .phone .match-overlay .commands .row > .action { margin-bottom: 4px; }
 
@@ -374,10 +364,6 @@ Button.event-entry:hover, Button.event-entry:focus { background-color: #16414F; 
 .position-label .slot-arrow { margin: 0 0 0 2px; -unity-background-image-tint-color: var(--muted); }
 .wide-tactics .position-name { font-size: 18px; }
 .wide-tactics .position-score { font-size: 14px; }
-.team-friendly { flex-wrap: nowrap; }
-.team-friendly .action { flex: 1; min-width: 0; max-width: 240px; padding: 0 5px; margin: 0 6px 0 0; }
-.phone .team-friendly .action { font-size: 14px; }
-.team-friendly .first-action { color: #84F8F3; border-color: #44818A; }
 .live-fixture { min-height: 208px; padding: 16px; border-width: 1px; border-color: #34384E; background-color: #151728; overflow: hidden; max-width: 890px; justify-content: center; }
 .live-kind, .live-time { color: var(--off-white); -unity-font-definition: var(--numeric-font); font-size: 13px; margin: 0; padding: 0; }
 .live-kind { color: var(--live); margin-bottom: 10px; white-space: normal; }
@@ -457,7 +443,6 @@ Button.event-entry:hover, Button.event-entry:focus { background-color: #16414F; 
 .split-view > VisualElement { min-width: 0; }
 .across > .listings, .across > .wallet-controls, .across > .account-dates { padding-right: 24px; }
 .adaptive-grid .club-card { padding: 0; }
-.club-card .split-view { margin-bottom: 0; }
 .club-banner { margin: 0; padding: 12px 12px 12px 0; min-height: 158px; border-width: 0; background-color: #121b2c; }
 .across .club-banner { min-height: 218px; }
 .cloth { position: absolute; top: 0; bottom: 0; left: 0; width: 49%; }
@@ -466,8 +451,7 @@ Button.event-entry:hover, Button.event-entry:focus { background-color: #16414F; 
 .club-banner .page-title { font-size: 46px; }
 .narrow .club-banner .page-title { font-size: 30px; }
 .small .club-banner .page-title { font-size: 26px; }
-.club-teams, .club-funds { padding: 12px 18px; justify-content: center; }
-.club-teams .row { flex-wrap: nowrap; margin: 0 0 6px; }
+.club-funds { padding: 12px 18px; justify-content: center; }
 .team-strip { width: 52px; height: 56px; margin-right: 12px; flex-shrink: 0; }
 .club-funds { margin: 0; background-color: #1b2030; }
 .club-funds .muted { white-space: normal; }
@@ -475,7 +459,6 @@ Button.event-entry:hover, Button.event-entry:focus { background-color: #16414F; 
 .team-card .team-strip { width: 30%; height: 132px; }
 .team-summary { flex: 1; min-width: 0; }
 .team-summary .card-title { white-space: normal; }
-.team-summary .card-action { margin-top: 10px; }
 .narrow .team-card .team-strip { height: 94px; }
 .country-selector { width: 350px; max-width: 100%; margin-bottom: 8px; }
 .country-selector .unity-base-field__input { background-color: #192b3c; border-left-color: var(--cyan); }
@@ -530,7 +513,6 @@ Button.event-entry:hover, Button.event-entry:focus { background-color: #16414F; 
 .cloth-space { width: 43%; }
 .across .cloth { width: 46%; max-width: 372px; }
 .across .cloth-space { max-width: 320px; }
-.clubs-head #clubs-friendly { margin: 0; }
 .league-head { flex-wrap: nowrap; }
 .league-selector { justify-content: center; max-width: 100%; }
 .league-selector > .icon { position: absolute; left: 12px; top: 16px; -unity-background-image-tint-color: var(--cyan); }
@@ -648,8 +630,6 @@ Button.event-entry:hover, Button.event-entry:focus { background-color: #16414F; 
 .table-roster .col-score { position: relative; top: auto; right: auto; width: 84px; justify-content: space-between; }
 .table-roster .shirt-id, .table-roster .metric-label { display: none; }
 .across > .team-actions { padding-left: 12px; }
-.across .team-actions .team-friendly { flex-direction: column; align-items: stretch; }
-.across .team-actions .team-friendly .action { flex: none; max-width: none; margin: 0 0 8px; }
 .across > .drill-options { padding-right: 14px; }
 .drill-shell .heading { margin: 0; }
 .drill-shell .section-row { margin: 8px 0; }
@@ -704,8 +684,6 @@ Button.event-entry:hover, Button.event-entry:focus { background-color: #16414F; 
 .small .save-slot .action { margin: 0; }
 .small .league-selector .country-selector .unity-base-popup-field__text { font-size: 13px; }
 .across .club-banner { min-height: 168px; }
-.club-card .across .club-banner { min-height: 172px; }
-.across .club-teams .team-strip { width: 68px; height: 74px; }
 .balances .token-value { color: var(--off-white); }
 .narrow .balances .token-card { padding: 12px; }
 .narrow .balances .token-value { font-size: 16px; }
@@ -863,10 +841,15 @@ Button.event-entry:hover, Button.event-entry:focus { background-color: #16414F; 
 .wallet-page .wide-ledger .ledger-deltas .numeric { flex: 1; padding-left: 6px; }
 
 /* Club identity and management */
+/* a card that is itself the button: a Club's, a Team's (P11 todo 2.23) */
+Button.open-card { background-image: none; border-width: 2px; border-color: #303448; -unity-font-style: normal; transition-property: background-color, border-color; transition-duration: var(--color-duration); }
+Button.open-card:hover { border-color: var(--cyan); }
+Button.open-card:active { background-color: #15424B; }
+Button.open-card:focus { border-color: var(--focus); }
+Button.open-card Label { -unity-text-align: middle-left; }
+.open-card > .icon, .open-card .club-banner > .icon { flex-shrink: 0; margin: 0 4px 0 10px; -unity-background-image-tint-color: var(--cyan); }
 .clubs-page .page-head, .leagues-page .page-head, .invitation-page .page-head { margin-bottom: 8px; }
-.clubs-page #clubs-friendly .action { color: #b7eeef; border-color: #3c6571; }
-.clubs-page #clubs-friendly .action:focus { border-color: var(--focus); }
-.club-banner .page-title, .club-team > Label, .club-funds > Label, .club-detail .card-title { padding: 0; margin: 0; }
+.club-banner .page-title, .club-funds > Label, .club-detail .card-title { padding: 0; margin: 0; }
 .club-banner .club-place Label { padding: 0; margin: 0 0 0 7px; }
 .club-banner .club-place { margin-top: 5px; }
 .club-banner .cloth-space { width: 39%; max-width: 220px; align-self: stretch; }
@@ -875,17 +858,11 @@ Button.event-entry:hover, Button.event-entry:focus { background-color: #16414F; 
 .club-banner.compact-crest .page-title { font-size: 26px; }
 .club-banner.compact-crest.long-club .page-title { font-size: 21px; }
 .club-banner.compact-crest.long-club .cloth-space { width: 29%; }
-.clubs-page .club-teams, .club-detail .club-funds { padding: 10px 12px; }
-.clubs-page .club-card .card-action, .club-detail .team-card .card-action {
-    color: var(--cyan); border-color: #40717c; background-color: #152e3b;
-}
-.clubs-page .club-card .card-action:focus, .club-detail .team-card .card-action:focus { border-color: var(--focus); }
-.clubs-page .club-card .card-action:hover, .club-detail .team-card .card-action:hover { background-color: #204350; }
+.club-detail .club-funds { padding: 10px 12px; }
 .club-detail .club-funds .token-value { margin: 6px 0; }
 .club-detail .team-overview { flex-direction: row; align-items: center; justify-content: space-between; margin: 0 0 8px; }
 .club-detail .team-creation { flex-wrap: nowrap; }
 .club-detail .team-creation .action { margin: 0 4px 0 0; }
-.club-detail .team-summary .card-action { margin-top: 7px; }
 .club-detail .team-card .team-strip { max-width: 154px; }
 .narrow .club-detail .team-overview { flex-direction: column; align-items: stretch; }
 .narrow .club-detail .team-creation .action { flex: 1; min-width: 0; font-size: 14px; padding: 0 4px; }
@@ -907,19 +884,11 @@ Button.event-entry:hover, Button.event-entry:focus { background-color: #16414F; 
 .side-dock .club-detail .club-banner, .side-dock .clubs-page .club-card .club-banner { min-height: 104px; }
 .side-dock .club-detail .club-funds .token-value { font-size: 18px; }
 .side-dock .club-detail .club-funds .muted { font-size: 13px; }
-.side-dock .clubs-page .club-card .club-teams { padding: 5px 8px; }
-.side-dock .clubs-page .club-team { margin-bottom: 4px; min-height: 43px; }
-.side-dock .clubs-page .club-team .team-strip { width: 38px; height: 41px; margin-right: 6px; }
-.side-dock .clubs-page .club-team > Label { font-size: 13px; }
-.side-dock .clubs-page .club-team > .invitation-count { font-size: 12px; }
-.side-dock .clubs-page .club-card .card-action { margin: 0; }
-.side-dock .clubs-page #clubs-friendly { margin: 0 0 6px; }
 .side-dock .club-detail .team-card { padding: 7px; }
 
 /* Invitations */
 .invitation-page .invitation-head { flex-wrap: wrap; }
 .invitation-page .invitation-head .row { margin: 0; }
-.invitation-page #invitations-friendly .action { margin-right: 0; }
 .invitation-page .invitation > VisualElement { flex: 1; min-width: 0; }
 .invitation-page .invitation Label { padding: 0; margin: 0; }
 .invitation-page .invitation .muted { margin: 3px 0 0; }
@@ -929,10 +898,6 @@ Button.event-entry:hover, Button.event-entry:focus { background-color: #16414F; 
 .invitation-page .invitation-actions > Button { margin-left: 8px; }
 .narrow .invitation-page .invitation { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
 .narrow .invitation-page .invitation-actions > Button { flex-grow: 1; margin: 6px 3px 0; }
-.narrow .invitation-page #invitations-friendly { width: 100%; }
-.narrow .invitation-page #invitations-friendly .action { margin: 6px 0 0; }
-.side-dock .invitation-page #invitations-friendly { width: 194px; }
-.side-dock .invitation-page #invitations-friendly .action { margin: 0; }
 
 /* Competition summaries */
 .leagues-page .compact-head .display { font-size: 23px; }
@@ -1306,3 +1271,44 @@ Button.event-entry:hover, Button.event-entry:focus { background-color: #16414F; 
 .market-activity .link { margin: 0; border-top-width: 1px; border-top-color: var(--line); -unity-text-align: middle-left; padding: 0 4px; align-self: stretch; white-space: normal; min-height: 52px; }
 .market-bids .manage-listings .action { margin: 10px 0 4px; }
 .market-activity .section-row, .manage-listings .section-row { margin: 4px 0 12px; }
+/* Monitoring (P11 todo 2.6): in the Statistics' panel, a label and its figure a row. */
+.monitoring-group { margin: 12px 0 3px; padding: 0; font-size: 14px; color: var(--cyan); -unity-font-definition: var(--action-font); flex-shrink: 0; }
+.monitoring-row { flex-direction: row; justify-content: space-between; align-items: center; min-height: 24px; flex-shrink: 0; }
+.monitoring-label { margin: 0; padding: 0; flex: 1; font-size: 14px; color: var(--muted); }
+.monitoring-figure { margin: 0 4px 0 0; padding: 0; font-size: 14px; color: var(--off-white); -unity-text-align: middle-right; -unity-font-definition: var(--numeric-font); }
+.match-overlay .monitoring-panel .stats-name { flex: none; font-size: 14px; }
+.phone .monitoring-group { margin: 8px 0 2px; font-size: 12px; }
+.phone .monitoring-row { min-height: 20px; }
+.phone .monitoring-label, .phone .monitoring-figure { font-size: 12px; }
+
+/* A Player's card in a substitution (P11 todo 2.6l): one low row. */
+.player-pick { margin-bottom: 8px; flex-shrink: 0; }
+.player-pick-title { margin: 0 0 4px; padding: 0; font-size: 13px; color: var(--muted); }
+.player-pick-list { margin-top: 2px; }
+.player-card { flex-direction: row; align-items: center; flex-shrink: 0; height: 40px; margin: 0 0 2px; padding: 0 8px 0 0; border-width: 1px; border-radius: 0; border-color: var(--line); background-color: #1B2032; background-image: none; -unity-text-align: middle-left; }
+.phone .player-card { height: 48px; }
+.player-card:hover { background-color: #16414F; }
+.player-card:focus, .player-card.open { border-color: var(--focus); }
+.player-card.chosen { background-color: #112C36; border-color: var(--cyan); }
+.player-pick-head { margin: 0; background-color: var(--ink); }
+/* a Player's text for Jev (P11 todo 2.9b) */
+.player-texts { margin-top: 10px; padding-top: 6px; border-top-width: 1px; border-color: var(--line); flex-shrink: 0; }
+.player-text .unity-base-text-field__input { min-height: 64px; height: auto; white-space: normal; -unity-text-align: upper-left; }
+.player-text-note { margin: 0 0 8px; padding: 0; font-size: 12px; color: var(--muted); white-space: normal; }
+.player-pick-none { margin: 0; padding: 0 10px; font-size: 14px; color: var(--muted); }
+.player-card-number { width: 34px; margin: 0; padding: 0; font-size: 16px; -unity-text-align: middle-center; -unity-font-definition: var(--numeric-font); color: var(--cyan); }
+.player-card-who { flex: 1; min-width: 0; }
+.player-card-name { margin: 0; padding: 0; font-size: 13px; -unity-font-definition: var(--player-font); color: var(--off-white); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.player-card-role { margin: 0; padding: 0; font-size: 11px; color: var(--muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.player-card-readings { width: 124px; flex-shrink: 0; margin-left: 6px; }
+.player-card-line { flex-direction: row; align-items: center; height: 16px; }
+.player-card-label { width: 50px; margin: 0; padding: 0; font-size: 10px; color: var(--muted); }
+.player-card-track { flex: 1; height: 5px; background-color: #35394D; }
+.player-card-track > .endurance, .player-card-track > .condition-level { height: 5px; }
+.player-card-value { width: 34px; margin: 0; padding: 0; font-size: 11px; -unity-text-align: middle-right; -unity-font-definition: var(--numeric-font); color: var(--off-white); }
+/* a Condition bar under each Player on the Tactics' Pitch (P11 todo 2.33a); the list's rows are Dropdown.uss's */
+.position-label .fitness-track { flex: none; width: 52px; height: 4px; margin: 3px 0 0; }
+.position-label .fitness-fill { height: 4px; }
+.wide-tactics .position-label .fitness-track { width: 74px; }
+
+.roster-state .position-code.row-role { margin: 0 5px 0 0; padding: 0; font-size: 13px; }

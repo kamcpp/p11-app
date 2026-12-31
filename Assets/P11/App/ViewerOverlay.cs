@@ -3,6 +3,7 @@
 // time, LIVE or REPLAY), the replay's controls (play and pause, 1×, 4× and 16×, the scrubber) and the settings
 // (Stamina bars, shirt numbers, names, the scoreboard shown and see-through, sound; kept for the account).
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using P11.Protocol;
 using UnityEngine;
@@ -29,6 +30,9 @@ public sealed class ViewerOverlay : VisualElement
     readonly Label statsEmpty = Kit.Text("", "stats-empty");
     bool statsShownAtFullTime;
     double statsBuilt;
+    readonly VisualElement monitoringPanel;
+    readonly ScrollView monitoringRows;
+    double monitoringBuilt;
     readonly ScrollView eventsList;
     long eventsShown = -1;
     readonly VisualElement stateIcon;
@@ -39,6 +43,7 @@ public sealed class ViewerOverlay : VisualElement
     readonly VisualElement recovery;
     readonly Label issue, recoveryMatch, recoveryDetail;
     readonly Button reconnect;
+    bool bodiesSeen;
     readonly Button play;
     readonly Button[] speeds = new Button[3];
     readonly Button cycleSpeed;
@@ -203,6 +208,26 @@ public sealed class ViewerOverlay : VisualElement
         statsPanel.Add(statsRows);
         Add(statsPanel);
 
+        // Monitoring (P11 todo 2.6, ADR-0447): what became of the calls to Jev and what they cost, as the Statistics and in
+        // their place
+        monitoringPanel = new VisualElement();
+        monitoringPanel.AddToClassList("stats-panel");
+        monitoringPanel.AddToClassList("monitoring-panel");
+        monitoringPanel.style.display = DisplayStyle.None;
+        var monitoringHead = new VisualElement();
+        monitoringHead.AddToClassList("events-head");
+        var monitoringTitle = new Label("Monitoring");
+        monitoringTitle.AddToClassList("events-title");
+        monitoringHead.Add(monitoringTitle);
+        var closeMonitoring = new Button(() => monitoringPanel.style.display = DisplayStyle.None) { text = "×" };
+        closeMonitoring.AddToClassList("events-close");
+        monitoringHead.Add(closeMonitoring);
+        monitoringPanel.Add(monitoringHead);
+        monitoringRows = Kit.Scroll();
+        monitoringRows.AddToClassList("stats-rows");
+        monitoringPanel.Add(monitoringRows);
+        Add(monitoringPanel);
+
         // a Player's inspector (P11 ADR-0343): clicked on, a see-through card with a close button
         inspector = new VisualElement();
         inspector.AddToClassList("inspector-panel");
@@ -300,6 +325,7 @@ public sealed class ViewerOverlay : VisualElement
         {
             recovery.style.display = DisplayStyle.None;
             loading.style.display = DisplayStyle.Flex;
+            ViewerContext.BodiesStand = bodiesSeen = false;
             ViewerContext.Inspected = null;
             inspector.style.display = eventsPanel.style.display = settings.style.display = DisplayStyle.None;
             Abilities.Clear();
@@ -313,6 +339,8 @@ public sealed class ViewerOverlay : VisualElement
             subsBoard.userData = null;
             statsShownAtFullTime = false;
             statsPanel.style.display = DisplayStyle.None;
+            monitoringPanel.style.display = DisplayStyle.None;
+            monitoringRows.Clear();
             seekAt = -1;
         }
         lastPanels = -1;
@@ -329,27 +357,94 @@ public sealed class ViewerOverlay : VisualElement
         var right = statsPanel.Q(className: "away-stat-flag");
         left.Clear();
         right.Clear();
-        left.Add(TeamFlag.Of(m.HomeCountry, m.HomeFlag, m.HomeTeamId == null));
-        right.Add(TeamFlag.Of(m.AwayCountry, m.AwayFlag, m.AwayTeamId == null));
+        left.Add(TeamFlag.Club(m.HomeTeamId, m.HomeName, m.HomeCountry, m.HomeFlag));
+        right.Add(TeamFlag.Club(m.AwayTeamId, m.AwayName, m.AwayCountry, m.AwayFlag));
         homeFlag.Clear();
-        homeFlag.Add(TeamFlag.Of(m.HomeCountry, m.HomeFlag, m.HomeTeamId == null));
+        homeFlag.Add(TeamFlag.Club(m.HomeTeamId, m.HomeName, m.HomeCountry, m.HomeFlag));
         awayFlag.Clear();
-        awayFlag.Add(TeamFlag.Of(m.AwayCountry, m.AwayFlag, m.AwayTeamId == null));
+        awayFlag.Add(TeamFlag.Club(m.AwayTeamId, m.AwayName, m.AwayCountry, m.AwayFlag));
         replayBar.style.display = isReplay && recovery.style.display != DisplayStyle.Flex ? DisplayStyle.Flex : DisplayStyle.None;
         // A later names/kit response for this match must preserve open panels and pending seeks.
         eventsShown = -1;
         statsBuilt = double.NegativeInfinity;
+        monitoringBuilt = double.NegativeInfinity;
     }
 
     /// <summary>The settings menu, its three switches bound to the viewer and kept for the account.</summary>
     /// <summary>The settings menu closed (kam: "when anywhere outside the settings menu is clicked, it must be closed").</summary>
     public void CloseSettings() => settings.style.display = DisplayStyle.None;
 
+    /// <summary>Whatever is open over the Match closed, the side's Commands too (Android's back); false when nothing was.</summary>
+    public bool CloseOpen(VisualElement commands)
+    {
+        bool any = ViewerContext.Inspected != null;
+        ViewerContext.Inspected = null;
+        foreach (var e in new[] { settings, eventsPanel, statsPanel, monitoringPanel, commands })
+        {
+            if (e == null || e.style.display != DisplayStyle.Flex) continue;
+            e.style.display = DisplayStyle.None;
+            any = true;
+        }
+        return any;
+    }
+
     /// <summary>A click or tap on `target` (none: the stadium) closes the statistics unless it is on them, or on the
-    /// Statistics button, which toggles them itself (P11 todo 2.6a).</summary>
+    /// Statistics button, which toggles them itself (P11 todo 2.6a); Monitoring the same (2.6e).</summary>
     public void CloseStatisticsOutside(VisualElement target)
     {
-        if (!Within(target, statsPanel) && !(target is Button { text: "Statistics" })) statsPanel.style.display = DisplayStyle.None;
+        if (!Within(target, statsPanel) && !Within(target, statsTool)) statsPanel.style.display = DisplayStyle.None;
+        if (!Within(target, monitoringPanel) && !Within(target, monitoringTool)) monitoringPanel.style.display = DisplayStyle.None;
+    }
+
+    /// <summary>Monitoring opened, or closed again (P11 todo 2.6).</summary>
+    public void ToggleMonitoring()
+    {
+        bool open = monitoringPanel.style.display != DisplayStyle.Flex;
+        monitoringPanel.style.display = open ? DisplayStyle.Flex : DisplayStyle.None;
+        monitoringBuilt = double.NegativeInfinity;
+        if (open) ShowMonitoring();
+    }
+
+    /// <summary>Monitoring's rows, redrawn every second while shown.</summary>
+    void ShowMonitoring()
+    {
+        double now = Time.realtimeSinceStartupAsDouble;
+        if (monitoringPanel.style.display != DisplayStyle.Flex || now - monitoringBuilt < 1) return;
+        monitoringBuilt = now;
+        var s = source();
+        ShowMonitoring((info?.HomeName ?? "Home", s?.HomeMonitoring), (info?.AwayName ?? "Away", s?.AwayMonitoring));
+    }
+
+    /// <summary>The device's own readings (P11 ADR-0486), then the rows of the sides that have any, each under its Team's name.</summary>
+    public void ShowMonitoring(params (string team, SideMonitoring calls)[] sides)
+    {
+        monitoringRows.Clear();
+        Label Line(VisualElement on, string text, string cls)
+        {
+            var l = new Label(text);
+            l.AddToClassList(cls);
+            on.Add(l);
+            return l;
+        }
+        void Group(string group, List<(string label, string figure)> rows)
+        {
+            Line(monitoringRows, group, "monitoring-group");
+            foreach (var (label, figure) in rows)
+            {
+                var row = new VisualElement();
+                row.AddToClassList("monitoring-row");
+                Line(row, label, "monitoring-label");
+                Line(row, figure, "monitoring-figure");
+                monitoringRows.Add(row);
+            }
+        }
+        Group("This device", MatchMeter.Rows());
+        foreach (var (team, calls) in sides)
+        {
+            if (calls == null) continue;
+            Line(monitoringRows, team, "stats-name");
+            foreach (var (group, rows) in MonitoringRows.Of(calls)) Group(group, rows);
+        }
     }
 
     /// <summary>Whether a picked element is the settings menu or within it.</summary>
@@ -493,6 +588,7 @@ public sealed class ViewerOverlay : VisualElement
         if (available && f.Phase == Phase.Finished && !statsShownAtFullTime)
         {
             statsShownAtFullTime = true;
+            monitoringPanel.style.display = DisplayStyle.None;
             statsPanel.style.display = DisplayStyle.Flex;
             statsBuilt = double.NegativeInfinity;
         }
@@ -692,7 +788,7 @@ public sealed class ViewerOverlay : VisualElement
         settings.style.display = DisplayStyle.Flex;
     }
 
-    Button eventsTool, statsTool, settingsTool, commandsTool;
+    Button eventsTool, statsTool, monitoringTool, settingsTool, commandsTool;
     CommandsPanel commandPanel;
 
     public void AddCommands(CommandsPanel commands)
@@ -708,6 +804,7 @@ public sealed class ViewerOverlay : VisualElement
     {
         eventsTool = bar.Q<Button>("viewer-events");
         statsTool = bar.Q<Button>("viewer-statistics");
+        monitoringTool = bar.Q<Button>("viewer-monitoring");
         settingsTool = bar.Q<Button>("viewer-settings");
         commandsTool = bar.Q<Button>("viewer-commands");
     }
@@ -720,9 +817,13 @@ public sealed class ViewerOverlay : VisualElement
         bool phone = Phone.On;
         bool events = eventsPanel.style.display == DisplayStyle.Flex;
         bool inspect = inspector.style.display == DisplayStyle.Flex;
-        bool stats = statsPanel.style.display == DisplayStyle.Flex;
+        // (Monitoring takes the Statistics' place, never both)
+        bool monitoring = monitoringPanel.style.display == DisplayStyle.Flex;
+        bool stats = monitoring || statsPanel.style.display == DisplayStyle.Flex;
+        int tools = HasCommands ? 5 : 4;
         eventsTool?.EnableInClassList("selected-tool", events);
-        statsTool?.EnableInClassList("selected-tool", stats);
+        statsTool?.EnableInClassList("selected-tool", stats && !monitoring);
+        monitoringTool?.EnableInClassList("selected-tool", monitoring);
         settingsTool?.EnableInClassList("selected-tool", settings.style.display == DisplayStyle.Flex);
         commandsTool?.EnableInClassList("selected-tool", HasCommands && commandPanel?.resolvedStyle.display == DisplayStyle.Flex);
         int panels = (replay ? 1 : 0) | (HasCommands ? 2 : 0) | (events ? 4 : 0) | (inspect ? 8 : 0) | (stats ? 16 : 0);
@@ -737,7 +838,7 @@ public sealed class ViewerOverlay : VisualElement
         // The centered desktop radar reserves half its 198-unit pitch plus 11 units of padding
         // on this side. Leave the same 12-unit gutter on either side of the scoreboard.
         float beforeRadar = width * (.5f - 110f / 1600f) - 24;
-        float boardWidth = phone ? Mathf.Clamp(width - 60 - (HasCommands ? 192 : 144), 150, 324)
+        float boardWidth = phone ? Mathf.Clamp(width - 60 - tools * 48, 150, 324)
             : Mathf.Clamp(beforeRadar, 260, 480);
         if (separateScore) boardWidth = Mathf.Min(width - 8, 324);
         board.style.width = boardWidth;
@@ -747,7 +848,7 @@ public sealed class ViewerOverlay : VisualElement
         board.EnableInClassList("tight-score", boardWidth < 296);
         bool showFlags = boardWidth >= 310;
         homeFlag.style.display = awayFlag.style.display = showFlags ? DisplayStyle.Flex : DisplayStyle.None;
-        foreach (var surface in new[] { eventsPanel, inspector, statsPanel, settings })
+        foreach (var surface in new[] { eventsPanel, inspector, statsPanel, monitoringPanel, settings })
         {
             surface.style.top = top;
             surface.style.maxHeight = max;
@@ -773,7 +874,7 @@ public sealed class ViewerOverlay : VisualElement
         inspector.style.left = stats ? gap : width - gap - inspectorWidth;
         eventsPanel.style.left = inspect && stats && !stack ? 2 * gap + inspectorWidth : gap;
         eventsPanel.style.width = eventsWidth;
-        statsPanel.style.width = statsWidth;
+        statsPanel.style.width = monitoringPanel.style.width = statsWidth;
         inspector.style.width = inspectorWidth;
         settings.style.width = Mathf.Min(phone ? 326 : 440, width - gap * 2);
         bool compactTransport = false;
@@ -836,11 +937,14 @@ public sealed class ViewerOverlay : VisualElement
         recovery.style.display = DisplayStyle.None;
         ShowEvents();
         ShowStatistics();
+        ShowMonitoring();
         ShowInspector();
         LayoutMatch();
         ShowSubstitutions();
         var f = s?.Latest;
-        loading.style.display = f == null ? DisplayStyle.Flex : DisplayStyle.None;
+        // (its Players' bodies built first, never in view half made; once seen, never covered again)
+        bodiesSeen |= f != null && ViewerContext.BodiesStand;
+        loading.style.display = f == null || !bodiesSeen ? DisplayStyle.Flex : DisplayStyle.None;
         buffering.style.display = f != null && s.Buffering ? DisplayStyle.Flex : DisplayStyle.None;
         board.style.display = ViewerContext.BoardShown && f != null ? DisplayStyle.Flex : DisplayStyle.None;
         // (on a phone always in the last owner's card's colors: kam)
@@ -873,7 +977,8 @@ public sealed class ViewerOverlay : VisualElement
                 Phase.FirstHalf => "first half",
                 Phase.HalfTime => "half time",
                 Phase.SecondHalf => "second half",
-                Phase.Finished => "full time",
+                // (a side below seven Players: P11 ADR-0482)
+                Phase.Finished => source()?.Events().Any(e => e.Kind == EventKind.Abandoned) == true ? "match stopped" : "full time",
                 _ => "before the kick-off",
             };
             stage.text = char.ToUpperInvariant(phase[0]) + phase.Substring(1);

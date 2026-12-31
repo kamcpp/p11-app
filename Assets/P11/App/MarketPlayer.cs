@@ -46,7 +46,7 @@ sealed class MarketPlayer : AppDialog
     {
         var bio = SportsUI.Group("identity-copy",
             Kit.Text(SportsUI.Words(player.RoleId), "player-name"),
-            SportsUI.Group("nationality", TeamFlag.Of(player.Nationality, null, false),
+            SportsUI.Group("nationality", TeamFlag.Of(player.Nationality, null),
                 Countries.Caption(api, player.Nationality, "squad-detail")));
         if (player.HeightCm != null) bio.Add(Kit.Text($"{player.HeightCm} cm", "squad-detail"));
         var banner = SportsUI.Group("identity-banner", bio,

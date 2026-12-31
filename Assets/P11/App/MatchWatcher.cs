@@ -113,6 +113,7 @@ public sealed class MatchWatcher : VisualElement
                 string said = e.Kind switch
                 {
                     EventKind.Goal => $"Goal! {score}",
+                    EventKind.Abandoned => $"Match stopped: {(e.Side == Side.Home ? m.HomeName : m.AwayName)} has fewer than seven Players",
                     EventKind.PhaseChanged => e.Phase switch
                     {
                         Phase.HalfTime => $"Half-time: {score}",

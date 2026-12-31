@@ -39,6 +39,7 @@ public class ManagerFlowTests
             ["GET /clubs/c"] = "{'id':'c','name':'Atlas FC','mine':true,'teams':[{'id':'t','kind':'main','name':'Atlas FC'}]}",
             ["GET /teams/t"] = "{'id':'t','name':'Atlas FC','kind':'main','club_id':'c','mine':true,'fit':21,'squad':21}",
             ["GET /teams/t/players"] = "[{'id':'1','first_name':'Sam','last_name':'Park','role_id':'goalkeeper'}]",
+            ["GET /teams/t/texts"] = "{}",
             ["GET /config/abilities"] = "{'categories':[]}",
             ["GET /config/tactics"] = "{}",
             ["GET /me"] = "{'username':'Coach','status':'active'}"
@@ -289,20 +290,20 @@ public class ManagerFlowTests
         yield return Until(() => Find("Create Club") != null);
         Assert.IsTrue(root.Query<Label>().ToList().Any(l => l.text == "10,500 Tokens"));
         Press(Find("Create Club"));
-        yield return Until(() => Find("Pay")?.enabledSelf == true);
+        yield return Until(() => Find("payment-submit")?.enabledSelf == true);
         var fields = root.Query<TextField>().ToList();
         fields.First().value = "  AB ";
-        Press(Find("Pay"));
+        Press(Find("payment-submit"));
         StringAssert.Contains("club name", root.Q<Label>(className: "field-error").text);
         fields.First().value = "Atlas FC";
-        Press(Find("Pay"));
+        Press(Find("payment-submit"));
         StringAssert.Contains("country", root.Q<Label>(className: "field-error").text);
         root.Q<DropdownField>().index = 0;
-        Press(Find("Pay"));
+        Press(Find("payment-submit"));
         StringAssert.Contains("city", root.Q<Label>(className: "field-error").text);
         fields.Last().value = "Madrid";
-        Press(Find("Pay"));
-        yield return Until(() => Find("Pay now") != null);
+        Press(Find("payment-submit"));
+        yield return Until(() => Find("confirm-accept") != null);
         Press(Find("Go back"));
         Assert.IsFalse(offline.Calls.Any(c => c.StartsWith("POST")));
     }
@@ -320,7 +321,7 @@ public class ManagerFlowTests
             yield return Until(() => Find("Watch live") != null);
             Assert.NotNull(Find("Invitations (1)"));
             Assert.IsNull(Find("Create Club"));
-            Assert.IsNull(Find("Manage Team"));
+            Assert.IsNull(root.Q<Button>(className: "team-card"));
             Assert.AreEqual("Home", root.Q<AppFrame>().Section);
             Press(Find("home-" + target.ToLowerInvariant()));
             yield return Until(() => Find("‹  Home") != null);
@@ -439,12 +440,12 @@ public class ManagerFlowTests
         offline.Replies["GET /clubs/c/signing-offers"] = "{'offers':[]}";
         offline.Replies["GET /prices"] = "{}";
         app.Open("/clubs");
-        yield return Until(() => Find("Manage Club") != null);
-        Assert.AreEqual(2, root.Query<Button>().ToList().Count(b => b.text == "Manage Club"));
+        yield return Until(() => root.Q<Button>(className: "club-card") != null);
+        Assert.AreEqual(2, root.Query<Button>().ToList().Count(b => b.ClassListContains("club-card")));
         Assert.IsNull(Find("Create Club"));
-        Press(Find("Manage Club"));
-        yield return Until(() => Find("Manage Team") != null);
-        Assert.AreEqual(2, root.Query<Button>().ToList().Count(b => b.text == "Manage Team"));
+        Press(root.Q<Button>(className: "club-card"));
+        yield return Until(() => root.Q<Button>(className: "team-card") != null);
+        Assert.AreEqual(2, root.Query<Button>().ToList().Count(b => b.ClassListContains("team-card")));
         Assert.IsNull(Find("Create Team"));
         Assert.IsNull(Find("Create youth team"));
     }
@@ -615,6 +616,53 @@ public class ManagerFlowTests
         Assert.IsFalse(Find("Save").enabledSelf);
         Assert.AreEqual(1, root.Q<DropdownField>("slot-2").index);
         Assert.IsTrue(offline.Calls.All(key => key.StartsWith("GET ")));
+    }
+
+    [UnityTest]
+    public IEnumerator SystemBackRestoresWatchOriginThenHome()
+    {
+        SetUpLineup();
+        offline.Replies["GET /watch"] = "{'live':[],'past':[]}";
+        yield return OpenLineup();
+        var pick = root.Q<DropdownField>("slot-2");
+        pick.index = 2;
+        Press(Find("header-watch"));
+        yield return Until(() => Find("Refresh matches") != null);
+        yield return null;
+        Assert.IsTrue(app.GoBack());
+        Assert.AreSame(pick, root.Q<DropdownField>("slot-2"));
+        Assert.AreEqual(2, pick.index);
+        Assert.IsTrue(Find("dock-squad").ClassListContains("on"));
+        Assert.IsTrue(app.GoBack());
+        Assert.IsTrue(Find("dock-clubs").ClassListContains("on"));
+        Assert.IsFalse(app.GoBack());
+    }
+
+    [UnityTest]
+    public IEnumerator JevChangesOnlyMySideAndARejectedSettingCannotAcceptTheMatch()
+    {
+        offline.Replies["GET /clubs"] = "[" + offline.Replies["GET /clubs/c"] + "]";
+        offline.Replies["GET /fixtures"] = "[{'id':'f','kind':'friendly','status':'invited','home_team_id':'z'," +
+            "'home_name':'Guests','away_team_id':'t','home_jev':true,'away_jev':false}]";
+        const string setting = "POST /friendlies/f/jev", accept = "POST /friendlies/f/accept";
+        offline.Fail.Add(setting);
+        app.Open("/invitations");
+        yield return Until(() => Find("Accept") != null);
+        Press(Find("Accept"));
+        var toggle = AppDialog.Host.Q<Toggle>("friendly-jev");
+        Assert.IsFalse(toggle.value);
+        toggle.value = true;
+        Press(Find("Accept", AppDialog.Host));
+        yield return Until(() => !string.IsNullOrEmpty(AppDialog.Host.Q<Label>(className: "error")?.text));
+        Assert.IsFalse(offline.Calls.Contains(accept));
+        var request = Newtonsoft.Json.Linq.JObject.Parse(offline.Bodies[setting]);
+        Assert.AreEqual("t", (string)request["team_id"]);
+        Assert.IsTrue((bool)request["on"]);
+        offline.Fail.Remove(setting);
+        offline.Replies[setting] = offline.Replies[accept] = "{}";
+        Press(Find("Accept", AppDialog.Host));
+        yield return Until(() => offline.Calls.Contains(accept));
+        Assert.AreEqual(1, offline.Calls.Count(c => c == accept));
     }
 
     [UnityTest]
@@ -811,7 +859,8 @@ public class ManagerFlowTests
         Press(Find("home-matches"));
         yield return Until(() => root.Q(className: "team-agenda") != null);
         CollectionAssert.AreEqual(new[] { "AT", "NC" }, Initials());
-        Assert.IsNull(TeamFlag.Club(null, "Bot", null, true).Q(className: "club-initials"));
+        Assert.IsNotNull(TeamFlag.Club(null, "Visitor", null).Q(className: "club-initials"));
+        Assert.IsTrue(TeamFlag.Club(null, "Visitor", "NL", "{\"background\":\"#d00000\"}").ClassListContains("team-design"));
         Assert.IsFalse(offline.Calls.Contains("GET /teams/n"));
     }
 
@@ -1117,6 +1166,7 @@ public class ManagerFlowTests
         yield return Until(() => Find("Review offer")?.enabledSelf == true);
         Assert.IsNull(root.Q<PaymentDialog>().Q<DropdownField>());
         Assert.IsNull(Find("Pay"));
+        Assert.AreSame(Find("Review offer"), Find("payment-submit"));
         StringAssert.Contains("150 Tokens", root.Q<Label>(className: "funding-note").text);
         Press(Find("Review offer"));
         var detail = root.Q<ConfirmDialog>().Q<Label>(className: "muted").text;
@@ -1228,12 +1278,13 @@ public class ManagerFlowTests
         Assert.IsNull(Find("Withdraw"));
         Assert.AreEqual(1, offline.Calls.Count(c => c == "GET /market/listings"));
         Assert.IsFalse(offline.Calls.Contains("GET /players/9"));
+        int walletReads = offline.Calls.Count(c => c == "GET /wallet");
         var opener = Find("preview-l");
         Press(opener);
         yield return Until(() => root.Q(className: "scout-stats") != null);
         Assert.IsNull(Find("Release"));
         Assert.IsNull(Find("List for sale"));
-        Assert.IsFalse(offline.Calls.Contains("GET /wallet"));
+        Assert.AreEqual(walletReads, offline.Calls.Count(c => c == "GET /wallet"));
         Press(Find("Close", AppDialog.Host));
         yield return null;
         Assert.AreSame(opener, root.focusController.focusedElement);
@@ -1430,14 +1481,14 @@ public class ManagerFlowTests
         app.Open("/clubs");
         yield return Until(() => Find("Create Club") != null);
         Press(Find("Create Club"));
-        yield return Until(() => Find("Pay")?.enabledSelf == true);
+        yield return Until(() => Find("payment-submit")?.enabledSelf == true);
         var fields = root.Query<TextField>().ToList();
         fields.First().value = "  Atlas FC ";
         root.Q<DropdownField>().index = 0;
         fields.Last().value = " Madrid ";
-        Press(Find("Pay"));
-        yield return Until(() => Find("Pay now") != null);
-        Press(Find("Pay now"));
+        Press(Find("payment-submit"));
+        yield return Until(() => Find("confirm-accept") != null);
+        Press(Find("confirm-accept"));
         yield return Until(() => root.Query<Label>().ToList().Any(l => l.text.Contains("No need to pay again")));
         var sent = Newtonsoft.Json.Linq.JObject.Parse(offline.Bodies["POST /clubs"]);
         Assert.AreEqual("Atlas FC", (string)sent["name"]);
@@ -1535,25 +1586,25 @@ public class ManagerFlowTests
         yield return Until(() => Find("Create Club") != null);
         Assert.IsTrue(root.Query<Label>().ToList().Any(l => l.text == "10,600 Tokens"));
         Press(Find("Create Club"));
-        yield return Until(() => Find("Pay")?.enabledSelf == true);
+        yield return Until(() => Find("payment-submit")?.enabledSelf == true);
         var fields = root.Query<TextField>().ToList();
         fields.First().value = "Atlas FC";
         root.Q<DropdownField>().index = 0;
         fields.Last().value = "Madrid";
-        Press(Find("Pay"));
-        yield return Until(() => Find("Pay now") != null);
+        Press(Find("payment-submit"));
+        yield return Until(() => Find("confirm-accept") != null);
         offline.Replies["GET /prices"] = "{'prices':{'club':7100,'team':4100}}";
-        Press(Find("Pay now"));
+        Press(Find("confirm-accept"));
         yield return Until(() => root.Query<Label>().ToList().Any(l => l.text?.Contains("price changed") == true)
-            && Find("Pay")?.enabledSelf == true);
+            && Find("payment-submit")?.enabledSelf == true);
         Assert.IsTrue(root.Query<Label>().ToList().Any(l => l.text == "11,200 Tokens"));
         Assert.AreEqual("Atlas FC", root.Query<TextField>().ToList().First().value);
         Assert.AreEqual("Madrid", root.Query<TextField>().ToList().Last().value);
         Assert.IsFalse(offline.Calls.Any(c => c.StartsWith("POST")));
-        Press(Find("Pay"));
-        yield return Until(() => Find("Pay now") != null);
+        Press(Find("payment-submit"));
+        yield return Until(() => Find("confirm-accept") != null);
         offline.Replies["GET /clubs"] = "[" + offline.Replies["GET /clubs/c"] + "]";
-        Press(Find("Pay now"));
+        Press(Find("confirm-accept"));
         yield return Until(() => Find("home-players") != null);
         Assert.IsFalse(offline.Calls.Any(c => c.StartsWith("POST")));
     }
@@ -1822,17 +1873,17 @@ public class ManagerFlowTests
         yield return Until(() => Find("Play a bot now") != null);
         Press(Find("Play a bot now"));
         yield return Until(() => Find("Retry price") != null && AppDialog.Host.Q<TextField>()?.value == "80");
-        Assert.IsFalse(Find("Pay").enabledSelf);
+        Assert.IsFalse(Find("payment-submit").enabledSelf);
         AppDialog.Host.Q<TextField>().value = "65";
         offline.Replies["GET /prices"] = "{'prices':{'extra_friendly':800}}";
         Press(Find("Retry price"));
-        yield return Until(() => Find("Pay")?.enabledSelf == true);
-        Press(Find("Pay"));
-        yield return Until(() => Find("Pay now") != null);
+        yield return Until(() => Find("payment-submit")?.enabledSelf == true);
+        Press(Find("payment-submit"));
+        yield return Until(() => Find("confirm-accept") != null);
         Assert.IsTrue(AppDialog.Host.Query<Label>().ToList().Any(l => l.text?.Contains("800 Tokens") == true));
         offline.Replies["GET /prices"] = "{'prices':{'extra_friendly':825}}";
-        Press(Find("Pay now"));
-        yield return Until(() => Find("Pay")?.enabledSelf == true && AppDialog.Host.Query<Label>().ToList()
+        Press(Find("confirm-accept"));
+        yield return Until(() => Find("payment-submit")?.enabledSelf == true && AppDialog.Host.Query<Label>().ToList()
             .Any(l => l.text?.Contains("price changed") == true));
         Assert.AreEqual("65", AppDialog.Host.Q<TextField>().value);
         Assert.IsTrue(AppDialog.Host.Query<Label>().ToList().Any(l => l.text?.Contains("825 Tokens") == true));
@@ -1918,7 +1969,7 @@ public class ManagerFlowTests
         yield return Until(() => root.Query<Button>().ToList().Count(b => b.text == "Retry") == 2);
         Assert.IsNull(root.Q<Label>(className: "token-value"));
         Assert.IsFalse(offline.Calls.Contains("GET /prices"));
-        Press(Find("Manage Team"));
+        Press(root.Q<Button>(className: "team-card"));
         yield return Until(() => root.Q(className: "squad-card") != null);
         Assert.IsTrue(offline.Calls.All(c => c.StartsWith("GET ")));
     }
@@ -1934,17 +1985,17 @@ public class ManagerFlowTests
         var teams = new List<(P11.Protocol.Rest.ClubOut, P11.Protocol.Rest.TeamSummary)> { (club, team) };
         LeaguesPage.ShowCupEntry(app.Session.Api, new P11.Protocol.Rest.CupOut
             { Id = "cup", Name = "Test Cup", FeeItem = "cup" }, teams, null);
-        yield return Until(() => Find("Pay")?.enabledSelf == true);
-        Press(Find("Pay"));
-        yield return Until(() => Find("Pay now") != null);
+        yield return Until(() => Find("payment-submit")?.enabledSelf == true);
+        Press(Find("payment-submit"));
+        yield return Until(() => Find("confirm-accept") != null);
         offline.Replies["GET /prices"] = "{'prices':{'cup':550}}";
-        Press(Find("Pay now"));
-        yield return Until(() => Find("Pay")?.enabledSelf == true &&
+        Press(Find("confirm-accept"));
+        yield return Until(() => Find("payment-submit")?.enabledSelf == true &&
             root.Q<Label>(className: "payment-total")?.text == "550 Tokens");
         Assert.IsTrue(offline.Calls.All(c => c.StartsWith("GET ")));
-        Press(Find("Pay"));
-        yield return Until(() => Find("Pay now") != null);
-        Press(Find("Pay now"));
+        Press(Find("payment-submit"));
+        yield return Until(() => Find("confirm-accept") != null);
+        Press(Find("confirm-accept"));
         yield return Until(() => AppDialog.Host.childCount == 0);
         Assert.AreEqual(1, offline.Calls.Count(c => c == "POST /cups/cup/entries"));
         var entry = Newtonsoft.Json.Linq.JObject.Parse(offline.Bodies["POST /cups/cup/entries"]);
@@ -2124,7 +2175,7 @@ public class ManagerFlowTests
             Assert.IsFalse(sizes.Task.IsCompleted);
             Assert.IsTrue(root.Query<Label>().ToList().Any(l => l.text == "10,500 Tokens"));
             Press(Find("Create Club"));
-            yield return Until(() => Find("Pay")?.enabledSelf == true);
+            yield return Until(() => Find("payment-submit")?.enabledSelf == true);
             var fields = root.Query<TextField>().ToList();
             fields.First().value = "Atlas FC";
             fields.Last().value = "Porto";
@@ -2132,8 +2183,8 @@ public class ManagerFlowTests
             country.index = 1;
             sizes.SetResult(new HttpResponseMessage(HttpStatusCode.OK)
                 { Content = new StringContent("[{\"country\":\"PT\",\"teams\":7}]") });
-            Press(Find("Pay"));
-            yield return Until(() => Find("Pay now") != null);
+            Press(Find("payment-submit"));
+            yield return Until(() => Find("confirm-accept") != null);
             Press(Find("Go back"));
             Assert.AreEqual("Portugal", country.value);
             Assert.AreEqual(1, country.index);

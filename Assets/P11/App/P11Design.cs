@@ -33,6 +33,9 @@ public static class P11Design
         pen.Stroke();
     }
 
+    /// <summary>Tokens.uss's --ink: what stands on a cyan button.</summary>
+    static readonly Color Ink = new Color32(0x11, 0x12, 0x1D, 0xFF);
+
     internal static void DrawAction(MeshGenerationContext context)
     {
         var b = (Button)context.visualElement;
@@ -55,7 +58,8 @@ public static class P11Design
             pen.MoveTo(new Vector2(2, 0));
             pen.LineTo(new Vector2(2, b.layout.height - 4));
             pen.Stroke();
-            pen.strokeColor = b.resolvedStyle.color;
+            // (not the text's color: that fades in from light, and the arrow, drawn once, kept a shade on the way; P11 todo 2.30)
+            pen.strokeColor = Ink;
         }
         var rect = b.contentRect;
         float width = b.MeasureTextSize(b.text, 0, VisualElement.MeasureMode.Undefined,

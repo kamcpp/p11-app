@@ -64,6 +64,15 @@ public static class StadiumBowl
 
     public static StadiumScoreboard Build(Transform parent, float length, float width, bool blueHour = false)
     {
+        StadiumScoreboard built = null;
+        for (var parts = Parts(parent, length, width, blueHour); parts.MoveNext();) built = parts.Current;
+        return built;
+    }
+
+    /// <summary>The ground built a part at a time, its materials and then each of its eight sections: null after each part, and
+    /// at the end its scoreboard. In one go it held the app 2 s before "Loading P11…" was drawn (measured).</summary>
+    public static System.Collections.Generic.IEnumerator<StadiumScoreboard> Parts(Transform parent, float length, float width, bool blueHour)
+    {
         var root = new GameObject(blueHour ? "Blue Hour ground" : "North stand ground");
         root.transform.SetParent(parent, false);
         var owner = root.AddComponent<BowlSightline>();
@@ -178,6 +187,7 @@ public static class StadiumBowl
         boardRoot = root.transform;
         for (int section = 0; section < 8; section++)
         {
+            yield return null;
             var go = new GameObject(new[] {"North gallery","North-east curve","East end","South-east curve","South gallery","South-west curve","West end","North-west curve"}[section]);
             go.transform.SetParent(root.transform, false);
             var builder = new Stand(dims, section, seated);
@@ -201,7 +211,7 @@ public static class StadiumBowl
                 owner.NearStand(canopy); owner.NearStand(floodlights); owner.NearStand(diffusion);
             }
         }
-        return scoreboard;
+        yield return scoreboard;
     }
 
     static Material Surface(string template, string shader, string name, Texture2D texture)

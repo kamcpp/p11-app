@@ -9,6 +9,18 @@
 .topbar .wordmark { width: 168px; height: 30px; flex-shrink: 0; }
 .frame .bell .icon { width: 24px; height: 24px; }
 .frame .bell-unread { position: absolute; right: -2px; top: 0; margin: 0; padding: 0 4px; min-width: 19px; height: 19px; background-color: var(--cyan); color: var(--ink); -unity-font-definition: var(--numeric-font); -unity-text-align: middle-center; font-size: 12px; }
+/* how many invitations wait: on the menu's icon, and in More's row (P11 todo 2.25) */
+.frame .nav-count, .sheet-list .nav-count { margin: 0; padding: 0 4px; min-width: 19px; height: 19px; background-color: var(--cyan); color: var(--ink); -unity-font-definition: var(--numeric-font); -unity-text-align: middle-center; font-size: 12px; white-space: nowrap; }
+.frame .nav-count { position: absolute; left: 17px; top: -6px; }
+.sheet-list .nav-count { margin-right: 12px; flex-shrink: 0; }
+/* Play opens a short menu under the phone header. */
+.float-play, .float-shade { display: none; position: absolute; right: 0; bottom: 0; }
+.with-dock .top-play { display: none; }
+.with-dock .float-play { display: flex; top: 0; bottom: auto; right: 12px; align-items: stretch; width: 154px; }
+.with-dock .float-shade.open { display: flex; left: 0; top: 0; background-color: rgba(7, 10, 20, 0.72); }
+.float-play .action { margin: 10px 0 0; height: 52px; min-height: 52px; font-size: 16px; white-space: nowrap; }
+.float-play > #float-friendly, .float-play > #float-bot { display: none; }
+.float-play.open > #float-friendly, .float-play.open > #float-bot { display: flex; }
 .body { flex-direction: row; flex: 1; min-height: 0; }
 .rail { width: 108px; flex-grow: 0; flex-shrink: 0; border-right-width: 1px; border-color: var(--line); }
 .slim-rail .rail { width: 96px; }
@@ -487,11 +499,10 @@ TextField { margin: 0; }
 .match-count { position: absolute; top: 6px; right: 9px; margin: 0; padding: 0 3px; min-width: 16px; height: 16px; border-radius: 8px; background-color: var(--cyan); color: var(--ink); font-size: 11px; -unity-text-align: middle-center; }
 .dock .match-count { top: 3px; right: 12%; }
 .with-dock .topbar { padding: 0 8px; }
-.with-dock .topbar .wordmark, .with-dock #header-wallet Label { display: none; }
-.with-dock #header-wallet .icon { margin: 0; }
+.with-dock .topbar .wordmark { display: none; }
 .with-dock .manager-tool { padding: 0 5px; max-width: 116px; }
 .with-dock .watch-signal { left: 20px; }
-.with-dock #header-watch, .with-dock #header-wallet { flex-shrink: 0; }
+.with-dock #header-watch { flex-shrink: 0; }
 .with-dock #header-account { max-width: 80px; }
 .narrow .manager-tool Label { font-size: 13px; }
 .narrow .topbar .mark { width: 28px; margin-right: 3px; }
@@ -505,4 +516,32 @@ TextField { margin: 0; }
 .small .topbar .mark { display: none; }
 .small .dock .nav-label { font-size: 10px; }
 .with-dock .topbar.has-notice .club-tool, .with-dock .topbar.has-notice #header-account,
-.with-dock .topbar.has-notice #header-wallet { display: none; }
+.with-dock .topbar.has-notice #top-tokens { display: none; }
+
+/* Keep Play in the header so the pitch and sticky actions stay clear. */
+.topbar > #float-play { display: none; }
+.with-dock .topbar > #float-play {
+    display: flex; padding: 0 8px; margin: 0 3px; height: 48px; min-height: 48px;
+    min-width: 56px; font-size: 15px; -unity-text-align: middle-center;
+}
+.with-dock .float-play.open { padding: 0 10px 10px; width: 154px; background-color: var(--surface2); border-radius: 12px; }
+
+#header-account .icon { display: none; }
+.phone-header #header-account .manager-name { display: none; }
+.phone-header #header-account .icon { display: flex; margin: 0; }
+.phone-header .topbar { padding: 0 4px; }
+.phone-header .topbar #header-account { width: 48px; min-width: 48px; }
+.phone-header .topbar .club-tool { border-left-width: 0; }
+.phone-header #top-tokens { max-width: 79px; }
+.phone-header .top-tokens-number { overflow: hidden; text-overflow: ellipsis; }
+.small .topbar #top-tokens .icon { display: none; }
+.phone-header .topbar #header-watch .icon { display: none; }
+.phone-header .topbar #header-watch .watch-signal { left: 40px; top: 5px; }
+.phone-header .topbar .mark { width: 23px; margin-right: 1px; }
+.with-dock .topbar > #float-play { color: var(--cyan); border-color: var(--cyan); }
+
+.slim-rail .topbar .wordmark { display: none; }
+.slim-rail .topbar #header-account { max-width: 108px; }
+.with-dock .topbar #header-account { max-width: 80px; }
+.phone-header .topbar #header-account { max-width: 48px; }
+.phone-header .topbar #header-club { max-width: 76px; }

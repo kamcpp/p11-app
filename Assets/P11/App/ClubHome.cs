@@ -71,7 +71,7 @@ static class ClubHome
     {
         var page = Kit.Page();
         page.AddToClassList("manager-home");
-        var team = club.Teams[0];
+        var team = club.Teams.FirstOrDefault(t => t.Kind == "main") ?? club.Teams[0];
         var api = app.Session.Api;
         var session = app.Session;
         var head = Head.Of("Home", reload);
@@ -304,7 +304,7 @@ static class ClubHome
             catch (Exception) { /* Feed sends a missing result to show the inline recovery action. */ }
             finally { retry.SetEnabled(true); }
         }
-        (string id, string status, string kickoff, string invites, string last)? shown = null;
+        (string id, string status, string kickoff, string invites, string last, string homeFlag, string awayFlag)? shown = null;
         Label homeScore = null, awayScore = null;
         page.RegisterCallback<AttachToPanelEvent>(_ =>
         {
@@ -339,7 +339,8 @@ static class ClubHome
             var opponents = pending.Select(m => m.HomeTeamId == team.Id ? m.AwayName : m.HomeName)
                 .Where(name => !string.IsNullOrWhiteSpace(name)).Take(2);
             string names = string.Join(", ", opponents);
-            var key = (top?.Id, top?.Status, top?.KickoffAt, $"{pending.Count}:{names}", last?.Id);
+            var key = (top?.Id, top?.Status, top?.KickoffAt, $"{pending.Count}:{names}", last?.Id,
+                top?.HomeFlag?.ToString(), top?.AwayFlag?.ToString());
             if (shown == key)
             {
                 if (homeScore != null) homeScore.text = top?.HomeGoals?.ToString() ?? "–";
@@ -365,13 +366,13 @@ static class ClubHome
                 var kind = Kit.Text($"{status}   ·   {top.Kind?.ToUpperInvariant()}", "home-kicker");
                 kind.EnableInClassList("home-live", live != null);
                 feature.Add(kind);
-                VisualElement Side(string country, string id, string name)
+                VisualElement Side(string country, string id, string name, string design)
                 {
                     var copy = Kit.Text(name, "match-name");
                     copy.tooltip = name;
                     copy.enableRichText = false;
-                    return SportsUI.Group("match-team", TeamFlag.Club(id, name, country, id == null,
-                        id == team.Id ? club.Flag?.ToString() : null,
+                    return SportsUI.Group("match-team", TeamFlag.Club(id, name, country,
+                        design ?? (id == team.Id ? club.Flag?.ToString() : null),
                         id == team.Id && club.Kit is Newtonsoft.Json.Linq.JObject kit ? (string)kit["primary"] : null), copy);
                 }
                 VisualElement center;
@@ -389,8 +390,8 @@ static class ClubHome
                     awayScore = Kit.Text(top.AwayGoals?.ToString() ?? "–", "fixture-goals");
                     center = SportsUI.Group("match-score", homeScore, Kit.Text("–"), awayScore);
                 }
-                feature.Add(SportsUI.Group("match-pair", Side(top.HomeCountry, top.HomeTeamId, top.HomeName),
-                    center, Side(top.AwayCountry, top.AwayTeamId, top.AwayName)));
+                feature.Add(SportsUI.Group("match-pair", Side(top.HomeCountry, top.HomeTeamId, top.HomeName, top.HomeFlag?.ToString()),
+                    center, Side(top.AwayCountry, top.AwayTeamId, top.AwayName, top.AwayFlag?.ToString())));
                 if (live != null) feature.Add(Kit.Busy("Watch live", () => app.OpenMatchById(live.Id)));
                 else if (next == null)
                 {

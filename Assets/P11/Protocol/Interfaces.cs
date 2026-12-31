@@ -13,6 +13,15 @@ namespace P11.Protocol
         void Clear(string server);
     }
 
+    /// <summary>A phone's secure store reached through the engine (Android's): an item's text, "" when there is none, null when it
+    /// could not be read.</summary>
+    public interface ISecureItems
+    {
+        string Read(string item);
+        void Write(string item, string text);
+        void Delete(string item);
+    }
+
     /// <summary>Signing in to a P11 (its address chosen on the sign-in page, ADR-0293), staying signed in.</summary>
     public interface ISessionApi
     {
@@ -79,6 +88,8 @@ namespace P11.Protocol
     {
         Task<CommandAnswer> SetMentality(string matchId, string teamId, string commandId, string tacticsJson, string mentality);
         Task<CommandAnswer> Substitute(string matchId, string teamId, string commandId, string playerOff, string playerOn);
+        /// <summary>A Player's text, for a side Jev plays (P11 ADR-0473); an empty one takes it back.</summary>
+        Task<CommandAnswer> SetPlayerText(string matchId, string teamId, string commandId, string playerId, string text, TextLasts lasts);
     }
 
     /// <summary>A Match's sides and their people, for the viewer's scoreboard and labels.</summary>

@@ -80,6 +80,7 @@ public sealed class WatchPage : VisualElement
             verticalScrollerVisibility = ScrollerVisibility.Hidden,
             style = { flexGrow = 1, flexBasis = 0, minHeight = 0 }
         };
+        parts.AddToClassList("watch-parts");
         live = new MatchPart("Live now", "No live matches right now.", this);
         past = new MatchPart("Replays", "No replays found.", this);
         emptyAction = Kit.Button("", LeaveEmptyState);
@@ -423,19 +424,19 @@ public sealed class WatchPage : VisualElement
                 (m.FinishedAt ?? m.KickoffAt).ToLocalTime().ToString("dd MMM · HH:mm");
             homeGoals.text = m.HomeGoals?.ToString() ?? "–";
             awayGoals.text = m.AwayGoals?.ToString() ?? "–";
-            var key = $"{hero}|{tooltip}|{m.HomeCountry}|{m.AwayCountry}|{m.HomeFlag}|{m.AwayFlag}|{m.HomeBot}|{m.AwayBot}|{m.HomeShirt}|{m.AwayShirt}";
+            var key = $"{hero}|{tooltip}|{m.HomeCountry}|{m.AwayCountry}|{m.HomeFlag}|{m.AwayFlag}|{m.HomeShirt}|{m.AwayShirt}";
             if (identity == key) return;
             identity = key;
             teams.Clear();
-            AddTeam(hero ? m.HomeName?.ToUpperInvariant() : m.HomeName, m.HomeCountry, m.HomeFlag, m.HomeBot, m.HomeShirt, homeGoals);
-            AddTeam(hero ? m.AwayName?.ToUpperInvariant() : m.AwayName, m.AwayCountry, m.AwayFlag, m.AwayBot, m.AwayShirt, awayGoals);
+            AddTeam(hero ? m.HomeName?.ToUpperInvariant() : m.HomeName, m.HomeCountry, m.HomeFlag, m.HomeShirt, homeGoals);
+            AddTeam(hero ? m.AwayName?.ToUpperInvariant() : m.AwayName, m.AwayCountry, m.AwayFlag, m.AwayShirt, awayGoals);
         }
 
-        void AddTeam(string name, string country, string flag, bool bot, string shirt, Label goals)
+        void AddTeam(string name, string country, string flag, string shirt, Label goals)
         {
             var row = new VisualElement();
             row.AddToClassList("fixture-side");
-            row.Add(TeamFlag.Club(null, name, country, bot, flag, shirt));
+            row.Add(TeamFlag.Club(null, name, country, flag, shirt));
             var team = Kit.Text(name, "fixture-name");
             team.enableRichText = false;
             row.Add(team);
@@ -445,15 +446,18 @@ public sealed class WatchPage : VisualElement
     }
 }
 
-/// <summary>Club identification in fixtures and standings, country flags for geography, and the P11 bot mark.</summary>
+/// <summary>Use the supplied flag for every team, with cached art or initials when missing.</summary>
 public static class TeamFlag
 {
-    // Fixture and standings responses lack artwork. Generate a stable monogram without
-    // requesting a team and a club for every row. Nationality and country selectors still use Of.
-    public static VisualElement Club(string id, string name, string country, bool bot,
+    public static VisualElement Club(string id, string name, string country,
         string design = null, string shirt = null)
     {
-        if (bot || string.IsNullOrWhiteSpace(name)) return Of(country, design, bot);
+        if (!string.IsNullOrEmpty(design))
+        {
+            var flag = Of(null, design);
+            if (flag.ClassListContains("team-design")) { flag.tooltip = name; return flag; }
+        }
+        if (string.IsNullOrWhiteSpace(name)) return Of(country, null);
         var mark = SportsUI.Group("flag");
         mark.AddToClassList("club-mark");
         mark.tooltip = string.IsNullOrEmpty(country) ? name : $"{name} · {country}";
@@ -479,15 +483,6 @@ public static class TeamFlag
         foreach (char ch in key) hash = unchecked(31 * hash + ch);
         var accent = Color.HSVToRGB((hash % 360) / 360f, .58f, 1f);
         Color? custom = TeamLook.ColorOf(shirt);
-        if (!string.IsNullOrEmpty(design))
-        {
-            try
-            {
-                var bg = Newtonsoft.Json.Linq.JObject.Parse(design)["background"];
-                if (bg?.Type == Newtonsoft.Json.Linq.JTokenType.String) custom = TeamLook.ColorOf((string)bg) ?? custom;
-            }
-            catch (Newtonsoft.Json.JsonException) { }
-        }
         var paint = custom ?? accent;
         paint.a = 1;
         mark.generateVisualContent += ctx =>
@@ -515,29 +510,28 @@ public static class TeamFlag
         return mark;
     }
 
-    public static VisualElement Of(string country, string design, bool bot)
+    public static VisualElement Of(string country, string design)
     {
         var f = new VisualElement();
         f.AddToClassList("flag");
-        if (bot)
-        {
-            f.style.backgroundColor = new Color(0x11 / 255f, 0x12 / 255f, 0x1D / 255f);
-            f.style.backgroundImage = Resources.Load<Texture2D>("P11/mark");
-            f.style.backgroundSize = new BackgroundSize(BackgroundSizeType.Contain);
-            return f;
-        }
         if (!string.IsNullOrEmpty(design))
         {
             try
             {
-                var bg = (string)Newtonsoft.Json.Linq.JObject.Parse(design)["background"];
-                if (bg != null && ColorUtility.TryParseHtmlString(bg, out var c))
+                var d = Newtonsoft.Json.Linq.JObject.Parse(design);
+                if (TeamLook.ColorOf((string)d["background"]) is Color background)
                 {
-                    f.style.backgroundColor = c;
+                    f.AddToClassList("team-design");
+                    f.style.backgroundColor = background;
+                    string pattern = (string)d["pattern"], emblem = (string)d["emblem"];
+                    var band = TeamLook.ColorOf((string)d["band"]) ?? Color.white;
+                    var ink = TeamLook.ColorOf((string)d["emblem_color"]) ?? Color.white;
+                    f.generateVisualContent += ctx => Draw(ctx, pattern, band, emblem, ink);
                     return f;
                 }
             }
             catch (Newtonsoft.Json.JsonException) { }
+            catch (ArgumentException) { }
         }
         if (!string.IsNullOrEmpty(country))
         {
@@ -552,5 +546,60 @@ public static class TeamFlag
             return code;
         }
         return f;
+    }
+
+    /// <summary>A design's band through the middle, by its pattern, and its emblem on it.</summary>
+    static void Draw(MeshGenerationContext ctx, string pattern, Color band, string emblem, Color ink)
+    {
+        var p = ctx.painter2D;
+        float w = ctx.visualElement.layout.width, h = ctx.visualElement.layout.height;
+        if (float.IsNaN(w) || float.IsNaN(h)) return;
+        void Fill(Color color, params Vector2[] points)
+        {
+            p.fillColor = color;
+            p.BeginPath();
+            p.MoveTo(points[0]);
+            for (int i = 1; i < points.Length; i++) p.LineTo(points[i]);
+            p.ClosePath();
+            p.Fill();
+        }
+        void Box(float x, float y, float width, float height) => Fill(band, new Vector2(x, y), new Vector2(x + width, y),
+            new Vector2(x + width, y + height), new Vector2(x, y + height));
+        if (pattern == "horizontal") Box(0, h / 3, w, h / 3);
+        else if (pattern == "vertical") Box(w / 3, 0, w / 3, h);
+        // the emblem's points across a square from -1 to 1, its middle the flag's
+        float r = h * (pattern == "horizontal" || pattern == "vertical" ? .18f : .35f);
+        var points = Emblem(emblem);
+        for (int i = 0; i < points.Length; i++) points[i] = new Vector2(w / 2 + points[i].x * r, h / 2 + points[i].y * r);
+        Fill(ink, points);
+    }
+
+    static Vector2[] Emblem(string name)
+    {
+        Vector2[] Round(int n, Func<int, float> radius)
+        {
+            var points = new Vector2[n];
+            for (int i = 0; i < n; i++)
+            {
+                float a = 2 * Mathf.PI * i / n - Mathf.PI / 2;
+                points[i] = new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * radius(i);
+            }
+            return points;
+        }
+        Vector2[] Of(params float[] xy)
+        {
+            var points = new Vector2[xy.Length / 2];
+            for (int i = 0; i < points.Length; i++) points[i] = new Vector2(xy[2 * i], xy[2 * i + 1]);
+            return points;
+        }
+        return name switch
+        {
+            "star" => Round(10, i => i % 2 == 0 ? 1 : .42f),
+            "circle" => Round(24, _ => .85f),
+            "heart" => Of(0, .95f, -.95f, -.05f, -.95f, -.5f, -.65f, -.85f, -.3f, -.85f, 0, -.5f, .3f, -.85f, .65f, -.85f, .95f, -.5f, .95f, -.05f),
+            "crown" => Of(-.95f, .75f, -.95f, -.6f, -.45f, 0, 0, -.85f, .45f, 0, .95f, -.6f, .95f, .75f),
+            "bolt" => Of(.25f, -1, -.65f, .15f, -.05f, .15f, -.25f, 1, .65f, -.2f, .05f, -.2f),
+            _ => Of(-.8f, -.75f, 0, -1, .8f, -.75f, .8f, .1f, .45f, .65f, 0, 1, -.45f, .65f, -.8f, .1f),
+        };
     }
 }

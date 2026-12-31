@@ -16,6 +16,13 @@ using UnityEngine.UIElements;
 public static class Fmt
 {
     public static string Tokens(long n) => n.ToString("#,0", System.Globalization.CultureInfo.InvariantCulture) + (n == 1 ? " Token" : " Tokens");
+    /// <summary>A number short enough for a phone's top bar: "9,850", "12.3K", "1.4M", always rounded down.</summary>
+    public static string Brief(long n)
+    {
+        var c = System.Globalization.CultureInfo.InvariantCulture;
+        if (n < 10_000) return n.ToString("#,0", c);
+        return n < 1_000_000 ? (n / 100 / 10m).ToString("0.#", c) + "K" : (n / 100_000 / 10m).ToString("0.#", c) + "M";
+    }
     public static string Pct(double x) => $"{Math.Round(x * 100)}%";
     // Rounding must not present a tired player as eligible at the 10% boundary.
     public static string Condition(double x) => x < 0.1 && Math.Round(x * 100) == 10 ? "<10%" : Pct(x);
@@ -219,6 +226,17 @@ public static class Kit
     {
         var l = new Label(text);
         if (cls != null) l.AddToClassList(cls);
+        return l;
+    }
+
+    /// <summary>A Player's position in short, in its color and the brand's font (P11 todo 2.14); its words on hover.</summary>
+    public static Label Position(string roleId, string cls = null)
+    {
+        var (code, color) = P11.Protocol.Positions.Of(roleId);
+        var l = Text(code, "position-code");
+        if (cls != null) l.AddToClassList(cls);
+        l.tooltip = SportsUI.Words(roleId);
+        if (UnityEngine.ColorUtility.TryParseHtmlString(color, out var c)) l.style.color = c;
         return l;
     }
 
@@ -787,6 +805,9 @@ public sealed class PaymentInvoice : VisualElement
 /// <summary>A yes-or-no question over the app (P11 todo 1.5.65: a payment's Pay and Cancel each confirmed).</summary>
 public sealed class ConfirmDialog : AppDialog
 {
+    readonly Action back;
+    public override void Back() => back();
+
     ConfirmDialog(string question, string detail, Action<bool> answer, string accept, string decline, bool destructive)
     {
         AddToClassList("confirmation");
@@ -821,8 +842,10 @@ public sealed class ConfirmDialog : AppDialog
             answered = true;
             answer(false);
         });
-        actions.Add(Kit.Button(decline, () => Complete(false), outline: true));
+        back = () => Complete(false);
+        actions.Add(Kit.Button(decline, back, outline: true));
         var yes = Kit.Button(accept, () => Complete(true), outline: destructive);
+        yes.name = "confirm-accept";
         if (destructive) yes.AddToClassList("destructive");
         actions.Add(yes);
         box.Add(actions);
@@ -852,8 +875,9 @@ internal sealed class FieldError : Exception
 /// <summary>The payment dialog, the same for every Token payment, as the web's (P11 todo 1.5.65, kam: "1) the payment has
 /// a title "Play a Bot now" 2) a table like an inovice ... 3) ... Pay Cancel buttons, clicking outside wont close the
 /// dialog. 4) both Cancel and Pay must ask for confirmation. 5) This must become the theme for anywhere we have token
-/// payment"): titled by what is bought, its own fields first, the invoice, Pay and Cancel each confirmed; no close icon,
-/// a click outside does nothing.</summary>
+/// payment"): titled by what is bought, its own fields first, the invoice, its button and Cancel each confirmed; no close
+/// icon, a click outside does nothing. Its button is named by what it does, the title's first word ("Create", "Sign"),
+/// never "Pay" (P11 todo 2.12).</summary>
 public sealed class PaymentDialog : AppDialog
 {
     readonly VisualElement invoice;
@@ -874,7 +898,7 @@ public sealed class PaymentDialog : AppDialog
 
     string CancelDetail()
     {
-        if (funded == null) return "Nothing will be paid.";
+        if (funded == null) return "No Tokens are spent.";
         if (funded != payment || funded.TransferPending || !funded.HasBalances || funded.Club.Total < funded.Transferred)
             return "Check your Wallet and Club balances.";
         // Distinguish the transferred amount from a pre-existing Club balance.
@@ -883,6 +907,14 @@ public sealed class PaymentDialog : AppDialog
                 $"{Fmt.Tokens(funded.Transferred)} were transferred to your Club.";
         return funded.Transferred == 1 ? "1 Token remains in your Club." :
             $"{Fmt.Tokens(funded.Transferred)} remain in your Club.";
+    }
+
+    /// <summary>Asked first, as every payment's Cancel.</summary>
+    public override async void Back()
+    {
+        if (submitting) return;
+        if (offerClub != null && funded == null) { Dismiss(); return; }
+        if (await ConfirmDialog.Ask("Cancel this payment?", CancelDetail(), "Cancel payment", "Go back")) Dismiss();
     }
 
     PaymentDialog(string title, IEnumerable<VisualElement> fields, Payment first, Func<Task<object>> onPay, P11Rest api,
@@ -940,13 +972,10 @@ public sealed class PaymentDialog : AppDialog
         box.Add(warning);
         var actions = new VisualElement();
         actions.AddToClassList("dialog-actions");
-        pay = Kit.Button(offerClub == null ? "Pay" : "Review offer", null);
-        var cancel = Kit.Button("Cancel", async () =>
-        {
-            if (submitting) return;
-            if (offerClub != null && funded == null) { Dismiss(); return; }
-            if (await ConfirmDialog.Ask("Cancel this payment?", CancelDetail(), "Cancel payment", "Go back")) Dismiss();
-        }, outline: true);
+        string deed = title.Split(' ')[0];
+        pay = Kit.Button(offerClub == null ? deed : "Review offer", null);
+        pay.name = "payment-submit";
+        var cancel = Kit.Button("Cancel", Back, outline: true);
         actions.Add(cancel);
 
         bool Ready()
@@ -977,11 +1006,11 @@ public sealed class PaymentDialog : AppDialog
             var confirmed = payment;
             var action = submit;
             bool offer = offerClub != null;
-            string question = offer ? $"Offer {Fmt.Tokens(confirmed.Price)}?" : $"Pay {Fmt.Tokens(confirmed.Price)}?";
+            string question = offer ? $"Offer {Fmt.Tokens(confirmed.Price)}?" : $"{title} for {Fmt.Tokens(confirmed.Price)}?";
             string detail = offer ? $"{title} · {confirmed.Items[0].words}\n{offerClub()} pays the seller if they accept." : title;
             string transfer = confirmed.FundingNote();
             if (transfer.Length > 0) detail += "\n" + transfer;
-            if (!await ConfirmDialog.Ask(question, detail, offer ? "Send offer" : "Pay now", "Go back")) return;
+            if (!await ConfirmDialog.Ask(question, detail, offer ? "Send offer" : deed, "Go back")) return;
             // A new selection, even at the same price, needs its own confirmation.
             // A scheduled kick-off can expire while the confirmation is open.
             if (Top != this || confirmed != payment || action != submit || submitting || !Ready()) return;

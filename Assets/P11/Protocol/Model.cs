@@ -66,6 +66,28 @@ namespace P11.Protocol
             Fouls, YellowCards, RedCards, Corners, Offsides, Saves, Violations;
     }
 
+    /// <summary>What became of a side's Decisions and of its calls to Jev so far, and what they cost (P11 ADR-0447); prices in
+    /// billionths of a US dollar. `WholeMatch`: an old Match's totals, whatever the tick (P11 ADR-0468).</summary>
+    public sealed class SideMonitoring
+    {
+        public int Decisions, NotAsked, Calls, Answered, Waiting, Used, Late, Refused, Outdated, Gone, Unreplied, Unreachable, TooMany,
+            Overloaded, KeyRefused, BadRequest, Unreadable, TookMeanMs, TookMedianMs, TookP95Ms, TookMostMs;
+        public long InputTokens, PriceNanodollars, UnusedNanodollars, ExpectedNanodollars;
+        public bool WholeMatch;
+        /// <summary>The texts its Players go by now (P11 ADR-0473).</summary>
+        public System.Collections.Generic.List<PlayerText> Texts = new System.Collections.Generic.List<PlayerText>();
+    }
+
+    /// <summary>How long a Player's text counts (P11 ADR-0473, ADR-0474), numbered as the live API's.</summary>
+    public enum TextLasts { Unspecified, Short, Mid, Long, Half, Match, Permanent }
+
+    /// <summary>A User's text for a Player, which only Jev reads (P11 ADR-0435).</summary>
+    public sealed class PlayerText
+    {
+        public string PlayerId = "", Text = "";
+        public TextLasts Lasts;
+    }
+
     /// <summary>A restart under way (P11 ADR-0368): its kind (`kick_off`, `throw_in`, `goal_kick`, `corner_kick`,
     /// `indirect_free_kick`, `direct_free_kick`, `penalty_kick`), the side taking it, its spot, what stopped play
     /// (`half`, `goal`, `ball_out`, `foul`, `offside`, `second_touch`, `keeper_handling`, `keeper_holding`) and
@@ -85,7 +107,7 @@ namespace P11.Protocol
         public float Vx, Vy, Vz;
     }
 
-    public enum EventKind { Goal, Card, Substitution, PhaseChanged, TacticsChanged, Tackle, Exhausted, Foul, Offside, Infringement, Restart, Save }
+    public enum EventKind { Goal, Card, Substitution, PhaseChanged, TacticsChanged, Tackle, Exhausted, Foul, Offside, Infringement, Restart, Save, Abandoned }
 
     /// <summary>Something that happened in the Match, at a tick.</summary>
     public sealed class MatchEvent
@@ -120,6 +142,9 @@ namespace P11.Protocol
     {
         public string MatchId = "";
         public uint Tick;
+        /// <summary>Its number among the frames of a pause standing at one tick, from 1; 0 for a played tick's (P11 todo
+        /// 1.5.50). Half-time's break has one every half second.</summary>
+        public uint PauseFrame;
         /// <summary>The Match's own time played, ms (15 minutes of play).</summary>
         public uint ClockMs;
         public Phase Phase;
@@ -130,6 +155,8 @@ namespace P11.Protocol
         public RestartFrame Restart;
         /// <summary>The Match's statistics so far, each side's (P11 todo 1.5.36); null when the frame carries none.</summary>
         public SideStats HomeStats, AwayStats;
+        /// <summary>Monitoring of the User's own side, if Jev manages it: on one frame a second (P11 ADR-0434).</summary>
+        public SideMonitoring HomeMonitoring, AwayMonitoring;
         public List<MatchEvent> Events = new List<MatchEvent>();
         /// <summary>The substitutions waiting for the next stoppage, both sides', in the order they came (P11 todo
         /// 1.5.81, ADR-0398).</summary>
@@ -160,7 +187,6 @@ namespace P11.Protocol
         public string HomeFlag, AwayFlag;
         /// <summary>The kits the sides wear, shirt and trim, the away side's second on a clash (P11 ADR-0340).</summary>
         public string HomeShirt, HomeTrim, AwayShirt, AwayTrim;
-        public bool HomeBot, AwayBot;
         public int? HomeGoals, AwayGoals;
         public DateTime KickoffAt;
         public DateTime? FinishedAt;

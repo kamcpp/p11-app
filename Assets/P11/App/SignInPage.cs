@@ -69,7 +69,7 @@ public sealed class SignInPage : VisualElement
         serverField.formatListItemCallback = url => $"{Kind(url)} · {url}";
         serverField.tooltip = server;
         serverField.AddToClassList("server-choice");
-        AddField(serverLabel, serverField);
+        if (!Phone.On) AddField(serverLabel, serverField);
         var login = Field("Email or username", "");
         var password = Field("Password", "", true);
         var error = new Label { enableRichText = false };
@@ -116,7 +116,7 @@ public sealed class SignInPage : VisualElement
             login.SetEnabled(false);
             password.SetEnabled(false);
             reveal.SetEnabled(false);
-            var refused = await app.SignIn(serverField.value, login.value.Trim(), password.value);
+            var refused = await app.SignIn(Phone.On ? P11App.PhoneServer : serverField.value, login.value.Trim(), password.value);
             if (refused != null)
             {
                 serverField.SetEnabled(true);
@@ -144,7 +144,7 @@ public sealed class SignInPage : VisualElement
             bool shortWindow = height <= 440 && width >= 500;
             bool stacked = width < 800 && !shortWindow;
             stage.EnableInClassList("short-entry", shortWindow);
-            float banner = stacked ? Mathf.Clamp(height - 372, 96, Mathf.Min(420, width * .88f)) : 0;
+            float banner = stacked ? Mathf.Clamp(height - (Phone.On ? 298 : 372), 96, Mathf.Min(420, width * .88f)) : 0;
             stage.style.minHeight = height;
             stage.EnableInClassList("stacked", stacked);
             stage.EnableInClassList("compact-entry", height < 575);

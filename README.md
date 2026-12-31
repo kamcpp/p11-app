@@ -10,8 +10,8 @@ architecture page's "The p11-app" section.
 ## What it is
 
 - **Sign-in** uses P11 credentials and keeps the refresh token in the OS secure store
-  (macOS Keychain first, ADR-0292). The selector starts on local development and remembers the
-  last successful server. A build may also offer P11 online (ADR-0293).
+  (macOS Keychain first, ADR-0292). Desktop remembers the last successful server. Phones use
+  prompteleven.com and Android protects the session through Keystore.
 - **Home** opens after sign-in or session restoration. The existing `/clubs` route serves Home.
   A manager can create a first club with one squad. The app preserves access to existing clubs
   and teams and lets an empty club recover its first team. The server still supports multiple clubs.
@@ -29,7 +29,10 @@ architecture page's "The p11-app" section.
 The signed-in `AppFrame` keeps five destinations on both the desktop rail and the dock
 at 1,040 layout points or less. Home shows the current fixture, team shortcuts and
 outstanding decisions. Club activity expands to show the last result, cups and friendlies.
-The club name, Watch, Wallet, notifications and Account are in the header.
+The header keeps the club name, Watch, Play, Tokens, notifications and Account in reach.
+On a phone, Play opens a choice between inviting another team and playing a bot.
+Tap the token total for a breakdown and the link to Wallet. The ledger shows 15 changes per page.
+Android Back closes the current dialog, menu or viewer before returning to the previous page or Home.
 
 - Squad groups Players, Tactics and Training. Search by shirt, name or role.
   Filter the lineup or sort by condition and score. Compare opens the current lineup
@@ -74,9 +77,14 @@ V5.7 matches the V4.9.2 layouts using the available panel width. The roster beco
 table at 1,100 points. Tactics keeps Save in the toolbar at all widths. The player diagram labels each axis at 630 points and uses category keys below
 that width. The same 25 ratings remain visible in the list. The shirt artwork, drill diagrams,
 trophies, and token are under `Resources/P11/Art`. Numbers and controls remain native.
-Fixtures, Watch and the league table use a cached crest when available. Otherwise
-a shield displays initials derived from the team name. Supplied flag or shirt colors
-take precedence over the fallback palette. Bot and nationality icons remain separate.
+Home, Matches, Watch, the viewer and standings prefer supplied team flags. A cached crest or
+initials identify teams when no design is available. Country selectors keep national flags.
+
+Friendlies count replies and confirmations owed by the manager. Each side can choose Jev before
+kickoff. A failed settings request leaves the invitation pending. Permanent instructions are on
+the manager’s player profiles. Timed instructions are available through Commands when Jev is active.
+Substitutions require a match roster and pitch data. Players already taken off cannot reenter.
+Monitoring includes local device readings in live matches and replays, with Jev figures when available.
 
 Use the Kit factories for actions, tabs, chips, headings and fields. Use `P11Icons.Action` for icon
 buttons and `P11Icons.Of` for decorative icons. The 22-point glyph sits in a 48-point action target.

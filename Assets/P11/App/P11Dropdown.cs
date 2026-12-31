@@ -25,6 +25,7 @@ internal static class P11Dropdown
             !list.ClassListContains(GenericDropdownMenu.containerInnerUssClassName) ||
             list.ClassListContains("p11-options")) return;
 
+        list.RegisterCallback<DetachFromPanelEvent>(_ => AppDialog.ClosedFrame = Time.frameCount);
         list.AddToClassList("p11-options");
         list.verticalScroller.AddToClassList("p11-scrollbar");
         list.mode = ScrollViewMode.Vertical;
@@ -35,6 +36,14 @@ internal static class P11Dropdown
         var rows = list.Query(className: GenericDropdownMenu.itemUssClassName).ToList();
         if (rows.Count == 0) return;
         if (field != null && field.choices.Count == rows.Count) Keyboard(list, field, rows);
+        // a field that draws its own rows (the Tactics' Players, P11 todo 2.33a)
+        var drawn = field?.userData as System.Func<int, VisualElement>;
+        if (drawn != null && field.choices.Count == rows.Count)
+            for (int i = 0; i < rows.Count; i++)
+            {
+                rows[i].AddToClassList("drawn-option");
+                rows[i].Add(drawn(i));
+            }
 
         void Layout()
         {
@@ -42,7 +51,8 @@ internal static class P11Dropdown
             var safe = Phone.On ? Phone.SafeBounds : list.panel.visualTree.worldBound;
             box.style.maxWidth = safe.width;
             // A short payment form puts its labels beside the inputs. Give long options room.
-            if (Phone.On) box.style.minWidth = Mathf.Min(288, safe.width - 32);
+            if (drawn != null) box.style.minWidth = Mathf.Min(480, safe.width - 16);
+            else if (Phone.On) box.style.minWidth = Mathf.Min(288, safe.width - 32);
             list.schedule.Execute(() => Fit(list, input, safe, rows));
         }
         Layout();

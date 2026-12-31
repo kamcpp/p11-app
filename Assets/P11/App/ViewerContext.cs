@@ -19,6 +19,8 @@ public static class ViewerContext
     public static bool Scoreboard = true;
     public static bool Decisions = true;
     public static bool Radar = true;
+    /// <summary>The Match's Players all built and at their places: until then "Loading the Match…" (P11 todo 2.31).</summary>
+    public static bool BodiesStand;
     /// <summary>The Player inspected, by id (P11 ADR-0343): its card and sight cone shown; null none.</summary>
     public static string Inspected;
     public static bool Stamina = true;

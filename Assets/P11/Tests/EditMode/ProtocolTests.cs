@@ -133,10 +133,12 @@ namespace P11.Tests
             // P11 todo 1.5.85: a refresh token is single-use; two renewals with it, the second refused, signed the User out
             int renewals = 0;
             var refused = false;
+            // the server answers only once all five have asked: however busy the machine, they are together
+            using var asked = new ManualResetEventSlim();
             var p11 = new FakeP11((r, body) => r.RequestUri.AbsolutePath switch
             {
                 "/api/v1/sessions" => FakeP11.Json(HttpStatusCode.OK, "{\"access_token\":\"a1\",\"refresh_token\":\"r1\"}"),
-                "/api/v1/sessions/refresh" => ++renewals == 1 && !refused
+                "/api/v1/sessions/refresh" => asked.Wait(10000) && ++renewals == 1 && !refused
                     ? FakeP11.Json(HttpStatusCode.OK, "{\"access_token\":\"a2\",\"refresh_token\":\"r2\"}")
                     : FakeP11.Json(HttpStatusCode.Unauthorized, "{\"error\":{\"code\":\"invalid_refresh\",\"message\":\"sign in again\"}}"),
                 "/api/v1/me" => FakeP11.Json(HttpStatusCode.OK, "{\"id\":\"u1\",\"username\":\"kam\"}"),
@@ -147,7 +149,9 @@ namespace P11.Tests
             await session.SignIn("kam", "secret");
             int signedOut = 0;
             session.SignedOut += () => signedOut++;
-            var together = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => session.Refresh()));
+            var five = Enumerable.Range(0, 5).Select(_ => session.Refresh()).ToArray();
+            asked.Set();
+            var together = await Task.WhenAll(five);
             Assert.IsTrue(together.All(ok => ok), "all renewed");
             Assert.AreEqual(1, renewals, "one renewal for the five");
             Assert.AreEqual(("a2", "r2", 0), (session.AccessToken, store.Load(Server), signedOut));
@@ -155,6 +159,47 @@ namespace P11.Tests
             refused = true;
             Assert.IsFalse(await session.Refresh());
             Assert.AreEqual(((string)null, (string)null, 1), (session.AccessToken, store.Load(Server), signedOut));
+        }
+
+        [Test]
+        public async Task ASignInStaysKeptThroughTheServersErrorsAndASecondP11sRenewal()
+        {
+            // P11 todo 2.29
+            HttpStatusCode? down = null;
+            var good = "r1";
+            var store = new MemoryTokenStore();
+            Action raced = null;
+            var p11 = new FakeP11((r, body) =>
+            {
+                if (r.RequestUri.AbsolutePath == "/api/v1/me") return FakeP11.Json(HttpStatusCode.OK, "{\"id\":\"u1\",\"username\":\"kam\"}");
+                if (down is HttpStatusCode code) return FakeP11.Json(code, "{}");
+                raced?.Invoke();
+                raced = null;
+                if (!body.Contains(good)) return FakeP11.Json(HttpStatusCode.Unauthorized, "{\"error\":{\"code\":\"invalid_refresh\",\"message\":\"no\"}}");
+                good += "+";
+                return FakeP11.Json(HttpStatusCode.OK, "{\"access_token\":\"a\",\"refresh_token\":\"" + good + "\"}");
+            });
+            store.Save(Server, "r1");
+            P11Session Started() => new P11Session(Server, store, new HttpClient(p11));
+            foreach (var code in new[] { HttpStatusCode.InternalServerError, HttpStatusCode.ServiceUnavailable, (HttpStatusCode)429 })
+            {
+                down = code;
+                var threw = false;
+                try { await Started().Restore(); } catch (ApiException) { threw = true; }
+                Assert.IsTrue(threw, "the server could not say");
+                Assert.AreEqual("r1", store.Load(Server), $"still kept after {code}");
+            }
+            down = null;
+            Assert.IsTrue(await Started().Restore());
+            Assert.AreEqual("r1+", store.Load(Server));
+            // another P11 on this device renews it while this one asks
+            raced = () => { good = "other"; store.Save(Server, "other"); };
+            Assert.IsTrue(await Started().Restore());
+            Assert.AreEqual("other+", store.Load(Server));
+            // truly refused: signed out
+            good = "gone";
+            Assert.IsFalse(await Started().Restore());
+            Assert.IsNull(store.Load(Server));
         }
 
         [Test]
@@ -194,12 +239,13 @@ namespace P11.Tests
         public void TheWatchListIsReadAsTheWebAppReadsIt()
         {
             var list = P11Watch.Read(Newtonsoft.Json.Linq.JToken.Parse(
-                "{\"live\":[{\"match_id\":\"m1\",\"kind\":\"friendly\",\"state\":\"live\",\"home_name\":\"Kam FC\",\"away_name\":\"Kam FC Bot\"," +
-                "\"home_country\":\"NL\",\"home_flag\":{\"background\":\"#d00000\",\"emblem\":\"star\"},\"home_bot\":false,\"away_bot\":true,\"kickoff_at\":\"2026-12-25T12:00:00Z\",\"tick\":2710,\"mine\":true,\"team_id\":\"t1\"}]," +
+                "{\"live\":[{\"match_id\":\"m1\",\"kind\":\"friendly\",\"state\":\"live\",\"home_name\":\"Kam FC\",\"away_name\":\"Wolfden Town\"," +
+                "\"home_country\":\"NL\",\"home_flag\":{\"background\":\"#d00000\",\"emblem\":\"star\"},\"away_flag\":{\"background\":\"#0B3D91\",\"pattern\":\"vertical\",\"band\":\"#F2B705\",\"emblem\":\"bolt\",\"emblem_color\":\"#1B1F3B\"},\"kickoff_at\":\"2026-12-25T12:00:00Z\",\"tick\":2710,\"mine\":true,\"team_id\":\"t1\"}]," +
                 "\"past\":[{\"match_id\":\"m2\",\"kind\":\"league\",\"state\":\"finished\",\"home_name\":\"A\",\"away_name\":\"B\",\"home_goals\":2,\"away_goals\":1,\"kickoff_at\":\"2026-12-24T12:00:00Z\",\"finished_at\":\"2026-12-24T12:19:00Z\"}]}"));
             var m1 = list.Live.Single();
-            Assert.AreEqual(("m1", true, "NL", true, 2710u, "t1"), (m1.MatchId, m1.Live, m1.HomeCountry, m1.AwayBot, m1.Tick.Value, m1.TeamId));
+            Assert.AreEqual(("m1", true, "NL", 2710u, "t1"), (m1.MatchId, m1.Live, m1.HomeCountry, m1.Tick.Value, m1.TeamId));
             StringAssert.Contains("#d00000", m1.HomeFlag);
+            StringAssert.Contains("vertical", m1.AwayFlag);
             var m2 = list.Past.Single();
             Assert.AreEqual((2, 1, false), (m2.HomeGoals.Value, m2.AwayGoals.Value, m2.Live));
         }
@@ -245,7 +291,7 @@ namespace P11.Tests
             var p11 = new FakeP11((r, body) => r.RequestUri.AbsolutePath switch
             {
                 "/api/v1/live/matches/m1" => FakeP11.Json(HttpStatusCode.OK,
-                    "{\"match_id\":\"m1\",\"home_name\":\"Kam FC\",\"away_name\":\"Kam FC Bot\",\"home_team_id\":\"t1\",\"home_country\":\"NL\",\"started_at\":\"2026-12-25T12:00:00Z\",\"state\":\"live\",\"tick\":10,\"grpc_web_service\":\"x\"}"),
+                    "{\"match_id\":\"m1\",\"home_name\":\"Kam FC\",\"away_name\":\"Wolfden Town\",\"home_team_id\":\"t1\",\"home_country\":\"NL\",\"started_at\":\"2026-12-25T12:00:00Z\",\"state\":\"live\",\"tick\":10,\"grpc_web_service\":\"x\"}"),
                 "/api/v1/teams/t1/players" => FakeP11.Json(HttpStatusCode.OK, "[{\"id\":\"p9\",\"first_name\":\"James\",\"last_name\":\"De Jong\"}]"),
                 "/api/v1/teams/t1" => FakeP11.Json(HttpStatusCode.OK, "{\"id\":\"t1\",\"tactics\":{\"formation_id\":\"4-4-2\",\"set_pieces\":{\"captain_id\":\"p9\"}}}"),
                 _ => FakeP11.Json(HttpStatusCode.NotFound, "{\"error\":{\"code\":\"not_found\",\"message\":\"no\"}}"),

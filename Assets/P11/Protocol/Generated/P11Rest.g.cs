@@ -749,6 +749,10 @@ namespace P11.Protocol.Rest
         /// </summary>
         public string BotCondition;
         /// <summary>
+        /// Whether Jev plays the caller's side (ADR-0470); off when not given.
+        /// </summary>
+        public bool? Jev;
+        /// <summary>
         /// Against another Team: its proposed kick-off (RFC 3339), unless `asap` (todo 1.5.63, ADR-0382).
         /// </summary>
         public string KickoffAt;
@@ -769,6 +773,7 @@ namespace P11.Protocol.Rest
             {
                 Asap = (bool?)j["asap"],
                 BotCondition = (string)j["bot_condition"],
+                Jev = (bool?)j["jev"],
                 KickoffAt = (string)j["kickoff_at"],
                 Opponent = (string)j["opponent"],
                 OpponentTeamId = (string)j["opponent_team_id"],
@@ -781,9 +786,40 @@ namespace P11.Protocol.Rest
             var o = new JObject();
             if (Asap != null) o["asap"] = Asap.Value;
             if (BotCondition != null) o["bot_condition"] = BotCondition;
+            if (Jev != null) o["jev"] = Jev.Value;
             if (KickoffAt != null) o["kickoff_at"] = KickoffAt;
             if (Opponent != null) o["opponent"] = Opponent;
             if (OpponentTeamId != null) o["opponent_team_id"] = OpponentTeamId;
+            if (TeamId != null) o["team_id"] = TeamId;
+            return o;
+        }
+    }
+
+    /// <summary>
+    /// Whether Jev plays a side of a friendly (ADR-0470).
+    /// </summary>
+    public sealed class JevIn
+    {
+        public bool? On;
+        /// <summary>
+        /// The caller's Team in the friendly.
+        /// </summary>
+        public string TeamId;
+
+        public static JevIn FromJson(JToken j)
+        {
+            if (Rest.Of(j) == null) return null;
+            return new JevIn
+            {
+                On = (bool?)j["on"],
+                TeamId = (string)j["team_id"],
+            };
+        }
+
+        public JObject ToJson()
+        {
+            var o = new JObject();
+            if (On != null) o["on"] = On.Value;
             if (TeamId != null) o["team_id"] = TeamId;
             return o;
         }
@@ -1011,6 +1047,11 @@ namespace P11.Protocol.Rest
         /// </summary>
         public string AwayTeamId;
         /// <summary>
+        /// The Players entered at the kick-off, both sides', the only ones who can come on (todo 2.32b); none while the
+        /// engine has not logged the Match's start, or for a Match not played on it.
+        /// </summary>
+        public List<string> Entered;
+        /// <summary>
         /// The gRPC-web service to watch it on, at the same origin (ADR-0186).
         /// </summary>
         public string GrpcWebService;
@@ -1055,6 +1096,7 @@ namespace P11.Protocol.Rest
                 AwayKit = global::P11.Protocol.Rest.Worn.FromJson(j["away_kit"]),
                 AwayName = (string)j["away_name"],
                 AwayTeamId = (string)j["away_team_id"],
+                Entered = Rest.List(j["entered"], e => (string)e),
                 GrpcWebService = (string)j["grpc_web_service"],
                 HomeAbilities = j["home_abilities"],
                 HomeCountry = (string)j["home_country"],
@@ -1078,6 +1120,7 @@ namespace P11.Protocol.Rest
             if (AwayKit != null) o["away_kit"] = AwayKit?.ToJson();
             if (AwayName != null) o["away_name"] = AwayName;
             if (AwayTeamId != null) o["away_team_id"] = AwayTeamId;
+            if (Entered != null) o["entered"] = Rest.Array(Entered, e => e);
             if (GrpcWebService != null) o["grpc_web_service"] = GrpcWebService;
             if (HomeAbilities != null) o["home_abilities"] = HomeAbilities;
             if (HomeCountry != null) o["home_country"] = HomeCountry;
@@ -1101,7 +1144,9 @@ namespace P11.Protocol.Rest
         public bool? Asap;
         public bool? AwayConfirmed;
         public string AwayCountry;
+        public JToken AwayFlag;
         public long? AwayGoals;
+        public bool? AwayJev;
         public string AwayName;
         /// <summary>
         /// Whether the invitee has paid its 60 (taken at its first confirmation; none to pay again).
@@ -1122,10 +1167,18 @@ namespace P11.Protocol.Rest
         /// </summary>
         public bool? HomeConfirmed;
         /// <summary>
-        /// Each side's Club's country, for its flag; none for a Bot (ADR-0286).
+        /// Each side's Club's country, for its flag (ADR-0286).
         /// </summary>
         public string HomeCountry;
+        /// <summary>
+        /// Each side's own flag's design, shown before its country's (ADR-0483).
+        /// </summary>
+        public JToken HomeFlag;
         public long? HomeGoals;
+        /// <summary>
+        /// Whether Jev plays the side's Players (ADR-0470), told to the User who holds the side; none to anyone else.
+        /// </summary>
+        public bool? HomeJev;
         public string HomeName;
         public string HomeTeamId;
         public string Id;
@@ -1149,7 +1202,9 @@ namespace P11.Protocol.Rest
                 Asap = (bool?)j["asap"],
                 AwayConfirmed = (bool?)j["away_confirmed"],
                 AwayCountry = (string)j["away_country"],
+                AwayFlag = j["away_flag"],
                 AwayGoals = (long?)j["away_goals"],
+                AwayJev = (bool?)j["away_jev"],
                 AwayName = (string)j["away_name"],
                 AwayPaid = (bool?)j["away_paid"],
                 AwayTeamId = (string)j["away_team_id"],
@@ -1157,7 +1212,9 @@ namespace P11.Protocol.Rest
                 ForfeitedBy = (string)j["forfeited_by"],
                 HomeConfirmed = (bool?)j["home_confirmed"],
                 HomeCountry = (string)j["home_country"],
+                HomeFlag = j["home_flag"],
                 HomeGoals = (long?)j["home_goals"],
+                HomeJev = (bool?)j["home_jev"],
                 HomeName = (string)j["home_name"],
                 HomeTeamId = (string)j["home_team_id"],
                 Id = (string)j["id"],
@@ -1175,7 +1232,9 @@ namespace P11.Protocol.Rest
             if (Asap != null) o["asap"] = Asap.Value;
             if (AwayConfirmed != null) o["away_confirmed"] = AwayConfirmed.Value;
             if (AwayCountry != null) o["away_country"] = AwayCountry;
+            if (AwayFlag != null) o["away_flag"] = AwayFlag;
             if (AwayGoals != null) o["away_goals"] = AwayGoals.Value;
+            if (AwayJev != null) o["away_jev"] = AwayJev.Value;
             if (AwayName != null) o["away_name"] = AwayName;
             if (AwayPaid != null) o["away_paid"] = AwayPaid.Value;
             if (AwayTeamId != null) o["away_team_id"] = AwayTeamId;
@@ -1183,7 +1242,9 @@ namespace P11.Protocol.Rest
             if (ForfeitedBy != null) o["forfeited_by"] = ForfeitedBy;
             if (HomeConfirmed != null) o["home_confirmed"] = HomeConfirmed.Value;
             if (HomeCountry != null) o["home_country"] = HomeCountry;
+            if (HomeFlag != null) o["home_flag"] = HomeFlag;
             if (HomeGoals != null) o["home_goals"] = HomeGoals.Value;
+            if (HomeJev != null) o["home_jev"] = HomeJev.Value;
             if (HomeName != null) o["home_name"] = HomeName;
             if (HomeTeamId != null) o["home_team_id"] = HomeTeamId;
             if (Id != null) o["id"] = Id;
@@ -1829,12 +1890,15 @@ namespace P11.Protocol.Rest
     /// </summary>
     public sealed class StandingRow
     {
-        public bool? Bot;
         /// <summary>
-        /// Its Club's country, for its flag; none for a Bot (ADR-0286).
+        /// Its Club's country, for its flag (ADR-0286).
         /// </summary>
         public string Country;
         public string EntryId;
+        /// <summary>
+        /// Its own flag's design, shown before its country's (ADR-0483).
+        /// </summary>
+        public JToken Flag;
         public long? GoalDifference;
         public long? GoalsFor;
         public string Name;
@@ -1851,9 +1915,9 @@ namespace P11.Protocol.Rest
             if (Rest.Of(j) == null) return null;
             return new StandingRow
             {
-                Bot = (bool?)j["bot"],
                 Country = (string)j["country"],
                 EntryId = (string)j["entry_id"],
+                Flag = j["flag"],
                 GoalDifference = (long?)j["goal_difference"],
                 GoalsFor = (long?)j["goals_for"],
                 Name = (string)j["name"],
@@ -1867,9 +1931,9 @@ namespace P11.Protocol.Rest
         public JObject ToJson()
         {
             var o = new JObject();
-            if (Bot != null) o["bot"] = Bot.Value;
             if (Country != null) o["country"] = Country;
             if (EntryId != null) o["entry_id"] = EntryId;
+            if (Flag != null) o["flag"] = Flag;
             if (GoalDifference != null) o["goal_difference"] = GoalDifference.Value;
             if (GoalsFor != null) o["goals_for"] = GoalsFor.Value;
             if (Name != null) o["name"] = Name;
@@ -2025,6 +2089,33 @@ namespace P11.Protocol.Rest
             if (Kind != null) o["kind"] = Kind;
             if (Name != null) o["name"] = Name;
             if (Players != null) o["players"] = Players.Value;
+            return o;
+        }
+    }
+
+    /// <summary>
+    /// A User's text for a Player.
+    /// </summary>
+    public sealed class TextIn
+    {
+        /// <summary>
+        /// As written, at most 200 characters; empty to take it back.
+        /// </summary>
+        public string Text;
+
+        public static TextIn FromJson(JToken j)
+        {
+            if (Rest.Of(j) == null) return null;
+            return new TextIn
+            {
+                Text = (string)j["text"],
+            };
+        }
+
+        public JObject ToJson()
+        {
+            var o = new JObject();
+            if (Text != null) o["text"] = Text;
             return o;
         }
     }
@@ -2194,10 +2285,6 @@ namespace P11.Protocol.Rest
     public sealed class WatchItem
     {
         /// <summary>
-        /// Whether the away side is a Bot.
-        /// </summary>
-        public bool? AwayBot;
-        /// <summary>
         /// The away side's Club's country.
         /// </summary>
         public string AwayCountry;
@@ -2209,10 +2296,6 @@ namespace P11.Protocol.Rest
         public Worn AwayKit;
         public string AwayName;
         public string FinishedAt;
-        /// <summary>
-        /// Whether the home side is a Bot (no Team), its flag P11's mark.
-        /// </summary>
-        public bool? HomeBot;
         /// <summary>
         /// The home side's Club's country, for its flag; none for a Bot or a Match listed before it was
         /// kept.
@@ -2256,14 +2339,12 @@ namespace P11.Protocol.Rest
             if (Rest.Of(j) == null) return null;
             return new WatchItem
             {
-                AwayBot = (bool?)j["away_bot"],
                 AwayCountry = (string)j["away_country"],
                 AwayFlag = j["away_flag"],
                 AwayGoals = (long?)j["away_goals"],
                 AwayKit = global::P11.Protocol.Rest.Worn.FromJson(j["away_kit"]),
                 AwayName = (string)j["away_name"],
                 FinishedAt = (string)j["finished_at"],
-                HomeBot = (bool?)j["home_bot"],
                 HomeCountry = (string)j["home_country"],
                 HomeFlag = j["home_flag"],
                 HomeGoals = (long?)j["home_goals"],
@@ -2282,14 +2363,12 @@ namespace P11.Protocol.Rest
         public JObject ToJson()
         {
             var o = new JObject();
-            if (AwayBot != null) o["away_bot"] = AwayBot.Value;
             if (AwayCountry != null) o["away_country"] = AwayCountry;
             if (AwayFlag != null) o["away_flag"] = AwayFlag;
             if (AwayGoals != null) o["away_goals"] = AwayGoals.Value;
             if (AwayKit != null) o["away_kit"] = AwayKit?.ToJson();
             if (AwayName != null) o["away_name"] = AwayName;
             if (FinishedAt != null) o["finished_at"] = FinishedAt;
-            if (HomeBot != null) o["home_bot"] = HomeBot.Value;
             if (HomeCountry != null) o["home_country"] = HomeCountry;
             if (HomeFlag != null) o["home_flag"] = HomeFlag;
             if (HomeGoals != null) o["home_goals"] = HomeGoals.Value;
@@ -2427,7 +2506,7 @@ namespace P11.Protocol.Rest
             JToken decoded = null;
             if (!string.IsNullOrEmpty(text))
             {
-                try { decoded = JToken.Parse(text); }
+                try { decoded = Transport.HttpJson.Read(text); }
                 catch (Newtonsoft.Json.JsonException) { decoded = text; }
             }
             return new RestAnswer { Status = (int)res.StatusCode, Body = decoded };
@@ -2742,6 +2821,17 @@ namespace P11.Protocol.Rest
         }
 
         /// <summary>
+        /// A side turns Jev on or off for its own Players until the kick-off (ADR-0470); nobody confirms again, and the other
+        /// side is not told.
+        /// POST /api/v1/friendlies/{id}/jev (competition-service).
+        /// </summary>
+        public async Task<MatchOut> SetFriendlyJev(string id, JevIn body)
+        {
+            var a = await Send("POST", $"/api/v1/friendlies/{Uri.EscapeDataString(id.ToString())}/jev", null, body?.ToJson()).ConfigureAwait(false);
+            return global::P11.Protocol.Rest.MatchOut.FromJson(a.Body);
+        }
+
+        /// <summary>
         /// A friendly's kick-off changed by either side (todo 1.5.63): both sides confirm again.
         /// POST /api/v1/friendlies/{id}/kickoff (competition-service).
         /// </summary>
@@ -2827,9 +2917,9 @@ namespace P11.Protocol.Rest
         /// The account's ledger, newest first.
         /// GET /api/v1/ledger (finance-service).
         /// </summary>
-        public async Task<List<LedgerEntry>> LedgerEntries(string clubId = null, bool? wallet = null, long? limit = null)
+        public async Task<List<LedgerEntry>> LedgerEntries(string clubId = null, bool? wallet = null, long? limit = null, long? offset = null)
         {
-            var a = await Send("GET", $"/api/v1/ledger", new Dictionary<string, object> { ["club_id"] = clubId, ["wallet"] = wallet, ["limit"] = limit }, null).ConfigureAwait(false);
+            var a = await Send("GET", $"/api/v1/ledger", new Dictionary<string, object> { ["club_id"] = clubId, ["wallet"] = wallet, ["limit"] = limit, ["offset"] = offset }, null).ConfigureAwait(false);
             return Rest.List(a.Body, e => global::P11.Protocol.Rest.LedgerEntry.FromJson(e));
         }
 
@@ -3007,6 +3097,16 @@ namespace P11.Protocol.Rest
         }
 
         /// <summary>
+        /// The permanent text its User writes for a Player, which only Jev reads (ADR-0435, ADR-0473): taken as written (ADR-0476).
+        /// PUT /api/v1/players/{id}/text (club-service).
+        /// </summary>
+        public async Task SetPlayerText(string id, TextIn body)
+        {
+            var a = await Send("PUT", $"/api/v1/players/{Uri.EscapeDataString(id.ToString())}/text", null, body?.ToJson()).ConfigureAwait(false);
+            _ = a;
+        }
+
+        /// <summary>
         /// The economy as configured: the ratio, the bonus ladder, prices and earnings.
         /// GET /api/v1/prices (finance-service).
         /// </summary>
@@ -3092,6 +3192,16 @@ namespace P11.Protocol.Rest
         {
             var a = await Send("PUT", $"/api/v1/teams/{Uri.EscapeDataString(id.ToString())}/tactics", null, body).ConfigureAwait(false);
             return global::P11.Protocol.Rest.TeamOut.FromJson(a.Body);
+        }
+
+        /// <summary>
+        /// The permanent texts of a Team's Players, each by its Player's id: for the Team's own User alone.
+        /// GET /api/v1/teams/{id}/texts (club-service).
+        /// </summary>
+        public async Task<JToken> TeamTexts(string id)
+        {
+            var a = await Send("GET", $"/api/v1/teams/{Uri.EscapeDataString(id.ToString())}/texts", null, null).ConfigureAwait(false);
+            return a.Body;
         }
 
         /// <summary>

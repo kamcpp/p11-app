@@ -20,6 +20,7 @@ namespace P11.Tests
             wire.Events.Add(new Pb.MatchEvent { Tick = 4, Restart = new Pb.RestartGiven { Kind = Pb.RestartKind.Corner } });
             wire.Events.Add(new Pb.MatchEvent { Tick = 5, Save = new Pb.Save { KeeperPlayerId = "p1", ShooterPlayerId = "p2", Caught = true } });
             wire.Events.Add(new Pb.MatchEvent { Tick = 6, Tackle = new Pb.Tackle { TacklerPlayerId = "p2", TargetPlayerId = "p1", Outcome = Pb.TackleOutcome.Won } });
+            wire.Events.Add(new Pb.MatchEvent { Tick = 7, Side = Pb.Side.Away, Abandoned = new Pb.Abandoned() });
             var words = Frames.From(wire).Events.Select(e => EventWords.Of(e, Name)).ToArray();
             Assert.AreEqual(new[]
             {
@@ -29,6 +30,7 @@ namespace P11.Tests
                 "corner",
                 "save: Ada Stone catches Ben Cole's shot",
                 "tackle: Ben Cole on Ada Stone, won the ball",
+                "match stopped: away has fewer than seven Players",
             }, words);
         }
 

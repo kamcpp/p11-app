@@ -29,6 +29,9 @@ public static class Phone
         panel.scaleMode = PanelScaleMode.ConstantPixelSize;
         root.AddToClassList("phone");
         OnlyTouched(root);
+#if UNITY_ANDROID && !UNITY_EDITOR
+        KeptAsTyped(root);
+#endif
         Tick();
     }
 
@@ -53,6 +56,31 @@ public static class Phone
             Debug.Log("[p11] a text box took the focus with no touch: given back");
             box.schedule.Execute(() => box.Blur());
         }, TrickleDown.TrickleDown);
+    }
+
+    /// <summary>What was typed stays when Android's back puts the keyboard away: Unity takes that as a cancel and brings the old text
+    /// back (P11 todo 2.1.6).</summary>
+    static void KeptAsTyped(VisualElement root)
+    {
+        TextField box = null;
+        TouchScreenKeyboard keyboard = null;
+        string typed = null;
+        root.schedule.Execute(() =>
+        {
+            if (keyboard != null && keyboard.status != TouchScreenKeyboard.Status.Visible)
+            {
+                if (keyboard.status == TouchScreenKeyboard.Status.Canceled && typed != null)
+                {
+                    var (into, text) = (box, typed);
+                    into.schedule.Execute(() => into.value = text).StartingIn(100);
+                }
+                (box, keyboard, typed) = (null, null, null);
+                return;
+            }
+            if (root.focusController?.focusedElement is TextField now && now.touchScreenKeyboard is TouchScreenKeyboard open
+                && open.status == TouchScreenKeyboard.Status.Visible)
+                (box, keyboard, typed) = (now, open, open.text);
+        }).Every(30);
     }
 
     /// <summary>The screen's pixels a point: a phone's 3 or 2 by its density, never so many that the narrow side has under

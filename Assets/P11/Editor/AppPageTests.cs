@@ -9,22 +9,20 @@ public class AppPageTests
     public void TheBrandAndTheFlagsAreThere()
     {
         Assert.IsNotNull(Resources.Load<Texture2D>("P11/wordmark"), "the wordmark");
-        Assert.IsNotNull(Resources.Load<Texture2D>("P11/mark"), "the mark, a Bot's flag");
+        Assert.IsNotNull(Resources.Load<Texture2D>("P11/mark"), "the mark");
         Assert.IsNotNull(Resources.Load<Texture2D>("P11/Flags/nl"), "a country's flag");
         Assert.IsNotNull(Resources.Load<StyleSheet>("P11/App"), "the look");
         Assert.IsNotNull(Resources.Load<ThemeStyleSheet>("P11/P11Theme"), "the theme");
     }
 
     [Test]
-    public void ATeamsFlagIsItsClubsDesignElseItsCountrysElseABotsMark()
+    public void ATeamsFlagIsItsOwnDesignElseItsCountrys()
     {
-        var bot = TeamFlag.Of(null, null, true);
-        Assert.AreEqual(Resources.Load<Texture2D>("P11/mark"), bot.style.backgroundImage.value.texture);
-        var country = TeamFlag.Of("NL", null, false);
+        var country = TeamFlag.Of("NL", null);
         Assert.AreEqual(Resources.Load<Texture2D>("P11/Flags/nl"), country.style.backgroundImage.value.texture);
-        var design = TeamFlag.Of("NL", "{\"background\":\"#d00000\",\"emblem\":\"star\"}", false);
+        var design = TeamFlag.Of("NL", "{\"background\":\"#d00000\",\"emblem\":\"star\"}");
         Assert.AreEqual(new Color(0xd0 / 255f, 0, 0), design.style.backgroundColor.value);
-        Assert.IsInstanceOf<Label>(TeamFlag.Of("XX", null, false), "an unknown country by its code");
+        Assert.IsInstanceOf<Label>(TeamFlag.Of("XX", null), "an unknown country by its code");
     }
 
     [Test]
@@ -37,20 +35,58 @@ public class AppPageTests
         CollectionAssert.Contains(server.choices, P11App.LocalServer, "the local stack among the choices");
     }
 
+    /// <summary>The viewer's bar with this one button, its glyph in it, bound to the overlay.</summary>
+    static Button Tool(ViewerOverlay overlay, string name)
+    {
+        var bar = new VisualElement();
+        var tool = new Button { name = name };
+        tool.Add(new VisualElement());
+        bar.Add(tool);
+        overlay.BindTools(bar);
+        return tool;
+    }
+
     [Test]
     public void AClickOutsideTheStatisticsClosesThem()
     {
         var overlay = new ViewerOverlay(() => null);
+        var tool = Tool(overlay, "viewer-statistics");
         var panel = overlay.Q(className: "stats-panel");
         bool Open() => panel.style.display == DisplayStyle.Flex;
         overlay.ToggleStatistics();
         overlay.CloseStatisticsOutside(panel[0]);
         Assert.IsTrue(Open(), "a click on them");
-        overlay.CloseStatisticsOutside(new Button { text = "Statistics" });
+        overlay.CloseStatisticsOutside(tool[0]);
         Assert.IsTrue(Open(), "their button toggles them itself");
         overlay.CloseStatisticsOutside(overlay.Q(className: "events-panel"));
         Assert.IsFalse(Open(), "a click on another panel");
         overlay.ToggleStatistics();
+        overlay.CloseStatisticsOutside(null);
+        Assert.IsFalse(Open(), "a tap on the stadium");
+    }
+
+    [Test]
+    public void MonitoringShowsTheCallsOfASideAndClosesWithAClickOutside()
+    {
+        var overlay = new ViewerOverlay(() => null);
+        var tool = Tool(overlay, "viewer-monitoring");
+        var panel = overlay.Q(className: "monitoring-panel");
+        bool Open() => panel.style.display == DisplayStyle.Flex;
+        Assert.IsFalse(Open());
+        overlay.ToggleMonitoring();
+        CollectionAssert.Contains(panel.Query<Label>().ToList().ConvertAll(l => l.text), "Frames a second", "in every Match, with no Jev too");
+        overlay.ShowMonitoring(("Kam FC", new P11.Protocol.SideMonitoring { Calls = 12, Answered = 9 }), ("Bot", null));
+        var texts = panel.Query<Label>().ToList().ConvertAll(l => l.text);
+        CollectionAssert.Contains(texts, "Kam FC");
+        CollectionAssert.Contains(texts, "9 (75%)");
+        CollectionAssert.DoesNotContain(texts, "Bot");
+        overlay.CloseStatisticsOutside(panel[0]);
+        Assert.IsTrue(Open(), "a click on it");
+        overlay.CloseStatisticsOutside(tool[0]);
+        Assert.IsTrue(Open(), "its button toggles it itself");
+        overlay.CloseStatisticsOutside(new Button());
+        Assert.IsFalse(Open(), "the Statistics take its place");
+        overlay.ToggleMonitoring();
         overlay.CloseStatisticsOutside(null);
         Assert.IsFalse(Open(), "a tap on the stadium");
     }

@@ -1,3 +1,4 @@
+using UnityEngine;
 using UnityEngine.UIElements;
 
 /// <summary>One focus scope per dialog, including dialogs opened over another dialog.</summary>
@@ -8,6 +9,12 @@ public abstract class AppDialog : VisualElement
     Label title;
     VisualElement last;
 
+    /// <summary>The frame in which a dialog or a list of choices last closed: one press of back closes one thing.</summary>
+    internal static int ClosedFrame = -1;
+
+    /// <summary>What Android's back does to it: closes it, as its own Cancel or its close button does.</summary>
+    public virtual void Back() => Dismiss();
+
     protected AppDialog()
     {
         AddToClassList("dialog-dim");
@@ -15,7 +22,7 @@ public abstract class AppDialog : VisualElement
     }
 
     // The host can also contain bell menus. Only its last dialog owns keyboard input.
-    protected static AppDialog Top
+    public static AppDialog Top
     {
         get
         {
@@ -43,6 +50,7 @@ public abstract class AppDialog : VisualElement
 
     protected void Dismiss()
     {
+        ClosedFrame = Time.frameCount;
         bool restore = Top == this;
         RemoveFromHierarchy();
         if (!restore) return;
