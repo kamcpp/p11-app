@@ -247,13 +247,21 @@
 .narrow .match-row.invitation { flex-wrap: wrap; }
 .narrow .match-row.invitation > VisualElement { width: 100%; }
 .narrow .match-row.invitation > Button { flex-grow: 1; margin: 6px 5px 0 0; }
-.standings { background-color: var(--surface); border-width: 1px; border-color: var(--line); max-width: 960px; margin: 10px 0; }
-.standings .standing, .standings .standing-head { padding: 7px; min-height: 40px; }
+.standings { background-color: var(--surface); border-width: 1px; border-color: var(--line); max-width: 100%; margin: 10px 0; }
+/* Reserve the club marker on every row so it never offsets the rank or crest. */
+.standings .standing, .standings .standing-head {
+    padding: 7px 15px 7px 12px; min-height: 40px; border-left-width: 3px; border-left-color: transparent;
+}
+.standings .st-pos, .standings .st-num, .standings .st-team > Label { margin: 0; padding: 0; }
+/* Team heading starts at the names, after the 22px crest and 6px gap. */
+.standing-head .st-team { padding-left: 28px; }
+.leagues-page .st-num { width: 10%; }
+.narrow .standings .standing, .narrow .standings .standing-head { padding: 7px 9px 7px 6px; }
 .standings .st-team { flex: 1; min-width: 0; }
 .standings .st-team Label { flex-shrink: 1; white-space: normal; }
 .standings .st-num { font-size: 14px; -unity-font-definition: var(--numeric-font); }
 .standings .points { color: var(--cyan); }
-.narrow .standings .st-num { width: 30px; font-size: 12px; }
+.narrow .standings .st-num { width: 36px; font-size: 12px; }
 .narrow .standings .st-pos { width: 24px; }
 
 /* Stadium viewer. The phone bar is transparent and passes pitch input through its empty space. */
@@ -497,7 +505,7 @@ Button.event-entry:hover, Button.event-entry:focus { background-color: #16414F; 
 .cup-card .action { width: 128px; margin-top: 14px; border-color: #51818f; color: var(--cyan); }
 .narrow .cup-card { padding: 14px; min-height: 182px; }
 .narrow .cup-card .page-title, .narrow .league-banner .page-title { font-size: 23px; }
-.league-banner { flex-direction: row; align-items: center; padding: 18px; background-color: #153449; }
+.league-banner { flex-direction: row; align-items: center; padding: 18px 16px; background-color: #153449; }
 .league-copy { flex: 1; margin-left: 10px; }
 .narrow .league-banner { padding: 10px; }
 .split-view .standings { margin-top: 0; }
@@ -952,7 +960,7 @@ Button.open-card Label { -unity-text-align: middle-left; }
 .leagues-page .compact-cup .cup-copy { width: 68%; }
 .side-dock .leagues-page .league-banner { padding: 6px 10px; }
 .side-dock .leagues-page .league-copy .page-title { font-size: 20px; }
-.side-dock .leagues-page .standing, .side-dock .leagues-page .standing-head { padding: 3px 6px; min-height: 32px; }
+.side-dock .leagues-page .standing, .side-dock .leagues-page .standing-head { padding: 3px 9px 3px 6px; min-height: 32px; }
 .side-dock .leagues-page .standings { margin-top: 4px; }
 .side-dock .leagues-page .section-row { margin: 0 0 5px; }
 .side-dock .leagues-page .compact-cup { min-height: 0; padding: 7px; }
@@ -1171,11 +1179,10 @@ Button.open-card Label { -unity-text-align: middle-left; }
 .home-standings { display: none; margin-top: 16px; }
 .wide-home .home-standings.published { display: flex; }
 .home-standings, .home-calendar { background-color: var(--surface); flex-shrink: 0; }
-.home-standings .standings { max-width: 100%; margin: 0; border-width: 0; }
-.home-standings .standing, .home-standings .standing-head { padding: 6px 14px; min-height: 44px; }
+.home-standings .standings { margin: 0; border-width: 0; }
+.home-standings .standing, .home-standings .standing-head { padding: 6px 14px 6px 11px; min-height: 44px; }
 .home-standings .standing-head { min-height: 32px; border-top-width: 1px; border-top-color: var(--line); }
 .home-standings .st-num { width: 52px; }
-.home-standings .own-standing { padding-left: 11px; }
 .home-overview-head { flex-direction: row; align-items: center; justify-content: space-between; padding: 0 12px; }
 .home-overview-head .section-row { margin: 0; }
 .home-overview-head .heading { font-size: 19px; }
@@ -1311,7 +1318,7 @@ Button.open-card Label { -unity-text-align: middle-left; }
 .paired .position-label .kit-number { font-size: 14px; margin-top: 2px; }
 .paired .position-label { top: 0; bottom: 0; }
 .across > .team-results { padding-left: 12px; }
-.standings .own-standing { background-color: #163d49; border-left-width: 3px; border-left-color: var(--cyan); }
+.standings .own-standing { background-color: #163d49; border-left-color: var(--cyan); }
 .own-standing Label, .league-summary { color: var(--cyan); }
 .league-summary { padding: 8px; background-color: #112633; white-space: normal; }
 .tabs .pending-bids { color: var(--cyan); }
@@ -1452,7 +1459,10 @@ Button.open-card Label { -unity-text-align: middle-left; }
 .listing-editor DropdownField { margin: 8px 0; }
 .market-listings .league-summary { margin-bottom: 12px; }
 
-.league-actions { flex-direction: row; justify-content: flex-start; }
+.leagues-page .league-summary { margin: 0 0 10px; padding: 8px 16px; }
+.narrow .leagues-page .league-summary, .side-dock .leagues-page .league-summary { padding: 8px 10px; }
+.league-actions { flex-direction: row; justify-content: flex-start; padding-left: 8px; }
+.narrow .league-actions, .side-dock .league-actions { padding-left: 2px; }
 .league-actions .link { margin: 0 16px 0 0; min-height: 48px; }
 
 .comparison .comparison-line { min-height: 34px; }

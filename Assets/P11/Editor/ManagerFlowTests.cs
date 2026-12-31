@@ -1556,6 +1556,38 @@ public class ManagerFlowTests
     }
 
     [UnityTest]
+    public IEnumerator LeagueSummaryBannerAndStandingsShareEdgesAndColumns()
+    {
+        offline.Replies["GET /clubs"] = "[{'id':'c','country':'NL','teams':[{'id':'t'}]}]";
+        offline.Replies["GET /countries/NL/league"] = "[{'name':'League 1','level':1,'standings':[" +
+            "{'team_id':'z','name':'North City','position':1,'points':6}," +
+            "{'team_id':'t','name':'Atlas FC','position':2,'points':3}]}]";
+        app.Open("/leagues");
+        yield return Until(() => root.Q(className: "own-standing") != null);
+        var banner = root.Q(className: "league-banner");
+        var summary = root.Q(className: "league-summary");
+        var table = root.Q(className: "standings");
+        var header = table.Q(className: "standing-head");
+        foreach (int width in new[] { 1400, 361 })
+        {
+            banner.parent.style.width = width;
+            yield return Until(() => Mathf.Abs(banner.layout.width - width) < 1);
+            foreach (var panel in new[] { summary, table })
+            {
+                Assert.AreEqual(banner.worldBound.xMin, panel.worldBound.xMin, 1f);
+                Assert.AreEqual(banner.worldBound.xMax, panel.worldBound.xMax, 1f);
+            }
+            foreach (var row in table.Query(className: "standing").ToList())
+            {
+                Assert.AreEqual(header[0].worldBound.x, row[0].worldBound.x, 1f);
+                Assert.AreEqual(header[1][0].worldBound.x, row[1][1].worldBound.x, 1f);
+                for (int i = 2; i < header.childCount; i++)
+                    Assert.AreEqual(header[i].worldBound.xMax, row[i].worldBound.xMax, 1f);
+            }
+        }
+    }
+
+    [UnityTest]
     public IEnumerator LeagueShowsPublicationGapsAndKeepsTheAssignedCountry()
     {
         const string table = "GET /countries/ES/league";
