@@ -423,6 +423,53 @@ public class ManagerFlowTests
     }
 
     [UnityTest]
+    public IEnumerator WideHomeShowsNearbyTeamsAndLaterMatchesWithoutChangingPhoneDefaults()
+    {
+        SetUpWallet();
+        offline.Replies["GET /clubs"] = "[{'id':'c','country':'NL','teams':[{'id':'t','name':'Atlas FC'}]}]";
+        const string league = "GET /countries/NL/league";
+        offline.Replies[league] = "[{'standings':[{'team_id':'z','position':1,'name':'Other division'}]}," +
+            "{'standings':[" + string.Join(",", Enumerable.Range(1, 8).Reverse().Select(i =>
+                "{'position':" + i + ",'name':'Team " + i + "','team_id':'" + (i == 7 ? "t" : i.ToString()) + "'}")) + "]}]";
+        const string fixtures = "GET /fixtures";
+        offline.Replies[fixtures] = "[" + string.Join(",", Enumerable.Range(1, 5).Reverse().Select(i =>
+            "{'id':'" + i + "','home_team_id':'t','away_name':'Opponent " + i +
+            "','status':'scheduled','kickoff_at':'2027-01-0" + i + "T12:00:00Z'}")) + "]";
+        app.Open("/clubs");
+        yield return Until(() => Find("NL · #7") != null && root.Q(className: "home-feature") != null);
+        var split = root.Q(className: "home-main").parent;
+        var activity = root.Q(className: "activity-list");
+        var calendar = root.Q(className: "home-calendar");
+        var table = root.Q(className: "home-standings");
+        Assert.IsFalse(offline.Calls.Contains("GET /cups"));
+        split.style.width = 1100;
+        yield return Until(() => table.Q(className: "own-standing") != null &&
+            activity.resolvedStyle.display == DisplayStyle.Flex && calendar.layout.height > 0);
+        CollectionAssert.AreEqual(new[] { "4", "5", "6", "7", "8" }, table.Query(className: "standing").ToList()
+            .Select(row => row.Q<Label>(className: "st-pos").text));
+        Assert.AreEqual("7", table.Q(className: "own-standing").Q<Label>(className: "st-pos").text);
+        CollectionAssert.AreEqual(new[] { "Opponent 2", "Opponent 3", "Opponent 4" },
+            calendar.Query<Label>(className: "home-opponent").ToList().Select(l => l.text));
+        var all = Find("All matches  ›");
+        all.Focus();
+        offline.Replies[fixtures] = offline.Replies[fixtures].Replace("Opponent 2", "New opponent");
+        var refresh = app.Fixtures.Read(app.Session, "t");
+        yield return Until(() => refresh.IsCompleted && calendar.Q<Label>(className: "home-opponent").text == "New opponent");
+        Assert.AreSame(all, root.focusController.focusedElement);
+        split.style.width = 360;
+        yield return Until(() => table.resolvedStyle.display == DisplayStyle.None &&
+            calendar.resolvedStyle.display == DisplayStyle.None && activity.resolvedStyle.display == DisplayStyle.None);
+        split.style.width = 1150;
+        yield return Until(() => activity.resolvedStyle.display == DisplayStyle.Flex);
+        Press(Find("club-activity"));
+        yield return Until(() => activity.resolvedStyle.display == DisplayStyle.None);
+        Assert.AreEqual(1, offline.Calls.Count(c => c == league));
+        Assert.AreEqual(1, offline.Calls.Count(c => c == "GET /cups"));
+        Press(all);
+        yield return Until(() => Find("My matches")?.ClassListContains("on") == true);
+    }
+
+    [UnityTest]
     public IEnumerator WatchPreservesScrollAndSearchOnMarket()
     {
         SetUpMarket();

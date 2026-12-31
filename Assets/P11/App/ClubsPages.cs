@@ -86,7 +86,7 @@ public sealed class ClubsPage : VisualElement, IReloads
     readonly P11Rest api;
     readonly Loaded<List<ClubOut>> loaded;
     readonly PagePosition position = new();
-    bool activityOpen;
+    bool? activityOpen;
 
     public ClubsPage(P11App app)
     {

@@ -68,7 +68,26 @@ static class ClubHome
         return page;
     }
 
-    public static VisualElement Dashboard(P11App app, ClubOut club, Action reload, ScrollView page, bool activityOpen, Action<bool> remember)
+    static VisualElement OverviewHeader(string title, string link, Action open) =>
+        SportsUI.Group("home-overview-head", Kit.Heading(title), Kit.Link(link + "  ›", open));
+
+    static VisualElement CalendarRow(MatchOut match, string teamId)
+    {
+        bool home = match.HomeTeamId == teamId;
+        string opponent = home ? match.AwayName : match.HomeName;
+        var flag = home ? TeamFlag.Club(match.AwayTeamId, opponent, match.AwayCountry, match.AwayFlag?.ToString())
+            : TeamFlag.Club(match.HomeTeamId, opponent, match.HomeCountry, match.HomeFlag?.ToString());
+        var name = Kit.Text(opponent ?? "Opponent TBD", "home-opponent");
+        name.enableRichText = false;
+        bool timed = Fmt.ServerTime(match.KickoffAt, out var time);
+        var date = SportsUI.Group("home-date", Kit.Text(timed ? time.LocalDateTime.ToString("ddd d MMM") : "Kickoff", "activity-hint"),
+            Kit.Text(timed ? time.LocalDateTime.ToString("HH:mm") : "TBD", "numeric"));
+        var competition = SportsUI.Group("home-venue", Kit.Text(SportsUI.Words(match.Kind), "activity-hint"),
+            Kit.Text(home ? "Home" : "Away", "activity-hint"));
+        return SportsUI.Group("home-calendar-row", date, flag, name, competition);
+    }
+
+    public static VisualElement Dashboard(P11App app, ClubOut club, Action reload, ScrollView page, bool? activityOpen, Action<bool> remember)
     {
         page.AddToClassList("manager-home");
         var team = club.Teams.FirstOrDefault(t => t.Kind == "main") ?? club.Teams[0];
@@ -76,7 +95,18 @@ static class ClubHome
         var session = app.Session;
         var head = Head.Of("Home", reload);
         head.AddToClassList("manager-head");
-        var league = Kit.Link("My league", () => app.Open("/leagues"));
+        void OpenLeague() => app.Open("/leagues");
+        var league = Kit.Link("My league", OpenLeague);
+        var standings = SportsUI.Group("home-standings");
+        bool wide = false;
+        List<StandingRow> nearby = null;
+        void ShowStandings()
+        {
+            if (!wide || nearby == null || standings.childCount > 0) return;
+            standings.AddToClassList("published");
+            standings.Add(OverviewHeader("League standings", "Full table", OpenLeague));
+            standings.Add(LeaguesPage.StandingsTable(nearby, new HashSet<string> { team.Id }));
+        }
         async void LeaguePosition()
         {
             if (string.IsNullOrEmpty(club.Country)) return;
@@ -84,10 +114,17 @@ static class ClubHome
             {
                 var levels = await api.CountryLeague(club.Country);
                 if (page.panel == null || app.Session != session || levels == null) return;
-                var position = levels.SelectMany(l => l.Standings ?? new List<StandingRow>())
-                    .FirstOrDefault(r => r.TeamId == team.Id)?.Position;
-                if (position != null) league.text = $"{club.Country} · #{position}";
                 league.tooltip = "My league · " + Countries.Name(club.Country);
+                var level = levels.FirstOrDefault(l => l.Standings?.Any(r => r.TeamId == team.Id) == true);
+                if (level == null) return;
+                var ranked = level.Standings.Where(r => r.Position > 0).OrderBy(r => r.Position).ToList();
+                int index = ranked.FindIndex(r => r.TeamId == team.Id);
+                if (index < 0) return;
+                league.text = $"{club.Country} · #{ranked[index].Position}";
+                // Keep five rows even when our club is at either end of its division.
+                int start = Math.Max(0, Math.Min(index - 2, ranked.Count - 5));
+                nearby = ranked.Skip(start).Take(5).ToList();
+                ShowStandings();
             }
             catch (Exception) { /* Keep My league available for retry. */ }
         }
@@ -144,7 +181,19 @@ static class ClubHome
         var failure = SportsUI.Group("home-offline", alert, retry);
         failure.style.display = DisplayStyle.None;
         var health = SportsUI.Group("home-health");
-        var main = SportsUI.Group("home-main", failure, content, health, actions);
+        var main = SportsUI.Group("home-main", failure, content, health, actions, standings);
+        var fixturesList = SportsUI.Group("home-dates");
+        var calendar = SportsUI.Group("home-calendar",
+            OverviewHeader("Coming up", "All matches", () => Open(2)), fixturesList);
+        calendar.style.display = DisplayStyle.None;
+        IEnumerable<MatchOut> upcoming = Enumerable.Empty<MatchOut>();
+        void ShowCalendar()
+        {
+            fixturesList.Clear();
+            if (wide)
+                foreach (var match in upcoming) fixturesList.Add(CalendarRow(match, team.Id));
+            calendar.style.display = fixturesList.childCount > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+        }
         var invites = SportsUI.Group("home-invites");
         Button invitation = null;
         var offers = SportsUI.Group("home-offers");
@@ -168,10 +217,9 @@ static class ClubHome
             Kit.Text("Results, cups and friendlies", "activity-hint")));
         toggle.Add(P11Icons.Of("down", 18));
         bool expanded = false;
-        void Toggle()
+        void SetActivity(bool show)
         {
-            expanded = !expanded;
-            remember(expanded);
+            expanded = show;
             toggle.EnableInClassList("expanded", expanded);
             activity.style.display = expanded ? DisplayStyle.Flex : DisplayStyle.None;
             if (expanded && cups.childCount == 0)
@@ -189,10 +237,26 @@ static class ClubHome
                         new List<(ClubOut, TeamSummary)> { (club, team) }, reload), outline: true));
                 }, "Checking cups…"));
         }
-        toggle.clicked += Toggle;
-        if (activityOpen) Toggle();
-        var side = SportsUI.Group("home-side", attention, toggle, activity);
-        page.Add(SportsUI.Split(main, side, 55, 730));
+        toggle.clicked += () =>
+        {
+            activityOpen = !expanded;
+            remember(activityOpen.Value);
+            SetActivity(activityOpen.Value);
+        };
+        var side = SportsUI.Group("home-side", attention, calendar, toggle, activity);
+        var dashboard = SportsUI.Split(main, side, 55, 730);
+        if (activityOpen == true) SetActivity(true);
+        dashboard.RegisterCallback<GeometryChangedEvent>(_ =>
+        {
+            bool roomy = dashboard.contentRect.width >= 900;
+            if (roomy == wide) return;
+            wide = roomy;
+            dashboard.EnableInClassList("wide-home", wide);
+            ShowStandings();
+            ShowCalendar();
+            if (!activityOpen.HasValue) SetActivity(wide);
+        });
+        page.Add(dashboard);
 
         // Independent, optional summaries. A slow service must never block the shortcuts or live score.
         bool Current() => page.panel != null && app.Session == session;
@@ -368,9 +432,13 @@ static class ClubHome
             ShowScoreState(false);
             var live = fixtures.FirstOrDefault(m => m.Status == "live");
             DateTimeOffset Time(MatchOut m) => Fmt.ServerTime(m.KickoffAt, out var time) ? time : DateTimeOffset.MinValue;
-            var next = fixtures.Where(m => m.Status == "scheduled").OrderBy(Time).FirstOrDefault();
+            var scheduled = fixtures.Where(m => m.Status == "scheduled").OrderBy(Time).ToList();
+            var next = scheduled.FirstOrDefault();
             var last = fixtures.Where(m => m.Status == "finished").OrderByDescending(Time).FirstOrDefault();
             var top = live ?? next ?? last;
+            // Later fixtures can change even when the featured match has not changed.
+            upcoming = scheduled.Where(m => m != top && (m.HomeTeamId == team.Id || m.AwayTeamId == team.Id)).Take(3);
+            if (wide) ShowCalendar();
             var open = Invitations.Open(fixtures, team.Id);
             nextKind = next?.Kind;
             RiskText();

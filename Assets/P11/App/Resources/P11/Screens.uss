@@ -1171,6 +1171,28 @@ Button.open-card Label { -unity-text-align: middle-left; }
 .home-main, .home-side { flex-shrink: 0; }
 .home-side { margin-top: 12px; }
 .across > .home-side { margin-top: 0; padding-left: 20px; }
+/* Wide Home exposes the club's place in the league and the matches after the featured one. */
+.wide-home .home-feature { min-height: 214px; }
+.home-standings { display: none; margin-top: 16px; }
+.wide-home .home-standings.published { display: flex; }
+.home-standings, .home-calendar { background-color: var(--surface); flex-shrink: 0; }
+.home-standings .standings { max-width: 100%; margin: 0; border-width: 0; }
+.home-standings .standing, .home-standings .standing-head { padding: 6px 14px; min-height: 44px; }
+.home-standings .standing-head { min-height: 32px; border-top-width: 1px; border-top-color: var(--line); }
+.home-standings .st-num { width: 52px; }
+.home-standings .own-standing { padding-left: 11px; }
+.home-overview-head { flex-direction: row; align-items: center; justify-content: space-between; padding: 0 12px; }
+.home-overview-head .section-row { margin: 0; }
+.home-overview-head .heading { font-size: 19px; }
+.home-overview-head .link { margin: 0; min-height: 48px; }
+.home-calendar { margin-bottom: 12px; }
+.home-calendar-row { flex-direction: row; align-items: center; min-height: 58px; padding: 6px 14px; border-top-width: 1px; border-color: var(--line); }
+.home-calendar-row Label { margin: 0; padding: 0; }
+.home-date { width: 92px; }
+.home-date .numeric { font-size: 15px; color: var(--off-white); }
+.home-calendar-row .flag { width: 26px; height: 26px; margin-right: 10px; }
+.home-opponent { flex: 1; min-width: 0; white-space: normal; color: var(--off-white); -unity-font-definition: var(--action-font); }
+.home-venue { margin-left: 8px; align-items: flex-end; }
 .home-actions { flex-direction: row; margin-top: 12px; }
 .home-actions .home-shortcut { flex: 1; min-width: 0; padding: 8px 0; min-height: 68px; flex-direction: column; background-color: #1b2233; }
 .home-actions .home-shortcut:hover, .home-actions .home-shortcut:focus { background-color: #224051; }

@@ -538,18 +538,25 @@ public sealed class LeaguesPage : VisualElement, IReloads
                 Kit.Text($"{Countries.Count(l.Size ?? 0, "Team")} · Round {l.Round}", "muted")));
             FootballArt.Pitch(title);
             box.Add(title);
-            var table = new VisualElement();
-            table.AddToClassList("standings");
-            table.Add(Row("#", "Team", "P", "GD", "GF", "Pts", null, true));
-            foreach (var r in l.Standings ?? new List<StandingRow>())
-            {
-                var standing = Row($"{r.Position}", r.Name, $"{r.Played}", $"{r.GoalDifference}", $"{r.GoalsFor}", $"{r.Points}", TeamFlag.Club(r.TeamId, r.Name, r.Country, r.Flag?.ToString()), false);
-                standing.EnableInClassList("own-standing", clubTeams.Contains(r.TeamId));
-                table.Add(standing);
-            }
+            var table = StandingsTable(l.Standings ?? new List<StandingRow>(), clubTeams);
             box.Add(table);
         }
         return box;
+    }
+
+    internal static VisualElement StandingsTable(IEnumerable<StandingRow> rows, HashSet<string> clubTeams)
+    {
+        var table = SportsUI.Group("standings");
+        table.Add(Row("#", "Team", "P", "GD", "GF", "Pts", null, true));
+        string Number(long? value) => value?.ToString() ?? "–";
+        foreach (var r in rows)
+        {
+            var standing = Row(Number(r.Position), r.Name, Number(r.Played), Number(r.GoalDifference),
+                Number(r.GoalsFor), Number(r.Points), TeamFlag.Club(r.TeamId, r.Name, r.Country, r.Flag?.ToString()), false);
+            standing.EnableInClassList("own-standing", clubTeams.Contains(r.TeamId));
+            table.Add(standing);
+        }
+        return table;
     }
 
     static VisualElement Row(string pos, string team, string p, string gd, string gf, string pts, VisualElement flag, bool head)

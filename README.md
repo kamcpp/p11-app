@@ -29,7 +29,10 @@ architecture page's "The p11-app" section.
 
 The signed-in `AppFrame` keeps five destinations on both the desktop rail and the dock
 at 1,040 layout points or less. Home shows the current fixture, team shortcuts and
-outstanding decisions. Club activity expands to show the last result, cups and friendlies.
+outstanding decisions. With at least 900 layout points of dashboard width, Home also
+shows up to five teams around the club in its division and up to three scheduled games
+after the featured match. Club activity opens by default at this width and stays
+collapsed on smaller screens until expanded. It includes the last result, cups and friendlies.
 The header keeps the club name, Wallet, notifications and Account in reach.
 Feedback uses one row below the header. The bell retains the full text.
 Switching destinations restores the previous task. Tap the active destination again to
