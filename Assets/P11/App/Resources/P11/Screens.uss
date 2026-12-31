@@ -1403,3 +1403,14 @@ Button.open-card Label { -unity-text-align: middle-left; }
 
 .league-actions { flex-direction: row; justify-content: flex-start; }
 .league-actions .link { margin: 0 16px 0 0; min-height: 48px; }
+
+.comparison .comparison-line { min-height: 34px; }
+.comparison .slot-hint { margin: 8px 0; }
+.training-card .drill-goal { margin-top: 6px; color: var(--muted); white-space: normal; }
+.training-card .home-kicker.missed { color: #ffcc80; }
+.training-card .drill-group { margin: 10px 0 0; border-top-width: 1px; border-top-color: var(--line); }
+.drill-group > Toggle { min-height: 48px; }
+.training-card .trained-player { color: var(--off-white); white-space: normal; margin: 3px 0; }
+
+.stale-scores .live-dot { display: none; }
+.stale-scores .fixture-meta .fixture-live { color: #ffcc80; }

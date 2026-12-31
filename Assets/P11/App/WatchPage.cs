@@ -24,13 +24,15 @@ public sealed class WatchPage : VisualElement
     readonly Button retry, emptyAction;
     string chip = "mine";
     WatchList list;
+    bool stale;
+    DateTime updated;
     readonly MatchPart live, past;
     IVisualElementScheduledItem typing;
     readonly Action<bool> liveSignal;
 
-    public WatchPage(IWatchApi watch, Action<WatchItem> openMatch, bool browseAll = false, VisualElement navigation = null, Button back = null, Action<bool> liveSignal = null, bool leagueOnly = false)
+    public WatchPage(IWatchApi watch, Action<WatchItem> openMatch, bool browseAll = false, VisualElement navigation = null, Button back = null, Action<bool> liveSignal = null, bool leagueOnly = false, bool hasTeam = true)
     {
-        if (browseAll) chip = null;
+        if (browseAll || !hasTeam) chip = null;
         this.watch = watch;
         this.liveSignal = liveSignal;
         this.openMatch = openMatch;
@@ -112,6 +114,10 @@ public sealed class WatchPage : VisualElement
             string value = scope == "All" ? null : "mine";
             chips.Add(Kit.Chip(scope, chip == value, () => { chip = value; Reload(); }));
         }
+        if (!hasTeam)
+        {
+            chips[0].style.display = chips[1].style.display = DisplayStyle.None;
+        }
         kind = new DropdownField(new List<string> { "All match types", "Leagues", "Cups", "Friendlies" }, leagueOnly ? Array.IndexOf(Kinds, "league") : 0)
             { name = "watch-kind" };
         kind.AddToClassList("form-field");
@@ -135,7 +141,7 @@ public sealed class WatchPage : VisualElement
             kind.SetValueWithoutNotify(kind.choices[0]);
             chips[0].AddToClassList("on");
             chips[1].RemoveFromClassList("on");
-            chips[0].Focus();
+            if (chips[0].style.display.value == DisplayStyle.None) kind.Focus(); else chips[0].Focus();
         }
         Reload();
     }
@@ -157,6 +163,7 @@ public sealed class WatchPage : VisualElement
         typing = null;
         failure.style.display = DisplayStyle.None;
         list = null;
+        stale = false;
         results.Clear();
         live.Reset();
         past.Reset();
@@ -180,7 +187,10 @@ public sealed class WatchPage : VisualElement
             bool unfiltered = chip == null && kind.index == 0 && string.IsNullOrEmpty(search.value);
             var got = await watch.List(search.value, Kinds[Math.Max(0, kind.index)], chip == "mine");
             if (asked != asks) return; // a newer ask's answer is the one shown
+            if (got?.Live == null || got.Past == null) throw new InvalidOperationException();
             list = got;
+            updated = DateTime.Now;
+            stale = false;
             if (panel != null && unfiltered) liveSignal?.Invoke(got.Live.Count > 0);
             failure.style.display = DisplayStyle.None;
             Render();
@@ -203,8 +213,11 @@ public sealed class WatchPage : VisualElement
     void ShowError(string message)
     {
         if (list == null) results.Clear();
-        error.text = message + (list == null ? " Retrying automatically." : " Scores may be out of date. Retrying automatically.");
+        stale = list != null;
+        error.text = message + (stale ? $" Scores may be out of date. Last update {updated:HH:mm:ss}. Retrying automatically." :
+            " Retrying automatically.");
         failure.style.display = DisplayStyle.Flex;
+        if (stale) Render();
     }
 
     void Render()
@@ -260,7 +273,8 @@ public sealed class WatchPage : VisualElement
             // Keep the focus target mounted when the last live fixture or pager disappears.
             EnableInClassList("no-live", noLive);
             EnableInClassList("no-results", noResults);
-            title.text = !noResults ? (noLive ? empty.text : "Live now") :
+            EnableInClassList("stale-scores", owner.stale);
+            title.text = owner.stale ? (noLive ? "No live games at last update" : "Last scores") : !noResults ? (noLive ? empty.text : "Live now") :
                 !string.IsNullOrEmpty(owner.search.value) ? "No teams or clubs match this search." :
                 owner.kind.index > 0 ? "No matches found with this filter." :
                 owner.chip == "mine" ? "Your teams have no live matches or replays yet." :
@@ -350,7 +364,7 @@ public sealed class WatchPage : VisualElement
                 }
                 card.style.width = width;
                 card.style.marginRight = slot % columns == columns - 1 ? 0 : 12;
-                card.Bind(m, hero);
+                card.Bind(m, hero, owner.stale);
                 if (!pageChanged && m.MatchId == anchor) target = card;
             }
             while (cards.childCount > end - start) cards.RemoveAt(cards.childCount - 1);
@@ -407,19 +421,20 @@ public sealed class WatchPage : VisualElement
             Add(body);
         }
 
-        public void Bind(WatchItem m, bool hero)
+        public void Bind(WatchItem m, bool hero, bool stale)
         {
             Match = m;
             tooltip = $"{m.HomeName} – {m.AwayName}";
             EnableInClassList("featured", hero);
-            EnableInClassList("long-fixture", Math.Max(m.HomeName?.Length ?? 0, m.AwayName?.Length ?? 0) > 16);
-            EnableInClassList("in-play", m.Live);
+            EnableInClassList("long-fixture", Math.Max(m.HomeName?.Length ?? 0, m.AwayName?.Length ?? 0) > 11);
+            EnableInClassList("in-play", m.Live && !stale);
+            live.text = stale ? "LAST SCORE" : "LIVE";
             pitch.style.display = hero ? DisplayStyle.None : DisplayStyle.Flex;
             art.style.display = hero ? DisplayStyle.Flex : DisplayStyle.None;
             live.style.display = m.Live ? DisplayStyle.Flex : DisplayStyle.None;
             kind.text = (m.Kind ?? "").ToUpperInvariant();
             mine.style.display = m.Mine ? DisplayStyle.Flex : DisplayStyle.None;
-            watch.text = m.Live ? "Watch live" : "Replay";
+            watch.text = m.Live ? (stale ? "Open match" : "Watch live") : "Replay";
             time.text = m.Live ? m.Tick is uint t ? $"{t / 600:00}:{t / 10 % 60:00} of 15:00" : "" :
                 (m.FinishedAt ?? m.KickoffAt).ToLocalTime().ToString("dd MMM · HH:mm");
             homeGoals.text = m.HomeGoals?.ToString() ?? "–";

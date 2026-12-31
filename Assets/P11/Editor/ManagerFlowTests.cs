@@ -248,6 +248,32 @@ public class ManagerFlowTests
     }
 
     [UnityTest]
+    public IEnumerator LiveCardShowsLastScoreUntilItsFeedRecovers()
+    {
+        var match = new WatchItem { MatchId = "m", State = "live", HomeName = "Atlas FC", AwayName = "West Athletic" };
+        var ok = new WatchList();
+        ok.Live.Add(match);
+        var feed = new WatchFeed { Read = () => Task.FromResult(ok) };
+        var page = new WatchPage(feed, _ => { });
+        app.ShowPage(0, page);
+        yield return Until(() => page.Q(className: "fixture") != null);
+        var fixture = page.Q<Button>(className: "fixture");
+        var status = fixture.Q<Label>(className: "fixture-live");
+        Assert.AreEqual("LIVE", status.text);
+        Assert.IsFalse(fixture.Query<Label>(className: "fixture-name").ToList().Last().isElided);
+        feed.Read = () => Task.FromException<WatchList>(new HttpRequestException());
+        typeof(WatchPage).GetMethod("Refresh", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(page, null);
+        yield return Until(() => status.text == "LAST SCORE");
+        Assert.AreEqual("Open match", fixture.Q<Label>(className: "fixture-open").text);
+        Assert.IsFalse(fixture.ClassListContains("in-play"));
+        feed.Read = () => Task.FromResult(ok);
+        Press(Find("watch-retry"));
+        yield return Until(() => status.text == "LIVE");
+        Assert.AreSame(fixture, page.Q<Button>(className: "fixture"));
+        Assert.AreEqual("Watch live", fixture.Q<Label>(className: "fixture-open").text);
+    }
+
+    [UnityTest]
     public IEnumerator WatchRetriesInPlaceAndRejectsLateResponses()
     {
         var old = new TaskCompletionSource<WatchList>();
@@ -598,6 +624,29 @@ public class ManagerFlowTests
         var body = Newtonsoft.Json.Linq.JObject.Parse(offline.LastTactics);
         Assert.AreEqual("3", (string)body["players"][1]["player_id"]);
         Assert.AreEqual("stay", (string)body["players"][0]["instruction_id"]);
+    }
+
+    [UnityTest]
+    public IEnumerator ComparisonUsesTargetRoleWeightsAndNeverInventsMissingRatings()
+    {
+        SetUpLineup();
+        offline.Replies["GET /teams/t/players"] = offline.Replies["GET /teams/t/players"]
+            .Replace("'id':'2'", "'id':'2','abilities':{'passing':'61000000000','shooting':{'value':'78900000000'}}")
+            .Replace("'id':'3'", "'id':'3','abilities':{'passing':'68000000000','shooting':'83000000000','pace':'90000000000'}");
+        offline.Replies["GET /config/abilities"] =
+            "{'categories':[{'abilities':[{'id':'passing','name':'Passing'},{'id':'shooting','name':'Shooting'}," +
+            "{'id':'pace','name':'Pace'}]}],'roles':[{'id':'striker','weights':{'shooting':5,'passing':1}}]}";
+        app.ShowPage(7, new TeamPage(app, "t"));
+        yield return Until(() => Find("compare-2") != null);
+        Press(Find("compare-2"));
+        List<string> Values() => root.Q(className: "comparison").Query<Label>().ToList().Select(l => l.text).ToList();
+        yield return Until(() => root.Q(className: "comparison") != null && Values().Contains("Shooting") &&
+            Values().IndexOf("Shooting") < Values().IndexOf("Passing"));
+        var labels = Values();
+        CollectionAssert.AreEqual(new[] { "Shooting", "78", "83", "Passing", "61", "68", "Pace", "–", "90" },
+            labels.Skip(labels.IndexOf("Shooting")).Take(9));
+        Press(Find("Cancel"));
+        Assert.IsFalse(Find("Save").enabledSelf);
     }
 
     [UnityTest]
@@ -1092,7 +1141,7 @@ public class ManagerFlowTests
         yield return Until(() => Find("List for loan") != null);
         Press(Find("List for loan"));
         var form = root.Q<FormDialog>();
-        var submit = Find("List for loan", form);
+        var submit = Find("Review listing", form);
         var fields = form.Query<TextField>().ToList();
         fields.First().value = "50.5";
         Assert.IsFalse(submit.enabledSelf);
@@ -1134,7 +1183,14 @@ public class ManagerFlowTests
         StringAssert.Contains("665 Tokens", dialog.Q<Label>("listing-proceeds").text);
         offline.Replies[post] = "{'id':'new','status':'open','price':700,'player_id':'1','seller_club_id':'c','kind':'sale'}";
         offline.Replies[get] = "[" + offline.Replies[post] + "]";
-        Press(Find("List for sale", dialog));
+        Press(Find("Review listing", dialog));
+        Assert.IsFalse(offline.Calls.Contains(post));
+        StringAssert.Contains("665 Tokens", root.Q<ConfirmDialog>().Q<Label>(className: "muted").text);
+        Press(Find("Go back"));
+        yield return null;
+        Assert.AreEqual("700", dialog.Q<TextField>().value);
+        Press(Find("Review listing", dialog));
+        Press(Find("confirm-accept"));
         yield return Until(() => Find("Withdraw") != null);
         Assert.IsTrue(Find("Listings").ClassListContains("on"));
         Assert.AreEqual(1, offline.Calls.Count(c => c == post));
@@ -1378,6 +1434,8 @@ public class ManagerFlowTests
         StringAssert.Contains("150 Tokens", root.Q<Label>(className: "funding-note").text);
         Press(Find("Review offer"));
         var detail = root.Q<ConfirmDialog>().Q<Label>(className: "muted").text;
+        CollectionAssert.AreEqual(new[] { "150 Tokens", "900 Tokens", "900 Tokens", "0 Tokens", "2,850 Tokens" },
+            root.Q<ConfirmDialog>().Query<Label>(className: "review-value").ToList().Select(l => l.text));
         foreach (var phrase in new[] { "Alex Costa", "30 days", "Atlas FC", "150 Tokens" })
             StringAssert.Contains(phrase, detail);
         offline.Replies["GET /wallet"] = offline.Replies["GET /wallet"].Replace("750", "700").Replace("600", "550");
@@ -1387,6 +1445,25 @@ public class ManagerFlowTests
         Assert.IsTrue(offline.Calls.All(key => key.StartsWith("GET ")));
         Press(Find("Cancel"));
         Assert.IsNull(root.Q<PaymentDialog>());
+    }
+
+    [UnityTest]
+    public IEnumerator ChangedProjectedBalanceRequiresReviewEvenWithTheSameTransfer()
+    {
+        SetUpMarket();
+        app.Open("/market");
+        yield return Until(() => Find("Offer") != null);
+        Press(Find("Offer"));
+        yield return Until(() => Find("Review offer")?.enabledSelf == true);
+        Press(Find("Review offer"));
+        offline.Replies["GET /wallet"] = offline.Replies["GET /wallet"].Replace("3000", "3100").Replace("2500", "2600");
+        Press(Find("Send offer"));
+        yield return Until(() => Find("Review offer")?.enabledSelf == true &&
+            root.Query<Label>().ToList().Any(l => l.text?.Contains("Balances changed") == true));
+        Assert.IsTrue(offline.Calls.All(key => key.StartsWith("GET ")));
+        Press(Find("Review offer"));
+        Assert.AreEqual("2,950 Tokens", root.Q<ConfirmDialog>().Query<Label>(className: "review-value").ToList().Last().text);
+        Press(Find("Go back"));
     }
 
     [UnityTest]
@@ -1546,6 +1623,62 @@ public class ManagerFlowTests
             }
             finally { ViewerContext.Live = previous; }
         }
+    }
+
+    sealed class CommandRecorder : ICommandApi
+    {
+        public readonly List<(string off, string on)> Pairs = new();
+        public Task<CommandAnswer> Substitute(string match, string team, string id, string off, string on)
+        {
+            Pairs.Add((off, on));
+            return Task.FromResult(new CommandAnswer { Accepted = true });
+        }
+        public Task<CommandAnswer> SetMentality(string match, string team, string id, string tactics, string mentality)
+            => throw new System.NotSupportedException();
+        public Task<CommandAnswer> SetPlayerText(string match, string team, string id, string player, string text, TextLasts lasts)
+            => throw new System.NotSupportedException();
+    }
+
+    [UnityTest]
+    public IEnumerator SubstitutionRequiresTheReviewedPairToRemainEligible()
+    {
+        SetUpLineup();
+        offline.Replies["GET /live/matches/m"] = "{'entered':['1','2','3']}";
+        var source = new MatchConnections().Create(false);
+        var frame = new MatchFrame { MatchId = "m", Phase = Phase.FirstHalf };
+        frame.Players.Add(new PlayerFrame { PlayerId = "2" });
+        typeof(P11Source).GetProperty("Latest").SetValue(source, frame);
+        var calls = new CommandRecorder();
+        var panel = new CommandsPanel(calls, app.Session.Api, () => source, "m", "t");
+        root.Add(panel);
+        yield return Until(() => Find("Review substitution") != null);
+        void Pick(string name, int i)
+        {
+            var head = Find("player-pick-" + name);
+            Press(head);
+            Press(head.parent.Q(className: "player-pick-list").Query<Button>().ToList()[i]);
+        }
+        Assert.IsFalse(Find("Review substitution").enabledSelf);
+        Pick("off", 0);
+        Pick("on", 1);
+        Press(Find("Review substitution"));
+        string detail = root.Q<ConfirmDialog>().Q<Label>(className: "muted").text;
+        StringAssert.Contains("Alex Costa", detail);
+        StringAssert.Contains("Chris Lee", detail);
+        Press(Find("Go back"));
+        yield return Until(() => Find("Review substitution")?.enabledSelf == true);
+        Assert.IsEmpty(calls.Pairs);
+        Press(Find("Review substitution"));
+        frame.Players.Add(new PlayerFrame { PlayerId = "3" });
+        Press(Find("confirm-accept"));
+        yield return null;
+        Assert.IsEmpty(calls.Pairs);
+        Pick("off", 0);
+        Pick("on", 0);
+        Press(Find("Review substitution"));
+        Press(Find("confirm-accept"));
+        yield return Until(() => calls.Pairs.Count > 0);
+        Assert.AreEqual(("2", "1"), calls.Pairs.Single());
     }
 
     [Test]
@@ -1740,6 +1873,9 @@ public class ManagerFlowTests
             root.Q(className: "training-stale")?.style.display.value == DisplayStyle.Flex);
         Assert.AreEqual(1, offline.Calls.Count(c => c == "GET /config/drills"));
         var card = root.Q(className: "training-card");
+        Assert.AreEqual("30 passes", card.Q<Label>(className: "drill-goal").text);
+        CollectionAssert.AreEqual(new[] { "#1 Sam Park" }, card.Query<Label>(className: "trained-player").ToList().Select(l => l.text));
+        card.Q<Foldout>().value = true;
         offline.Fail.Clear();
         offline.Replies["GET /drills/d"] = "{'id':'d','state':'finished','met':true,'successes':34,'attempts':40}";
         Press(Find("Check again"));
@@ -1747,6 +1883,7 @@ public class ManagerFlowTests
         Assert.IsTrue(Has("34 of 40"));
         Assert.IsFalse(Has("club earned Tokens"));
         Assert.AreSame(card, root.Q(className: "training-card"));
+        Assert.IsTrue(card.Q<Foldout>().value);
         offline.Replies["GET /drills/d"] = offline.Replies["GET /drills/d"].Replace("finished","settled");
         Drill();
         yield return Until(() => Has("club earned Tokens"));

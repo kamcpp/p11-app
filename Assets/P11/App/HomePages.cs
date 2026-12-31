@@ -549,7 +549,9 @@ public sealed class LeaguesPage : VisualElement, IReloads
         which.AddToClassList("cup-team");
         var status = Kit.Wait();
         status.AddToClassList("status");
-        var dialog = PaymentDialog.Show($"Enter {cup.Name}", new VisualElement[] { which, status },
+        string eventInfo = (string.IsNullOrEmpty(cup.StartsAt) ? "Start time unavailable" :
+            Fmt.LocalTime(cup.StartsAt) + " local time") + " · " + Places(cup);
+        var dialog = PaymentDialog.Show($"Enter {cup.Name}", new VisualElement[] { Kit.Text(eventInfo, "wrap"), which, status },
             payment: null, onPay: null, api: api, onDone: onDone);
 
         // Switching back to a previous team must also invalidate its first request.
@@ -578,6 +580,7 @@ public sealed class LeaguesPage : VisualElement, IReloads
             string teamId = team.Id;
             var payment = new Payment(api, new[] { ($"The entry fee for {cup.Name}", fee.Value) }, club.Id);
             status.style.display = DisplayStyle.None;
+            dialog.ReviewContext = () => $"{team.Name} · Paid by {club.Name}\n{eventInfo}";
             dialog.Requote = async () => Payment.Priced(api, $"The entry fee for {cup.Name}",
                 await EntryFee(api, cup.FeeItem), club.Id);
             dialog.Use(payment, async () => await api.EnterCup(cup.Id, new CupEntryIn { TeamId = teamId }));
@@ -647,8 +650,18 @@ internal static class ListingTerms
             return Asking() != null && (!loan || Duration() != null);
         }
         string title = loan ? "List for loan" : "List for sale";
-        FormDialog.Show(title, fields, title, async () => await api.CreateListing(new ListingIn
-            { Kind = loan ? "loan" : "sale", PlayerId = p.Id, Price = Asking(), LoanDays = Duration() }), api, onDone: done, valid: Valid);
+        ListingIn request = null;
+        async Task<bool> Review()
+        {
+            if (Asking() is not long amount || (loan && !Duration().HasValue)) return false;
+            request = new ListingIn { Kind = loan ? "loan" : "sale", PlayerId = p.Id, Price = amount, LoanDays = Duration() };
+            string terms = loan ? $"Loan · {Countries.Count(request.LoanDays.Value, "day")}" : "Permanent transfer";
+            string detail = $"{terms} · {Fmt.Tokens(amount)}\nNo charge to list. You decide whether to accept a bid.\n\n" +
+                "If accepted at this price\n" + Estimate(amount, loan);
+            return await ConfirmDialog.Ask($"List {p.FirstName} {p.LastName}?", detail, title, "Go back");
+        }
+        FormDialog.Show(title, fields, "Review listing", async () => await api.CreateListing(request),
+            api, onDone: done, valid: Valid, review: Review);
     }
 }
 

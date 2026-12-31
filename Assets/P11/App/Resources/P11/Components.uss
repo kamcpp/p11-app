@@ -381,3 +381,8 @@ Toggle:checked .unity-toggle__checkmark { -unity-background-image-tint-color: va
 .p11 .squad-card .col-age { color: var(--lavender); font-size: 21px; -unity-font-definition: var(--numeric-font); margin: 0; padding: 0; }
 .position-line { flex-direction: row; align-items: center; justify-content: center; }
 .p11 .position-code.position-spot { font-size: 14px; margin: 0 4px 0 0; }
+
+.payment-review { margin-top: 12px; padding: 8px 10px; background-color: #112d39; border-left-width: 3px; border-left-color: var(--cyan); flex-shrink: 0; }
+.review-line { flex-direction: row; align-items: center; min-height: 32px; flex-shrink: 0; }
+.payment-review .review-label { flex: 1; white-space: normal; font-size: 14px; color: var(--off-white); }
+.payment-review .review-value { width: 46%; font-size: 14px; white-space: normal; -unity-text-align: middle-right; color: var(--cyan); -unity-font-definition: var(--numeric-font); }

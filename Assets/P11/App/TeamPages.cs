@@ -29,7 +29,15 @@ static class SquadSelection
 
 sealed class ReplacementDialog : AppDialog
 {
-    public ReplacementDialog(PlayerOut player, bool starter, List<PlayerOut> options, Func<PlayerOut, string> targetRole, Action<PlayerOut, PlayerOut> apply)
+    static string Rating(PlayerOut player, string id)
+    {
+        if (player.Abilities is not JObject data) return null;
+        var raw = data[id] is JObject entry ? entry["value"] : data[id];
+        double value = Fmt.Billionths(raw);
+        return value >= 1 && value <= 100 ? PlayerPage.Ability(data, id).ToString() : null;
+    }
+
+    public ReplacementDialog(P11Rest api, PlayerOut player, bool starter, List<PlayerOut> options, Func<PlayerOut, string> targetRole, Action<PlayerOut, PlayerOut> apply)
     {
         var box = SportsUI.Group("dialog", SportsUI.Group("dialog-head", Kit.Text("Compare players", "dialog-title"),
             P11Icons.Action(P11Icons.Close, "Close dialog", Dismiss, "dialog-close")));
@@ -50,6 +58,14 @@ sealed class ReplacementDialog : AppDialog
                 { name = "compare-pick" };
             body.Add(pick);
             var stats = SportsUI.Group("comparison");
+            JObject config = null;
+            // Do not block changing the lineup on the optional role configuration.
+            async void LoadWeights()
+            {
+                try { config = await api.ConfigAbilities() as JObject; }
+                catch (Exception) { return; }
+                if (panel != null && config != null) Update();
+            }
             body.Add(stats);
             void Update()
             {
@@ -68,15 +84,37 @@ sealed class ReplacementDialog : AppDialog
                 Row("", "OUT", "IN");
                 Row("Player", NameOf(before), NameOf(after));
                 string role = targetRole(before);
-                Row("Position", SportsUI.Words(role), SportsUI.Words(role));
+                stats.Insert(0, Kit.Text($"{SportsUI.Words(role)} · Lineup position", "slot-hint"));
                 Row("Natural role", SportsUI.Words(before.RoleId), SportsUI.Words(after.RoleId));
                 Row("Condition", Condition(before), Condition(after));
                 Row("Score", before.TotalScore?.ToString() ?? "–", after.TotalScore?.ToString() ?? "–");
+                var weights = (config?["roles"] as JArray)?.OfType<JObject>()
+                    .FirstOrDefault(r => (string)r["id"] == role)?["weights"] as JObject;
+                var abilities = (config?["categories"] as JArray ?? new JArray()).OfType<JObject>()
+                    .SelectMany(c => (c["abilities"] as JArray ?? new JArray()).OfType<JObject>())
+                    .Where(a => !string.IsNullOrEmpty((string)a["id"])).ToList();
+                var ids = abilities.Select(a => (string)a["id"]);
+                if (abilities.Count == 0)
+                    ids = new[] { before.Abilities, after.Abilities }.OfType<JObject>()
+                        .SelectMany(data => data.Properties()).Select(p => p.Name);
+                int Weight(string id) => weights?[id]?.Type == JTokenType.Integer ? (int)weights[id] : 0;
+                var ratings = ids.Distinct().Select(id => (id, a: Rating(before, id), b: Rating(after, id)))
+                    .Where(r => r.a != null || r.b != null)
+                    .OrderByDescending(r => r.a != null && r.b != null)
+                    .ThenByDescending(r => Weight(r.id)).Take(4).ToList();
+                foreach (var (id, a, b) in ratings)
+                {
+                    var ability = abilities.FirstOrDefault(item => (string)item["id"] == id);
+                    Row((string)ability?["name"] ?? SportsUI.Words(id), a ?? "–", b ?? "–");
+                }
+                if (ratings.Count == 0) stats.Add(Kit.Text("Ability ratings unavailable.", "muted"));
                 if (!string.IsNullOrEmpty(role) && role != after.RoleId)
                     stats.Add(Kit.Text($"The replacement will play out of their natural position at {SportsUI.Words(role)}.", "slot-hint"));
             }
             pick.RegisterValueChangedCallback(_ => Update());
             Update();
+            if (api != null && (player.Abilities is JObject || options.Any(p => p.Abilities is JObject)))
+                stats.RegisterCallbackOnce<AttachToPanelEvent>(_ => LoadWeights());
             body.Add(Kit.Text("Review the change on the pitch, then tap Save.", "muted"));
             actions.Add(Kit.Button("Use in draft", () =>
             {
@@ -582,6 +620,7 @@ public sealed class TeamPage : VisualElement, IReloads
                 var (jev, about) = JevField(withJev);
                 FormDialog.Show($"Accept the friendly against {m.HomeName}", new VisualElement[]
                 {
+                    Kit.Text("No charge to accept. Review your club’s fee when you confirm.", "wrap"),
                     Kit.Text($"Kick-off {P11.Protocol.Friendlies.KickoffWords(m.Asap == true, m.KickoffAt)}."), jev, about,
                 }, "Accept", async () =>
                 {
@@ -602,10 +641,11 @@ public sealed class TeamPage : VisualElement, IReloads
                 {
                     var dialog = PaymentDialog.Show($"Confirm the friendly against {m.HomeName}", null, null,
                         async () => await api.ConfirmFriendly(id), api, reload);
+                    dialog.ReviewContext = () => $"{m.AwayName} vs {m.HomeName}\nKick-off {P11.Protocol.Friendlies.KickoffWords(m.Asap == true, m.KickoffAt)}.\nYour club pays for your side.";
                     FriendlyDialogs.Quote(dialog, api, $"Your side of the friendly against {m.HomeName}", clubId);
                 }
                 else
-                    Asked("Confirm this friendly?", $"Kick-off {P11.Protocol.Friendlies.KickoffWords(m.Asap == true, m.KickoffAt)}.",
+                    Asked("Confirm this friendly?", $"No further charge. Kick-off {P11.Protocol.Friendlies.KickoffWords(m.Asap == true, m.KickoffAt)}.",
                         async () => await api.ConfirmFriendly(id), "Friendly confirmed");
             }));
         bool open = m.Status == "invited" || m.Status == "accepted" || m.Status == "scheduled";
@@ -921,7 +961,7 @@ public sealed class TacticsEditor : VisualElement
             .OrderByDescending(p => starter ? p.RoleId == TargetRole(player) : TargetRole(p) == player.RoleId)
             .ThenByDescending(p => starter ? Fmt.Billionths(p.Condition) : -Fmt.Billionths(p.Condition))
             .ThenByDescending(p => p.TotalScore).ToList();
-        new ReplacementDialog(player, starter, options, TargetRole, (outgoing, incoming) =>
+        new ReplacementDialog(api, player, starter, options, TargetRole, (outgoing, incoming) =>
         {
             var slot = slots.FirstOrDefault(k => k.Value == outgoing.Id);
             var pick = this.Q<LineupSlot>("slot-" + slot.Key);
@@ -1041,13 +1081,14 @@ public sealed class DrillPanel : VisualElement
     bool hasLineup, customGroup;
     Action syncLineup;
     string purpose;
-    readonly Func<DrillIn, string, Task> submit;
-    string purposeName;
+    public delegate Task SubmitDrill(DrillIn request, string title, string objective, string[] participants);
+    readonly SubmitDrill submit;
+    string purposeName, objectiveText;
     readonly string clubName;
     JToken config;
 
     public DrillPanel(P11Rest api, string teamId, List<PlayerOut> players, JArray lineup = null,
-        Func<DrillIn, string, Task> submit = null, string clubName = null)
+        SubmitDrill submit = null, string clubName = null)
     {
         this.submit = submit;
         this.clubName = clubName;
@@ -1143,7 +1184,7 @@ public sealed class DrillPanel : VisualElement
             purpose = (string)drill["id"];
             purposeName = selection.text = names[index];
             picker.SetValueWithoutNotify(purposeName);
-            objective.text = (string)drill["objective"] ?? "Objective unavailable";
+            objective.text = objectiveText = (string)drill["objective"] ?? "Objective unavailable";
             diagram.Clear();
             diagram.Add(TeamArt.Diagram(purposeName));
             for (int j = 0; j < purposes.childCount; j++) purposes[j].EnableInClassList("on", j == index);
@@ -1251,7 +1292,13 @@ public sealed class DrillPanel : VisualElement
     {
         if (purpose == null || chosen.Count is < 1 or > 30) return;
         var request = new DrillIn { TeamId = teamId, PurposeId = purpose, PlayerIds = chosen.ToList() };
-        if (submit != null) await submit(request, purposeName);
+        if (submit != null)
+        {
+            // Keep the submitted group even if a player changes team before the drill ends.
+            var participants = players.Where(p => chosen.Contains(p.Id)).Select(p =>
+                (p.ShirtNumber.HasValue ? $"#{p.ShirtNumber} " : "") + $"{p.FirstName} {p.LastName}".Trim()).ToArray();
+            await submit(request, purposeName, objectiveText, participants);
+        }
         else await Act.Run(api, () => api.StartDrill(request), "Drill started");
     }
 }

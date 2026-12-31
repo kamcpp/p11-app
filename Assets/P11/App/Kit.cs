@@ -491,7 +491,7 @@ public sealed class FormDialog : AppDialog
     readonly Label error;
 
     FormDialog(string title, IEnumerable<VisualElement> fields, string action, Func<Task<object>> onAction, P11Rest api,
-        Action onDone, Func<bool> valid)
+        Action onDone, Func<bool> valid, Func<Task<bool>> review)
     {
         var box = new VisualElement();
         box.AddToClassList("dialog");
@@ -514,6 +514,7 @@ public sealed class FormDialog : AppDialog
         {
             if (valid != null && !valid()) return;
             error.text = "";
+            if (review != null && (!await review() || Top != this)) return;
             Notices.Add($"{title}: sent");
             try
             {
@@ -553,9 +554,9 @@ public sealed class FormDialog : AppDialog
     }
 
     public static void Show(string title, IEnumerable<VisualElement> fields, string action, Func<Task<object>> onAction,
-        P11Rest api, Action onDone = null, Func<bool> valid = null)
+        P11Rest api, Action onDone = null, Func<bool> valid = null, Func<Task<bool>> review = null)
     {
-        if (Host != null) new FormDialog(title, fields, action, onAction, api, onDone, valid).Present();
+        if (Host != null) new FormDialog(title, fields, action, onAction, api, onDone, valid, review).Present();
     }
 }
 
@@ -747,6 +748,32 @@ public sealed class Payment
         return $"Move {Fmt.Tokens(Split.wallet)} from your Wallet to the club now ({earned:N0} earned, {bought:N0} bought).";
     }
 
+    // A transfer funds the club immediately. A bid is only charged on seller acceptance.
+    internal VisualElement Review(bool offer)
+    {
+        var box = SportsUI.Group("payment-review");
+        void Line(string label, long amount)
+        {
+            box.Add(SportsUI.Group("review-line", Kit.Text(label, "review-label"),
+                Kit.Text(Fmt.Tokens(amount), "review-value")));
+        }
+        if (offer)
+        {
+            Line("Move from Wallet now", Split.wallet);
+            Line("Club pays if accepted", Price);
+        }
+        else Line(ClubId == null ? "Wallet pays now" : "Club pays now", Price);
+        if (!HasBalances) return box;
+        if (ClubId != null)
+        {
+            long funded = Club.Total.Value + Split.wallet;
+            if (offer) Line("Club after transfer", funded);
+            Line(offer ? "Club if accepted" : "Club after payment", funded - Price);
+        }
+        Line("Wallet after", Wallet.Total.Value - Split.wallet);
+        return box;
+    }
+
     public async Task Load()
     {
         Wallet = Club = null;
@@ -760,10 +787,13 @@ public sealed class Payment
     {
         if (Price == 0) return true;
         var approved = Funding();
+        var balances = (Wallet?.Total, Club?.Total);
         await Load();
         if (!Affordable) return false;
         if (approved != Funding())
             throw new InvalidOperationException("Balances changed. Review the new Wallet transfer before confirming again.");
+        if (balances != (Wallet?.Total, Club?.Total))
+            throw new InvalidOperationException("Balances changed. Review the updated amounts before confirming again.");
         long amount = Split.wallet;
         if (ClubId == null || amount == 0) return true;
         long earned = Math.Min(amount, Wallet.Earned ?? 0);
@@ -831,7 +861,7 @@ public sealed class ConfirmDialog : AppDialog
     readonly Action back;
     public override void Back() => back();
 
-    ConfirmDialog(string question, string detail, Action<bool> answer, string accept, string decline, bool destructive)
+    ConfirmDialog(string question, string detail, Action<bool> answer, string accept, string decline, bool destructive, VisualElement summary)
     {
         AddToClassList("confirmation");
         EnableInClassList("destructive-confirmation", destructive);
@@ -847,6 +877,7 @@ public sealed class ConfirmDialog : AppDialog
         body.AddToClassList("confirmation-body");
         body.Add(title);
         body.Add(description);
+        if (summary != null) body.Add(summary);
         box.Add(body);
         var actions = new VisualElement();
         actions.AddToClassList("dialog-actions");
@@ -876,12 +907,12 @@ public sealed class ConfirmDialog : AppDialog
     }
 
     /// <summary>The User's answer: yes or no.</summary>
-    public static Task<bool> Ask(string question, string detail, string accept = "Yes", string decline = "No", bool destructive = false)
+    public static Task<bool> Ask(string question, string detail, string accept = "Yes", string decline = "No", bool destructive = false, VisualElement summary = null)
     {
         // A duplicate invocation must never share a positive answer with the original operation.
         if (Host == null || Top is ConfirmDialog) return Task.FromResult(false);
         var answered = new TaskCompletionSource<bool>();
-        var dialog = new ConfirmDialog(question, detail, a => answered.TrySetResult(a), accept, decline, destructive);
+        var dialog = new ConfirmDialog(question, detail, a => answered.TrySetResult(a), accept, decline, destructive, summary);
         dialog.Present(dialog.Q<Button>(className: "button-outline"));
         return answered.Task;
     }
@@ -916,6 +947,8 @@ public sealed class PaymentDialog : AppDialog
     bool submitting;
     Payment funded;
     Action<string> trackPending;
+    internal long QuotedPrice => payment.Price;
+    internal Func<string> ReviewContext { get; set; }
     internal Func<Task<Payment>> Requote { get; set; }
     readonly Func<string> offerClub;
 
@@ -1030,13 +1063,17 @@ public sealed class PaymentDialog : AppDialog
             var action = submit;
             bool offer = offerClub != null;
             string question = offer ? $"Offer {Fmt.Tokens(confirmed.Price)}?" : $"{title} for {Fmt.Tokens(confirmed.Price)}?";
-            string detail = offer ? $"{title} · {confirmed.Items[0].words}\n{offerClub()} pays the seller if they accept." : title;
+            string context = ReviewContext?.Invoke();
+            string detail = offer ? $"{title} · {confirmed.Items[0].words}\n{offerClub()} pays the seller if they accept." :
+                context ?? (confirmed.ClubId == null ? "Paid from your Wallet." : "Paid by your club.");
             string transfer = confirmed.FundingNote();
             if (transfer.Length > 0) detail += "\n" + transfer;
-            if (!await ConfirmDialog.Ask(question, detail, offer ? "Send offer" : deed, "Go back")) return;
+            if (offer && confirmed.Split.wallet > 0) detail += "\nIf declined, the transfer stays in the club.";
+            if (!await ConfirmDialog.Ask(question, detail, offer ? "Send offer" : deed, "Go back",
+                summary: confirmed.Review(offer))) return;
             // A new selection, even at the same price, needs its own confirmation.
             // A scheduled kick-off can expire while the confirmation is open.
-            if (Top != this || confirmed != payment || action != submit || submitting || !Ready()) return;
+            if (Top != this || confirmed != payment || action != submit || submitting || !Ready() || context != ReviewContext?.Invoke()) return;
             submitting = true;
             var restore = Kit.BeginWorking(pay, "Working…");
             cancel.SetEnabled(false);

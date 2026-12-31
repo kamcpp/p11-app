@@ -117,9 +117,10 @@ public sealed class ClubsPage : VisualElement, IReloads
     VisualElement Build(List<ClubOut> clubs)
     {
         var single = clubs?.Count == 1 ? clubs[0] : null;
+        bool hasTeam = clubs?.Any(c => c.Teams?.Count > 0) == true;
         // A slow /clubs response must never replace a newer account's header.
-        if (panel != null) app.SetManagerClub(single);
-        else RegisterCallbackOnce<AttachToPanelEvent>(_ => app.SetManagerClub(single));
+        if (panel != null) app.SetManagerClub(single, hasTeam);
+        else RegisterCallbackOnce<AttachToPanelEvent>(_ => app.SetManagerClub(single, hasTeam));
         if (app.ClubSetupId is string setup) return ClubHome.Pending(app, setup, Reload);
         if (clubs.Count == 0)
         {
@@ -185,6 +186,7 @@ public sealed class ClubsPage : VisualElement, IReloads
             app.ClubSetupId = id;
             Reload();
         });
+        dialog.ReviewContext = () => $"{name.value.Trim()} · {city.value.Trim()} · {country.value}";
         dialog.Requote = async () =>
         {
             var clubs = await api.MyClubs() ?? throw new InvalidOperationException("Couldn’t verify your clubs.");
@@ -359,6 +361,7 @@ public sealed class ClubPage : VisualElement, IReloads
     {
         var dialog = PaymentDialog.Show("Create Team", new VisualElement[] { Kit.Text($"A team of 22 players for {club.Name}.") },
             null, async () => await api.BuyTeam(club.Id), api, Reload);
+        dialog.ReviewContext = () => $"A team of 22 players for {club.Name}.";
         dialog.Quote(async () =>
         {
             var latest = await api.GetClub(club.Id);
@@ -401,6 +404,7 @@ public sealed class ClubPage : VisualElement, IReloads
             {
                 var dialog = PaymentDialog.Show($"Sign {who}", null, null,
                     async () => await api.Sign(club.Id, new SigningIn { OfferId = offerId }), api, reload);
+                dialog.ReviewContext = () => $"Paid by {club.Name}.";
                 dialog.Quote(async () => Payment.Priced(api, $"Signing {who}", Payment.PriceOf(await api.Prices(), "signing"), club.Id));
             }));
             grid.Add(row);

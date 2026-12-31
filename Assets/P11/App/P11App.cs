@@ -83,8 +83,10 @@ public sealed class P11App : MonoBehaviour
     VisualElement root, pages, viewerBar, cards;
     AppFrame frame;
     P11.Protocol.Rest.ClubOut managerClub;
-    internal void SetManagerClub(P11.Protocol.Rest.ClubOut club)
+    bool hasTeam = true;
+    internal void SetManagerClub(P11.Protocol.Rest.ClubOut club, bool anyTeam)
     {
+        hasTeam = anyTeam;
         if (managerClub?.Id != club?.Id)
         {
             if (managerClub != null) destinations.Clear();
@@ -150,7 +152,7 @@ public sealed class P11App : MonoBehaviour
             shell.Resume(previous);
         }
         browser = new WatchPage(Watch, OpenMatch, browseAll: !mine, navigation: MatchTabs(0),
-            back: Kit.Link("‹  Back to " + label, Return), liveSignal: LiveSignal, leagueOnly: leagueOnly);
+            back: Kit.Link("‹  Back to " + label, Return), liveSignal: LiveSignal, leagueOnly: leagueOnly, hasTeam: hasTeam || leagueOnly);
         browser.RegisterCallback<NavigationCancelEvent>(e => { e.StopPropagation(); AppDialog.ClosedFrame = Time.frameCount; Return(); });
         shell.Preview(browser);
         browser.Q<Button>(className: "link").Focus();
@@ -407,6 +409,7 @@ public sealed class P11App : MonoBehaviour
         trail.Clear();
         destinations.Clear();
         managerClub = null;
+        hasTeam = true;
         invitations = 0;
         PendingListing = null;
         PendingBidCount = null;
@@ -528,6 +531,7 @@ public sealed class P11App : MonoBehaviour
     /// it must be closed"); the Settings button toggles its menu itself.</summary>
     void CloseMenus(VisualElement target)
     {
+        if (AppDialog.Top != null) return;
         bool onSettingsButton = ViewerOverlay.Within(target, settingsButton);
         if (!overlay.InSettings(target) && !onSettingsButton) overlay.CloseSettings();
         overlay.CloseStatisticsOutside(target);
@@ -708,6 +712,7 @@ public sealed class P11App : MonoBehaviour
         trail.Clear();
         destinations.Clear();
         managerClub = null;
+        hasTeam = true;
         invitations = 0;
         PendingListing = null;
         PendingBidCount = null;
@@ -910,7 +915,7 @@ public sealed class P11App : MonoBehaviour
         }
         VisualElement page = tab switch
         {
-            0 => new WatchPage(Watch, OpenMatch, browseAll: true, navigation: MatchTabs(0), liveSignal: LiveSignal),
+            0 => new WatchPage(Watch, OpenMatch, browseAll: true, navigation: MatchTabs(0), liveSignal: LiveSignal, hasTeam: hasTeam),
             1 => new InvitationsPage(this),
             2 => new ClubsPage(this),
             4 => new LeaguesPage(this, managerClub?.Country),

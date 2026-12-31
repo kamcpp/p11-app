@@ -116,6 +116,7 @@ public static class FriendlyDialogs
                 Notices.Add("Friendly against a Bot made: kick-off in a minute", $"/matches/{m.Id}/live?team={request.TeamId}");
             return r;
         }, api, done);
+        dialog.ReviewContext = () => $"{team.Label} vs Bot · {condition.value}% condition\nKick-off in a minute · Jev {(jev.value ? "on" : "off")}\nPaid by {team.ClubName}.";
         Quote(dialog, api, "A friendly against a Bot", team.ClubId);
         _ = MeanOf(team);
     }
@@ -164,6 +165,13 @@ public static class FriendlyDialogs
                 TeamId = team.Id, Opponent = "team", OpponentTeamId = other.TeamId, KickoffAt = kickoff, Asap = soon, Jev = jev.value,
             };
         }, async request => await api.CreateFriendly(request), api, done);
+        dialog.ReviewContext = () =>
+        {
+            string time = asap.value ? "As soon as both confirm" : at.value + " local time";
+            string otherSide = other.Mine == true ? $"\n{other.Name} also pays {Fmt.Tokens(dialog.QuotedPrice)} immediately." :
+                "\nThe other side pays on confirmation.";
+            return $"{team.Label} vs {other.Name}\n{time} · Jev {(jev.value ? "on" : "off")}\nPaid by {team.ClubName}." + otherSide;
+        };
         Quote(dialog, api, "A friendly against another Team", team.ClubId);
     }
 }

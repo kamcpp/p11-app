@@ -41,18 +41,26 @@ Android Back closes the current dialog, menu or viewer before returning to the p
 
 - Squad groups Players, Tactics and Training. Search by shirt, name or role.
   Filter the lineup or sort by condition and score. Compare opens the current lineup
-  and suggests fit bench players in the same role first. Use in draft changes the pitch.
+  and suggests fit bench players in the same role first. It compares up to four abilities,
+  prioritizing shared ratings and the lineup position’s configured weights. Roster ratings
+  remain available if the configuration request fails. Use in draft changes the pitch.
   Save submits the draft. Home checks starters against that draft and reports squad-wide
   forfeit risk first when fewer than 11 players are fit.
   Training keeps the purpose selector and drill list in sync. The planner uses the
   configured time limit and objective. It looks up the success reward using the
   drill configuration’s earnings key and the current win amount from the prices
   response. If the lookup fails, the drill stays available without a numeric quote.
+  Each result keeps the target and the selected players from submission. The card
+  separates successful attempts from reward settlement. Earlier settled results
+  stay accessible for this team during the current sign-in.
 - Matches groups My matches, Watch and Friendlies. The original `/watch` and `/invitations`
   routes still work. The badge counts invitations awaiting your reply or confirmation.
   Friendlies groups received and sent invitations. Tap a row to show its actions on phones.
   Arrange a friendly and Check fixtures stay available even when the inbox is empty.
-  Watch opens to All. Mine combines with the selected match type.
+  Watch opens to All. Mine combines with the selected match type and is hidden when
+  the account has no teams. Failed refreshes label the last scores and show the local
+  update time. Live substitutions require review of both players and recheck eligibility
+  when the manager confirms.
 - Competitions opens the club country's league and includes a Cups tab. Managers can
   browse other countries without changing their club. Standings link to club fixtures
   and league-filtered Watch. Missing standings do not confirm a team's placement.
@@ -63,7 +71,8 @@ Android Back closes the current dialog, menu or viewer before returning to the p
   listing was checked and the response fell below the service limit of 200. An
   exclamation mark indicates a pending bid whose total is unavailable.
   Choose player in Listings to select an eligible squad member. The shared sale and
-  loan forms estimate the fee and net proceeds at the asking price.
+  loan forms estimate the fee and net proceeds at the asking price. Review listing
+  shows the terms before posting and lets the manager return to the draft.
 
 Opening Watch in the header keeps the previous page mounted. Use Back to return to the
 same draft, filters and scroll position. Selecting another destination leaves that preview.
@@ -129,9 +138,10 @@ paying Club and the Team to enter. A different selection requires a new confirma
 
 First-club setup quotes both the club and its first team. Club setup, first-team recovery,
 signings, friendlies and Cup entry check the configured price again before settlement. A new
-price or Wallet funding split requires another confirmation. Missing prices keep Cancel available.
+price, projected balance or Wallet funding split requires another confirmation. Missing prices keep Cancel available.
 Market offers require a positive asking price. Any transfer to the club happens before the offer
-is sent. The seller must accept before the sale or loan completes.
+is sent. The review shows the immediate transfer and the projected club balance if
+the seller accepts. The seller must accept before the sale or loan completes.
 
 Tactics drafts, drill progress and outgoing offer receipts live in memory for the current sign-in.
 Offer receipts reflect the response at submission. They do not track later seller decisions.

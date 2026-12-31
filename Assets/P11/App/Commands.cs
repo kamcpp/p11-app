@@ -189,12 +189,30 @@ public sealed class CommandsPanel : VisualElement
             body.Add(Kit.Text("No eligible substitutes left.", "player-text-note"));
             return;
         }
-        body.Add(Kit.Busy("Substitute", async () =>
+        var review = Kit.Busy("Review substitution", async () =>
         {
-            PlayerOut a = off.Chosen, b = sub.Chosen;
-            if (a == null || b == null) { Notices.Add("Choose who goes off and who comes on.", error: true); return; }
-            var current = OnPitch();
-            if (!current.Contains(a.Id) || !Lineup.Eligible(entered, current, Replaced(), b.Id))
+            var a = goes.Chosen;
+            var b = comes.Chosen;
+            if (a == null || b == null) return;
+            var match = source();
+            bool Eligible()
+            {
+                var current = OnPitch();
+                return match != null && match == source() && match.InstanceId == matchId && !match.Ended &&
+                    !match.Replaying && match.Latest?.Phase != Phase.Finished &&
+                    current.Contains(a.Id) && Lineup.Eligible(entered, current, Replaced(), b.Id);
+            }
+            if (Eligible())
+            {
+                string Name(PlayerOut p) => (p.ShirtNumber.HasValue ? $"#{p.ShirtNumber} " : "") +
+                    $"{p.FirstName} {p.LastName}".Trim();
+                if (!await ConfirmDialog.Ask("Make this substitution?",
+                    $"Off   {Name(a)}\nOn   {Name(b)}\n\nA player taken off cannot return.",
+                    "Substitute", "Go back")) return;
+                if (panel == null) return;
+            }
+            // The match continues during review. Never apply the pair to a different lineup.
+            if (!Eligible() || goes != off || comes != sub || a != goes.Chosen || b != comes.Chosen)
             {
                 Notices.Add("The lineup changed. Check your substitution again.", error: true);
                 Draw();
@@ -202,8 +220,13 @@ public sealed class CommandsPanel : VisualElement
             }
             await Send(() => commands.Substitute(matchId, teamId, Id(), a.Id, b.Id));
             off = sub = null;
-            Draw(); // the pitch and the bench as they are now
-        }));
+            Draw();
+        });
+        void Ready() => review.SetEnabled(goes.Chosen != null && comes.Chosen != null);
+        goes.Picked += _ => Ready();
+        comes.Picked += _ => Ready();
+        Ready();
+        body.Insert(body.IndexOf(sub) + 1, review);
         var refresh = Kit.Link("The pitch as it is now", Draw);
         body.Add(refresh);
     }
