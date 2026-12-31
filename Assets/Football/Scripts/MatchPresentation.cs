@@ -147,6 +147,7 @@ public sealed class MatchPresentation : MonoBehaviour
 
         lighting = gameObject.AddComponent<StadiumLighting>();
         lighting.Initialize();
+        MatchQuality.Draw(MatchCamera);
         directorEnabled = System.Array.Exists(System.Environment.GetCommandLineArgs(), a => a == "-footballDirector");
         SetView(0);
     }
