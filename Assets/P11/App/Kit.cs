@@ -745,8 +745,9 @@ internal sealed class FieldError : Exception
 /// <summary>The payment dialog, the same for every Token payment, as the web's (P11 todo 1.5.65, kam: "1) the payment has
 /// a title "Play a Bot now" 2) a table like an inovice ... 3) ... Pay Cancel buttons, clicking outside wont close the
 /// dialog. 4) both Cancel and Pay must ask for confirmation. 5) This must become the theme for anywhere we have token
-/// payment"): titled by what is bought, its own fields first, the invoice, Pay and Cancel each confirmed; no close icon,
-/// a click outside does nothing.</summary>
+/// payment"): titled by what is bought, its own fields first, the invoice, its button and Cancel each confirmed; no close
+/// icon, a click outside does nothing. Its button is named by what it does, the title's first word ("Create", "Sign"),
+/// never "Pay" (P11 todo 2.12).</summary>
 public sealed class PaymentDialog : AppDialog
 {
     readonly VisualElement invoice;
@@ -764,7 +765,7 @@ public sealed class PaymentDialog : AppDialog
 
     string CancelDetail()
     {
-        if (funded == null) return "Nothing will be paid.";
+        if (funded == null) return "No Tokens are spent.";
         if (funded != payment || funded.TransferPending || !funded.HasBalances || funded.Club.Total < funded.Transferred)
             return "Check your Wallet and Club balances.";
         // Distinguish the transferred amount from a pre-existing Club balance.
@@ -829,11 +830,12 @@ public sealed class PaymentDialog : AppDialog
         box.Add(warning);
         var actions = new VisualElement();
         actions.AddToClassList("dialog-actions");
-        pay = Kit.Button("Pay", null);
+        string deed = title.Split(' ')[0];
+        pay = Kit.Button(deed, null);
         var cancel = Kit.Button("Cancel", async () =>
         {
             if (submitting) return;
-            if (await ConfirmDialog.Ask("Cancel this payment?", CancelDetail(), "Cancel payment", "Go back")) Dismiss();
+            if (await ConfirmDialog.Ask("Cancel?", CancelDetail(), "Yes, cancel", "Go back")) Dismiss();
         }, outline: true);
         actions.Add(cancel);
 
@@ -864,7 +866,7 @@ public sealed class PaymentDialog : AppDialog
             if (Top != this || !pay.enabledSelf || submitting || !Ready()) return;
             var confirmed = payment;
             var action = submit;
-            if (!await ConfirmDialog.Ask($"Pay {Fmt.Tokens(confirmed.Price)}?", title, "Pay now", "Go back")) return;
+            if (!await ConfirmDialog.Ask($"{title}?", $"It costs {Fmt.Tokens(confirmed.Price)}.", deed, "Go back")) return;
             // A new selection, even at the same price, needs its own confirmation.
             // A scheduled kick-off can expire while the confirmation is open.
             if (Top != this || confirmed != payment || action != submit || submitting || !Ready()) return;

@@ -339,7 +339,7 @@ public sealed class TeamPage : VisualElement
                 }, api, reload);
             }, outline: true));
             row.Add(Kit.Button("Withdraw", () => Asked("Withdraw from this friendly?",
-                "You get nothing back; the other side gets back all it paid.", async () => await api.WithdrawFriendly(id), "Withdrawn"), outline: true));
+                "You get nothing back; the other side gets all its Tokens back.", async () => await api.WithdrawFriendly(id), "Withdrawn"), outline: true));
         }
     }
 }

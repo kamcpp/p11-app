@@ -529,7 +529,7 @@ public class ComponentStateTests
         Submit(cancel);
         yield return null;
         Assert.AreEqual(1, AppDialog.Host.Query<ConfirmDialog>().ToList().Count);
-        Assert.AreEqual("Nothing will be paid.", AppDialog.Host.Q<ConfirmDialog>().Q<Label>(className: "muted").text);
+        Assert.AreEqual("No Tokens are spent.", AppDialog.Host.Q<ConfirmDialog>().Q<Label>(className: "muted").text);
         var no = AppDialog.Host.Q<ConfirmDialog>().Q<Button>(className: "button-outline");
         Assert.AreSame(no, root.focusController.focusedElement);
         using (var repeat = NavigationSubmitEvent.GetPooled()) no.SendEvent(repeat);
@@ -1134,7 +1134,7 @@ public class ComponentStateTests
                     Assert.IsTrue(pay.enabledInHierarchy && cancel.enabledInHierarchy && field.enabledInHierarchy);
                     Assert.IsFalse(locked.enabledInHierarchy);
                     Assert.AreEqual("Rivermere", field.value);
-                    Assert.AreEqual("Pay", pay.text);
+                    Assert.AreEqual("Create", pay.text); // (named by what it does: P11 todo 2.12)
                     gate = new TaskCompletionSource<object>();
                 }
                 else gate.SetResult(null);
@@ -1779,7 +1779,8 @@ public class ComponentStateTests
             Submit(pay);
             yield return null;
             var confirm = AppDialog.Host.Q<ConfirmDialog>();
-            Assert.AreEqual("Pay 1,250 Tokens?", confirm.Q<Label>(className: "dialog-title").text);
+            StringAssert.DoesNotContain("Pay", confirm.Q<Label>(className: "dialog-title").text);
+            Assert.AreEqual("It costs 1,250 Tokens.", confirm.Q<Label>(className: "muted").text);
             Assert.AreEqual("250 Tokens", dialog.Q<Label>(className: "payment-balance").text);
             Submit(confirm.Q<Button>(className: "button"));
             yield return Until(() => dialog.panel == null);
