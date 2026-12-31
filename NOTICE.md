@@ -82,3 +82,11 @@ terms.
   The other SkillCorner clips and scenes stay out.
 - The rest of the rig builder's sources (P11 todo 1.5.39, listed in `IMPORT-MANIFEST.md`) and the editor tools'
   guide `PlayerStudio.md` (P11 ADR-0347).
+
+## P11 UI fonts
+
+Archivo, Inter, Kode Mono, [Noto Sans Arabic](https://github.com/google/fonts/tree/main/ofl/notosansarabic)
+and [Noto Sans Japanese](https://github.com/google/fonts/tree/main/ofl/notosansjp) are distributed under
+the SIL Open Font License 1.1. Copyright notices and licenses ship in `Assets/StreamingAssets/P11FontLicenses`.
+The P11 font files contain static instances for the UI. P11Sprint880 applies a six-degree slant to
+the Archivo display face. Unity builds dynamic glyph atlases from the packaged fonts.

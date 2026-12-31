@@ -48,40 +48,72 @@ public static class FriendlyDialogs
 
     /// <summary>"Play Against Bot": a friendly against a Bot a minute from now, the Bot's mean Condition the chosen Team's
     /// own by default, 10% to 100% (P11 ADR-0376). With one Team given no chooser shows.</summary>
-    public static async void PlayBot(P11Rest api, List<OwnTeam> teams, Action done)
+    public static void PlayBot(P11Rest api, List<OwnTeam> teams, Action done)
     {
         if (teams == null || teams.Count == 0) return;
         var team = teams[0];
         var condition = new TextField("The Bot's mean Condition (%)");
         condition.AddToClassList("form-field");
+        PaymentDialog dialog = null;
+        const string hint = "From 10% to 100%; your Team's mean by default.";
+        var help = Kit.Text(hint, "muted");
+        int revision = 0;
+        condition.RegisterValueChangedCallback(_ =>
+        {
+            // Typing (even clearing the field) supersedes a pending default.
+            revision++;
+            help.style.display = DisplayStyle.Flex;
+            help.text = hint;
+        });
         async Task MeanOf(OwnTeam t)
         {
-            var players = await api.TeamPlayers(t.Id) ?? new List<PlayerOut>();
-            condition.value = BotCondition.MeanPercent(players.Select(p => p.Condition)).ToString(CultureInfo.InvariantCulture);
+            int version = ++revision;
+            condition.SetValueWithoutNotify("");
+            help.style.display = DisplayStyle.Flex;
+            help.text = "Loading your Team’s mean…";
+            List<PlayerOut> players;
+            try { players = await api.TeamPlayers(t.Id); }
+            catch (Exception) { players = null; }
+            if (version != revision || dialog.parent == null) return;
+            if (players == null)
+            {
+                help.text = "Couldn’t load the mean. Enter 10% to 100%.";
+                return;
+            }
+            var mean = BotCondition.MeanPercent(players.Select(p => p.Condition));
+            condition.SetValueWithoutNotify(mean.ToString(CultureInfo.InvariantCulture));
+            help.text = hint;
+            dialog.ClearValidation();
         }
-        await MeanOf(team);
-        PaymentDialog dialog = null;
         var fields = new List<VisualElement>();
         if (teams.Count > 1)
-            fields.Add(Chooser(teams, async t =>
+            fields.Add(Chooser(teams, t =>
             {
                 team = t;
                 dialog?.Use(Pay(api, "A friendly against a Bot", t));
-                await MeanOf(t);
+                _ = MeanOf(t);
             }));
         fields.Add(Kit.Text("A friendly against a Bot, a minute from now."));
         fields.Add(condition);
-        fields.Add(Kit.Text("From 10% to 100%; your Team's mean by default.", "muted"));
-        dialog = PaymentDialog.Show("Play Against Bot", fields, Pay(api, "A friendly against a Bot", team), async () =>
+        fields.Add(help);
+        dialog = PaymentDialog.ShowForm("Play Against Bot", fields, Pay(api, "A friendly against a Bot", team), () =>
         {
-            var mean = BotCondition.Of(condition.value)
-                ?? throw new ApiException(400, "invalid_condition", "The Bot's mean Condition is from 10% to 100%");
-            var r = await api.CreateFriendly(new FriendlyIn { TeamId = team.Id, Opponent = "bot", BotCondition = mean });
+            var mean = BotCondition.Of(condition.value);
+            if (mean == null)
+            {
+                if (!string.IsNullOrEmpty(condition.value)) help.style.display = DisplayStyle.None;
+                throw new FieldError(condition, "Enter a whole number from 10 to 100.");
+            }
+            return new FriendlyIn { TeamId = team.Id, Opponent = "bot", BotCondition = mean };
+        }, async request =>
+        {
+            var r = await api.CreateFriendly(request);
             // its notification opens its viewer for the minute before the kick-off (kam)
             if (r.Status == 201 && MatchOut.FromJson(r.Body) is MatchOut m)
-                Notices.Add("Friendly against a Bot made: kick-off in a minute", $"/matches/{m.Id}/live?team={team.Id}");
+                Notices.Add("Friendly against a Bot made: kick-off in a minute", $"/matches/{m.Id}/live?team={request.TeamId}");
             return r;
         }, api, done);
+        _ = MeanOf(team);
     }
 
     /// <summary>"Invite For Friendly": another Club's Team of the same kind, chosen in the Club Finder for the chosen Team
@@ -92,16 +124,18 @@ public static class FriendlyDialogs
         if (teams == null || teams.Count == 0) return;
         var team = teams[0];
         FinderRow other = null;
+        PaymentDialog dialog = null;
         Button choose = null;
         choose = Kit.Button("Choose a Club", async () =>
         {
-            var picked = await ClubFinderDialog.Show(api, team.Id);
-            if (picked == null) return;
+            var home = team;
+            var picked = await ClubFinderDialog.Show(api, home.Id);
+            if (picked == null || home != team || dialog.parent == null) return;
             other = picked;
+            dialog.ClearValidation();
             choose.text = $"{picked.Name} ({picked.City})";
         }, outline: true);
         var (asap, at, read) = TeamPage.KickoffFields();
-        PaymentDialog dialog = null;
         var fields = new List<VisualElement>();
         fields.Add(Chooser(teams, t =>
         {
@@ -116,12 +150,12 @@ public static class FriendlyDialogs
         away.Add(new Label("Away Club"));
         away.Add(choose);
         fields.AddRange(new VisualElement[] { away, asap, at });
-        dialog = PaymentDialog.Show("Invite For Friendly", fields, Pay(api, "A friendly against another Team", team), async () =>
+        dialog = PaymentDialog.ShowForm("Invite For Friendly", fields, Pay(api, "A friendly against another Team", team), () =>
         {
-            if (other == null) throw new ApiException(400, "no_opponent", "Choose the away Club in the Club Finder");
+            if (string.IsNullOrWhiteSpace(other?.TeamId)) throw new FieldError(away, "Choose an away Club.");
             var (kickoff, soon) = read();
-            return await api.CreateFriendly(new FriendlyIn
-                { TeamId = team.Id, Opponent = "team", OpponentTeamId = other.TeamId, KickoffAt = kickoff, Asap = soon });
-        }, api, done);
+            return new FriendlyIn
+                { TeamId = team.Id, Opponent = "team", OpponentTeamId = other.TeamId, KickoffAt = kickoff, Asap = soon };
+        }, async request => await api.CreateFriendly(request), api, done);
     }
 }

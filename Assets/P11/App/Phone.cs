@@ -13,14 +13,19 @@ public static class Phone
 
     static readonly List<VisualElement> padded = new List<VisualElement>();
     static PanelSettings panel;
+    internal static float PixelsPerPoint => On && panel != null ? panel.scale : 1f;
     static Rect area;
     static Vector2Int screen;
 
     public static void Use(PanelSettings settings, VisualElement root, bool asked)
     {
         On = Application.isMobilePlatform || asked;
-        if (!On) return;
         panel = settings;
+        if (!On)
+        {
+            Tick();
+            return;
+        }
         panel.scaleMode = PanelScaleMode.ConstantPixelSize;
         root.AddToClassList("phone");
         OnlyTouched(root);
@@ -70,19 +75,26 @@ public static class Phone
         Apply(e);
     }
 
+    // Screen.safeArea uses bottom-left device pixels. Panel coordinates start at the top left.
+    internal static Rect SafeBounds => new Rect(area.xMin / panel.scale, (screen.y - area.yMax) / panel.scale,
+        area.width / panel.scale, area.height / panel.scale);
+
+    internal static event System.Action SafeAreaChanged;
+
     static void Apply(VisualElement e)
     {
-        float s = panel.scale;
+        var safe = SafeBounds;
         // (absolute children take no padding: such a layer is moved in by its own edges instead)
         bool layer = e.ClassListContains("inset");
-        float left = area.xMin / s, right = (screen.x - area.xMax) / s, top = (screen.y - area.yMax) / s, bottom = area.yMin / s;
+        float left = safe.xMin, right = screen.x / panel.scale - safe.xMax;
+        float top = safe.yMin, bottom = screen.y / panel.scale - safe.yMax;
         if (layer) { e.style.left = left; e.style.right = right; e.style.top = top; e.style.bottom = bottom; }
         else
         {
             e.style.paddingLeft = left;
             e.style.paddingRight = right;
             // (the Match's bar is at the top only)
-            if (e.ClassListContains("viewer-bar")) return;
+            if (e.ClassListContains("viewer-bar")) { e.style.top = top; return; }
             e.style.paddingTop = top;
             e.style.paddingBottom = bottom;
         }
@@ -91,11 +103,22 @@ public static class Phone
     /// <summary>The scale and the edges again when the screen turned (each frame; nothing done when nothing changed).</summary>
     public static void Tick()
     {
-        if (!On || (area == Screen.safeArea && screen.x == Screen.width && screen.y == Screen.height)) return;
+        if (!On)
+        {
+            // Let compact layouts take over before a small window scales text below its design size.
+            var target = panel.targetTexture;
+            int width = target ? target.width : Screen.width, height = target ? target.height : Screen.height;
+            var mode = width / (float)panel.referenceResolution.x + height / (float)panel.referenceResolution.y < 2f
+                ? PanelScaleMode.ConstantPixelSize : PanelScaleMode.ScaleWithScreenSize;
+            if (panel.scaleMode != mode) panel.scaleMode = mode;
+            return;
+        }
+        if (area == Screen.safeArea && screen.x == Screen.width && screen.y == Screen.height) return;
         area = Screen.safeArea;
         screen = new Vector2Int(Screen.width, Screen.height);
         panel.scale = Scale(screen.x, screen.y, Application.isMobilePlatform ? Screen.dpi : 0);
         foreach (var e in padded) Apply(e);
+        SafeAreaChanged?.Invoke();
     }
 
 #if UNITY_IOS && !UNITY_EDITOR
