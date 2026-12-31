@@ -17,14 +17,6 @@ namespace P11.Tests
             };
 
         [Test]
-        public void ATeamsLineOnItsClubsCardSaysNoNameTwice()
-        {
-            Assert.AreEqual("Team, 22 Players", TeamLine.Of("Kami FC", "Kami FC", "main", "22 Players"));
-            Assert.AreEqual("Youth team, 13 Players", TeamLine.Of("Kami FC", "Kami FC", "youth", "13 Players"));
-            Assert.AreEqual("Kami FC U19: youth team, 13 Players", TeamLine.Of("Kami FC", "Kami FC U19", "youth", "13 Players"));
-        }
-
-        [Test]
         public void AKickOffIsAFutureLocalTimeInUtc()
         {
             var now = new DateTime(2030, 1, 1, 10, 0, 0, DateTimeKind.Local);

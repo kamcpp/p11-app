@@ -201,7 +201,13 @@ public sealed class P11App : MonoBehaviour
             {
                 if (Arg("-p11Match") is string match)
                 {
-                    await OpenMatchById(match);
+                    // (several, comma-separated: each open 6 s before the next, as a User goes from one to another)
+                    var matches = match.Split(',');
+                    for (int m = 0; m < matches.Length; m++)
+                    {
+                        if (m > 0) await System.Threading.Tasks.Task.Delay(6000);
+                        await OpenMatchById(matches[m]);
+                    }
                     if (Arg("-p11Settings") is string settingsAt)
                     {
                         overlay.ToggleSettings(Session?.Me?.Id);
@@ -211,6 +217,14 @@ public sealed class P11App : MonoBehaviour
                             var list = overlay.Q(className: "settings-menu")?.Q<ScrollView>();
                             if (list != null) list.verticalScroller.value = list.verticalScroller.highValue;
                         }).Every(500);
+                    }
+                    // a replay from a moment of the Match (seconds), such as half-time
+                    if (int.TryParse(Arg("-p11SeekAt"), out var seekTo))
+                    {
+                        while (feed.Source?.Latest == null) await Awaitable.NextFrameAsync();
+                        await System.Threading.Tasks.Task.Delay(3000);
+                        feed.Source?.Seek(seekTo * 1000L);
+                        Debug.Log($"[p11] the replay moved to {seekTo} s");
                     }
                     if (Arg("-p11Inspect") != null)
                     {
@@ -725,7 +739,7 @@ public sealed class P11App : MonoBehaviour
         Directory.CreateDirectory(folder);
         foreach (var at in (Arg("-p11ShotAt") ?? "5").Split(','))
             if (float.TryParse(at, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var seconds))
-                StartCoroutine(Shot(Path.Combine(folder, $"p11-{seconds:0}s.png"), seconds));
+                StartCoroutine(Shot(Path.Combine(folder, $"p11-{seconds.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)}s.png"), seconds));
         if (float.TryParse(Arg("-p11QuitAt"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var quit))
             StartCoroutine(QuitAt(quit));
     }

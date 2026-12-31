@@ -133,10 +133,12 @@ namespace P11.Tests
             // P11 todo 1.5.85: a refresh token is single-use; two renewals with it, the second refused, signed the User out
             int renewals = 0;
             var refused = false;
+            // the server answers only once all five have asked: however busy the machine, they are together
+            using var asked = new ManualResetEventSlim();
             var p11 = new FakeP11((r, body) => r.RequestUri.AbsolutePath switch
             {
                 "/api/v1/sessions" => FakeP11.Json(HttpStatusCode.OK, "{\"access_token\":\"a1\",\"refresh_token\":\"r1\"}"),
-                "/api/v1/sessions/refresh" => ++renewals == 1 && !refused
+                "/api/v1/sessions/refresh" => asked.Wait(10000) && ++renewals == 1 && !refused
                     ? FakeP11.Json(HttpStatusCode.OK, "{\"access_token\":\"a2\",\"refresh_token\":\"r2\"}")
                     : FakeP11.Json(HttpStatusCode.Unauthorized, "{\"error\":{\"code\":\"invalid_refresh\",\"message\":\"sign in again\"}}"),
                 "/api/v1/me" => FakeP11.Json(HttpStatusCode.OK, "{\"id\":\"u1\",\"username\":\"kam\"}"),
@@ -147,7 +149,9 @@ namespace P11.Tests
             await session.SignIn("kam", "secret");
             int signedOut = 0;
             session.SignedOut += () => signedOut++;
-            var together = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => session.Refresh()));
+            var five = Enumerable.Range(0, 5).Select(_ => session.Refresh()).ToArray();
+            asked.Set();
+            var together = await Task.WhenAll(five);
             Assert.IsTrue(together.All(ok => ok), "all renewed");
             Assert.AreEqual(1, renewals, "one renewal for the five");
             Assert.AreEqual(("a2", "r2", 0), (session.AccessToken, store.Load(Server), signedOut));

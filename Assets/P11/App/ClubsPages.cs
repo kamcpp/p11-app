@@ -118,7 +118,7 @@ public sealed class ClubsPage : VisualElement, IReloads
         }, async request => await api.CreateClub(request), api, Reload);
     }
 
-    /// <summary>A Club as a card: its flag, name, city and country, its Teams, and Manage Club.</summary>
+    /// <summary>A Club as a card: its flag, name, city and country, as its card and its page show it.</summary>
     public static VisualElement Banner(ClubOut club)
     {
         var place = SportsUI.Group("club-place", Flag(club, 14),
@@ -149,34 +149,35 @@ public sealed class ClubsPage : VisualElement, IReloads
         return banner;
     }
 
-    public static VisualElement ClubCard(ClubOut club, Action manage, P11Rest api = null)
+    /// <summary>A Club as a card that opens its page, tapped anywhere (kam; P11 todo 2.23): no button and no list of its Teams, only
+    /// what waits for the User there.</summary>
+    public static Button ClubCard(ClubOut club, Action open, P11Rest api = null)
     {
-        var card = Kit.Card();
-        card.AddToClassList("club-card");
-        var identity = Banner(club);
-        var teams = SportsUI.Group("club-teams");
-        card.Add(SportsUI.Split(identity, teams, 53, 500));
-        foreach (var t in club.Teams ?? new List<TeamSummary>())
-        {
-            // the Club's flag and name are the card's already, not said again (kam, 2026-12-30)
-            var line = Kit.Row(Kit.Text(P11.Protocol.TeamLine.Of(club.Name, t.Name, t.Kind, Countries.Count(t.Players ?? 0, "Player"))));
-            // its invitations waiting for an answer (P11 todo 1.5.71, ADR-0397)
-            line.AddToClassList("club-team");
-            line.Insert(0, TeamArt.Jersey(club.Kit, t.Kind == "youth"));
-            if (api != null) line.Add(InvitationsPage.Count(api, t.Id));
-            teams.Add(line);
-        }
+        var card = OpenCard("club-card", club.Name, open);
+        var banner = Banner(club);
+        var copy = banner.Q(className: "club-copy");
+        // its Teams' invitations waiting for an answer (P11 todo 1.5.71, ADR-0397)
+        if (api != null)
+            foreach (var t in club.Teams ?? new List<TeamSummary>()) copy.Add(InvitationsPage.Count(api, t.Id));
         // a Club without a Team says so (kam: "when no team, it must show No Team with a caution sign")
         if ((club.Teams?.Count ?? 0) == 0)
         {
             var warn = P11Icons.Of(P11Icons.Warning, 20);
             warn.AddToClassList("warning");
-            teams.Add(Kit.Row(warn, Kit.Text("No Team", "warning-strong")));
+            copy.Add(Kit.Row(warn, Kit.Text("No Team", "warning-strong")));
         }
-        var manageButton = Kit.Button("Manage Club", manage, outline: true);
-        manageButton.AddToClassList("card-action");
-        teams.Add(manageButton);
-        card.RegisterCallback<ClickEvent>(e => { if (e.target == card) manage(); });
+        banner.Add(P11Icons.Of("next", 20));
+        card.Add(banner);
+        return card;
+    }
+
+    /// <summary>A card that is itself the button.</summary>
+    internal static Button OpenCard(string role, string label, Action open)
+    {
+        var card = new Button(open) { tooltip = label };
+        card.AddToClassList("card");
+        card.AddToClassList("open-card");
+        card.AddToClassList(role);
         return card;
     }
 
@@ -257,20 +258,15 @@ public sealed class ClubPage : VisualElement, IReloads
         return row;
     }
 
-    /// <summary>A Team as a card: its name and kind, its Players, and Manage Team.</summary>
-    static VisualElement TeamCard(TeamSummary team, ClubOut club, Action manage)
+    /// <summary>A Team as a card that opens it, tapped anywhere (kam; P11 todo 2.23): its name and kind, its Players.</summary>
+    public static Button TeamCard(TeamSummary team, ClubOut club, Action open)
     {
-        var card = Kit.Card();
-        card.AddToClassList("team-card");
-        var identity = SportsUI.Group("team-summary", Kit.Text(team.Name, "card-title"),
-            SportsUI.Group("club-place", ClubsPage.Flag(club, 14),
-                Kit.Text($"{(team.Kind == "youth" ? "Youth team" : "Team")}, {Countries.Count(team.Players ?? 0, "Player")}", "wrap")));
+        var card = ClubsPage.OpenCard("team-card", team.Name, open);
         card.Add(TeamArt.Jersey(club.Kit, team.Kind == "youth"));
-        card.Add(identity);
-        var manageButton = Kit.Button("Manage Team", manage, outline: true);
-        manageButton.AddToClassList("card-action");
-        identity.Add(manageButton);
-        card.RegisterCallback<ClickEvent>(e => { if (e.target == card) manage(); });
+        card.Add(SportsUI.Group("team-summary", Kit.Text(team.Name, "card-title"),
+            SportsUI.Group("club-place", ClubsPage.Flag(club, 14),
+                Kit.Text($"{(team.Kind == "youth" ? "Youth team" : "Team")}, {Countries.Count(team.Players ?? 0, "Player")}", "wrap"))));
+        card.Add(P11Icons.Of("next", 20));
         return card;
     }
 

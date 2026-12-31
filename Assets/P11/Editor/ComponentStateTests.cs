@@ -144,6 +144,25 @@ public class ComponentStateTests
     }
 
     [Test]
+    public void AClubsAndATeamsCardsAreTheButtonsThemselves()
+    {
+        // P11 todo 2.23: no Manage button, no "Team, 22 Players" on a Club's card
+        var team = new Rest.TeamSummary { Id = "t1", Name = "Kami FC", Kind = "main", Players = 22 };
+        var club = new Rest.ClubOut { Id = "c1", Name = "Kami FC", City = "Amsterdam", Country = "NL", Teams = new List<Rest.TeamSummary> { team } };
+        int clubs = 0, teams = 0;
+        var clubCard = ClubsPage.ClubCard(club, () => clubs++);
+        var teamCard = ClubPage.TeamCard(team, club, () => teams++);
+        root.Add(clubCard);
+        root.Add(teamCard);
+        Tick();
+        foreach (var card in new[] { clubCard, teamCard }) Assert.Zero(card.Query<Button>().ToList().Count(b => b != card));
+        Assert.IsFalse(clubCard.Query<Label>().ToList().Any(l => l.text.Contains("Players")));
+        Submit(clubCard);
+        Submit(teamCard);
+        Assert.AreEqual((1, 1), (clubs, teams));
+    }
+
+    [Test]
     public void AnAnswersTimesKeepTheirZoneAndShowInTheUsersOwn()
     {
         // P11 todo 2.28
