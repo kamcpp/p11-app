@@ -29,9 +29,9 @@
 .search-box > .icon { position: absolute; left: 12px; -unity-background-image-tint-color: var(--muted); }
 .search-box .search > .unity-text-field__input { padding-left: 38px; background-color: var(--surface); }
 .p11 .search-box .search:focus > .unity-text-field__input { padding-left: 37px; }
-.small .search-box > .icon { display: none; }
-.small .search-box .search > .unity-text-field__input { padding-left: 8px; font-size: 14px; }
-.p11 .small .search-box .search:focus > .unity-text-field__input { padding-left: 7px; }
+.small .search-box > .icon { left: 9px; }
+.small .search-box .search > .unity-text-field__input { padding-left: 32px; font-size: 14px; }
+.p11 .small .search-box .search:focus > .unity-text-field__input { padding-left: 31px; }
 .watch-error { white-space: normal; margin: 20px 0; padding: 18px; background-color: var(--surface); }
 .fixture-pitch { position: absolute; left: 0; top: 0; bottom: 0; right: 0; }
 .fixture-grid { flex-direction: row; flex-wrap: wrap; }
