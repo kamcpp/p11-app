@@ -1703,6 +1703,41 @@ public class ManagerFlowTests
         Assert.NotNull(Find("Accept"));
     }
 
+    [UnityTest]
+    public IEnumerator SigningButtonsStayAlignedWhenPlayerDetailsWrap()
+    {
+        SetUpMarket();
+        offline.Replies["GET /config/countries"] = "[{'code':'NL','name':'The Netherlands'}]";
+        offline.Replies["GET /clubs/c/signing-offers"] = "{'offers':[" + string.Join(",",
+            new[] { "defensive_midfielder", "winger", "striker", "attacking_midfielder" }.Select((role, i) =>
+                "{'offer_id':'" + i + "','total_score':38.5,'best_role_id':'" + role +
+                "','player':{'first_name':'James','last_name':'Bakker','age':20,'nationality':'NL'}}")) + "]}";
+        app.Open("/market");
+        yield return Until(() => Find("Signings") != null);
+        Press(Find("Signings"));
+        yield return Until(() => root.Q(className: "signing-copy")?.Q<Label>(className: "muted")
+            ?.text.Contains("The Netherlands") == true);
+        var grid = root.Q(className: "signing-list");
+        var buttons = grid.Query<Button>().ToList();
+        Assert.AreEqual(4, buttons.Count);
+        foreach (int width in new[] { 1050, 320 })
+        {
+            grid.style.width = width;
+            yield return Until(() => Mathf.Abs(grid.layout.width - width) < 1 &&
+                (width > 800 ? grid[1].layout.x > 0 : grid[1].layout.x == 0 && grid[0].layout.width <= width));
+            for (int i = 0; i < buttons.Count; i++)
+            {
+                var sign = buttons[i];
+                var copy = grid[i].Q(className: "signing-copy");
+                Assert.AreEqual("Sign", sign.text);
+                Assert.AreEqual(buttons[0].layout.x, sign.layout.x, 1);
+                Assert.AreEqual(grid[i].worldBound.center.y, sign.worldBound.center.y, 1);
+                Assert.LessOrEqual(copy.worldBound.xMax, sign.worldBound.xMin);
+                Assert.LessOrEqual(sign.worldBound.xMax, grid[i].worldBound.xMax);
+            }
+        }
+    }
+
     void SetUpMarket()
     {
         SetUpWallet();

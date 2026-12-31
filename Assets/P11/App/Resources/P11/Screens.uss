@@ -556,6 +556,7 @@ Button.event-entry:hover, Button.event-entry:focus { background-color: #16414F; 
 .market-page .offer { flex-wrap: wrap; padding: 6px 0; }
 .market-page .offer-info { flex-grow: 1; flex-shrink: 1; min-width: 125px; margin-right: 4px; }
 .market-page .offer .action { margin: 0; }
+.market-page .signing-list .offer { flex-wrap: nowrap; padding-right: 10px; }
 .page-scroll .listing.own-sale { border-left-color: var(--lavender); border-left-width: 2px; }
 .listing.own-sale .button-outline { border-color: #454d64; color: var(--off-white); }
 .phone .wallet-total .token-value { font-size: 25px; }
@@ -896,7 +897,7 @@ Button.open-card Label { -unity-text-align: middle-left; }
 .club-detail .offers .unity-foldout__content { margin-left: 0; }
 .club-detail .signing-list .offer { flex-wrap: nowrap; padding: 6px; background-color: #1c2030; }
 .club-detail .signing-list .offer > * { margin-right: 7px; }
-.club-detail .signing-copy { flex: 1; min-width: 0; }
+.signing-list .signing-copy { flex: 1; min-width: 0; }
 .club-detail .signing-copy Label { margin: 0; padding: 0; white-space: normal; }
 .club-detail .signing-copy .muted { margin-top: 3px; }
 .club-detail .signing-list .action { min-width: 70px; padding-left: 7px; margin: 0; }
