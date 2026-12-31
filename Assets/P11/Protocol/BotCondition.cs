@@ -21,8 +21,9 @@ namespace P11.Protocol
         /// allowed); null for anything else.</summary>
         public static string Of(string typed)
         {
-            var text = (typed ?? "").Replace("%", "").Trim();
-            if (!int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) || n < 10 || n > 100) return null;
+            var text = (typed ?? "").Trim();
+            if (text.EndsWith("%", StringComparison.Ordinal)) text = text.Substring(0, text.Length - 1).TrimEnd();
+            if (!int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var n) || n < 10 || n > 100) return null;
             return (n * 10_000_000L).ToString(CultureInfo.InvariantCulture);
         }
     }

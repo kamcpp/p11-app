@@ -24,6 +24,23 @@ namespace P11.Tests
             },
         };
 
+        [TestCase("900000000", "", 0f, .9f, -1f)]
+        [TestCase("", "", 0f, -1f, -1f)]
+        [TestCase("0", "0", 0f, 0f, 0f)]
+        [TestCase("0", "", .4f, 0f, .4f)]
+        [TestCase("", "600000000", 0f, -1f, .6f)]
+        public void ReplayBarsDistinguishMissingReadingsFromExplicitZero(string stamina, string condition,
+            float legacy, float expectedStamina, float expectedCondition)
+        {
+            var frame = Frames.From(new global::P11.Live.V1.WorldFrame
+            {
+                Players = { new global::P11.Live.V1.PlayerState { PlayerId = "p9", StaminaBillionths = stamina,
+                    ConditionBillionths = condition, Condition = legacy } }
+            });
+            var body = new P11Snapshots().From(frame).Players[0];
+            Assert.AreEqual((expectedStamina, expectedCondition), (body.Stamina, body.Condition));
+        }
+
         static MatchFrame GoalKick(uint tick, float x)
         {
             var frame = Frame(tick, 99.5f, 0);

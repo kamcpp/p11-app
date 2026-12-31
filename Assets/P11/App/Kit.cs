@@ -28,6 +28,14 @@ public static class Fmt
         double d => d,
         _ => 0,
     };
+    public static string LocalTime(string raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw) || !raw.Contains(":")) return raw;
+        var culture = System.Globalization.CultureInfo.InvariantCulture;
+        return DateTimeOffset.TryParse(raw, culture, System.Globalization.DateTimeStyles.AssumeLocal, out var time)
+            ? time.ToLocalTime().ToString("dd MMM yyyy · HH:mm", culture) : raw;
+    }
+
     public static string Short(string id) => id == null ? "" : id.Length > 8 ? id.Substring(id.Length - 8) : id;
     /// <summary>A configuration id as words: <c>central_midfielder</c> as "central midfielder".</summary>
     public static string Words(string id) => (id ?? "").Replace('_', ' ');
@@ -43,7 +51,7 @@ public sealed class Notice
 }
 
 /// <summary>The signed-in User's notifications, as the web's (kam: "all events must be shown as notif"): kept for the
-/// app's run (the web keeps them for the browser's session), newest first, the last 100; each new one a card.</summary>
+/// app's run (the web keeps them for the browser's session), newest first, the last 100. Routine advisories stay in the bell.</summary>
 public static class Notices
 {
     public const int Kept = 100;
@@ -54,7 +62,7 @@ public static class Notices
 
     public static int Unread => All.Count(n => !n.Read);
 
-    public static void Add(string title, string link = null, bool error = false)
+    public static void Add(string title, string link = null, bool error = false, bool announce = true)
     {
         var n = new Notice { Id = $"{DateTime.UtcNow.Ticks}-{made++}", Title = title, Link = link, Error = error, At = DateTime.Now };
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
@@ -62,7 +70,7 @@ public static class Notices
 #endif
         All.Insert(0, n);
         if (All.Count > Kept) All.RemoveRange(Kept, All.Count - Kept);
-        Fresh?.Invoke(n);
+        if (announce) Fresh?.Invoke(n);
         Changed?.Invoke();
     }
 
@@ -189,15 +197,100 @@ public static class Kit
         return l;
     }
 
-    public static Label Heading(string text) => Text(text, "heading");
+    public static VisualElement Title(string text) => Marked(text.ToUpperInvariant(), true);
+
+    public static VisualElement Heading(string text) => Marked(text, false);
+
+    static VisualElement Marked(string text, bool display)
+    {
+        // Keep the text a leaf so UI Toolkit can measure and wrap it at the available width.
+        var row = new VisualElement();
+        row.AddToClassList(display ? "display-row" : "section-row");
+        var label = Text(text, display ? "display" : "heading");
+        label.enableRichText = false;
+        row.Add(label);
+        row.Add(P11Design.Mark());
+        return row;
+    }
 
     public static Label Wait(string what = "Loading…") => Text(what, "loading-text");
 
     public static Button Button(string text, Action click, bool outline = false)
     {
-        var b = new Button(click) { text = text };
+        var b = new Button { text = text };
+        if (click != null) b.clicked += click;
+        b.AddToClassList("action");
+        b.generateVisualContent += P11Design.DrawAction;
         b.AddToClassList(outline ? "button-outline" : "button");
         return b;
+    }
+
+    public static Button Tab(string text, Action select)
+    {
+        var tab = new Button(select) { text = text };
+        tab.AddToClassList("tab");
+        return tab;
+    }
+
+    public static Button Chip(string text, bool selected, Action select)
+    {
+        var chip = new Button { text = text };
+        chip.clicked += () =>
+        {
+            // Keep the focused chip attached while its filter changes.
+            if (chip.parent != null)
+                foreach (var sibling in chip.parent.Children())
+                    if (sibling.ClassListContains("chip")) sibling.EnableInClassList("on", sibling == chip);
+            select();
+        };
+        chip.AddToClassList("chip");
+        chip.EnableInClassList("on", selected);
+        return chip;
+    }
+
+    public static Button Destructive(string text, Func<Task> work)
+    {
+        var button = Busy(text, work, outline: true);
+        button.AddToClassList("destructive");
+        return button;
+    }
+
+    public static Action BeginWorking(Button button, string label)
+    {
+        // Freeze the measured width during the request, then restore even inline flex sizing.
+        var text = button.text;
+        var width = button.style.width;
+        var grow = button.style.flexGrow;
+        var height = button.style.height;
+        var fontSize = button.style.fontSize;
+        bool hadFocus = button.panel?.focusController.focusedElement == button;
+        if (button.layout.width > 0)
+        {
+            button.style.width = button.layout.width;
+            button.style.flexGrow = 0;
+            button.style.height = button.layout.height;
+            // Keep the normal type size except when the label and stripes cannot share one line.
+            float available = button.layout.width - 30;
+            float textWidth = button.MeasureTextSize(label, 0, VisualElement.MeasureMode.Undefined,
+                0, VisualElement.MeasureMode.Undefined).x;
+            if (textWidth > available && available > 0)
+                button.style.fontSize = Mathf.Max(12, Mathf.Floor(button.resolvedStyle.fontSize * available / textWidth));
+        }
+        button.text = label;
+        button.AddToClassList("working");
+        button.SetEnabled(false);
+        return () =>
+        {
+            button.style.width = width;
+            button.style.flexGrow = grow;
+            button.style.height = height;
+            button.style.fontSize = fontSize;
+            button.text = text;
+            button.RemoveFromClassList("working");
+            button.SetEnabled(true);
+            if (hadFocus && button.panel != null && button.panel.focusController.focusedElement == null)
+                button.Focus();
+        };
     }
 
     /// <summary>A button whose action waits on P11: it says "Working…" and takes no second click until done
@@ -208,14 +301,9 @@ public static class Kit
         b = Button(text, async () =>
         {
             if (!b.enabledSelf) return;
-            b.SetEnabled(false);
-            b.text = "Working…";
+            var restore = BeginWorking(b, "Working…");
             try { await work(); }
-            finally
-            {
-                b.text = text;
-                b.SetEnabled(true);
-            }
+            finally { restore(); }
         }, outline);
         return b;
     }
@@ -261,18 +349,44 @@ public static class Kit
     }
 
     /// <summary>A page's scrolling body (the web's pages scroll within the frame).</summary>
+    public static ScrollView Scroll()
+    {
+        var scroll = new ScrollView(ScrollViewMode.Vertical);
+        if (Phone.On) scroll.verticalScrollerVisibility = ScrollerVisibility.Hidden;
+        else scroll.verticalScroller.AddToClassList("p11-scrollbar");
+        return scroll;
+    }
+
+    // A soft keyboard can shrink the viewport after the focused field has already been revealed.
+    internal static void KeepInputVisible(ScrollView scroll)
+    {
+        scroll.contentViewport.RegisterCallback<GeometryChangedEvent>(e =>
+        {
+            if (e.newRect.height >= e.oldRect.height || e.newRect.height <= 0) return;
+            var focused = scroll.focusController?.focusedElement as VisualElement;
+            var field = focused as TextField ?? focused?.GetFirstAncestorOfType<TextField>();
+            if (field == null || !scroll.contentContainer.Contains(field)) return;
+            scroll.schedule.Execute(() =>
+            {
+                if (scroll.focusController?.focusedElement == focused && scroll.contentContainer.Contains(field))
+                    scroll.ScrollTo(field);
+            });
+        });
+    }
+
     public static ScrollView Page()
     {
-        var s = new ScrollView(ScrollViewMode.Vertical);
+        var s = Scroll();
+        KeepInputVisible(s);
         s.AddToClassList("page-scroll");
         return s;
     }
 
-    /// <summary>A link-like label that opens something.</summary>
-    public static Label Link(string text, Action click)
+    /// <summary>A link button that opens something.</summary>
+    public static Button Link(string text, Action click)
     {
-        var l = Text(text, "link");
-        l.RegisterCallback<ClickEvent>(_ => click());
+        var l = new Button(click) { text = text };
+        l.AddToClassList("link");
         return l;
     }
 }
@@ -280,25 +394,19 @@ public static class Kit
 /// <summary>The web's creation dialog (kam, 2026-12-23): a pop-up dimming the app, a close button, its fields, Cancel
 /// and the action; the action's button "Working…" while it waits; notifications when sent, failed, and a saga's end;
 /// it closes when the action succeeds, an error stays shown in it.</summary>
-public sealed class FormDialog : VisualElement
+public sealed class FormDialog : AppDialog
 {
-    public static VisualElement Host;
-
     readonly Label error;
 
     FormDialog(string title, IEnumerable<VisualElement> fields, string action, Func<Task<object>> onAction, P11Rest api, Action onDone)
     {
-        AddToClassList("dialog-dim");
-        Phone.Pad(this);
         var box = new VisualElement();
         box.AddToClassList("dialog");
+        P11Motion.Enter(box);
         var head = new VisualElement();
         head.AddToClassList("dialog-head");
         head.Add(Kit.Text(title, "dialog-title"));
-        var close = P11Icons.Of(P11Icons.Close, 20);
-        close.AddToClassList("dialog-close");
-        close.RegisterCallback<ClickEvent>(_ => RemoveFromHierarchy());
-        head.Add(close);
+        head.Add(P11Icons.Action(P11Icons.Close, "Close dialog", Dismiss, "dialog-close"));
         box.Add(head);
         var body = new ScrollView();
         body.AddToClassList("dialog-body");
@@ -308,7 +416,7 @@ public sealed class FormDialog : VisualElement
         box.Add(body);
         var actions = new VisualElement();
         actions.AddToClassList("dialog-actions");
-        actions.Add(Kit.Button("Cancel", RemoveFromHierarchy, outline: true));
+        actions.Add(Kit.Button("Cancel", Dismiss, outline: true));
         actions.Add(Kit.Busy(action, async () =>
         {
             error.text = "";
@@ -322,7 +430,7 @@ public sealed class FormDialog : VisualElement
                     Notices.Add($"{title}: done");
                     onDone?.Invoke();
                 }
-                RemoveFromHierarchy();
+                Dismiss();
             }
             catch (ApiException e)
             {
@@ -338,11 +446,13 @@ public sealed class FormDialog : VisualElement
         box.Add(actions);
         Add(box);
         // a click on the dimmed space closes it, as the web's
-        RegisterCallback<ClickEvent>(e => { if (e.target == this) RemoveFromHierarchy(); });
+        RegisterCallback<ClickEvent>(e => { if (e.target == this) Dismiss(); });
     }
 
-    public static void Show(string title, IEnumerable<VisualElement> fields, string action, Func<Task<object>> onAction, P11Rest api, Action onDone = null) =>
-        Host?.Add(new FormDialog(title, fields, action, onAction, api, onDone));
+    public static void Show(string title, IEnumerable<VisualElement> fields, string action, Func<Task<object>> onAction, P11Rest api, Action onDone = null)
+    {
+        if (Host != null) new FormDialog(title, fields, action, onAction, api, onDone).Present();
+    }
 }
 
 /// <summary>The notification cards at the top right, as the web's (kam: "notif cards shown on the top right section for
@@ -354,19 +464,31 @@ public sealed class NoticeCards : VisualElement
     {
         public Notice Notice;
         public VisualElement Card;
-        public float Left = 3f;
+        public float Left = P11Design.NoticeSeconds;
         public bool Hovered;
     }
 
     readonly List<Shown> shown = new List<Shown>();
     readonly Action<string> open;
 
+    ViewerOverlay viewer;
+
+    internal void Place(VisualElement slot, ViewerOverlay match)
+    {
+        if (parent == slot && viewer == match) return;
+        parent?.parent?.RemoveFromClassList("has-notice");
+        viewer = match;
+        slot.Add(this);
+        Refresh();
+    }
+
     public NoticeCards(Action<string> open)
     {
         this.open = open;
         AddToClassList("notice-cards");
         pickingMode = PickingMode.Ignore;
-        Notices.Fresh += n => Show(n);
+        RegisterCallback<AttachToPanelEvent>(_ => { Notices.Fresh += Show; Notices.Changed += Refresh; });
+        RegisterCallback<DetachFromPanelEvent>(_ => { Notices.Fresh -= Show; Notices.Changed -= Refresh; });
         schedule.Execute(Count).Every(100);
     }
 
@@ -375,25 +497,78 @@ public sealed class NoticeCards : VisualElement
         var s = new Shown { Notice = n };
         var card = new VisualElement();
         card.AddToClassList("notice-card");
+        P11Motion.Enter(card);
         if (n.Error) card.AddToClassList("error");
         var icon = P11Icons.Of(n.Error ? P11Icons.Error : P11Icons.Bell, 20);
         icon.AddToClassList("notice-icon");
         card.Add(icon);
-        card.Add(Kit.Text(n.Title, "notice-text"));
-        var close = P11Icons.Of(P11Icons.Close, 18);
-        close.AddToClassList("notice-close");
-        close.RegisterCallback<ClickEvent>(e => { e.StopPropagation(); Remove(s); });
+        var text = Kit.Text(n.Title, "notice-text");
+        text.enableRichText = false;
+        text.tooltip = n.Title;
+        card.Add(text);
+        var close = P11Icons.Action(P11Icons.Close, "Dismiss notification", () => Remove(s), "notice-close");
         card.Add(close);
         card.RegisterCallback<PointerEnterEvent>(_ => s.Hovered = true);
         card.RegisterCallback<PointerLeaveEvent>(_ => s.Hovered = false);
-        if (n.Link != null) card.RegisterCallback<ClickEvent>(_ => { Remove(s); open(n.Link); });
+        if (n.Link != null) card.RegisterCallback<ClickEvent>(e =>
+        {
+            if (e.target == close || !shown.Contains(s)) return;
+            Remove(s);
+            open(n.Link);
+        });
         s.Card = card;
-        shown.Insert(0, s);
-        Insert(0, card);
+        // One banner at a time. An informational update must never displace an error.
+        int index = n.Error ? 0 : shown.TakeWhile(item => item.Notice.Error).Count();
+        shown.Insert(index, s);
+        Insert(index, card);
+        Refresh();
+    }
+
+    void Refresh()
+    {
+        for (int i = shown.Count - 1; i >= 0; i--)
+            if (!Notices.All.Contains(shown[i].Notice))
+            {
+                shown[i].Card.RemoveFromHierarchy();
+                shown.RemoveAt(i);
+            }
+        for (int i = 0; i < shown.Count; i++)
+            shown[i].Card.style.display = i == 0 ? DisplayStyle.Flex : DisplayStyle.None;
+        if (parent?.ClassListContains("notice-slot") == true) parent.parent.EnableInClassList("has-notice", shown.Count > 0);
+        PositionInViewer();
+    }
+
+    void PositionInViewer()
+    {
+        if (viewer == null)
+        {
+            style.left = style.right = style.top = style.width = StyleKeyword.Null;
+            style.visibility = StyleKeyword.Null;
+            return;
+        }
+        if (shown.Count == 0) return;
+        // The middle strip below the scoreboard and above transport belongs to match panels first.
+        float top = Phone.On ? 56 : 130;
+        float left = 8, right = viewer.layout.width - 8;
+        foreach (var panel in viewer.Children())
+        {
+            if (panel.resolvedStyle.display == DisplayStyle.None || panel.layout.yMax <= top ||
+                panel.layout.yMin >= top + 56) continue;
+            if (panel.layout.center.x < viewer.layout.width / 2) left = Mathf.Max(left, panel.layout.xMax + 6);
+            else right = Mathf.Min(right, panel.layout.xMin - 6);
+        }
+        style.visibility = right - left >= 260 && viewer.layout.height >= top + 120
+            ? Visibility.Visible : Visibility.Hidden;
+        style.top = top;
+        style.width = Mathf.Clamp(right - left, 260, 360);
+        style.left = Mathf.Max(left, right - 360);
+        style.right = StyleKeyword.Auto;
     }
 
     void Count()
     {
+        if (shown.Count == 0) return;
+        if (viewer != null) PositionInViewer();
         foreach (var s in shown.Where(s => !s.Hovered).ToList())
         {
             s.Left -= .1f;
@@ -405,102 +580,7 @@ public sealed class NoticeCards : VisualElement
     {
         shown.Remove(s);
         s.Card.RemoveFromHierarchy();
-    }
-}
-
-/// <summary>The bell in the top bar, as the web's (kam: "Impl the notifs section (bell sign)"): the unread count on it;
-/// open, the notifications newest first, each leading where it says, all marked read; cleared at will.</summary>
-public sealed class Bell : VisualElement
-{
-    readonly Label count;
-    readonly VisualElement menu;
-    readonly Action<string> open;
-
-    public Bell(Action<string> open)
-    {
-        this.open = open;
-        AddToClassList("bell");
-        var icon = P11Icons.Of(P11Icons.Bell, 24);
-        Add(icon);
-        count = Kit.Text("", "bell-unread");
-        Add(count);
-        menu = new VisualElement();
-        menu.AddToClassList("bell-menu");
-        menu.style.display = DisplayStyle.None;
-        // (in the app's top layer, over every page, not under the bar's later siblings: kam, "the notif section is
-        // openend behind all other ocmponents, it must be on top")
-        RegisterCallback<AttachToPanelEvent>(_ => (FormDialog.Host ?? this).Add(menu));
-        RegisterCallback<DetachFromPanelEvent>(_ => menu.RemoveFromHierarchy());
-        icon.RegisterCallback<ClickEvent>(_ => Toggle());
-        Notices.Changed += Refresh;
-        RegisterCallback<DetachFromPanelEvent>(_ => Notices.Changed -= Refresh);
         Refresh();
-    }
-
-    /// <summary>The list closed, on a click outside the bell and its list (as the settings menu).</summary>
-    public void Close() => menu.style.display = DisplayStyle.None;
-
-    /// <summary>Whether a picked element is the bell or its list.</summary>
-    public bool Holds(VisualElement e)
-    {
-        for (; e != null; e = e.parent) if (e == this || e == menu) return true;
-        return false;
-    }
-
-    void Toggle()
-    {
-        bool opening = menu.style.display == DisplayStyle.None;
-        if (opening && menu.parent != null)
-        {
-            // under the bell, its right edge at the bell's, never past the window's (P11 todo 1.5.78)
-            var at = menu.parent.WorldToLocal(new Vector2(worldBound.xMax, worldBound.yMax));
-            menu.style.top = at.y + 8;
-            menu.style.left = P11.Protocol.MenuPlace.Left(at.x, Phone.On ? 361 : 380, menu.parent.layout.width);
-        }
-        menu.style.display = opening ? DisplayStyle.Flex : DisplayStyle.None;
-        if (opening)
-        {
-            Fill();
-            schedule.Execute(Notices.ReadAll).StartingIn(1000);
-        }
-    }
-
-    void Refresh()
-    {
-        int n = Notices.Unread;
-        count.text = n.ToString();
-        count.style.display = n > 0 ? DisplayStyle.Flex : DisplayStyle.None;
-        if (menu.style.display == DisplayStyle.Flex) Fill();
-    }
-
-    void Fill()
-    {
-        menu.Clear();
-        if (Notices.All.Count == 0)
-        {
-            menu.Add(Kit.Text("No notifications yet.", "bell-empty"));
-            return;
-        }
-        foreach (var n in Notices.All.Take(30))
-        {
-            var row = new VisualElement();
-            row.AddToClassList("bell-item");
-            if (!n.Read) row.AddToClassList("unread");
-            if (n.Error) row.AddToClassList("error");
-            row.Add(Kit.Text($"{n.Title}  ·  {When(n.At)}", "bell-text"));
-            if (n.Link != null) row.RegisterCallback<ClickEvent>(_ => { menu.style.display = DisplayStyle.None; open(n.Link); });
-            menu.Add(row);
-        }
-        menu.Add(Kit.Button("Clear all", Notices.Clear, outline: true));
-    }
-
-    static string When(DateTime at)
-    {
-        var ago = DateTime.Now - at;
-        if (ago.TotalMinutes < 1) return "just now";
-        if (ago.TotalHours < 1) return $"{(int)ago.TotalMinutes} min ago";
-        if (ago.TotalDays < 1) return $"{(int)ago.TotalHours} h ago";
-        return at.ToString("yyyy-MM-dd");
     }
 }
 
@@ -515,6 +595,8 @@ public sealed class Payment
     public readonly List<(string words, long tokens)> Items;
     public readonly string ClubId;
     public BalanceOut Club, Wallet;
+    public long Transferred { get; private set; }
+    public bool TransferPending { get; private set; }
 
     public Payment(P11Rest api, IEnumerable<(string, long)> items, string clubId = null)
     {
@@ -523,47 +605,57 @@ public sealed class Payment
         ClubId = clubId;
     }
 
+    // A missing, non-integer or out-of-range price must never become a free purchase.
+    public static long? PriceOf(PricesOut prices, string item)
+    {
+        if (string.IsNullOrWhiteSpace(item)) return null;
+        return Invoice.ReadPrice((prices?.Prices as JObject)?[item]);
+    }
+
+    public static Payment Priced(P11Rest api, string words, long? price, string clubId) =>
+        price is long amount && amount >= 0 ? new Payment(api, new[] { (words, amount) }, clubId) : null;
+
     /// <summary>The price: the invoice's total.</summary>
     public long Price => Invoice.Total(Items);
 
-    public long Shortfall
-    {
-        get
-        {
-            var has = ClubId == null ? Wallet?.Total : Club?.Total;
-            return has is long h ? Math.Max(0, Price - h) : 0;
-        }
-    }
+    public bool HasBalances => Wallet?.Total >= 0 && (ClubId == null || Club?.Total >= 0);
 
-    /// <summary>What the Club's balance pays and what the Wallet pays (all of it when no Club pays).</summary>
+    /// <summary>What the Club pays and what the Wallet pays (all of it when no Club pays).</summary>
     public (long club, long wallet) Split => Invoice.Split(Price, ClubId != null, Club?.Total ?? 0);
 
-    /// <summary>Whether the Club and the Wallet together hold the price.</summary>
-    public bool Affordable => Invoice.Affordable(Split.wallet, Wallet?.Total ?? 0);
+    // Check both the total and the transferable portions before moving any Tokens.
+    public bool Affordable => Price == 0 || (HasBalances && Invoice.Affordable(Split.wallet, Wallet.Total.Value)
+        && (ClubId == null || Split.wallet == 0 || CanTransfer(Split.wallet)));
+
+    bool CanTransfer(long amount) =>
+        (Wallet.Earned ?? 0) >= 0 && (Wallet.Bought ?? 0) >= Math.Max(0, amount - (Wallet.Earned ?? 0));
 
     public async Task Load()
     {
+        Wallet = Club = null;
         var w = await api.Wallet();
         Wallet = w?.Wallet;
-        Club = ClubId == null ? null : w?.Clubs?.FirstOrDefault(c => c.ClubId == ClubId);
+        Club = ClubId == null ? null : w?.Clubs?.FirstOrDefault(c => c?.ClubId == ClubId);
     }
 
-    /// <summary>Tokens from the Wallet into the Club: earned ones first, then bought. Returns how many moved.</summary>
-    public async Task<long> Move(long amount)
+    /// <summary>Check again after confirmation. Only transfer the full shortfall, earned first.</summary>
+    public async Task<bool> Settle()
     {
-        if (ClubId == null || Wallet == null || amount <= 0) return 0;
+        if (Price == 0) return true;
+        await Load();
+        if (!Affordable) return false;
+        long amount = Split.wallet;
+        if (ClubId == null || amount == 0) return true;
         long earned = Math.Min(amount, Wallet.Earned ?? 0);
-        long bought = Math.Min(amount - earned, Wallet.Bought ?? 0);
+        long bought = amount - earned;
+        TransferPending = true;
         await api.Transfer(new TransferIn { ClubId = ClubId, To = "club", Earned = earned > 0 ? earned : null, Bought = bought > 0 ? bought : null });
+        Transferred += amount;
+        TransferPending = false;
         await Load();
-        return earned + bought;
-    }
-
-    /// <summary>Before paying: what the Club lacks moved from the Wallet (always, P11 todo 1.5.65).</summary>
-    public async Task Settle()
-    {
-        await Load();
-        if (ClubId != null && Shortfall > 0) await Move(Shortfall);
+        if (!HasBalances || Club.Total < Price)
+            throw new InvalidOperationException("Couldn’t verify the transfer. Check the Wallet.");
+        return true;
     }
 }
 
@@ -574,6 +666,8 @@ public sealed class PaymentInvoice : VisualElement
     readonly Payment p;
     readonly VisualElement split;
 
+    public VisualElement Total { get; }
+
     public PaymentInvoice(Payment payment)
     {
         p = payment;
@@ -582,11 +676,11 @@ public sealed class PaymentInvoice : VisualElement
         var line = new VisualElement();
         line.AddToClassList("payment-rule");
         Add(line);
-        Add(Row("Total", p.Price, "payment-total", "payment-total-words"));
+        Total = Row("Total", p.Price, "payment-total", "payment-total-words");
+        Total.AddToClassList("invoice-total");
         split = new VisualElement();
         split.Add(Kit.Text("Reading the balances…", "muted"));
         Add(split);
-        Start();
     }
 
     static VisualElement Row(string words, long tokens, string numberClass, string wordsClass = null)
@@ -600,54 +694,52 @@ public sealed class PaymentInvoice : VisualElement
         return row;
     }
 
-    async void Start()
+    internal void RenderBalances()
     {
-        try
-        {
-            await p.Load();
-            split.Clear();
-            // the balances, their numbers green and smaller (P11 todo 1.5.66, kam: "just show Club's balance and User's balance
-            // and the numbers in Green font and in smaller fonts")
-            if (p.ClubId != null) split.Add(Row("Club's balance", p.Club?.Total ?? 0, "payment-balance", "muted"));
-            split.Add(Row("User's balance", p.Wallet?.Total ?? 0, "payment-balance", "muted"));
-            if (!p.Affordable) split.Add(Kit.Text("Not enough Tokens: buy Tokens in the Wallet.", "error"));
-        }
-        catch (Exception e)
-        {
-            split.Clear();
-            split.Add(Kit.Text(e is ApiException a ? a.Message : e.Message, "error"));
-        }
+        split.Clear();
+        if (!p.HasBalances) return;
+        if (p.ClubId != null) split.Add(Row("Club's balance", p.Club.Total.Value, "payment-balance", "muted"));
+        split.Add(Row("User's balance", p.Wallet.Total.Value, "payment-balance", "muted"));
     }
 }
 
 /// <summary>A yes-or-no question over the app (P11 todo 1.5.65: a payment's Pay and Cancel each confirmed).</summary>
-public sealed class ConfirmDialog : VisualElement
+public sealed class ConfirmDialog : AppDialog
 {
-    ConfirmDialog(string question, string detail, Action<bool> answer)
+    ConfirmDialog(string question, string detail, Action<bool> answer, string accept, string decline)
     {
-        AddToClassList("dialog-dim");
-        Phone.Pad(this);
         var box = new VisualElement();
         box.AddToClassList("dialog");
+        P11Motion.Enter(box);
         box.AddToClassList("dialog-small");
         box.Add(Kit.Text(question, "dialog-title"));
         box.Add(Kit.Text(detail, "muted"));
         var actions = new VisualElement();
         actions.AddToClassList("dialog-actions");
-        actions.Add(Kit.Button("No", () => { RemoveFromHierarchy(); answer(false); }, outline: true));
-        actions.Add(Kit.Button("Yes", () => { RemoveFromHierarchy(); answer(true); }));
+        actions.Add(Kit.Button(decline, () => { Dismiss(); answer(false); }, outline: true));
+        actions.Add(Kit.Button(accept, () => { Dismiss(); answer(true); }));
         box.Add(actions);
         Add(box);
     }
 
     /// <summary>The User's answer: yes or no.</summary>
-    public static Task<bool> Ask(string question, string detail)
+    public static Task<bool> Ask(string question, string detail, string accept = "Yes", string decline = "No")
     {
+        // A duplicate invocation must never share a positive answer with the original operation.
+        if (Host == null || Top is ConfirmDialog) return Task.FromResult(false);
         var answered = new TaskCompletionSource<bool>();
-        if (FormDialog.Host == null) answered.SetResult(false);
-        else FormDialog.Host.Add(new ConfirmDialog(question, detail, a => answered.TrySetResult(a)));
+        var dialog = new ConfirmDialog(question, detail, a => answered.TrySetResult(a), accept, decline);
+        dialog.Present(dialog.Q<Button>(className: "button-outline"));
         return answered.Task;
     }
+}
+
+/// <summary>Local validation points to the control that needs attention.</summary>
+internal sealed class FieldError : Exception
+{
+    public readonly VisualElement Field;
+
+    public FieldError(VisualElement field, string message) : base(message) => Field = field;
 }
 
 /// <summary>The payment dialog, the same for every Token payment, as the web's (P11 todo 1.5.65, kam: "1) the payment has
@@ -655,78 +747,244 @@ public sealed class ConfirmDialog : VisualElement
 /// dialog. 4) both Cancel and Pay must ask for confirmation. 5) This must become the theme for anywhere we have token
 /// payment"): titled by what is bought, its own fields first, the invoice, Pay and Cancel each confirmed; no close icon,
 /// a click outside does nothing.</summary>
-public sealed class PaymentDialog : VisualElement
+public sealed class PaymentDialog : AppDialog
 {
     readonly VisualElement invoice;
+    readonly VisualElement total = new VisualElement();
     readonly Label error;
+    readonly Label validation = Kit.Text("", "error");
+    readonly Label warning = Kit.Text("", "error");
+    PaymentInvoice current;
+    readonly Button pay;
+    readonly Func<Task<object>> defaultAction;
     Payment payment;
+    Func<Task<object>> submit;
+    bool submitting;
+    Payment funded;
 
-    PaymentDialog(string title, IEnumerable<VisualElement> fields, Payment first, Func<Task<object>> onPay, P11Rest api, Action onDone)
+    string CancelDetail()
     {
-        AddToClassList("dialog-dim");
-        Phone.Pad(this);
+        if (funded == null) return "Nothing will be paid.";
+        if (funded != payment || funded.TransferPending || !funded.HasBalances || funded.Club.Total < funded.Transferred)
+            return "Check your Wallet and Club balances.";
+        // Distinguish the transferred amount from a pre-existing Club balance.
+        if (funded.Club.Total > funded.Transferred)
+            return funded.Transferred == 1 ? "1 Token was transferred to your Club." :
+                $"{Fmt.Tokens(funded.Transferred)} were transferred to your Club.";
+        return funded.Transferred == 1 ? "1 Token remains in your Club." :
+            $"{Fmt.Tokens(funded.Transferred)} remain in your Club.";
+    }
+
+    PaymentDialog(string title, IEnumerable<VisualElement> fields, Payment first, Func<Task<object>> onPay, P11Rest api,
+        Action onDone, Action prepare = null)
+    {
         var box = new VisualElement();
         box.AddToClassList("dialog");
+        P11Motion.Enter(box);
         var head = new VisualElement();
         head.AddToClassList("dialog-head");
         head.Add(Kit.Text(title, "dialog-title"));
         box.Add(head);
         var body = new ScrollView();
         body.AddToClassList("dialog-body");
-        foreach (var f in fields ?? Enumerable.Empty<VisualElement>()) body.Add(f);
+        body.verticalScroller.AddToClassList("p11-scrollbar");
+        box.AddToClassList("payment-dialog");
+        // Use the area inside the safe insets, independent of how much the invoice contains.
+        RegisterCallback<GeometryChangedEvent>(_ =>
+        {
+            float height = contentRect.height;
+            box.EnableInClassList("compact-payment", height <= (Phone.On ? 600 : 760));
+            box.EnableInClassList("short-payment", height <= 520);
+        });
+        // Disable the group as a unit so locked fields stay locked after a failed payment.
+        // Leave the scroll view and invoice readable while the request is in flight.
+        var inputs = new VisualElement();
+        inputs.AddToClassList("payment-inputs");
+        foreach (var field in fields ?? Enumerable.Empty<VisualElement>())
+        {
+            inputs.Add(field);
+            if (!field.ClassListContains("form-field")) continue;
+            var label = field.Children().OfType<Label>().FirstOrDefault();
+            if (label == null) continue;
+            label.RegisterCallback<GeometryChangedEvent>(_ =>
+            {
+                // Leave a gap between a short label and the control in the 76-point column.
+                float width = label.MeasureTextSize(label.text, 0, VisualElement.MeasureMode.Undefined,
+                    0, VisualElement.MeasureMode.Undefined).x;
+                field.EnableInClassList("inline-label", width > 0 && width <= 70);
+            });
+        }
+        validation.AddToClassList("field-error");
+        inputs.RegisterCallback<ChangeEvent<string>>(_ => ClearValidation());
+        inputs.RegisterCallback<ChangeEvent<bool>>(_ => ClearValidation());
+        body.Add(inputs);
         invoice = new VisualElement();
         body.Add(invoice);
         error = Kit.Text("", "error");
+        error.style.display = DisplayStyle.None;
         body.Add(error);
         box.Add(body);
+        box.Add(total);
+        warning.AddToClassList("payment-warning");
+        box.Add(warning);
         var actions = new VisualElement();
         actions.AddToClassList("dialog-actions");
-        actions.Add(Kit.Button("Cancel", async () =>
+        pay = Kit.Button("Pay", null);
+        var cancel = Kit.Button("Cancel", async () =>
         {
-            if (await ConfirmDialog.Ask("Cancel this payment?", "Nothing is paid.")) RemoveFromHierarchy();
-        }, outline: true));
-        actions.Add(Kit.Busy("Pay", async () =>
+            if (submitting) return;
+            if (await ConfirmDialog.Ask("Cancel this payment?", CancelDetail(), "Cancel payment", "Go back")) Dismiss();
+        }, outline: true);
+        actions.Add(cancel);
+
+        bool Ready()
         {
-            if (!await ConfirmDialog.Ask($"Pay {Fmt.Tokens(payment.Price)}?", title)) return;
-            error.text = "";
-            Notices.Add($"{title}: sent");
+            ClearValidation();
+            error.style.display = DisplayStyle.None;
             try
             {
-                await payment.Settle();
-                var r = await onPay();
+                prepare?.Invoke();
+                return true;
+            }
+            catch (FieldError e)
+            {
+                validation.text = e.Message;
+                inputs.Insert(inputs.IndexOf(e.Field) + 1, validation);
+                validation.schedule.Execute(() =>
+                {
+                    body.ScrollTo(e.Field);
+                    body.ScrollTo(validation);
+                });
+                return false;
+            }
+        }
+
+        pay.clicked += async () =>
+        {
+            if (Top != this || !pay.enabledSelf || submitting || !Ready()) return;
+            var confirmed = payment;
+            var action = submit;
+            if (!await ConfirmDialog.Ask($"Pay {Fmt.Tokens(confirmed.Price)}?", title, "Pay now", "Go back")) return;
+            // A new selection, even at the same price, needs its own confirmation.
+            // A scheduled kick-off can expire while the confirmation is open.
+            if (Top != this || confirmed != payment || action != submit || submitting || !Ready()) return;
+            submitting = true;
+            var restore = Kit.BeginWorking(pay, "Working…");
+            cancel.SetEnabled(false);
+            inputs.SetEnabled(false);
+            try
+            {
+                if (!await confirmed.Settle()) return;
+                Notices.Add($"{title}: sent");
+                var r = await action();
                 if (Sagas.Of(r) is string saga) Sagas.Follow(api, title, saga, onDone);
                 else
                 {
                     Notices.Add($"{title}: done");
                     onDone?.Invoke();
                 }
-                RemoveFromHierarchy();
+                Dismiss();
             }
             catch (Exception e)
             {
-                var why = e is ApiException a ? a.Message : e.Message;
+                // A transfer can succeed even when the subsequent request fails.
+                // Keep the original error and do not unlock retry with stale balances.
+                if (confirmed.TransferPending || confirmed.Transferred > 0) funded = confirmed;
+                await ReadBalances(confirmed);
+                var why = e.Message;
                 Notices.Add($"{title}: {why}", error: true);
                 error.text = why;
+                error.style.display = DisplayStyle.Flex;
+                error.schedule.Execute(() => body.ScrollTo(error));
             }
-        }));
+            finally
+            {
+                submitting = false;
+                inputs.SetEnabled(true);
+                cancel.SetEnabled(true);
+                restore();
+                if (parent != null) RenderPayment();
+            }
+        };
+        actions.Add(pay);
         box.Add(actions);
         Add(box);
+        defaultAction = onPay;
         Use(first);
         // (no close on a click outside: P11 todo 1.5.65)
     }
 
-    /// <summary>The payment shown and paid: another when what is bought changes (a Cup entry's Team and its Club).</summary>
-    public void Use(Payment p)
+    internal void ClearValidation() => validation.RemoveFromHierarchy();
+
+    /// <summary>A pending price clears the old invoice. Cancel remains available until settlement.</summary>
+    public void Use(Payment p, Func<Task<object>> onPay = null)
     {
+        if (submitting) return;
+        ClearValidation();
         payment = p;
+        submit = p == null ? null : onPay ?? defaultAction;
+        pay.EnableInClassList("price-unavailable", true);
+        pay.SetEnabled(false);
+        warning.style.display = DisplayStyle.None;
+        error.style.display = DisplayStyle.None;
         invoice.Clear();
-        invoice.Add(new PaymentInvoice(p));
+        total.Clear();
+        current = p == null ? null : new PaymentInvoice(p);
+        if (current != null)
+        {
+            invoice.Add(current);
+            total.Add(current.Total);
+            _ = LoadInvoice(current, p);
+        }
+        // A Cup supplies its own loading/error status until it binds an action.
+        else if (defaultAction != null)
+            invoice.Add(Kit.Text("Price unavailable. Refresh to try again.", "error"));
+    }
+
+    static async Task ReadBalances(Payment p)
+    {
+        try { await p.Load(); }
+        catch (Exception) { /* Load clears the previous balances before requesting new ones. */ }
+    }
+
+    async Task LoadInvoice(PaymentInvoice view, Payment p)
+    {
+        await ReadBalances(p);
+        // An older Club's response must never unlock the current invoice.
+        if (view == current) RenderPayment();
+    }
+
+    void RenderPayment()
+    {
+        current.RenderBalances();
+        bool affordable = payment.Affordable;
+        if (!affordable)
+        {
+            long missing = payment.HasBalances ? payment.Split.wallet - payment.Wallet.Total.Value : 0;
+            warning.text = missing > 0
+                ? $"You need {missing:#,0} more {(missing == 1 ? "Token" : "Tokens")}."
+                : "Balances unavailable. Reopen to retry.";
+        }
+        else warning.text = "";
+        warning.style.display = affordable ? DisplayStyle.None : DisplayStyle.Flex;
+        pay.EnableInClassList("price-unavailable", !affordable);
+        pay.SetEnabled(affordable && submit != null);
+    }
+
+    /// <summary>Validate before asking, then freeze the request before settlement starts.</summary>
+    public static PaymentDialog ShowForm<T>(string title, IEnumerable<VisualElement> fields, Payment payment,
+        Func<T> read, Func<T, Task<object>> send, P11Rest api, Action onDone)
+    {
+        T request = default;
+        var dialog = new PaymentDialog(title, fields, payment, () => send(request), api, onDone, () => request = read());
+        if (Host != null) dialog.Present();
+        return dialog;
     }
 
     public static PaymentDialog Show(string title, IEnumerable<VisualElement> fields, Payment payment, Func<Task<object>> onPay, P11Rest api, Action onDone = null)
     {
         var dialog = new PaymentDialog(title, fields, payment, onPay, api, onDone);
-        FormDialog.Host?.Add(dialog);
+        if (Host != null) dialog.Present();
         return dialog;
     }
 }

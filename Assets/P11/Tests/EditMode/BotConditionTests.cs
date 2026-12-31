@@ -6,6 +6,14 @@ namespace P11.Tests
 {
     public class BotConditionTests
     {
+        [TestCase("7%5")]
+        [TestCase("1%0")]
+        [TestCase("75%%")]
+        [TestCase("%75")]
+        [TestCase("+75")]
+        [TestCase("75 % %")]
+        public void RejectsMalformedPercentages(string input) => Assert.IsNull(BotCondition.Of(input));
+
         [Test]
         public void TheTeamsMeanIsTheDefaultAndATypedOneIsFrom10To100Percent()
         {

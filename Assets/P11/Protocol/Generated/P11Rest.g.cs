@@ -966,7 +966,7 @@ namespace P11.Protocol.Rest
                 LoanDays = (long?)j["loan_days"],
                 PlayerId = (string)j["player_id"],
                 PlayerName = (string)j["player_name"],
-                Price = (long?)j["price"],
+                Price = global::P11.Protocol.Invoice.ReadPrice(j["price"]),
                 SellerClubId = (string)j["seller_club_id"],
                 Status = (string)j["status"],
             };
@@ -1350,7 +1350,7 @@ namespace P11.Protocol.Rest
                 BuyerClubId = (string)j["buyer_club_id"],
                 Id = (string)j["id"],
                 ListingId = (string)j["listing_id"],
-                Price = (long?)j["price"],
+                Price = global::P11.Protocol.Invoice.ReadPrice(j["price"]),
                 Status = (string)j["status"],
             };
         }
