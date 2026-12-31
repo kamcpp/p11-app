@@ -227,7 +227,6 @@ namespace P11.Viewer
                     Keeper = p.Goalkeeper,
                     Captain = Captains.Contains(p.PlayerId),
                     Cautioned = p.Cautioned,
-                    Bot = p.PlayerId.StartsWith("bot-", StringComparison.Ordinal),
                     X = p.X - HalfLength,
                     Y = p.Y - HalfWidth,
                     Facing = p.Heading,

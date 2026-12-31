@@ -615,7 +615,7 @@ public sealed class P11App : MonoBehaviour
         overlay.Open(new MatchInfo
         {
             MatchId = m.MatchId, HomeName = m.HomeName, AwayName = m.AwayName, HomeCountry = m.HomeCountry, AwayCountry = m.AwayCountry,
-            HomeFlag = m.HomeFlag, AwayFlag = m.AwayFlag, HomeTeamId = m.HomeBot ? null : "", AwayTeamId = m.AwayBot ? null : "", StartedAt = m.KickoffAt,
+            HomeFlag = m.HomeFlag, AwayFlag = m.AwayFlag, StartedAt = m.KickoffAt,
             HomeShirt = m.HomeShirt, HomeTrim = m.HomeTrim, AwayShirt = m.AwayShirt, AwayTrim = m.AwayTrim,
         }, !m.Live);
         Show(viewerBar);

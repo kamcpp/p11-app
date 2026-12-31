@@ -184,8 +184,6 @@ namespace P11.Protocol
             HomeTrim = (string)i["home_kit"]?["trim"],
             AwayShirt = (string)i["away_kit"]?["shirt"],
             AwayTrim = (string)i["away_kit"]?["trim"],
-            HomeBot = (bool?)i["home_bot"] ?? false,
-            AwayBot = (bool?)i["away_bot"] ?? false,
             HomeGoals = (int?)i["home_goals"],
             AwayGoals = (int?)i["away_goals"],
             KickoffAt = Time((string)i["kickoff_at"]) ?? DateTime.MinValue,

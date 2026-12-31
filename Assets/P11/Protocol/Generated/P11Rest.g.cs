@@ -1137,6 +1137,7 @@ namespace P11.Protocol.Rest
         public bool? Asap;
         public bool? AwayConfirmed;
         public string AwayCountry;
+        public JToken AwayFlag;
         public long? AwayGoals;
         public bool? AwayJev;
         public string AwayName;
@@ -1159,9 +1160,13 @@ namespace P11.Protocol.Rest
         /// </summary>
         public bool? HomeConfirmed;
         /// <summary>
-        /// Each side's Club's country, for its flag; none for a Bot (ADR-0286).
+        /// Each side's Club's country, for its flag (ADR-0286).
         /// </summary>
         public string HomeCountry;
+        /// <summary>
+        /// Each side's own flag's design, shown before its country's (ADR-0483).
+        /// </summary>
+        public JToken HomeFlag;
         public long? HomeGoals;
         /// <summary>
         /// Whether Jev plays the side's Players (ADR-0470), told to the User who holds the side; none to anyone else.
@@ -1190,6 +1195,7 @@ namespace P11.Protocol.Rest
                 Asap = (bool?)j["asap"],
                 AwayConfirmed = (bool?)j["away_confirmed"],
                 AwayCountry = (string)j["away_country"],
+                AwayFlag = j["away_flag"],
                 AwayGoals = (long?)j["away_goals"],
                 AwayJev = (bool?)j["away_jev"],
                 AwayName = (string)j["away_name"],
@@ -1199,6 +1205,7 @@ namespace P11.Protocol.Rest
                 ForfeitedBy = (string)j["forfeited_by"],
                 HomeConfirmed = (bool?)j["home_confirmed"],
                 HomeCountry = (string)j["home_country"],
+                HomeFlag = j["home_flag"],
                 HomeGoals = (long?)j["home_goals"],
                 HomeJev = (bool?)j["home_jev"],
                 HomeName = (string)j["home_name"],
@@ -1218,6 +1225,7 @@ namespace P11.Protocol.Rest
             if (Asap != null) o["asap"] = Asap.Value;
             if (AwayConfirmed != null) o["away_confirmed"] = AwayConfirmed.Value;
             if (AwayCountry != null) o["away_country"] = AwayCountry;
+            if (AwayFlag != null) o["away_flag"] = AwayFlag;
             if (AwayGoals != null) o["away_goals"] = AwayGoals.Value;
             if (AwayJev != null) o["away_jev"] = AwayJev.Value;
             if (AwayName != null) o["away_name"] = AwayName;
@@ -1227,6 +1235,7 @@ namespace P11.Protocol.Rest
             if (ForfeitedBy != null) o["forfeited_by"] = ForfeitedBy;
             if (HomeConfirmed != null) o["home_confirmed"] = HomeConfirmed.Value;
             if (HomeCountry != null) o["home_country"] = HomeCountry;
+            if (HomeFlag != null) o["home_flag"] = HomeFlag;
             if (HomeGoals != null) o["home_goals"] = HomeGoals.Value;
             if (HomeJev != null) o["home_jev"] = HomeJev.Value;
             if (HomeName != null) o["home_name"] = HomeName;
@@ -1874,12 +1883,15 @@ namespace P11.Protocol.Rest
     /// </summary>
     public sealed class StandingRow
     {
-        public bool? Bot;
         /// <summary>
-        /// Its Club's country, for its flag; none for a Bot (ADR-0286).
+        /// Its Club's country, for its flag (ADR-0286).
         /// </summary>
         public string Country;
         public string EntryId;
+        /// <summary>
+        /// Its own flag's design, shown before its country's (ADR-0483).
+        /// </summary>
+        public JToken Flag;
         public long? GoalDifference;
         public long? GoalsFor;
         public string Name;
@@ -1896,9 +1908,9 @@ namespace P11.Protocol.Rest
             if (Rest.Of(j) == null) return null;
             return new StandingRow
             {
-                Bot = (bool?)j["bot"],
                 Country = (string)j["country"],
                 EntryId = (string)j["entry_id"],
+                Flag = j["flag"],
                 GoalDifference = (long?)j["goal_difference"],
                 GoalsFor = (long?)j["goals_for"],
                 Name = (string)j["name"],
@@ -1912,9 +1924,9 @@ namespace P11.Protocol.Rest
         public JObject ToJson()
         {
             var o = new JObject();
-            if (Bot != null) o["bot"] = Bot.Value;
             if (Country != null) o["country"] = Country;
             if (EntryId != null) o["entry_id"] = EntryId;
+            if (Flag != null) o["flag"] = Flag;
             if (GoalDifference != null) o["goal_difference"] = GoalDifference.Value;
             if (GoalsFor != null) o["goals_for"] = GoalsFor.Value;
             if (Name != null) o["name"] = Name;
@@ -2266,10 +2278,6 @@ namespace P11.Protocol.Rest
     public sealed class WatchItem
     {
         /// <summary>
-        /// Whether the away side is a Bot.
-        /// </summary>
-        public bool? AwayBot;
-        /// <summary>
         /// The away side's Club's country.
         /// </summary>
         public string AwayCountry;
@@ -2281,10 +2289,6 @@ namespace P11.Protocol.Rest
         public Worn AwayKit;
         public string AwayName;
         public string FinishedAt;
-        /// <summary>
-        /// Whether the home side is a Bot (no Team), its flag P11's mark.
-        /// </summary>
-        public bool? HomeBot;
         /// <summary>
         /// The home side's Club's country, for its flag; none for a Bot or a Match listed before it was
         /// kept.
@@ -2328,14 +2332,12 @@ namespace P11.Protocol.Rest
             if (Rest.Of(j) == null) return null;
             return new WatchItem
             {
-                AwayBot = (bool?)j["away_bot"],
                 AwayCountry = (string)j["away_country"],
                 AwayFlag = j["away_flag"],
                 AwayGoals = (long?)j["away_goals"],
                 AwayKit = global::P11.Protocol.Rest.Worn.FromJson(j["away_kit"]),
                 AwayName = (string)j["away_name"],
                 FinishedAt = (string)j["finished_at"],
-                HomeBot = (bool?)j["home_bot"],
                 HomeCountry = (string)j["home_country"],
                 HomeFlag = j["home_flag"],
                 HomeGoals = (long?)j["home_goals"],
@@ -2354,14 +2356,12 @@ namespace P11.Protocol.Rest
         public JObject ToJson()
         {
             var o = new JObject();
-            if (AwayBot != null) o["away_bot"] = AwayBot.Value;
             if (AwayCountry != null) o["away_country"] = AwayCountry;
             if (AwayFlag != null) o["away_flag"] = AwayFlag;
             if (AwayGoals != null) o["away_goals"] = AwayGoals.Value;
             if (AwayKit != null) o["away_kit"] = AwayKit?.ToJson();
             if (AwayName != null) o["away_name"] = AwayName;
             if (FinishedAt != null) o["finished_at"] = FinishedAt;
-            if (HomeBot != null) o["home_bot"] = HomeBot.Value;
             if (HomeCountry != null) o["home_country"] = HomeCountry;
             if (HomeFlag != null) o["home_flag"] = HomeFlag;
             if (HomeGoals != null) o["home_goals"] = HomeGoals.Value;

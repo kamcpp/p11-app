@@ -187,7 +187,6 @@ namespace P11.Protocol
         public string HomeFlag, AwayFlag;
         /// <summary>The kits the sides wear, shirt and trim, the away side's second on a clash (P11 ADR-0340).</summary>
         public string HomeShirt, HomeTrim, AwayShirt, AwayTrim;
-        public bool HomeBot, AwayBot;
         public int? HomeGoals, AwayGoals;
         public DateTime KickoffAt;
         public DateTime? FinishedAt;

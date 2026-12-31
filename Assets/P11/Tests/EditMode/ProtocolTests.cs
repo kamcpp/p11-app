@@ -194,12 +194,13 @@ namespace P11.Tests
         public void TheWatchListIsReadAsTheWebAppReadsIt()
         {
             var list = P11Watch.Read(Newtonsoft.Json.Linq.JToken.Parse(
-                "{\"live\":[{\"match_id\":\"m1\",\"kind\":\"friendly\",\"state\":\"live\",\"home_name\":\"Kam FC\",\"away_name\":\"Kam FC Bot\"," +
-                "\"home_country\":\"NL\",\"home_flag\":{\"background\":\"#d00000\",\"emblem\":\"star\"},\"home_bot\":false,\"away_bot\":true,\"kickoff_at\":\"2026-12-25T12:00:00Z\",\"tick\":2710,\"mine\":true,\"team_id\":\"t1\"}]," +
+                "{\"live\":[{\"match_id\":\"m1\",\"kind\":\"friendly\",\"state\":\"live\",\"home_name\":\"Kam FC\",\"away_name\":\"Wolfden Town\"," +
+                "\"home_country\":\"NL\",\"home_flag\":{\"background\":\"#d00000\",\"emblem\":\"star\"},\"away_flag\":{\"background\":\"#0B3D91\",\"pattern\":\"vertical\",\"band\":\"#F2B705\",\"emblem\":\"bolt\",\"emblem_color\":\"#1B1F3B\"},\"kickoff_at\":\"2026-12-25T12:00:00Z\",\"tick\":2710,\"mine\":true,\"team_id\":\"t1\"}]," +
                 "\"past\":[{\"match_id\":\"m2\",\"kind\":\"league\",\"state\":\"finished\",\"home_name\":\"A\",\"away_name\":\"B\",\"home_goals\":2,\"away_goals\":1,\"kickoff_at\":\"2026-12-24T12:00:00Z\",\"finished_at\":\"2026-12-24T12:19:00Z\"}]}"));
             var m1 = list.Live.Single();
-            Assert.AreEqual(("m1", true, "NL", true, 2710u, "t1"), (m1.MatchId, m1.Live, m1.HomeCountry, m1.AwayBot, m1.Tick.Value, m1.TeamId));
+            Assert.AreEqual(("m1", true, "NL", 2710u, "t1"), (m1.MatchId, m1.Live, m1.HomeCountry, m1.Tick.Value, m1.TeamId));
             StringAssert.Contains("#d00000", m1.HomeFlag);
+            StringAssert.Contains("vertical", m1.AwayFlag);
             var m2 = list.Past.Single();
             Assert.AreEqual((2, 1, false), (m2.HomeGoals.Value, m2.AwayGoals.Value, m2.Live));
         }
@@ -245,7 +246,7 @@ namespace P11.Tests
             var p11 = new FakeP11((r, body) => r.RequestUri.AbsolutePath switch
             {
                 "/api/v1/live/matches/m1" => FakeP11.Json(HttpStatusCode.OK,
-                    "{\"match_id\":\"m1\",\"home_name\":\"Kam FC\",\"away_name\":\"Kam FC Bot\",\"home_team_id\":\"t1\",\"home_country\":\"NL\",\"started_at\":\"2026-12-25T12:00:00Z\",\"state\":\"live\",\"tick\":10,\"grpc_web_service\":\"x\"}"),
+                    "{\"match_id\":\"m1\",\"home_name\":\"Kam FC\",\"away_name\":\"Wolfden Town\",\"home_team_id\":\"t1\",\"home_country\":\"NL\",\"started_at\":\"2026-12-25T12:00:00Z\",\"state\":\"live\",\"tick\":10,\"grpc_web_service\":\"x\"}"),
                 "/api/v1/teams/t1/players" => FakeP11.Json(HttpStatusCode.OK, "[{\"id\":\"p9\",\"first_name\":\"James\",\"last_name\":\"De Jong\"}]"),
                 "/api/v1/teams/t1" => FakeP11.Json(HttpStatusCode.OK, "{\"id\":\"t1\",\"tactics\":{\"formation_id\":\"4-4-2\",\"set_pieces\":{\"captain_id\":\"p9\"}}}"),
                 _ => FakeP11.Json(HttpStatusCode.NotFound, "{\"error\":{\"code\":\"not_found\",\"message\":\"no\"}}"),

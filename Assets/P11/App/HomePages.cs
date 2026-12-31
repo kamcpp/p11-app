@@ -304,7 +304,7 @@ public sealed class LeaguesPage : VisualElement
         var box = new VisualElement();
         foreach (var l in levels)
         {
-            var flag = TeamFlag.Of(code, null, false);
+            var flag = TeamFlag.Of(code, null);
             flag.style.width = 20;
             flag.style.height = 15;
             var title = SportsUI.Group("league-banner", flag, SportsUI.Group("league-copy",
@@ -316,7 +316,7 @@ public sealed class LeaguesPage : VisualElement
             table.AddToClassList("standings");
             table.Add(Row("#", "Team", "P", "GD", "GF", "Pts", null, true));
             foreach (var r in l.Standings ?? new List<StandingRow>())
-                table.Add(Row($"{r.Position}", r.Bot == true ? $"{r.Name} (Bot)" : r.Name, $"{r.Played}", $"{r.GoalDifference}", $"{r.GoalsFor}", $"{r.Points}", TeamFlag.Of(r.Country, null, r.Bot == true), false));
+                table.Add(Row($"{r.Position}", r.Name, $"{r.Played}", $"{r.GoalDifference}", $"{r.GoalsFor}", $"{r.Points}", TeamFlag.Of(r.Country, r.Flag?.ToString()), false));
             box.Add(table);
         }
         return box;

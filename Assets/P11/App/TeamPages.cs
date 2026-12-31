@@ -129,7 +129,7 @@ public sealed class TeamPage : VisualElement, IReloads
             var row = new Button(() => app.Open($"/players/{id}"));
             row.AddToClassList("squad-card");
             var bio = SportsUI.Group("squad-bio", Kit.Text($"{p.FirstName} {p.LastName}", "player-name"),
-                SportsUI.Group("nationality", TeamFlag.Of(p.Nationality, null, false),
+                SportsUI.Group("nationality", TeamFlag.Of(p.Nationality, null),
                     Kit.Text(Countries.Name(p.Nationality), "squad-detail")));
             row.Add(Kit.Text("#" + p.ShirtNumber, "col-shirt"));
             row.Add(SportsUI.Group("col-player", new FacePortrait(p.Face, 48, clubKit, p.RoleId == "goalkeeper", team.Kind == "youth"), bio));
@@ -196,13 +196,13 @@ public sealed class TeamPage : VisualElement, IReloads
             string id = m.Id;
             var featured = SportsUI.Group("live-fixture", new FootballArt(false));
             featured.Add(Kit.Text($"● LIVE   {m.Kind?.ToUpperInvariant()}{(m.Round == null ? "" : $"  ·  ROUND {m.Round}")}", "live-kind"));
-            void Side(string country, bool bot, string name, string score)
+            void Side(string country, string flag, string name, string score)
             {
-                featured.Add(SportsUI.Group("live-side", TeamFlag.Of(country, null, bot),
+                featured.Add(SportsUI.Group("live-side", TeamFlag.Of(country, flag),
                     Kit.Text(name?.ToUpperInvariant(), "live-name"), Kit.Text(score, "live-goals")));
             }
-            Side(m.HomeCountry, m.HomeTeamId == null, m.HomeName, $"{m.HomeGoals}");
-            Side(m.AwayCountry, m.AwayTeamId == null, m.AwayName, $"{m.AwayGoals}");
+            Side(m.HomeCountry, m.HomeFlag?.ToString(), m.HomeName, $"{m.HomeGoals}");
+            Side(m.AwayCountry, m.AwayFlag?.ToString(), m.AwayName, $"{m.AwayGoals}");
             var watchButton = Kit.Button("Watch", () => app.Open($"/matches/{id}/live?team={team.Id}"));
             featured.Add(SportsUI.Group("live-footer", watchButton, Kit.Text(Fmt.LocalTime(m.KickoffAt) +
                 (m.Derby == true ? " · derby" : ""), "live-time")));
@@ -215,8 +215,8 @@ public sealed class TeamPage : VisualElement, IReloads
             var row = new VisualElement();
             row.AddToClassList("match-row");
             var text = SportsUI.Group("fixture-copy");
-            var home = TeamFlag.Of(m.HomeCountry, null, m.HomeTeamId == null);
-            var away = TeamFlag.Of(m.AwayCountry, null, m.AwayTeamId == null);
+            var home = TeamFlag.Of(m.HomeCountry, m.HomeFlag?.ToString());
+            var away = TeamFlag.Of(m.AwayCountry, m.AwayFlag?.ToString());
             foreach (var f in new[] { home, away }) { f.style.width = 17; f.style.height = 13; }
             bool friendly = P11.Protocol.Friendlies.BetweenClubs(m);
             var pair = SportsUI.Group("fixture-pair",
@@ -686,7 +686,7 @@ public sealed class PlayerPage : VisualElement
             .Select(c => ((string)c["name"], (c["abilities"] as JArray ?? new JArray()).Select(a => ((string)a["id"], (string)a["name"])).ToList())).ToList();
         var bio = SportsUI.Group("identity-copy",
             Kit.Text($"{p.FirstName} {p.LastName}".ToUpperInvariant(), "page-title"),
-            SportsUI.Group("nationality", TeamFlag.Of(p.Nationality, null, false), Kit.Text(Countries.Name(p.Nationality))),
+            SportsUI.Group("nationality", TeamFlag.Of(p.Nationality, null), Kit.Text(Countries.Name(p.Nationality))),
             SportsUI.Group("nationality", Kit.Position(p.RoleId), Kit.Text($"#{p.ShirtNumber}", "squad-detail")));
         bool youth = d.club?.Teams?.Any(t => t.Id == p.TeamId && t.Kind == "youth") == true;
         var portrait = new FacePortrait(p.Face, 108, d.club?.Kit, p.RoleId == "goalkeeper", youth);

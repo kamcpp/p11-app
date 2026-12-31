@@ -9,22 +9,20 @@ public class AppPageTests
     public void TheBrandAndTheFlagsAreThere()
     {
         Assert.IsNotNull(Resources.Load<Texture2D>("P11/wordmark"), "the wordmark");
-        Assert.IsNotNull(Resources.Load<Texture2D>("P11/mark"), "the mark, a Bot's flag");
+        Assert.IsNotNull(Resources.Load<Texture2D>("P11/mark"), "the mark");
         Assert.IsNotNull(Resources.Load<Texture2D>("P11/Flags/nl"), "a country's flag");
         Assert.IsNotNull(Resources.Load<StyleSheet>("P11/App"), "the look");
         Assert.IsNotNull(Resources.Load<ThemeStyleSheet>("P11/P11Theme"), "the theme");
     }
 
     [Test]
-    public void ATeamsFlagIsItsClubsDesignElseItsCountrysElseABotsMark()
+    public void ATeamsFlagIsItsOwnDesignElseItsCountrys()
     {
-        var bot = TeamFlag.Of(null, null, true);
-        Assert.AreEqual(Resources.Load<Texture2D>("P11/mark"), bot.style.backgroundImage.value.texture);
-        var country = TeamFlag.Of("NL", null, false);
+        var country = TeamFlag.Of("NL", null);
         Assert.AreEqual(Resources.Load<Texture2D>("P11/Flags/nl"), country.style.backgroundImage.value.texture);
-        var design = TeamFlag.Of("NL", "{\"background\":\"#d00000\",\"emblem\":\"star\"}", false);
+        var design = TeamFlag.Of("NL", "{\"background\":\"#d00000\",\"emblem\":\"star\"}");
         Assert.AreEqual(new Color(0xd0 / 255f, 0, 0), design.style.backgroundColor.value);
-        Assert.IsInstanceOf<Label>(TeamFlag.Of("XX", null, false), "an unknown country by its code");
+        Assert.IsInstanceOf<Label>(TeamFlag.Of("XX", null), "an unknown country by its code");
     }
 
     [Test]

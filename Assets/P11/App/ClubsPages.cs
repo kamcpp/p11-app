@@ -183,7 +183,7 @@ public sealed class ClubsPage : VisualElement, IReloads
     /// <summary>A Club's flag: its own design if set, else its country's (ADR-0286).</summary>
     public static VisualElement Flag(ClubOut club, int height)
     {
-        var f = TeamFlag.Of(club.Country, club.Flag?.Type == JTokenType.Object ? club.Flag.ToString() : null, false);
+        var f = TeamFlag.Of(club.Country, club.Flag?.Type == JTokenType.Object ? club.Flag.ToString() : null);
         f.style.height = height;
         f.style.width = height * 4 / 3;
         return f;
@@ -300,7 +300,7 @@ public sealed class ClubPage : VisualElement, IReloads
             var p = o["player"];
             var row = new VisualElement();
             row.AddToClassList("offer");
-            var flag = TeamFlag.Of((string)p?["nationality"], null, false);
+            var flag = TeamFlag.Of((string)p?["nationality"], null);
             flag.style.height = 18;
             flag.style.width = 24;
             var text = SportsUI.Group("signing-copy");

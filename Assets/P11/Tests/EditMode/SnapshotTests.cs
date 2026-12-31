@@ -1046,7 +1046,7 @@ namespace P11.Tests
             var s = snapshots.From(f);
             var p9 = s.Players.Single(p => p.Id == "p9");
             Assert.AreEqual((true, true, false), (p9.Captain, p9.Cautioned, p9.Bot));
-            Assert.IsTrue(s.Players.Single(p => p.Id == "bot-m1-a-7").Bot);
+            Assert.IsFalse(s.Players.Single(p => p.Id == "bot-m1-a-7").Bot, "nothing tells a Bot's Player (P11 ADR-0483)");
             // on the label over the head (as the web viewer's)
             Assert.AreEqual("A9 (C) <color=#FFD21F>▮</color>", Vexus.Viewer.World.ViewerLabels.Marked("A9", true, true, false));
             Assert.AreEqual("<color=#FF8FC8>B7</color>", Vexus.Viewer.World.ViewerLabels.Marked("B7", false, false, true));

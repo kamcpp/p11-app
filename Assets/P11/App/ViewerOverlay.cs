@@ -322,12 +322,12 @@ public sealed class ViewerOverlay : VisualElement
         var right = statsPanel.Q(className: "away-stat-flag");
         left.Clear();
         right.Clear();
-        left.Add(TeamFlag.Of(m.HomeCountry, m.HomeFlag, m.HomeTeamId == null));
-        right.Add(TeamFlag.Of(m.AwayCountry, m.AwayFlag, m.AwayTeamId == null));
+        left.Add(TeamFlag.Of(m.HomeCountry, m.HomeFlag));
+        right.Add(TeamFlag.Of(m.AwayCountry, m.AwayFlag));
         homeFlag.Clear();
-        homeFlag.Add(TeamFlag.Of(m.HomeCountry, m.HomeFlag, m.HomeTeamId == null));
+        homeFlag.Add(TeamFlag.Of(m.HomeCountry, m.HomeFlag));
         awayFlag.Clear();
-        awayFlag.Add(TeamFlag.Of(m.AwayCountry, m.AwayFlag, m.AwayTeamId == null));
+        awayFlag.Add(TeamFlag.Of(m.AwayCountry, m.AwayFlag));
         replayBar.style.display = isReplay ? DisplayStyle.Flex : DisplayStyle.None;
         // A later names/kit response for this match must preserve open panels and pending seeks.
         eventsShown = -1;

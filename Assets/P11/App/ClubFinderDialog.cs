@@ -82,7 +82,7 @@ public sealed class ClubFinderDialog : AppDialog
     {
         var row = new VisualElement();
         row.AddToClassList("finder-row");
-        var flag = string.IsNullOrEmpty(country) ? new VisualElement() : TeamFlag.Of(country, null, false);
+        var flag = string.IsNullOrEmpty(country) ? new VisualElement() : TeamFlag.Of(country, null);
         flag.style.width = 19;
         flag.style.height = 14;
         flag.AddToClassList("finder-flag");
