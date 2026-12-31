@@ -19,6 +19,8 @@ public sealed class MatchWatcher : VisualElement
     readonly Dictionary<string, IMatchStream> followed = new Dictionary<string, IMatchStream>();
     HashSet<string> told;
     string account;
+    int generation;
+    bool checking;
 
     public MatchWatcher(P11App app)
     {
@@ -32,6 +34,8 @@ public sealed class MatchWatcher : VisualElement
     /// <summary>Signed out or another account: nothing followed any more.</summary>
     public void Forget()
     {
+        generation++;
+        checking = false;
         foreach (var s in followed.Values) Task.Run(s.Dispose);
         followed.Clear();
         told = null;
@@ -50,19 +54,30 @@ public sealed class MatchWatcher : VisualElement
         var session = app.Session;
         var me = session?.Me?.Id;
         if (session == null || string.IsNullOrEmpty(session.AccessToken) || me == null) return;
+        if (account != me)
+        {
+            Forget();
+            account = me;
+        }
+        if (checking) return;
+        checking = true;
+        int current = generation;
+        bool Active() => generation == current && session == app.Session && session.Me?.Id == me;
         try
         {
-            if (account != me)
+            if (told == null)
             {
-                Forget();
-                account = me;
                 // the Matches already told, kept on the device for the account (the secure store, off the app's thread)
                 var kept = await Task.Run(() => ViewerSettings.Store.Load(Key(me)));
+                if (!Active()) return;
                 told = new HashSet<string>((kept ?? "").Split(',').Where(x => x.Length > 0));
             }
-            var list = await app.Watch.List(null, null, true);
+            var list = await app.Watch.List(null, null, false);
+            if (!Active()) return;
+            app.LiveSignal(list.Live.Count > 0);
             bool changed = false;
-            foreach (var m in list.Live)
+            // The Watch indicator covers the entire feed. Alerts and streams stay private to our games.
+            foreach (var m in list.Live.Where(item => item.Mine))
             {
                 string link = $"/matches/{m.MatchId}/live{(m.TeamId == null ? "" : $"?team={m.TeamId}")}";
                 if (!followed.ContainsKey(m.MatchId)) Follow(m, link);
@@ -79,15 +94,18 @@ public sealed class MatchWatcher : VisualElement
             }
         }
         catch (Exception) { /* looked at again in 10 s */ }
+        finally { if (generation == current) checking = false; }
     }
 
     void Follow(WatchItem m, string link)
     {
         var stream = app.Live.Watch(m.MatchId);
         followed[m.MatchId] = stream;
+        bool Active() => followed.TryGetValue(m.MatchId, out var current) && current == stream;
         uint last = 0;
         stream.Frame += f =>
         {
+            if (!Active()) return;
             string score = $"{m.HomeName} {f.HomeGoals} – {f.AwayGoals} {m.AwayName}";
             foreach (var e in f.Events)
             {
@@ -109,7 +127,7 @@ public sealed class MatchWatcher : VisualElement
             last = Math.Max(last, f.Tick + 1);
             if (f.Phase == Phase.Finished) Drop(m.MatchId);
         };
-        stream.Ended += _ => Drop(m.MatchId);
+        stream.Ended += _ => { if (Active()) Drop(m.MatchId); };
     }
 
     void Drop(string matchId)

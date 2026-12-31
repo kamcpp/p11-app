@@ -1,6 +1,4 @@
-// The Clubs pages (step 1.6.5b2), as the web's (webapp/lib/src/clubs_screen.dart): the User's Clubs as cards and
-// creating one (ADR-0036: one per country, ADR-0212: eight), and a Club's page: its Teams, creating another Team or a
-// youth team (the payment section), the signing offers. Every wait shown, every outcome a notification.
+// Home, first-club setup and club management. Existing clubs and teams remain addressable.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -17,7 +15,23 @@ public static class Countries
 
     public static string Name(string code) => code != null && names.TryGetValue(code, out var n) ? n : code ?? "";
 
-    public static Task Load(P11Rest api) => loading ??= Read(api);
+    public static Task Load(P11Rest api) => loading ??= Read(api, names);
+
+    // Show the code immediately. Optional display names should never hold up a page.
+    public static Label Caption(P11Rest api, string code, string cls = null, string prefix = "")
+    {
+        var label = Kit.Text(prefix + Name(code), cls);
+        label.enableRichText = false;
+        if (api != null && !string.IsNullOrEmpty(code) && !names.ContainsKey(code))
+            _ = Expand(names);
+        return label;
+
+        async Task Expand(Dictionary<string, string> current)
+        {
+            await Load(api);
+            if (current == names && current.TryGetValue(code, out var value)) label.text = prefix + value;
+        }
+    }
 
     public static void Forget()
     {
@@ -25,16 +39,20 @@ public static class Countries
         names = new Dictionary<string, string>();
     }
 
-    static async Task Read(P11Rest api)
+    static async Task Read(P11Rest api, Dictionary<string, string> current)
     {
+        // Share even a synchronously failed request across all rows in the current build.
+        await Task.Yield();
+        if (current != names) return;
         try
         {
-            var all = new Dictionary<string, string>();
-            foreach (var c in await api.ConfigNationalities() ?? new List<CountryName>()) all[c.Code] = c.Name;
-            foreach (var c in await api.ConfigCountries() ?? new List<CountryName>()) all[c.Code] = c.Name;
-            names = all;
+            var nationalities = await api.ConfigNationalities() ?? new List<CountryName>();
+            if (current != names) return;
+            var countries = await api.ConfigCountries() ?? new List<CountryName>();
+            foreach (var c in nationalities.Concat(countries))
+                if (!string.IsNullOrEmpty(c?.Code) && !string.IsNullOrEmpty(c.Name)) current[c.Code] = c.Name;
         }
-        catch (Exception) { loading = null; }
+        catch (Exception) { if (current == names) loading = null; }
     }
 
     public static string Count(long n, string noun) => $"{n} {noun}{(n == 1 ? "" : "s")}";
@@ -45,112 +63,215 @@ public sealed class ClubsPage : VisualElement
 {
     readonly P11App app;
     readonly P11Rest api;
-    Loaded<(List<ClubOut> clubs, List<CountryName> countries, List<CountryOut> leagues)> loaded;
+    readonly Loaded<List<ClubOut>> loaded;
 
     public ClubsPage(P11App app)
     {
         this.app = app;
         api = app.Session.Api;
         style.flexGrow = 1;
-        loaded = new Loaded<(List<ClubOut>, List<CountryName>, List<CountryOut>)>(Load, Build, "Loading your Clubs…");
+        loaded = new Loaded<List<ClubOut>>(Load, Build, "Loading your club…", "Couldn’t check your club. Try again shortly.");
         Add(loaded);
     }
 
-    async Task<(List<ClubOut>, List<CountryName>, List<CountryOut>)> Load()
+    async Task<List<ClubOut>> Load()
     {
-        await Countries.Load(api);
-        return (await api.MyClubs() ?? new List<ClubOut>(), await api.ConfigCountries() ?? new List<CountryName>(), await api.Countries() ?? new List<CountryOut>());
+        if (app.ClubSetupId != null) return null;
+        return await api.MyClubs() ?? throw new InvalidOperationException("Could not check your clubs.");
+    }
+
+    async Task<Payment> Quote()
+    {
+        var prices = await api.Prices();
+        if (Payment.PriceOf(prices, "club") is not long club || Payment.PriceOf(prices, "team") is not long team ||
+            club > long.MaxValue - team)
+            throw new InvalidOperationException("Couldn’t verify the club and squad prices.");
+        return new Payment(api, new[] { ("Club", club), ("Squad of 22 players", team) });
+    }
+
+    async Task<(List<CountryName>, Task<Dictionary<string, long>>, Payment)> Setup()
+    {
+        var countries = await api.ConfigCountries();
+        if (countries == null || countries.Count == 0)
+            throw new InvalidOperationException("No countries are available for club setup. Try again shortly.");
+        var counts = LeagueSizes();
+        return (countries, counts, await Quote());
+    }
+
+    async Task<Dictionary<string, long>> LeagueSizes()
+    {
+        List<CountryOut> leagues = null;
+        try { leagues = await api.Countries(); }
+        catch (Exception) { /* League sizes are optional context in the country picker. */ }
+        var counts = new Dictionary<string, long>();
+        if (leagues != null)
+            foreach (var l in leagues)
+                if (l?.Country != null) counts[l.Country] = l.Teams ?? 0;
+        return counts;
     }
 
     void Reload() => loaded.Reload();
 
-    VisualElement Build((List<ClubOut> clubs, List<CountryName> countries, List<CountryOut> leagues) d)
+    VisualElement Build(List<ClubOut> clubs)
     {
-        var page = Kit.Page();
-        var teams = d.leagues.Where(l => l.Country != null).ToDictionary(l => l.Country, l => l.Teams ?? 0);
-        var taken = new HashSet<string>(d.clubs.Select(c => c.Country));
-        var head = Kit.Row(Kit.Heading("My Clubs"));
-        head.AddToClassList("page-head");
-        head.Add(new VisualElement { style = { flexGrow = 1 } });
-        var refresh = P11Icons.Of(P11Icons.Refresh, 22);
-        refresh.AddToClassList("icon-button");
-        refresh.RegisterCallback<ClickEvent>(_ => Reload());
-        head.Add(refresh);
-        var create = Kit.Button("+  Create Club", () => Create(d.countries, teams, taken));
-        create.SetEnabled(taken.Count < d.countries.Count);
-        head.Add(create);
-        page.Add(head);
-        if (d.clubs.Count == 0) page.Add(Kit.Text("No Club yet: create one.", "muted"));
-        // a friendly from any of the User's own Teams, chosen first in its dialog (P11 todo 1.5.74)
-        if (d.clubs.Count > 0)
+        var single = clubs?.Count == 1 ? clubs[0] : null;
+        // A slow /clubs response must never replace a newer account's header.
+        if (panel != null) app.SetManagerClub(single);
+        else RegisterCallbackOnce<AttachToPanelEvent>(_ => app.SetManagerClub(single));
+        if (app.ClubSetupId is string setup) return ClubHome.Pending(app, setup, Reload);
+        if (clubs.Count == 0)
         {
-            var own = FriendlyDialogs.OwnTeams(d.clubs);
-            var friendly = Kit.Row(Kit.Button("Invite For Friendly", () => FriendlyDialogs.Invite(api, own, Reload)),
-                Kit.Button("Play Against Bot", () => FriendlyDialogs.PlayBot(api, own, Reload), outline: true));
+            var purchase = new Loaded<(List<CountryName> countries, Task<Dictionary<string, long>> counts, Payment price)>(
+                Setup, d =>
+                {
+                    var quote = d.price;
+                    var total = Kit.Text(Fmt.Tokens(quote.Price), "token-value");
+                    void Update(Payment price)
+                    {
+                        quote = price;
+                        total.text = Fmt.Tokens(price.Price);
+                    }
+                    // Snapshot optional counts when the picker opens. Never relabel a choice mid-edit.
+                    void OpenForm() => Create(d.countries, d.counts.IsCompletedSuccessfully ? d.counts.Result : null, quote, Update);
+                    return SportsUI.Group("home-quote", total, Kit.Text("Paid from your Wallet", "muted"),
+                        Kit.Button("Create Club", OpenForm));
+                }, "Checking setup and prices…", "Club setup is unavailable. You can still watch matches.");
+            return ClubHome.Welcome(app, purchase);
+        }
+        if (clubs.Count == 1 && clubs[0].Teams?.Count == 1)
+            return ClubHome.Dashboard(app, clubs[0], Reload);
+
+        var page = Kit.Page();
+        page.AddToClassList("clubs-page");
+        var head = Kit.Row(Kit.Title(clubs.Count == 1 ? "My Club" : "My Clubs"));
+        head.AddToClassList("page-head");
+        head.AddToClassList("clubs-head");
+        head.Add(new VisualElement { style = { flexGrow = 1 } });
+        head.Add(P11Icons.Action(P11Icons.Refresh, "Refresh", Reload));
+        page.Add(head);
+        var own = FriendlyDialogs.OwnTeams(clubs);
+        if (own.Count > 0)
+        {
+            var friendly = Kit.Row(Kit.Button("Invite for friendly", () => FriendlyDialogs.Invite(api, own, Reload), outline: true),
+                Kit.Button("Play against bot", () => FriendlyDialogs.PlayBot(api, own, Reload), outline: true));
             friendly.name = "clubs-friendly";
             page.Add(friendly);
+            bool inline = false;
+            page.RegisterCallback<GeometryChangedEvent>(_ =>
+            {
+                bool room = page.contentViewport.layout.width >= 780;
+                if (room == inline) return;
+                inline = room;
+                if (room) head.Add(friendly);
+                else page.Insert(1, friendly);
+            });
         }
         var cards = new VisualElement();
-        cards.AddToClassList("cards");
-        foreach (var c in d.clubs) cards.Add(ClubCard(c, () => app.Open($"/clubs/{c.Id}"), api));
+        SportsUI.Columns(cards, 1, 322);
+        foreach (var c in clubs) cards.Add(ClubCard(c, () => app.Open($"/clubs/{c.Id}"), api));
         page.Add(cards);
         return page;
     }
 
-    void Create(List<CountryName> countries, Dictionary<string, long> teams, HashSet<string> taken)
+    void Create(List<CountryName> countries, Dictionary<string, long> teams, Payment pay, Action<Payment> update)
     {
         var name = Kit.Field("Name");
         var city = Kit.Field("City");
-        // the countries as the web lists them: a taken one marked and refused, the others with their Teams
-        var labels = countries.Select(c => taken.Contains(c.Code) ? $"{c.Name} (you have a Club here)"
-            : teams.TryGetValue(c.Code, out var n) ? $"{c.Name} ({Countries.Count(n, "Team")})" : c.Name).ToList();
+        var labels = countries.Select(c => teams != null && teams.TryGetValue(c.Code, out var n) ?
+            $"{c.Name} ({Countries.Count(n, "Team")})" : c.Name).ToList();
         var country = new DropdownField("Country", labels, -1);
         country.AddToClassList("form-field");
-        var pick = Kit.Text("", "warning");
-        country.RegisterValueChangedCallback(e =>
-        {
-            int i = labels.IndexOf(e.newValue);
-            pick.text = i >= 0 && taken.Contains(countries[i].Code) ? "You have a Club in that country already." : "";
-        });
         // the payment dialog (P11 todo 1.5.65): the Wallet pays a Club and its first Team
-        var pay = new Payment(api, new (string, long)[] { ("A Club", 7000), ("Its first Team of 22 Players", 3500) });
-        PaymentDialog.Show("Create Club", new VisualElement[]
+        var dialog = PaymentDialog.ShowForm("Create Club", new VisualElement[]
         {
-            Kit.Text("A Club, and its first Team of 22 Players."), name, country, pick, city,
-        }, pay, async () =>
+            name, country, city,
+        }, pay, () =>
         {
+            // Match the service's trimmed Unicode scalar counts, including non-BMP characters.
+            int Length(string value) => value.Trim().Count(c => !char.IsLowSurrogate(c));
+            if (Length(name.value) is < 3 or > 40) throw new FieldError(name, "Use 3 to 40 characters for the club name.");
             int i = labels.IndexOf(country.value);
-            if (i < 0) throw new P11.Protocol.ApiException(400, "no_country", "Choose the Club's country.");
-            if (taken.Contains(countries[i].Code)) throw new P11.Protocol.ApiException(400, "taken", "You have a Club in that country already.");
-            return await api.CreateClub(new NewClub { Name = name.value.Trim(), Country = countries[i].Code, City = city.value.Trim() });
-        }, api, Reload);
+            if (i < 0) throw new FieldError(country, "Choose the club’s country.");
+            if (Length(city.value) is < 1 or > 60) throw new FieldError(city, "Use 1 to 60 characters for the city.");
+            return new NewClub { Name = name.value.Trim(), Country = countries[i].Code, City = city.value.Trim() };
+        }, async request => await api.CreateClub(request), api, Reload, trackPending: id =>
+        {
+            if (app.Session?.Api != api) return;
+            app.ClubSetupId = id;
+            Reload();
+        });
+        dialog.Requote = async () =>
+        {
+            var clubs = await api.MyClubs() ?? throw new InvalidOperationException("Couldn’t verify your clubs.");
+            if (clubs.Count > 0)
+            {
+                Reload();
+                throw new InvalidOperationException("You already have a club. Close setup to open Home.");
+            }
+            var price = await Quote();
+            update(price);
+            return price;
+        };
     }
 
     /// <summary>A Club as a card: its flag, name, city and country, its Teams, and Manage Club.</summary>
+    public static VisualElement Banner(ClubOut club, P11Rest api = null)
+    {
+        var place = SportsUI.Group("club-place", Flag(club, 14),
+            Countries.Caption(api, club.Country, "squad-detail", $"{club.City}, "));
+        var copy = SportsUI.Group("club-copy", Kit.Text(club.Name?.ToUpperInvariant(), "page-title"), place);
+        var art = TeamArt.Fabric(club.Kit);
+        // Prefer the actual cached crest when the viewer has supplied one.
+        var id = club.Teams?.FirstOrDefault(t => t.Kind != "youth")?.Id;
+        if (TeamLook.CrestOf(id) is UnityEngine.Texture2D crest)
+        {
+            art = SportsUI.Group("cloth");
+            art.style.backgroundImage = crest;
+            art.style.backgroundSize = new BackgroundSize(BackgroundSizeType.Contain);
+        }
+        var space = SportsUI.Group("cloth-space");
+        var banner = SportsUI.Group("club-banner", art, space, copy);
+        banner.EnableInClassList("long-club", (club.Name?.Length ?? 0) > 18);
+        banner.RegisterCallback<GeometryChangedEvent>(e =>
+            banner.EnableInClassList("compact-crest", e.newRect.width < 425));
+        // Fit the fabric inside its actual column, including on taller multi-team cards.
+        space.RegisterCallback<GeometryChangedEvent>(e =>
+        {
+            const float aspect = 443f / 337f;
+            float width = Math.Min(e.newRect.width, banner.layout.height * aspect);
+            art.style.width = width;
+            art.style.top = art.style.bottom = Math.Max(0, (banner.layout.height - width / aspect) / 2);
+        });
+        return banner;
+    }
+
     public static VisualElement ClubCard(ClubOut club, Action manage, P11Rest api = null)
     {
         var card = Kit.Card();
         card.AddToClassList("club-card");
-        card.Add(Kit.Row(Flag(club, 24), Kit.Text(club.Name, "card-title")));
-        card.Add(Kit.Text($"{club.City}, {Countries.Name(club.Country)}"));
+        var identity = Banner(club, api);
+        var teams = SportsUI.Group("club-teams");
+        card.Add(SportsUI.Split(identity, teams, 53, 500));
         foreach (var t in club.Teams ?? new List<TeamSummary>())
         {
             // the Club's flag and name are the card's already, not said again (kam, 2026-12-30)
             var line = Kit.Row(Kit.Text(P11.Protocol.TeamLine.Of(club.Name, t.Name, t.Kind, Countries.Count(t.Players ?? 0, "Player"))));
             // its invitations waiting for an answer (P11 todo 1.5.71, ADR-0397)
+            line.AddToClassList("club-team");
+            line.Insert(0, TeamArt.Jersey(club.Kit, t.Kind == "youth"));
             if (api != null) line.Add(InvitationsPage.Count(api, t.Id));
-            card.Add(line);
+            teams.Add(line);
         }
         // a Club without a Team says so (kam: "when no team, it must show No Team with a caution sign")
         if ((club.Teams?.Count ?? 0) == 0)
         {
             var warn = P11Icons.Of(P11Icons.Warning, 20);
             warn.AddToClassList("warning");
-            card.Add(Kit.Row(warn, Kit.Text("No Team", "warning-strong")));
+            teams.Add(Kit.Row(warn, Kit.Text("No Team", "warning-strong")));
         }
         var manageButton = Kit.Button("Manage Club", manage, outline: true);
         manageButton.AddToClassList("card-action");
-        card.Add(manageButton);
+        teams.Add(manageButton);
         card.RegisterCallback<ClickEvent>(e => { if (e.target == card) manage(); });
         return card;
     }
@@ -165,14 +286,14 @@ public sealed class ClubsPage : VisualElement
     }
 }
 
-/// <summary>Managing a Club: its Teams as cards, creating another Team or a youth team, signings (ADR-0207: paid from
+/// <summary>Managing a Club: its Teams as cards, recovering a missing Team, signings (ADR-0207: paid from
 /// the Club's balance).</summary>
 public sealed class ClubPage : VisualElement
 {
     readonly P11App app;
     readonly P11Rest api;
     readonly string clubId;
-    readonly Loaded<(ClubOut club, BalanceOut balance, JToken offers, PricesOut prices)> loaded;
+    readonly Loaded<ClubOut> loaded;
 
     public ClubPage(P11App app, string clubId)
     {
@@ -180,47 +301,49 @@ public sealed class ClubPage : VisualElement
         api = app.Session.Api;
         this.clubId = clubId;
         style.flexGrow = 1;
-        loaded = new Loaded<(ClubOut, BalanceOut, JToken, PricesOut)>(Load, Build, "Loading the Club…");
+        loaded = new Loaded<ClubOut>(Load, Build, "Loading the Club…");
         Add(loaded);
     }
 
-    async Task<(ClubOut, BalanceOut, JToken, PricesOut)> Load()
+    async Task<ClubOut> Load()
     {
-        await Countries.Load(api);
-        return (await api.GetClub(clubId), await api.ClubBalance(clubId), await api.SigningOffers(clubId), await api.Prices());
+        return await api.GetClub(clubId) ?? throw new InvalidOperationException("Couldn’t load your club.");
     }
 
     void Reload() => loaded.Reload();
 
-    VisualElement Build((ClubOut club, BalanceOut balance, JToken offers, PricesOut prices) d)
+    VisualElement Build(ClubOut club)
     {
-        var club = d.club;
         var page = Kit.Page();
-        var back = Kit.Link("‹  My Clubs", () => app.ShowTab(1));
-        page.Add(back);
-        var head = Kit.Row(ClubsPage.Flag(club, 28), Kit.Text(club.Name, "page-title"));
-        head.Add(new VisualElement { style = { flexGrow = 1 } });
-        var refresh = P11Icons.Of(P11Icons.Refresh, 22);
-        refresh.AddToClassList("icon-button");
-        refresh.RegisterCallback<ClickEvent>(_ => Reload());
-        head.Add(refresh);
-        page.Add(head);
-        var b = d.balance;
-        page.Add(Kit.Text($"{club.City}, {Countries.Name(club.Country)}. Balance {Fmt.Tokens(b?.Total ?? 0)} (earned {b?.Earned ?? 0}, bought {b?.Bought ?? 0})."));
-        if (club.FanSupportUntil != null) page.Add(Kit.Text($"Fan Support until {club.FanSupportUntil}"));
-        bool hasYouth = club.Teams?.Any(t => t.Kind == "youth") ?? false;
-        var teamsHead = Kit.Row(Kit.Heading("Teams"));
-        teamsHead.Add(new VisualElement { style = { flexGrow = 1 } });
-        teamsHead.Add(Kit.Button("+  Create Team", () => CreateTeam(club, d.prices, youth: false), outline: true));
-        var youth = Kit.Button("+  Create youth team", () => CreateTeam(club, d.prices, youth: true), outline: true);
-        youth.SetEnabled(!hasYouth);
-        teamsHead.Add(youth);
-        page.Add(teamsHead);
+        page.AddToClassList("club-detail");
+        var back = Kit.Link("‹  Home", () => app.Open("/clubs"));
+        page.Add(Kit.Row(back, new VisualElement { style = { flexGrow = 1 } },
+            P11Icons.Action(P11Icons.Refresh, "Refresh", Reload)));
+        var banner = ClubsPage.Banner(club, api);
+        if (club.FanSupportUntil != null)
+            banner.Q(className: "club-copy").Add(Kit.Text($"Fan Support until {club.FanSupportUntil}", "wrap"));
+        var funds = new Loaded<BalanceOut>(() => api.ClubBalance(clubId), b =>
+        {
+            if (!WalletPage.Verified(b)) throw new InvalidOperationException("Couldn’t verify your club balance.");
+            bool large = WalletPage.LargeAmount(b);
+            string separator = large ? "\n" : "   /   ";
+            var balance = SportsUI.Group("club-funds", Kit.Text("Club balance", "player-name"),
+                Kit.Text(Fmt.Tokens(b.Total.Value), "token-value"),
+                Kit.Text($"Earned {b.Earned:N0}{separator}Bought {b.Bought:N0}", "muted"));
+            balance.EnableInClassList("large-balance", large);
+            return balance;
+        }, "Checking club balance…", "Club balance unavailable.");
+        page.Add(SportsUI.Split(banner, funds, 53, 500));
+        // A legacy club with no squad can still get its first one.
+        if (club.Teams?.Count == 0)
+            page.Add(Kit.Button("Create Team", () => CreateTeam(club), outline: true));
+        else page.Add(Kit.Heading(club.Teams?.Count == 1 ? "Team" : "Teams"));
         var cards = new VisualElement();
-        cards.AddToClassList("cards");
+        SportsUI.Columns(cards, 2, 322);
         foreach (var t in club.Teams ?? new List<TeamSummary>()) cards.Add(TeamCard(t, club, () => app.Open($"/teams/{t.Id}")));
         page.Add(cards);
-        page.Add(Offers(club, d.offers, d.prices));
+        page.Add(new Loaded<JToken>(() => api.SigningOffers(club.Id), offers => Signings(api, club, offers, Reload),
+            "Checking signing offers…", "Signing offers unavailable."));
         return page;
     }
 
@@ -229,34 +352,43 @@ public sealed class ClubPage : VisualElement
     {
         var card = Kit.Card();
         card.AddToClassList("team-card");
-        var kind = P11Icons.Of(team.Kind == "youth" ? P11Icons.Youth : P11Icons.Groups, 24);
-        card.Add(Kit.Row(ClubsPage.Flag(club, 22), kind, Kit.Text(team.Name, "card-title")));
-        card.Add(Kit.Text($"{(team.Kind == "youth" ? "Youth team" : "Team")}, {Countries.Count(team.Players ?? 0, "Player")}"));
+        var identity = SportsUI.Group("team-summary", Kit.Text(team.Name, "card-title"),
+            SportsUI.Group("club-place", ClubsPage.Flag(club, 14),
+                Kit.Text($"{(team.Kind == "youth" ? "Youth team" : "Team")}, {Countries.Count(team.Players ?? 0, "Player")}", "wrap")));
+        card.Add(TeamArt.Jersey(club.Kit, team.Kind == "youth"));
+        card.Add(identity);
         var manageButton = Kit.Button("Manage Team", manage, outline: true);
         manageButton.AddToClassList("card-action");
-        card.Add(manageButton);
+        identity.Add(manageButton);
         card.RegisterCallback<ClickEvent>(e => { if (e.target == card) manage(); });
         return card;
     }
 
-    void CreateTeam(ClubOut club, PricesOut prices, bool youth)
+    void CreateTeam(ClubOut club)
     {
-        string what = youth ? "youth team" : "Team";
-        long? price = (long?)prices?.Prices?[youth ? "youth_team" : "team"];
-        // the payment dialog (P11 todo 1.5.65): the Club's balance pays, the Wallet helping
-        var pay = new Payment(api, new[] { (youth ? "A youth team of 13 Players" : "A Team of 22 Players", price ?? 0) }, club.Id);
-        PaymentDialog.Show($"Create {what}", new VisualElement[]
+        var dialog = PaymentDialog.Show("Create Team", new VisualElement[] { Kit.Text($"A team of 22 players for {club.Name}.") },
+            null, async () => await api.BuyTeam(club.Id), api, Reload);
+        dialog.Quote(async () =>
         {
-            Kit.Text(youth ? $"A youth team of 13 Players aged 13 to 17, for {club.Name}." : $"Another Team of 22 Players for {club.Name}."),
-        }, pay, async () => youth ? await api.BuyYouthTeam(club.Id) : await api.BuyTeam(club.Id), api, Reload); // (the page shows the new Team once the saga is done, kam: "or when")
+            var latest = await api.GetClub(club.Id);
+            if (latest?.Teams?.Count != 0)
+            {
+                Reload();
+                throw new InvalidOperationException("Couldn’t verify an empty squad. Close setup to check the club.");
+            }
+            return Payment.Priced(api, "A team of 22 players", Payment.PriceOf(await api.Prices(), "team"), club.Id);
+        });
     }
 
     /// <summary>Today's Players to sign, closed until opened (kam, 2026-12-23).</summary>
-    VisualElement Offers(ClubOut club, JToken offers, PricesOut prices)
+    internal static Foldout Signings(P11Rest api, ClubOut club, JToken offers, Action reload)
     {
         var list = offers?["offers"] as JArray ?? new JArray();
         var box = new Foldout { text = $"Signing offers ({list.Count})  ·  Today's Players to sign", value = false };
         box.AddToClassList("offers");
+        var grid = SportsUI.Group("signing-list");
+        SportsUI.Columns(grid, 2, 410, gap: 6);
+        box.Add(grid);
         foreach (var o in list)
         {
             var p = o["player"];
@@ -265,18 +397,22 @@ public sealed class ClubPage : VisualElement
             var flag = TeamFlag.Of((string)p?["nationality"], null, false);
             flag.style.height = 18;
             flag.style.width = 24;
-            var text = new VisualElement { style = { flexGrow = 1 } };
+            var text = SportsUI.Group("signing-copy");
             text.Add(Kit.Text($"{p?["first_name"]} {p?["last_name"]}, {Fmt.Years((double?)p?["age"] ?? 0)}"));
-            text.Add(Kit.Text($"{Fmt.Words((string)o["best_role_id"])}, score {o["total_score"]}, {Countries.Name((string)p?["nationality"])}", "muted"));
+            text.Add(Countries.Caption(api, (string)p?["nationality"], "muted",
+                $"{Fmt.Words((string)o["best_role_id"])}, score {o["total_score"]}, "));
             row.Add(flag);
             row.Add(text);
             string offerId = (string)o["offer_id"];
             // the payment dialog (P11 todo 1.5.65): the signing's price from the Club, the Wallet helping
             string who = $"{p?["first_name"]} {p?["last_name"]}";
-            row.Add(Kit.Button("Sign", () => PaymentDialog.Show($"Sign {who}", null,
-                new Payment(api, new[] { ($"Signing {who}", (long?)prices?.Prices?["signing"] ?? 0) }, club.Id),
-                async () => await api.Sign(club.Id, new SigningIn { OfferId = offerId }), api, Reload)));
-            box.Add(row);
+            row.Add(Kit.Button("Sign", () =>
+            {
+                var dialog = PaymentDialog.Show($"Sign {who}", null, null,
+                    async () => await api.Sign(club.Id, new SigningIn { OfferId = offerId }), api, reload);
+                dialog.Quote(async () => Payment.Priced(api, $"Signing {who}", Payment.PriceOf(await api.Prices(), "signing"), club.Id));
+            }));
+            grid.Add(row);
         }
         return box;
     }

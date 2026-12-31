@@ -1,0 +1,2221 @@
+// Exercise navigation and consequential actions on a private UI Toolkit panel. All requests stay in memory.
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Reflection;
+using System.Threading;
+using System.Threading.Tasks;
+using NUnit.Framework;
+using P11.Protocol;
+using UnityEngine;
+using UnityEngine.TestTools;
+using UnityEngine.UIElements;
+
+public class ManagerFlowTests
+{
+    sealed class Offline : HttpMessageHandler
+    {
+        public readonly System.Collections.Concurrent.ConcurrentQueue<string> Calls = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        public readonly HashSet<string> Fail = new HashSet<string>();
+        public TaskCompletionSource<HttpResponseMessage> HoldFixtures;
+        public TaskCompletionSource<HttpResponseMessage> HoldWatch;
+        public TaskCompletionSource<HttpResponseMessage> HoldListing;
+        public TaskCompletionSource<HttpResponseMessage> HoldNationalities;
+        public TaskCompletionSource<HttpResponseMessage> HoldLeagueSizes;
+        public TaskCompletionSource<HttpResponseMessage> HoldRenewal;
+        public TaskCompletionSource<HttpResponseMessage> HoldTeam;
+        public TaskCompletionSource<HttpResponseMessage> HoldSave;
+        public string LastTactics;
+        public string LastDrill;
+        public string AfterTransfer;
+        public bool Disconnected;
+        public readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> Bodies = new();
+        public readonly Dictionary<string, string> Replies = new Dictionary<string, string>
+        {
+            ["GET /prices"] = "{'prices':{'club':7000,'team':3500}}",
+            ["GET /players/9"] = "{'id':'9','team_id':'t','club_id':'c','first_name':'Alex','last_name':'Costa','role_id':'striker','shirt_number':9}",
+            ["GET /clubs/c"] = "{'id':'c','name':'Atlas FC','mine':true,'teams':[{'id':'t','kind':'main','name':'Atlas FC'}]}",
+            ["GET /teams/t"] = "{'id':'t','name':'Atlas FC','kind':'main','club_id':'c','mine':true,'fit':21,'squad':21}",
+            ["GET /teams/t/players"] = "[{'id':'1','first_name':'Sam','last_name':'Park','role_id':'goalkeeper'}]",
+            ["GET /config/abilities"] = "{'categories':[]}",
+            ["GET /config/tactics"] = "{}",
+            ["GET /me"] = "{'username':'Coach','status':'active'}"
+        };
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+        {
+            string key = request.Method + " " + request.RequestUri.AbsolutePath.Substring("/api/v1".Length);
+            Calls.Enqueue(key);
+            if (Disconnected) return Task.FromException<HttpResponseMessage>(new HttpRequestException("offline"));
+            if (request.Content != null) Bodies[key] = request.Content.ReadAsStringAsync().GetAwaiter().GetResult();
+            if (key == "POST /drills") LastDrill = Bodies[key];
+            if (key.EndsWith("/tactics") && request.Method == HttpMethod.Put)
+            {
+                LastTactics = Bodies[key];
+                if (HoldSave != null) return HoldSave.Task;
+            }
+            if (Fail.Contains(key)) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
+                { Content = new StringContent("{}") });
+            if (key == "POST /transfers" && AfterTransfer != null) Replies["GET /wallet"] = AfterTransfer;
+            if (key == "GET /fixtures" && HoldFixtures != null) return HoldFixtures.Task;
+            if (key == "GET /market/listings/slow/offers" && HoldListing != null) return HoldListing.Task;
+            if (key == "GET /watch" && HoldWatch != null) return HoldWatch.Task;
+            if (key == "GET /config/nationalities" && HoldNationalities != null) return HoldNationalities.Task;
+            if (key == "GET /countries" && HoldLeagueSizes != null) return HoldLeagueSizes.Task;
+            if (key == "POST /sessions/refresh" && HoldRenewal != null) return HoldRenewal.Task;
+            if (key == "GET /teams/t" && HoldTeam != null) return HoldTeam.Task;
+            string json = Replies.TryGetValue(key, out var reply) ? reply : "[]";
+            return Task.FromResult(new HttpResponseMessage(key == "POST /clubs" ? HttpStatusCode.Accepted : HttpStatusCode.OK)
+                { Content = new StringContent(json.Replace('\'', '"')) });
+        }
+    }
+
+    GameObject owner, host;
+    PanelSettings settings;
+    RenderTexture texture;
+    P11App app;
+    HttpClient client;
+    Offline offline;
+    VisualElement root, previousHost;
+    Notice[] previousNotices;
+
+    [SetUp]
+    public void Open()
+    {
+        previousHost = AppDialog.Host;
+        previousNotices = Notices.All.ToArray();
+        Notices.Clear();
+        Countries.Forget();
+        host = new GameObject("Manager UI") { hideFlags = HideFlags.HideAndDontSave };
+        settings = ScriptableObject.CreateInstance<PanelSettings>();
+        P11Design.Configure(settings);
+        texture = new RenderTexture(320, 480, 24);
+        settings.targetTexture = texture;
+        settings.scaleMode = PanelScaleMode.ConstantPixelSize;
+        var document = host.AddComponent<UIDocument>();
+        document.panelSettings = settings;
+        root = document.rootVisualElement;
+        P11Design.Apply(root);
+        root.AddToClassList("phone");
+        root.AddToClassList("reduced-motion");
+        root.style.flexGrow = 1;
+
+        // Leave the actual stadium, account and startup scene alone.
+        owner = new GameObject("Offline manager") { hideFlags = HideFlags.HideAndDontSave };
+        owner.SetActive(false);
+        app = owner.AddComponent<P11App>();
+        offline = new Offline();
+        client = new HttpClient(offline);
+        var session = new P11Session("https://offline.invalid", new MemoryTokenStore(), client);
+        typeof(P11App).GetProperty("Session").SetValue(app, session);
+        typeof(P11App).GetProperty("Watch").SetValue(app, new P11Watch(session, client));
+        void Set(string key, object value) => typeof(P11App).GetField(key,
+            BindingFlags.NonPublic | BindingFlags.Instance).SetValue(app, value);
+        var pages = new VisualElement();
+        pages.AddToClassList("page");
+        root.Add(pages);
+        Set("root", root);
+        Set("pages", pages);
+        Set("cards", new VisualElement());
+        Set("notices", new NoticeCards(app.Open));
+        Set("viewerBar", new VisualElement());
+        Set("overlay", new ViewerOverlay(() => null));
+        AppDialog.Host = new VisualElement { pickingMode = PickingMode.Ignore };
+        AppDialog.Host.AddToClassList("dialog-host");
+        root.Add(AppDialog.Host);
+        app.Pages["teams"] = id => new TeamPage(app, id);
+        app.Pages["players"] = id => new PlayerPage(app, id);
+        app.Pages["clubs"] = id => new ClubPage(app, id);
+    }
+
+    [TearDown]
+    public void Close()
+    {
+        AppDialog.Host = previousHost;
+        Object.DestroyImmediate(host);
+        Object.DestroyImmediate(owner);
+        Object.DestroyImmediate(settings);
+        Object.DestroyImmediate(texture);
+        client.Dispose();
+        Countries.Forget();
+        Notices.Clear();
+        Notices.All.AddRange(previousNotices);
+    }
+
+    Button Find(string text, VisualElement scope = null) =>
+        (scope ?? root).Query<Button>().ToList().FirstOrDefault(button => button.text == text || button.name == text);
+
+    static void Press(Button button)
+    {
+        Assert.NotNull(button);
+        Assert.IsTrue(button.enabledInHierarchy, button.text);
+        button.Focus();
+        using var e = NavigationSubmitEvent.GetPooled();
+        button.SendEvent(e);
+    }
+
+    IEnumerator Until(System.Func<bool> ready)
+    {
+        double deadline = Time.realtimeSinceStartupAsDouble + 5;
+        // Offscreen panels can otherwise miss scheduled callbacks (e.g. search debounce) in EditMode.
+        var update = root.panel.GetType().GetMethod("Update", BindingFlags.Instance | BindingFlags.Public |
+            BindingFlags.NonPublic, null, System.Type.EmptyTypes, null);
+        while (!ready() && Time.realtimeSinceStartupAsDouble < deadline)
+        {
+            update.Invoke(root.panel, null);
+            yield return null;
+        }
+        if (!ready()) Assert.Fail("Expected screen did not appear after " + string.Join(", ", offline.Calls)
+            + " · " + string.Join(" / ", root.Query<TextElement>().ToList().Select(l => l.text).TakeLast(20)));
+        yield return null;
+    }
+
+    [UnityTest]
+    public IEnumerator ReleaseConfirmsThePlayerAndReturnsToTheRosterOnce()
+    {
+        app.Open("/players/9");
+        yield return Until(() => Find("Release") != null);
+        var opener = Find("Release");
+        Press(opener);
+        yield return null;
+        var question = root.Q<ConfirmDialog>();
+        Assert.NotNull(question);
+        var description = question.Q<Label>(className: "muted");
+        StringAssert.Contains("Alex Costa", description.text);
+        StringAssert.Contains("Atlas FC", description.text);
+        Assert.Greater(description.worldBound.height, 0);
+        Assert.AreSame(Find("Keep player"), root.focusController.focusedElement);
+        Press(Find("Keep player"));
+        yield return null;
+        Assert.AreSame(opener, root.focusController.focusedElement);
+        Assert.IsFalse(offline.Calls.Any(c => c.StartsWith("POST")));
+        Press(opener);
+        Press(Find("Release", root.Q<ConfirmDialog>()));
+        yield return Until(() => root.Q(className: "squad-card") != null);
+        Assert.AreEqual(1, offline.Calls.Count(c => c == "POST /players/9/release"));
+        Assert.AreEqual(1, offline.Calls.Count(c => c == "GET /players/9"));
+    }
+
+    [UnityTest]
+    public IEnumerator KeepingTheAccountDoesNotRequestDeletion()
+    {
+        app.Open("/account");
+        yield return Until(() => Find("Delete the account") != null);
+        Press(Find("Delete the account"));
+        yield return null;
+        Assert.AreSame(Find("Keep account"), root.focusController.focusedElement);
+        Press(Find("Keep account"));
+        Assert.IsNull(root.Q<ConfirmDialog>());
+        Assert.IsFalse(offline.Calls.Any(c => c.StartsWith("DELETE")));
+    }
+
+    sealed class WatchFeed : IWatchApi
+    {
+        public readonly List<(string query, string kind, bool mine)> Filters = new List<(string, string, bool)>();
+        public System.Func<Task<WatchList>> Read = () => Task.FromResult(new WatchList());
+
+        public Task<WatchList> List(string query, string kind, bool mine)
+        {
+            Filters.Add((query, kind, mine));
+            return Read();
+        }
+    }
+
+    [UnityTest]
+    public IEnumerator EmptyWatchOffersTheRightWayOut()
+    {
+        var feed = new WatchFeed();
+        var page = new WatchPage(feed, _ => { });
+        app.ShowPage(0, page);
+        yield return Until(() => Find("Browse all matches") != null);
+        var action = Find("Browse all matches");
+        Assert.IsTrue(feed.Filters.Last().mine);
+        Assert.GreaterOrEqual(action.worldBound.height, 48);
+        Press(action);
+        yield return Until(() => Find("Refresh matches") != null);
+        Assert.IsFalse(feed.Filters.Last().mine);
+        Assert.IsTrue(Find("All").ClassListContains("on"));
+        page.Q<TextField>().value = "Unknown";
+        yield return Until(() => Find("Clear search") != null);
+        Assert.AreEqual("Unknown", feed.Filters.Last().query);
+        Press(Find("Clear search"));
+        yield return Until(() => Find("Refresh matches") != null);
+        Assert.IsEmpty(feed.Filters.Last().query);
+        Assert.IsFalse(feed.Filters.Last().mine);
+    }
+
+    [UnityTest]
+    public IEnumerator WatchRetriesInPlaceAndRejectsLateResponses()
+    {
+        var old = new TaskCompletionSource<WatchList>();
+        var feed = new WatchFeed { Read = () => old.Task };
+        var page = new WatchPage(feed, _ => { });
+        app.ShowPage(0, page);
+        yield return null;
+        var refresh = typeof(WatchPage).GetMethod("Refresh", BindingFlags.Instance | BindingFlags.NonPublic);
+        refresh.Invoke(page, null);
+        Assert.AreEqual(1, feed.Filters.Count, "Periodic refresh must not supersede a slow read");
+        feed.Read = () => Task.FromException<WatchList>(new HttpRequestException("Transport trace"));
+        page.Q<DropdownField>("watch-kind").index = 2;
+        yield return null;
+        Assert.AreEqual(DisplayStyle.Flex, page.Q(className: "watch-error").style.display.value);
+        StringAssert.Contains("Retrying", page.Q<Label>(className: "watch-error-text").text);
+        StringAssert.DoesNotContain("Transport trace", page.Q<Label>(className: "watch-error-text").text);
+        var ok = new WatchList();
+        ok.Past.Add(new WatchItem { MatchId = "r", HomeName = "Atlas", AwayName = "Rivermere" });
+        feed.Read = () => Task.FromResult(ok);
+        Press(Find("watch-retry"));
+        old.SetResult(new WatchList());
+        yield return null;
+        Assert.AreEqual("cup", feed.Filters.Last().kind);
+        Assert.AreEqual(DisplayStyle.None, page.Q(className: "watch-error").style.display.value);
+        var fixture = page.Q<Button>(className: "fixture");
+        Assert.NotNull(fixture);
+        feed.Read = () => Task.FromException<WatchList>(new HttpRequestException());
+        refresh.Invoke(page, null);
+        yield return null;
+        Assert.AreSame(fixture, page.Q<Button>(className: "fixture"));
+        StringAssert.Contains("out of date", page.Q<Label>(className: "watch-error-text").text);
+    }
+
+    [UnityTest]
+    public IEnumerator FirstClubQuotesTheFullCostAndValidatesBeforePayment()
+    {
+        offline.Replies["GET /config/countries"] = "[{'code':'ES','name':'Spain'}]";
+        offline.Replies["GET /wallet"] = "{'wallet':{'total':10500,'earned':10500,'bought':0}}";
+        app.Open("/clubs");
+        yield return Until(() => Find("Create Club") != null);
+        Assert.IsTrue(root.Query<Label>().ToList().Any(l => l.text == "10,500 Tokens"));
+        Press(Find("Create Club"));
+        yield return Until(() => Find("Pay")?.enabledSelf == true);
+        var fields = root.Query<TextField>().ToList();
+        fields.First().value = "  AB ";
+        Press(Find("Pay"));
+        StringAssert.Contains("club name", root.Q<Label>(className: "field-error").text);
+        fields.First().value = "Atlas FC";
+        Press(Find("Pay"));
+        StringAssert.Contains("country", root.Q<Label>(className: "field-error").text);
+        root.Q<DropdownField>().index = 0;
+        Press(Find("Pay"));
+        StringAssert.Contains("city", root.Q<Label>(className: "field-error").text);
+        fields.Last().value = "Madrid";
+        Press(Find("Pay"));
+        yield return Until(() => Find("Pay now") != null);
+        Press(Find("Go back"));
+        Assert.IsFalse(offline.Calls.Any(c => c.StartsWith("POST")));
+    }
+
+    [UnityTest]
+    public IEnumerator OneClubOpensEveryTeamTabDirectlyAndPrioritizesALiveMatch()
+    {
+        offline.Replies["GET /clubs"] = "[" + offline.Replies["GET /clubs/c"] + "]";
+        offline.Replies["GET /fixtures"] = "[{'id':'s','status':'scheduled','kind':'league'}," +
+            "{'id':'i','status':'invited','kind':'friendly','home_team_id':'z','away_team_id':'t'}," +
+            "{'id':'m','status':'live','kind':'league','home_team_id':'t','away_team_id':'z'}]";
+        app.Open("/clubs");
+        foreach (var target in new[] { "Players", "Tactics", "Matches", "Training" })
+        {
+            yield return Until(() => Find("Watch live") != null);
+            Assert.NotNull(Find("Invitations (1)"));
+            Assert.IsNull(Find("Create Club"));
+            Assert.IsNull(Find("Manage Team"));
+            Assert.AreEqual("Home", root.Q<AppFrame>().Section);
+            Press(Find("home-" + target.ToLowerInvariant()));
+            yield return Until(() => Find("‹  Home") != null);
+            Assert.IsTrue(Find(target == "Matches" ? "My matches" : target).ClassListContains("on"));
+            Press(Find("‹  Home"));
+        }
+        yield return Until(() => Find("Club details") != null);
+        Assert.IsFalse(offline.Calls.Contains("GET /countries"));
+    }
+
+    [UnityTest]
+    public IEnumerator HeaderWatchReturnsToTheSameUnsavedLineupAndRosterFilter()
+    {
+        SetUpLineup();
+        offline.Replies["GET /watch"] = "{'live':[],'past':[]}";
+        yield return OpenLineup();
+        var pick = root.Q<DropdownField>("slot-2");
+        pick.index = 2;
+        Press(Find("header-watch"));
+        yield return Until(() => Find("Refresh matches") != null);
+        Assert.IsTrue(Find("dock-matches").ClassListContains("on"));
+        Press(Find("‹  Back to Tactics"));
+        yield return null;
+        Assert.AreSame(pick, root.Q<DropdownField>("slot-2"));
+        Assert.AreEqual(2, pick.index);
+        Assert.IsTrue(Find("Save").enabledSelf);
+        Assert.IsTrue(Find("dock-squad").ClassListContains("on"));
+        Press(Find("Players"));
+        yield return Until(() => root.Q("roster-search") != null);
+        var field = root.Q<TextField>("roster-search");
+        field.value = "Costa";
+        Press(Find("roster-rest"));
+        Press(Find("header-watch"));
+        yield return Until(() => Find("‹  Back to Players") != null);
+        Press(Find("‹  Back to Players"));
+        yield return null;
+        Assert.AreSame(field, root.Q("roster-search"));
+        Assert.AreEqual("Costa", field.value);
+        Assert.IsTrue(Find("roster-rest").ClassListContains("on"));
+        Assert.AreEqual(1, root.Query<Button>(className: "squad-card").ToList()
+            .Count(b => b.resolvedStyle.display == DisplayStyle.Flex));
+        Assert.IsFalse(offline.Calls.Any(c => c.StartsWith("PUT ")));
+    }
+
+    [UnityTest]
+    public IEnumerator HomeKeepsActivityClosedAndOpensRealOffersAndCountryStandings()
+    {
+        SetUpMarket();
+        offline.Replies["GET /clubs"] = "[{'id':'c','name':'Atlas FC','country':'ES','teams':[{'id':'t','name':'Atlas FC'}]}]";
+        offline.Replies["GET /teams/t"] = "{'id':'t','fit':9,'squad':22}";
+        offline.Replies["GET /countries"] = "[{'country':'ES','name':'Spain'}]";
+        offline.Replies["GET /countries/ES/league"] = "[{'name':'Spain','standings':[{'team_id':'t','position':2}]}]";
+        offline.Replies["GET /fixtures"] = "[{'id':'s','status':'scheduled','kickoff_at':'2027-01-02T18:30:00Z'}]";
+        app.Open("/clubs");
+        yield return Until(() => Find("ES · #2") != null && root.Q(className: "health-alert") != null &&
+            root.Q(className: "home-offers")?.childCount > 0);
+        StringAssert.Contains("Forfeit", root.Q<Button>(className: "health-alert").text);
+        Assert.AreEqual(DisplayStyle.None, root.Q(className: "activity-list").resolvedStyle.display);
+        Assert.IsFalse(offline.Calls.Contains("GET /cups"));
+        Press(Find("club-activity"));
+        yield return Until(() => Find("Browse cups") != null);
+        Press(root.Q(className: "home-offers").Q<Button>());
+        yield return Until(() => Find("Accept") != null);
+        Assert.IsTrue(Find("Offers").ClassListContains("on"));
+        Assert.IsTrue(offline.Calls.All(key => key.StartsWith("GET ")));
+        app.Open("/leagues");
+        yield return Until(() => root.Q(className: "standings") != null);
+        Assert.IsTrue(Find("My league").ClassListContains("on"));
+        Assert.AreEqual(1, root.Query(className: "own-standing").ToList().Count);
+        Press(Find("Cups"));
+        yield return null;
+        Assert.AreEqual(DisplayStyle.Flex, root.Q(className: "cup-section").resolvedStyle.display);
+    }
+
+    [UnityTest]
+    public IEnumerator WatchPreservesScrollAndSearchOnMarket()
+    {
+        SetUpMarket();
+        offline.Replies["GET /watch"] = "{'live':[],'past':[]}";
+        offline.Replies["GET /market/listings"] = "[" + string.Join(",", Enumerable.Range(1, 15)
+            .Select(i => "{'id':'" + i + "','seller_club_id':'other','player_name':'Alex Costa','kind':'sale'}")) + "]";
+        app.Open("/market");
+        yield return Until(() => root.Q("market-search") != null);
+        var search = root.Q<TextField>("market-search");
+        search.value = "Alex";
+        var scroll = search.GetFirstAncestorOfType<ScrollView>();
+        yield return Until(() => scroll.verticalScroller.highValue > 300);
+        scroll.verticalScroller.value = 250;
+        yield return null;
+        Press(Find("header-watch"));
+        yield return Until(() => Find("‹  Back to Market") != null);
+        // Exercise the same shell transition the stadium uses, without starting a live stream.
+        var flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var bar = typeof(P11App).GetField("viewerBar", flags).GetValue(app);
+        typeof(P11App).GetMethod("Show", flags).Invoke(app, new[] { bar });
+        yield return null;
+        var frame = root.Q<AppFrame>();
+        Assert.IsFalse(frame.Contains(root.panel.Pick(frame.worldBound.center)));
+        app.CloseMatch();
+        yield return null;
+        Press(Find("‹  Back to Market"));
+        yield return null;
+        yield return null;
+        Assert.AreSame(search, root.Q("market-search"));
+        Assert.AreEqual(250, scroll.scrollOffset.y, 1);
+        Assert.AreEqual("Alex", search.value);
+    }
+
+    [UnityTest]
+    public IEnumerator ExistingClubsAndYouthTeamsKeepTheirManagementRoutes()
+    {
+        offline.Replies["GET /clubs/c"] = "{'id':'c','name':'Atlas FC','teams':[{'id':'t','kind':'main','name':'Atlas FC'}," +
+            "{'id':'j','kind':'youth','name':'Academy'}]}";
+        offline.Replies["GET /clubs"] = "[" + offline.Replies["GET /clubs/c"] + ",{'id':'b','name':'United','teams':[]}]";
+        offline.Replies["GET /club-balances/c"] = "{'total':500}";
+        offline.Replies["GET /clubs/c/signing-offers"] = "{'offers':[]}";
+        offline.Replies["GET /prices"] = "{}";
+        app.Open("/clubs");
+        yield return Until(() => Find("Manage Club") != null);
+        Assert.AreEqual(2, root.Query<Button>().ToList().Count(b => b.text == "Manage Club"));
+        Assert.IsNull(Find("Create Club"));
+        Press(Find("Manage Club"));
+        yield return Until(() => Find("Manage Team") != null);
+        Assert.AreEqual(2, root.Query<Button>().ToList().Count(b => b.text == "Manage Team"));
+        Assert.IsNull(Find("Create Team"));
+        Assert.IsNull(Find("Create youth team"));
+    }
+
+    [UnityTest]
+    public IEnumerator FixtureSignalsKeepFocusAndNeverCrossTeamsOrSessions()
+    {
+        const string key = "GET /fixtures";
+        offline.Replies["GET /clubs"] = "[" + offline.Replies["GET /clubs/c"] + "]";
+        offline.HoldFixtures = new TaskCompletionSource<HttpResponseMessage>();
+        app.Open("/clubs");
+        yield return Until(() => offline.Calls.Contains(key));
+        Assert.NotNull(Find("home-tactics"));
+        var refresh = app.Fixtures.Read(app.Session, "t");
+        Assert.AreSame(refresh, app.Fixtures.Read(app.Session, "t"));
+        Assert.AreEqual(1, offline.Calls.Count(c => c == key));
+        offline.HoldFixtures.SetResult(new HttpResponseMessage(HttpStatusCode.OK)
+            { Content = new StringContent("[{\"id\":\"m\",\"status\":\"live\",\"home_goals\":0}]") });
+        offline.HoldFixtures = null;
+        yield return Until(() => Find("Watch live") != null);
+        var button = Find("Watch live");
+        button.Focus();
+        offline.Replies[key] = "[{'id':'m','status':'live','home_goals':2}]";
+        refresh = app.Fixtures.Read(app.Session, "t");
+        yield return Until(() => refresh.IsCompleted && root.Q<Label>(className: "fixture-goals").text == "2");
+        Assert.AreSame(button, Find("Watch live"));
+        Assert.AreSame(button, root.focusController.focusedElement);
+        offline.Replies[key] = "[]";
+        refresh = app.Fixtures.Read(app.Session, "other");
+        yield return Until(() => refresh.IsCompleted);
+        refresh = app.Fixtures.Read(new P11Session("https://offline.invalid", new MemoryTokenStore(), client), "t");
+        yield return Until(() => refresh.IsCompleted);
+        Assert.AreSame(button, Find("Watch live"));
+        offline.Fail.Add(key);
+        refresh = app.Fixtures.Read(app.Session, "t");
+        yield return Until(() => refresh.IsFaulted && Find("Retry") != null);
+        Assert.NotNull(refresh.Exception);
+        Assert.AreSame(button, Find("Watch live"));
+        offline.Fail.Clear();
+        offline.Replies[key] = "[{'id':'m','status':'finished','home_goals':2,'away_goals':1}]";
+        Press(Find("Retry"));
+        yield return Until(() => Find("View results") != null);
+        Assert.IsNull(Find("Watch live"));
+        Assert.AreEqual(DisplayStyle.None, root.Q(className: "home-offline").style.display.value);
+    }
+
+    [UnityTest]
+    public IEnumerator SquadLoadsWithoutMatchOrTacticServicesAndTabsRetryLocally()
+    {
+        offline.Fail.Add("GET /fixtures");
+        offline.Fail.Add("GET /config/tactics");
+        app.Open("/teams/t");
+        yield return Until(() => root.Q(className: "squad-card") != null);
+        var roster = root.Q(className: "roster");
+        Assert.IsFalse(offline.Calls.Contains("GET /fixtures"));
+        Assert.IsFalse(offline.Calls.Contains("GET /config/tactics"));
+        Press(Find("Tactics"));
+        yield return Until(() => Find("Retry") != null);
+        Assert.IsFalse(offline.Calls.Contains("GET /fixtures"));
+        offline.Fail.Remove("GET /config/tactics");
+        Press(Find("Retry"));
+        yield return Until(() => root.Q<TacticsEditor>() != null);
+        var editor = root.Q<TacticsEditor>();
+        Press(Find("dock-matches"));
+        yield return Until(() => Find("Retry") != null);
+        Press(Find("dock-squad"));
+        Assert.AreSame(roster, root.Q(className: "roster"));
+        Assert.AreEqual(DisplayStyle.Flex, roster.GetFirstAncestorOfType<ScrollView>().parent.style.display.value);
+        Press(Find("Tactics"));
+        Assert.AreSame(editor, root.Q<TacticsEditor>());
+        Assert.AreEqual(1, offline.Calls.Count(c => c == "GET /teams/t/players"));
+        Assert.AreEqual(2, offline.Calls.Count(c => c == "GET /config/tactics"));
+        Assert.AreEqual(1, offline.Calls.Count(c => c == "GET /fixtures"));
+    }
+
+    [UnityTest]
+    public IEnumerator MatchesAreIndependentOfTheRosterAndStaleReloadsCannotReplaceANewerResult()
+    {
+        offline.Fail.Add("GET /teams/t/players");
+        app.ShowPage(AppFrame.IndexOf("clubs"), new TeamPage(app, "t", 2));
+        yield return Until(() => Find("arrange-friendly") != null);
+        Assert.IsFalse(offline.Calls.Contains("GET /teams/t/players"));
+        Assert.IsFalse(offline.Calls.Contains("GET /config/tactics"));
+
+        var older = new TaskCompletionSource<string>();
+        var newer = new TaskCompletionSource<string>();
+        int count = 0;
+        var page = new Loaded<string>(() => ++count == 1 ? older.Task : newer.Task, value => new Label(value));
+        root.Add(page);
+        page.Reload();
+        newer.SetResult("Just updated");
+        yield return Until(() => page.Q<Label>()?.text == "Just updated");
+        older.SetException(new System.InvalidOperationException("Stale reply"));
+        yield return null;
+        yield return null;
+        Assert.AreEqual("Just updated", page.Q<Label>().text);
+    }
+
+    void SetUpLineup()
+    {
+        offline.Replies["GET /teams/t"] = "{'id':'t','name':'Atlas FC','club_id':'c','fit':17,'squad':22," +
+            "'tactics':{'formation_id':'4-3-3','mentality_id':'steady','players':[" +
+            "{'slot':1,'player_id':'1','role_id':'goalkeeper','instruction_id':'stay'}," +
+            "{'slot':2,'player_id':'2','role_id':'striker'}]}}";
+        offline.Replies["GET /teams/t/players"] = "[" +
+            "{'id':'1','shirt_number':1,'first_name':'Sam','last_name':'Park','role_id':'goalkeeper','condition':'800000000'}," +
+            "{'id':'2','shirt_number':9,'first_name':'Alex','last_name':'Costa','role_id':'striker','condition':'50000000'}," +
+            "{'id':'3','shirt_number':7,'first_name':'Chris','last_name':'Lee','role_id':'striker','condition':'970000000'}]";
+        offline.Replies["GET /config/tactics"] = "{'options':{'mentality':[{'id':'steady','name':'Steady'}," +
+            "{'id':'attack','name':'Attack'}]},'formation_slots':{'4-3-3':[" +
+            "{'slot':1,'role_id':'goalkeeper'},{'slot':2,'role_id':'striker'}]}}";
+    }
+
+    [UnityTest]
+    public IEnumerator HomeComparesTheTiredStarterBeforeAReserveAndRequiresAnExplicitSave()
+    {
+        SetUpLineup();
+        offline.Replies["GET /clubs"] = "[" + offline.Replies["GET /clubs/c"] + "]";
+        const string roster = "GET /teams/t/players";
+        offline.Replies[roster] = "[{'id':'4','last_name':'Bench','role_id':'goalkeeper','condition':'20000000'}," +
+            offline.Replies[roster].Substring(1);
+        app.Open("/clubs");
+        yield return Until(() => root.Q<Button>(className: "health-alert") != null);
+        var alert = root.Q<Button>(className: "health-alert");
+        StringAssert.Contains("Costa", alert.text);
+        Press(alert);
+        yield return Until(() => Find("Use in draft") != null);
+        StringAssert.Contains("Lee", root.Q<DropdownField>("compare-pick").value);
+        Press(Find("Use in draft"));
+        Assert.AreEqual(3, root.Q<DropdownField>("slot-2").index);
+        Assert.IsTrue(Find("Save").enabledSelf);
+        app.Open("/clubs");
+        yield return Until(() => root.Q<Button>(className: "health-alert") != null);
+        var resume = root.Q<Button>(className: "health-alert");
+        StringAssert.Contains("Review and save", resume.text);
+        Press(resume);
+        yield return Until(() => Find("Save")?.enabledSelf == true);
+        Assert.IsTrue(offline.Calls.All(key => key.StartsWith("GET ")));
+        Press(Find("Save"));
+        yield return Until(() => offline.LastTactics != null);
+        Assert.AreEqual(1, offline.Calls.Count(key => key.StartsWith("PUT ")));
+        var body = Newtonsoft.Json.Linq.JObject.Parse(offline.LastTactics);
+        Assert.AreEqual("3", (string)body["players"][1]["player_id"]);
+        Assert.AreEqual("stay", (string)body["players"][0]["instruction_id"]);
+    }
+
+    [UnityTest]
+    public IEnumerator SquadFiltersAndSortsLocallyAndCancelLeavesTheLineupUnchanged()
+    {
+        SetUpLineup();
+        app.ShowPage(7, new TeamPage(app, "t"));
+        yield return Until(() => Find("roster-starters") != null);
+        var sort = root.Q<DropdownField>("roster-sort");
+        sort.index = 1;
+        Press(Find("roster-starters"));
+        var visible = root.Query<Button>(className: "squad-card").ToList()
+            .Where(b => b.style.display.value == DisplayStyle.Flex).ToList();
+        Assert.AreEqual(2, visible.Count);
+        Assert.AreEqual("Alex Costa", visible[0].Q<Label>(className: "player-name").text);
+        Press(Find("roster-bench"));
+        root.Q<DropdownField>("roster-role").index = 2;
+        root.Q<TextField>("roster-search").value = "#7";
+        var line = root.Query(className: "roster-row").ToList().Single(b => b.style.display.value == DisplayStyle.Flex);
+        Assert.AreEqual("Chris Lee", line.Q<Label>(className: "player-name").text);
+        Press(line.Q<Button>(className: "link"));
+        yield return Until(() => Find("Use in draft") != null);
+        Press(Find("Cancel"));
+        Assert.IsFalse(Find("Save").enabledSelf);
+        Assert.AreEqual(1, root.Q<DropdownField>("slot-2").index);
+        Assert.IsTrue(offline.Calls.All(key => key.StartsWith("GET ")));
+    }
+
+    [UnityTest]
+    public IEnumerator MatchScheduleSeparatesInvitationsAndOpensTheTeamsTactics()
+    {
+        SetUpLineup();
+        offline.Replies["GET /fixtures"] = "[{'id':'1','status':'scheduled','kind':'league'}," +
+            "{'id':'2','status':'invited','kind':'friendly','home_team_id':'z','away_team_id':'t'}," +
+            "{'id':'3','status':'invited','kind':'friendly','home_team_id':'t','away_team_id':'y'}," +
+            "{'id':'4','status':'finished','kind':'league'}]";
+        app.ShowPage(8, new TeamPage(app, "t", 2));
+        yield return Until(() => Find("arrange-friendly") != null);
+        Assert.AreEqual(2, root.Query(className: "match-row").ToList().Count);
+        Assert.AreEqual("Friendlies (1)", Find("match-invitations").text);
+        Assert.IsNull(Find("Accept"));
+        Press(root.Q(className: "team-agenda").Q<Button>());
+        yield return Until(() => root.Q<DropdownField>("slot-2") != null);
+        Assert.IsTrue(Find("dock-squad").ClassListContains("on"));
+    }
+
+    IEnumerator OpenLineup()
+    {
+        app.ShowPage(AppFrame.IndexOf("clubs"), new TeamPage(app, "t", 1, fromHome: true));
+        yield return Until(() => root.Q<DropdownField>("slot-2") != null && Find("Save") != null);
+    }
+
+    [UnityTest]
+    public IEnumerator DraftSurvivesTabsAndOtherPagesButDiscardNeedsConfirmation()
+    {
+        SetUpLineup();
+        yield return OpenLineup();
+        var pick = root.Q<DropdownField>("slot-2");
+        Assert.IsFalse(Find("Save").enabledSelf);
+        pick.index = 2;
+        Assert.IsTrue(Find("Save").enabledSelf);
+        Press(Find("Players"));
+        Press(Find("Tactics"));
+        Assert.AreSame(pick, root.Q<DropdownField>("slot-2"));
+        Assert.AreEqual(2, pick.index);
+        app.Open("/players/9");
+        yield return Until(() => Find("Release") != null);
+        yield return OpenLineup();
+        Assert.AreEqual("Unsaved draft restored", root.Q<Label>(className: "draft-message").text);
+        Assert.AreEqual(2, root.Q<DropdownField>("slot-2").index);
+        Press(Find("Discard"));
+        Press(Find("Keep editing"));
+        yield return null;
+        Assert.AreEqual(2, root.Q<DropdownField>("slot-2").index);
+        Press(Find("Discard"));
+        Press(Find("Discard changes"));
+        yield return Until(() => root.Q<DropdownField>("slot-2")?.index == 1);
+        Assert.IsFalse(offline.Calls.Any(c => c.StartsWith("PUT")));
+    }
+
+    [UnityTest]
+    public IEnumerator AFailedSaveKeepsTheDraftAndAPendingSaveCannotSubmitTwice()
+    {
+        SetUpLineup();
+        yield return OpenLineup();
+        const string key = "PUT /teams/t/tactics";
+        var pick = root.Q<DropdownField>("slot-2");
+        pick.index = 2;
+        offline.Fail.Add(key);
+        Press(Find("Save"));
+        yield return Until(() => offline.Calls.Contains(key) && Find("Save")?.enabledInHierarchy == true);
+        Assert.AreEqual(2, pick.index);
+        var body = Newtonsoft.Json.Linq.JObject.Parse(offline.LastTactics);
+        Assert.AreEqual("stay", (string)body["players"][0]["instruction_id"]);
+        Assert.AreEqual("3", (string)body["players"][1]["player_id"]);
+        offline.Fail.Clear();
+        offline.HoldSave = new TaskCompletionSource<HttpResponseMessage>();
+        Press(Find("Save"));
+        yield return Until(() => offline.Calls.Count(c => c == key) == 2);
+        Assert.IsFalse(Find("Saving…").enabledSelf);
+        Assert.IsFalse(pick.enabledInHierarchy);
+        offline.HoldSave.SetResult(new HttpResponseMessage(HttpStatusCode.OK)
+            { Content = new StringContent("{\"id\":\"t\"}") });
+        yield return Until(() => pick.enabledInHierarchy);
+        Assert.IsFalse(Find("Save").enabledSelf);
+        Assert.AreEqual(2, offline.Calls.Count(c => c == key));
+    }
+
+    [UnityTest]
+    public IEnumerator ChangedServerTacticsRequireAnExplicitChoiceBeforeReplacement()
+    {
+        SetUpLineup();
+        yield return OpenLineup();
+        root.Q<DropdownField>("slot-2").index = 2;
+        offline.Replies["GET /teams/t"] = offline.Replies["GET /teams/t"].Replace("'steady'", "'attack'");
+        yield return OpenLineup();
+        StringAssert.Contains("elsewhere", root.Q<Label>(className: "draft-message").text);
+        Press(Find("Save"));
+        Assert.NotNull(Find("Replace tactics"));
+        Press(Find("Keep editing"));
+        yield return null;
+        Assert.IsFalse(offline.Calls.Any(c => c.StartsWith("PUT")));
+        Assert.AreEqual(2, root.Q<DropdownField>("slot-2").index);
+    }
+
+    [UnityTest]
+    public IEnumerator PickingAnotherStarterSwapsThePairAndNeverPostsADuplicate()
+    {
+        SetUpLineup();
+        yield return OpenLineup();
+        var keeper = root.Q<DropdownField>("slot-1");
+        var forward = root.Q<DropdownField>("slot-2");
+        Assert.IsTrue(forward.ClassListContains("unfit"));
+        StringAssert.Contains("Swap", keeper.formatListItemCallback(keeper.choices[1]));
+        StringAssert.Contains("Rest", keeper.choices[1]);
+        keeper.index = 1;
+        Assert.AreEqual(0, forward.index);
+        Assert.IsTrue(keeper.ClassListContains("unfit"));
+        Assert.IsFalse(forward.ClassListContains("unfit"));
+        Assert.AreEqual("1", forward.Q<Label>(className: "kit-number").text);
+        StringAssert.Contains("swapped", root.Q<Label>(className: "draft-message").text);
+        offline.Replies["PUT /teams/t/tactics"] = "{'id':'t'}";
+        Press(Find("Save"));
+        yield return Until(() => offline.LastTactics != null && Find("Save") != null);
+        var body = Newtonsoft.Json.Linq.JObject.Parse(offline.LastTactics);
+        Assert.AreEqual("2", (string)body["players"][0]["player_id"]);
+        Assert.AreEqual("1", (string)body["players"][1]["player_id"]);
+        Assert.AreEqual("stay", (string)body["players"][1]["instruction_id"]);
+        Assert.AreEqual("striker", (string)body["players"][1]["role_id"]);
+        forward.index = forward.choices.Count - 1;
+        Assert.AreEqual(-1, forward.index);
+        forward.index = 1;
+        Assert.AreEqual(-1, keeper.index);
+        Assert.AreEqual("9", forward.Q<Label>(className: "kit-number").text);
+    }
+
+    [UnityTest]
+    public IEnumerator ADepartedStarterMustBeClearedOrReplacedBeforeSaving()
+    {
+        SetUpLineup();
+        yield return OpenLineup();
+        root.Q<DropdownField>("slot-2").index = 2;
+        offline.Replies["GET /teams/t/players"] = offline.Replies["GET /teams/t/players"].Replace("'id':'3'", "'id':'4'");
+        yield return OpenLineup();
+        Assert.IsFalse(Find("Save").enabledSelf);
+        StringAssert.Contains("unavailable", root.Q<Label>(className: "draft-message").text);
+        root.Q<DropdownField>("slot-2").index = 2;
+        Assert.IsTrue(Find("Save").enabledSelf);
+    }
+
+    [UnityTest]
+    public IEnumerator PlannerReadsTheConfiguredPayoutAndKeepsTheListAndDropdownInSync()
+    {
+        SetUpLineup();
+        offline.Replies["GET /config/drills"] = "{'max_minutes':8,'tokens_when_met_item':'skill'," +
+            "'purposes':[{'id':'p','name':'Passing','objective':'30 passes'}," +
+            "{'id':'s','name':'Shooting','objective':'6 goals'}]}";
+        offline.Replies["GET /prices"] = "{'earnings':{'skill':{'win':27},'drill':{'win':15}}}";
+        app.ShowPage(7, new TeamPage(app, "t", 3));
+        yield return Until(() => root.Q<Label>("drill-reward")?.text.Contains("27 Tokens") == true);
+        StringAssert.Contains("Atlas FC", root.Q<Label>("drill-reward").text);
+        Assert.AreEqual("Up to 8 min", root.Q<Label>(className: "drill-duration").text);
+        Assert.IsFalse(Find("Run the drill").enabledSelf);
+        var pick = root.Q<DropdownField>("drill-purpose");
+        pick.index = 1;
+        Assert.AreEqual("6 goals", root.Q<Label>(className: "drill-objective").text);
+        Assert.IsTrue(root.Query<Button>(className: "choice").ToList()[1].ClassListContains("on"));
+        Assert.IsTrue(Find("Run the drill").enabledSelf);
+        Press(root.Q<Button>(className: "choice"));
+        Assert.AreEqual("Passing", pick.value);
+        Assert.AreEqual("30 passes", root.Q<Label>(className: "drill-objective").text);
+        Assert.IsTrue(offline.Calls.All(key => key.StartsWith("GET ")));
+    }
+
+    [UnityTest]
+    public IEnumerator UnavailableEarningsDoNotBlockDrillsOrInventAReward()
+    {
+        SetUpLineup();
+        offline.Replies["GET /config/drills"] = "{'tokens_when_met_item':'drill'," +
+            "'purposes':[{'id':'p','name':'Passing','objective':'30 passes'}]}";
+        offline.Fail.Add("GET /prices");
+        app.ShowPage(7, new TeamPage(app, "t", 3));
+        yield return Until(() => offline.Calls.Contains("GET /prices"));
+        Press(root.Q<Button>(className: "choice"));
+        Assert.IsTrue(Find("Run the drill").enabledSelf);
+        Assert.IsFalse(root.Q<Label>("drill-reward").text.Any(char.IsDigit));
+    }
+
+    [UnityTest]
+    public IEnumerator SameCountryTeamsKeepDistinctBadgesOnHomeAndSchedule()
+    {
+        offline.Replies["GET /clubs"] = "[" + offline.Replies["GET /clubs/c"] + "]";
+        offline.Replies["GET /fixtures"] = "[{'id':'m','status':'scheduled','kind':'league'," +
+            "'home_team_id':'t','home_name':'Atlas FC','home_country':'ES'," +
+            "'away_team_id':'n','away_name':'North City','away_country':'ES'}]";
+        app.Open("/clubs");
+        yield return Until(() => root.Q(className: "club-initials") != null);
+        string[] Initials() => root.Query<Label>(className: "club-initials").ToList().Select(l => l.text).ToArray();
+        CollectionAssert.AreEqual(new[] { "AT", "NC" }, Initials());
+        Press(Find("home-matches"));
+        yield return Until(() => root.Q(className: "team-agenda") != null);
+        CollectionAssert.AreEqual(new[] { "AT", "NC" }, Initials());
+        Assert.IsNull(TeamFlag.Club(null, "Bot", null, true).Q(className: "club-initials"));
+        Assert.IsFalse(offline.Calls.Contains("GET /teams/n"));
+    }
+
+    [UnityTest]
+    public IEnumerator TrainingUsesOnlyFitStartersAndAcceptsExactlyTenPercent()
+    {
+        SetUpLineup();
+        offline.Replies["GET /teams/t/players"] = offline.Replies["GET /teams/t/players"]
+            .Replace("800000000", "100000000").Replace("50000000", "99999999");
+        offline.Replies["GET /config/drills"] = "{'purposes':[{'id':'p','name':'Passing','objective':'30 passes'}]}";
+        offline.Replies["POST /drills"] = "{'id':'d','purpose_id':'p','state':'settled','met':true,'successes':30,'attempts':40}";
+        app.ShowPage(AppFrame.IndexOf("clubs"), new TeamPage(app, "t", 3));
+        yield return Until(() => Find("Run the drill") != null);
+        var boxes = root.Query<Toggle>(className: "choice-box").ToList();
+        CollectionAssert.AreEqual(new[] { true, false, false }, boxes.Select(b => b.value));
+        Assert.IsFalse(boxes[1].enabledInHierarchy);
+        Assert.AreEqual("10%", boxes[0].Q<Label>(className: "numeric").text);
+        Assert.AreEqual("<10%", boxes[1].Q<Label>(className: "numeric").text);
+        Press(root.Q<Button>(className: "choice"));
+        Press(Find("All fit"));
+        CollectionAssert.AreEqual(new[] { true, false, true }, boxes.Select(b => b.value));
+        Press(Find("Clear"));
+        Assert.IsFalse(Find("Run the drill").enabledSelf);
+        Press(Find("Starters"));
+        CollectionAssert.AreEqual(new[] { true, false, false }, boxes.Select(b => b.value));
+        Press(Find("Run the drill"));
+        yield return Until(() => offline.LastDrill != null);
+        var body = Newtonsoft.Json.Linq.JObject.Parse(offline.LastDrill);
+        Assert.AreEqual("p", (string)body["purpose_id"]);
+        CollectionAssert.AreEqual(new[] { "1" }, body["player_ids"].ToObject<string[]>());
+    }
+
+    void SetUpWallet(bool recurring = false)
+    {
+        offline.Replies["GET /clubs"] = "[" + offline.Replies["GET /clubs/c"] + "]";
+        offline.Replies["GET /wallet"] = "{'wallet':{'total':3000,'earned':2500,'bought':500}," +
+            "'clubs':[{'club_id':'c','total':750,'earned':150,'bought':600}]" +
+            (recurring ? ",'plan':{'amount_eur':20,'status':'active'}" : "") + "}";
+        offline.Replies["GET /prices"] = "{'min_purchase_eur':5,'max_purchase_eur':200,'tokens_per_eur':100}";
+        offline.Replies["POST /transfers"] = offline.Replies["GET /wallet"];
+    }
+
+    [UnityTest]
+    public IEnumerator MalformedAmountsStayVisibleAndNeverBecomeARequest()
+    {
+        SetUpWallet();
+        app.Open("/wallet");
+        yield return Until(() => Find("Invest") != null);
+        var euros = root.Q<TextField>("euros");
+        var tokens = root.Q<TextField>("transfer-amount");
+        foreach (string value in new[] { "10.5", "-10", "10,5", "1e2", "+50", "5 0", "0", "9223372036854775808" })
+        {
+            euros.value = tokens.value = value;
+            Assert.AreEqual(value, euros.value);
+            Assert.AreEqual(value, tokens.value);
+            Assert.IsFalse(Find("Invest").enabledSelf);
+            Assert.IsFalse(Find("Set as monthly").enabledSelf);
+            Assert.IsFalse(Find("Review transfer").enabledSelf);
+        }
+        euros.value = "201";
+        Assert.IsFalse(Find("Invest").enabledSelf);
+        euros.value = "200";
+        Assert.IsTrue(Find("Invest").enabledSelf);
+        Assert.IsNull(Find("Stop monthly"));
+        Press(Find("Invest"));
+        Press(Find("Go back"));
+        yield return Until(() => Find("Invest") != null);
+        Press(Find("Set as monthly"));
+        Assert.NotNull(Find("Start monthly"));
+        Press(Find("Go back"));
+        yield return Until(() => Find("Set as monthly") != null);
+        Assert.IsTrue(offline.Calls.All(key => key.StartsWith("GET ")));
+    }
+
+    [UnityTest]
+    public IEnumerator ConfirmedTransferBindsTheTypeBalanceClubAndDirection()
+    {
+        SetUpWallet();
+        app.Open("/wallet");
+        yield return Until(() => Find("Review transfer") != null);
+        Assert.IsNull(root.Q<DropdownField>("transfer-club"));
+        var tokens = root.Q<TextField>("transfer-amount");
+        tokens.value = "600";
+        root.Q<DropdownField>("transfer-type").index = 1;
+        Assert.IsFalse(Find("Review transfer").enabledSelf, "Only 500 bought Tokens are in the Wallet.");
+        root.Q<DropdownField>("transfer-direction").index = 1;
+        Press(Find("Review transfer"));
+        var detail = root.Q<ConfirmDialog>().Q<Label>(className: "muted").text;
+        StringAssert.Contains("Atlas FC to Wallet", detail);
+        StringAssert.Contains("600 bought", detail);
+        StringAssert.Contains("Wallet  ·  3,600 Tokens", detail);
+        StringAssert.Contains("Atlas FC  ·  150 Tokens", detail);
+        Press(Find("Go back"));
+        yield return Until(() => Find("Review transfer") != null);
+        Assert.IsFalse(offline.Calls.Contains("POST /transfers"));
+        Press(Find("Review transfer"));
+        Press(Find("Move Tokens"));
+        yield return Until(() => offline.Bodies.ContainsKey("POST /transfers") && root.Q<TextField>("transfer-amount")?.value == "");
+        var sent = Newtonsoft.Json.Linq.JObject.Parse(offline.Bodies["POST /transfers"]);
+        Assert.AreEqual("wallet", (string)sent["to"]);
+        Assert.AreEqual("c", (string)sent["club_id"]);
+        Assert.AreEqual(600L, (long)sent["bought"]);
+        Assert.Zero((long)sent["earned"]);
+        Assert.AreEqual(1, offline.Calls.Count(key => key == "POST /transfers"));
+    }
+
+    [UnityTest]
+    public IEnumerator MonthlyPlanCancellationAndLostTransferResponsesAreSafe()
+    {
+        SetUpWallet(recurring: true);
+        offline.Fail.Add("POST /transfers");
+        app.Open("/wallet");
+        yield return Until(() => Find("Stop monthly") != null);
+        Assert.IsNull(Find("Set as monthly"));
+        Press(Find("Stop monthly"));
+        Press(Find("Keep plan"));
+        yield return Until(() => Find("Stop monthly") != null);
+        Assert.IsFalse(offline.Calls.Any(c => c.StartsWith("DELETE ")));
+        root.Q<TextField>("transfer-amount").value = "10";
+        Press(Find("Review transfer"));
+        Press(Find("Move Tokens"));
+        yield return Until(() => Find("Refresh balances") != null);
+        Assert.IsFalse(root.Q<TextField>("transfer-amount").enabledInHierarchy);
+        Press(Find("Refresh balances"));
+        yield return Until(() => Find("Refresh balances") == null);
+        Assert.AreEqual(1, offline.Calls.Count(c => c == "POST /transfers"));
+    }
+
+    [UnityTest]
+    public IEnumerator LoanDaysAndListingPriceUseTheServiceLimits()
+    {
+        app.Open("/players/9");
+        yield return Until(() => Find("List for loan") != null);
+        Press(Find("List for loan"));
+        var form = root.Q<FormDialog>();
+        var submit = Find("List for loan", form);
+        var fields = form.Query<TextField>().ToList();
+        fields.First().value = "50.5";
+        Assert.IsFalse(submit.enabledSelf);
+        fields.First().value = "10000001";
+        Assert.IsFalse(submit.enabledSelf);
+        fields.First().value = "10000000";
+        Assert.IsTrue(submit.enabledSelf);
+        fields.Last().value = "366";
+        Assert.IsFalse(submit.enabledSelf);
+        fields.Last().value = "365";
+        Assert.IsTrue(submit.enabledSelf);
+        Press(Find("Cancel", form));
+        Assert.IsTrue(offline.Calls.All(c => c.StartsWith("GET ")));
+    }
+
+    [UnityTest]
+    public IEnumerator InvestmentConfirmationsBindAmountAndFrequency()
+    {
+        SetUpWallet();
+        const string checkout = "POST /investments/checkout", plan = "PUT /investments/plan";
+        offline.Replies[checkout] = "{'purchase_id':'fake','fake':true,'tokens':500}";
+        offline.Replies["POST /investments/fake-pay"] = "{'tokens':500}";
+        offline.Replies[plan] = "{'status':'pending','amount_eur':25}";
+        app.Open("/wallet");
+        yield return Until(() => Find("Invest") != null);
+        var euros = root.Q<TextField>("euros");
+        euros.value = "5";
+        Press(Find("Invest"));
+        Assert.IsFalse(offline.Calls.Contains(checkout));
+        Press(Find("Continue"));
+        yield return Until(() => offline.Calls.Contains("POST /investments/fake-pay") && euros.panel == null);
+        Assert.AreEqual(5L, (long)Newtonsoft.Json.Linq.JObject.Parse(offline.Bodies[checkout])["amount_eur"]);
+        Assert.IsFalse(offline.Calls.Contains(plan));
+        root.Q<TextField>("euros").value = "25";
+        Press(Find("Set as monthly"));
+        Press(Find("Start monthly"));
+        yield return Until(() => offline.Bodies.ContainsKey(plan));
+        Assert.AreEqual(25L, (long)Newtonsoft.Json.Linq.JObject.Parse(offline.Bodies[plan])["amount_eur"]);
+        Assert.AreEqual(1, offline.Calls.Count(key => key == plan));
+        Assert.AreEqual(1, offline.Calls.Count(key => key == checkout));
+    }
+
+    [UnityTest]
+    public IEnumerator OpenCupShowsVerifiedPriceAndRemainingPlacesBeforeAnyPayment()
+    {
+        SetUpWallet();
+        offline.Replies["GET /countries"] = "[]";
+        offline.Replies["GET /cups"] = "[{'id':'full','status':'open','name':'Full','entries':16,'max_entries':16}," +
+            "{'id':'new','status':'open','name':'New','entries':12,'max_entries':16,'fee_item':'cup_entry'}]";
+        offline.Replies["GET /prices"] = "{'prices':{'cup_entry':350}}";
+        app.ShowPage(4, new LeaguesPage(app, "ES", cups: true));
+        yield return Until(() => root.Query<Label>().ToList().Any(l => l.text == "Entry · 350 Tokens"));
+        var first = root.Q(className: "cup-card");
+        Assert.IsTrue(first.Query<Label>().ToList().Any(l => l.text.Contains("4 places left")));
+        Assert.AreEqual(1, root.Query<Button>().ToList().Count(b => b.text == "Review entry"));
+        Assert.IsTrue(offline.Calls.All(key => key.StartsWith("GET ")));
+    }
+
+    [UnityTest]
+    public IEnumerator PendingBidSurvivesBrowsingAndOpensBeforeListingsWithoutOffers()
+    {
+        SetUpMarket();
+        const string key = "GET /market/listings";
+        offline.Replies[key] = "[{'id':'empty','seller_club_id':'c','player_name':'Other','status':'open','price':900}," +
+            offline.Replies[key].Substring(1);
+        offline.Replies["GET /market/listings/empty/offers"] = "[]";
+        app.Open("/market");
+        yield return Until(() => Find("market-sales") != null);
+        Press(Find("market-sales"));
+        yield return Until(() => Find("Accept") != null);
+        var first = root.Q(className: "listing-offers").Q<Foldout>();
+        Assert.IsTrue(first.value);
+        StringAssert.Contains("650 Tokens", first.text);
+        app.Open("/market");
+        yield return Until(() => Find("market-sales") != null);
+        Assert.IsTrue(Find("market-sales").ClassListContains("pending-bids"));
+        Assert.AreEqual(1, offline.Calls.Count(call => call == "GET /market/listings/mine/offers"));
+        Assert.IsTrue(offline.Calls.All(call => call.StartsWith("GET ")));
+    }
+
+    [UnityTest]
+    public IEnumerator FasterBidsAppearBeforeASlowListingAndOnlyVerifiedTotalsAreNumbered()
+    {
+        SetUpMarket();
+        const string key = "GET /market/listings";
+        offline.Replies[key] = "[{'id':'slow','seller_club_id':'c','player_name':'Other','status':'open','price':900}," +
+            offline.Replies[key].Substring(1);
+        offline.Replies["GET /clubs/b"] = "{'id':'b','name':'North City'}";
+        offline.HoldListing = new TaskCompletionSource<HttpResponseMessage>();
+        app.Open("/market");
+        yield return Until(() => Find("market-sales") != null);
+        Press(Find("market-sales"));
+        yield return Until(() => root.Q<Label>(className: "bid-buyer")?.text.Contains("North City") == true);
+        Assert.IsTrue(offline.Calls.Contains("GET /market/listings/slow/offers"));
+        Assert.AreEqual("!", root.Q<Label>(className: "bid-total").text);
+        Assert.NotNull(Find("Accept"));
+        offline.HoldListing.SetResult(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent("[{'id':'two','price':740,'buyer_club_id':'b','status':'open'}]".Replace((char)39, (char)34))
+        });
+        yield return Until(() => root.Q<Label>(className: "bid-total").text == "2");
+        Assert.AreEqual(2, root.Query<Button>().ToList().Count(b => b.text == "Accept"));
+        Assert.AreEqual(1, offline.Calls.Count(c => c == "GET /clubs/b"));
+        Press(Find("Accept"));
+        StringAssert.Contains("North City", root.Q<ConfirmDialog>().Q<Label>(className: "muted").text);
+        Press(Find("Go back"));
+        yield return null;
+        Press(Find("Sent"));
+        Assert.AreEqual(DisplayStyle.None, root.Q(className: "received-bids").style.display.value);
+        Press(Find("Received"));
+        Assert.AreEqual(2, root.Query<Button>().ToList().Count(b => b.text == "Accept"));
+        Assert.IsTrue(offline.Calls.All(c => c.StartsWith("GET ")));
+    }
+
+    [UnityTest]
+    public IEnumerator APartialInboxKeepsThePendingSignalUntilRetryConfirmsZeroOffers()
+    {
+        SetUpMarket();
+        const string key = "GET /market/listings/mine/offers";
+        app.Open("/clubs");
+        yield return Until(() => root.Q(className: "home-offers")?.childCount > 0);
+        offline.Fail.Add(key);
+        app.ShowPage(5, new MarketPage(app, "mine"));
+        yield return Until(() => Find("Sam Park · Retry offers") != null);
+        Assert.AreEqual("!", root.Q<Label>(className: "bid-total").text);
+        Assert.IsNull(Find("Accept"));
+        offline.Fail.Remove(key);
+        offline.Replies[key] = "[]";
+        Press(Find("Sam Park · Retry offers"));
+        yield return Until(() => root.Q<Label>(className: "inbox-status")?.text == "No open offers.");
+        Assert.AreEqual(DisplayStyle.None, root.Q<Label>(className: "bid-total").style.display.value);
+        Assert.IsFalse(Find("market-sales").ClassListContains("pending-bids"));
+    }
+
+    [UnityTest]
+    public IEnumerator CappedListingsShowPresenceWithoutClaimingAnExactCount()
+    {
+        SetUpMarket();
+        const string key = "GET /market/listings";
+        var more = Enumerable.Range(0, 198).Select(i =>
+            "{'id':'other" + i + "','seller_club_id':'other','status':'open','price':900,'player_name':'Other'}");
+        offline.Replies[key] = "[" + string.Join(",", more) + "," + offline.Replies[key].Substring(1);
+        app.ShowPage(5, new MarketPage(app, "mine"));
+        yield return Until(() => root.Q<Label>(className: "inbox-status")?.text.Contains("latest market") == true);
+        Assert.AreEqual("!", root.Q<Label>(className: "bid-total").text);
+        Assert.AreEqual(1, offline.Calls.Count(c => c.EndsWith("/offers")));
+        Assert.NotNull(Find("Accept"));
+    }
+
+    void SetUpMarket()
+    {
+        SetUpWallet();
+        offline.Replies["GET /market/listings"] = "[{'id':'l','seller_club_id':'other','player_name':'Alex Costa'," +
+            "'player_id':'9','status':'open','price':900,'kind':'loan','loan_days':30}," +
+            "{'id':'mine','seller_club_id':'c','player_name':'Sam Park','status':'open','price':700,'kind':'sale'}]";
+        offline.Replies["GET /market/listings/mine/offers"] = "[{'id':'offer','price':650,'status':'open','buyer_club_id':'b'}]";
+        offline.Replies["POST /market/listings/l/offers"] = "{'id':'sent','status':'open','price':900,'buyer_club_id':'c'}";
+    }
+
+    [UnityTest]
+    public IEnumerator ChangedFundingRequiresReviewBeforeAnyWalletMovement()
+    {
+        SetUpMarket();
+        app.Open("/market");
+        yield return Until(() => Find("Offer") != null);
+        Press(Find("Offer"));
+        yield return Until(() => Find("Review offer")?.enabledSelf == true);
+        Assert.IsNull(root.Q<PaymentDialog>().Q<DropdownField>());
+        Assert.IsNull(Find("Pay"));
+        StringAssert.Contains("150 Tokens", root.Q<Label>(className: "funding-note").text);
+        Press(Find("Review offer"));
+        var detail = root.Q<ConfirmDialog>().Q<Label>(className: "muted").text;
+        foreach (var phrase in new[] { "Alex Costa", "30 days", "Atlas FC", "150 Tokens" })
+            StringAssert.Contains(phrase, detail);
+        offline.Replies["GET /wallet"] = offline.Replies["GET /wallet"].Replace("750", "700").Replace("600", "550");
+        Press(Find("Send offer"));
+        yield return Until(() => Find("Review offer")?.enabledSelf == true &&
+            root.Q<Label>(className: "funding-note").text.Contains("200 Tokens"));
+        Assert.IsTrue(offline.Calls.All(key => key.StartsWith("GET ")));
+        Press(Find("Cancel"));
+        Assert.IsNull(root.Q<PaymentDialog>());
+    }
+
+    [UnityTest]
+    public IEnumerator FundedOfferPostsOnlyToTheMarketAndShowsPendingInsteadOfPurchase()
+    {
+        SetUpMarket();
+        offline.Replies["GET /wallet"] = offline.Replies["GET /wallet"].Replace("750", "900").Replace("600", "750");
+        app.Open("/market");
+        yield return Until(() => Find("Offer") != null);
+        Press(Find("Offer"));
+        yield return Until(() => Find("Review offer")?.enabledSelf == true);
+        Assert.IsNull(root.Q<Label>(className: "funding-note"));
+        Press(Find("Review offer"));
+        Press(Find("Go back"));
+        yield return null;
+        Assert.IsTrue(offline.Calls.All(key => key.StartsWith("GET ")));
+        Press(Find("Review offer"));
+        Press(Find("Send offer"));
+        yield return Until(() => Find("Offer sent") != null);
+        Assert.IsFalse(Find("Offer sent").enabledSelf);
+        string offer = offline.Calls.Single(c => c.StartsWith("POST "));
+        Assert.AreEqual("POST /market/listings/l/offers", offer);
+        var body = Newtonsoft.Json.Linq.JObject.Parse(offline.Bodies[offer]);
+        Assert.AreEqual(900L, (long)body["price"]);
+        Assert.AreEqual("c", (string)body["club_id"]);
+    }
+
+    [UnityTest]
+    public IEnumerator SellerSeesTheActualBidAndFeeBeforeAcceptingOrWithdrawing()
+    {
+        SetUpMarket();
+        app.Open("/market");
+        yield return Until(() => Find("Withdraw") != null);
+        Press(Find("Withdraw"));
+        Press(Find("Keep listed"));
+        yield return null;
+        Press(Find("market-sales"));
+        root.Q<Foldout>().value = true;
+        yield return Until(() => Find("Accept") != null);
+        Press(Find("Accept"));
+        string detail = root.Q<ConfirmDialog>().Q<Label>(className: "muted").text;
+        StringAssert.Contains("Sam Park", detail);
+        StringAssert.Contains("650 Tokens", detail);
+        StringAssert.Contains("5%", detail);
+        StringAssert.Contains("32 Tokens", detail);
+        StringAssert.Contains("618 Tokens", detail);
+        Press(Find("Go back"));
+        yield return null;
+        Assert.IsTrue(offline.Calls.All(key => key.StartsWith("GET ")));
+    }
+
+    [UnityTest]
+    public IEnumerator OfferFundsOnlyTheApprovedDifferenceAndRechecksBeforeSending()
+    {
+        SetUpMarket();
+        offline.AfterTransfer = "{'wallet':{'total':2850,'earned':2350,'bought':500}," +
+            "'clubs':[{'club_id':'c','total':900,'earned':300,'bought':600}]}";
+        app.Open("/market");
+        yield return Until(() => Find("Offer") != null);
+        Press(Find("Offer"));
+        yield return Until(() => Find("Review offer")?.enabledSelf == true);
+        Press(Find("Review offer"));
+        Press(Find("Send offer"));
+        yield return Until(() => Find("Offer sent") != null);
+        var calls = offline.Calls.ToList();
+        var i = calls.IndexOf("POST /transfers");
+        Assert.Greater(i, 0);
+        Assert.AreEqual("GET /wallet", calls[i + 1]);
+        Assert.AreEqual("POST /market/listings/l/offers", calls[i + 2]);
+        var transfer = Newtonsoft.Json.Linq.JObject.Parse(offline.Bodies["POST /transfers"]);
+        Assert.AreEqual(150L, (long)transfer["earned"]);
+        Assert.AreEqual("club", (string)transfer["to"]);
+        Assert.AreEqual("c", (string)transfer["club_id"]);
+        app.Open("/clubs");
+        yield return Until(() => Find("home-players") != null);
+        app.Open("/market");
+        yield return Until(() => Find("Offer sent") != null);
+        Assert.NotNull(root.Q<Foldout>("outgoing"));
+        Assert.IsTrue(root.Q<Foldout>("outgoing").Query<Label>().ToList().Any(l => l.text?.Contains("Awaiting seller") == true));
+        Assert.AreEqual(2, offline.Calls.Count(c => c.StartsWith("POST ")));
+    }
+
+    [UnityTest]
+    public IEnumerator ScoutingFiltersStayLocalAndPreviewHasNoSquadActions()
+    {
+        SetUpMarket();
+        app.Open("/market");
+        yield return Until(() => Find("preview-l") != null);
+        var search = root.Q<TextField>("market-search");
+        search.value = "COSTA";
+        Assert.IsNull(Find("Withdraw"));
+        Press(Find("Sales"));
+        Assert.NotNull(Find("Clear filters"));
+        Press(Find("Clear filters"));
+        Assert.NotNull(Find("Withdraw"));
+        Press(Find("Loans"));
+        Assert.IsNull(Find("Withdraw"));
+        Assert.AreEqual(1, offline.Calls.Count(c => c == "GET /market/listings"));
+        Assert.IsFalse(offline.Calls.Contains("GET /players/9"));
+        var opener = Find("preview-l");
+        Press(opener);
+        yield return Until(() => root.Q(className: "scout-stats") != null);
+        Assert.IsNull(Find("Release"));
+        Assert.IsNull(Find("List for sale"));
+        Assert.IsFalse(offline.Calls.Contains("GET /wallet"));
+        Press(Find("Close", AppDialog.Host));
+        yield return null;
+        Assert.AreSame(opener, root.focusController.focusedElement);
+        Assert.IsTrue(Find("Loans").ClassListContains("on"));
+        Press(opener);
+        yield return Until(() => Find("Offer", AppDialog.Host) != null);
+        Press(Find("Offer", AppDialog.Host));
+        yield return Until(() => Find("Review offer")?.enabledSelf == true);
+        Assert.IsNull(root.Q(className: "scout-stats"));
+        Assert.IsTrue(offline.Calls.All(key => key.StartsWith("GET ")));
+    }
+
+    public sealed class MatchConnection : IMatchStream
+    {
+        public event System.Action<MatchFrame> Frame;
+        public event System.Action<string> Ended;
+        public bool HasEnded { get; private set; }
+        public MatchFrame Next;
+        public void Fail(string reason) { HasEnded = true; Ended?.Invoke(reason); }
+        public void Pump()
+        {
+            if (Next == null) return;
+            var frame = Next;
+            Next = null;
+            Frame?.Invoke(frame);
+        }
+        public void Dispose() { }
+    }
+
+    public sealed class MatchConnections : ILiveApi
+    {
+        public MatchConnection Active;
+        public uint Position, Rate;
+        public int Opens, Delayed;
+        public IMatchStream Watch(string matchId) { Opens++; return Active = new MatchConnection(); }
+        public IMatchStream WatchDelayed(string matchId) { Delayed++; return Watch(matchId); }
+        public IMatchStream Replay(string matchId, uint fromTick, uint speed)
+        {
+            Position = fromTick;
+            Rate = speed;
+            return Watch(matchId);
+        }
+
+        public P11Source Create(bool replay, bool delayed = false)
+        {
+            var previous = ViewerContext.Live;
+            try
+            {
+                ViewerContext.Live = this;
+                return P11Source.For("m", replay, delayed, "Atlas FC", "Rivermere");
+            }
+            finally { ViewerContext.Live = previous; }
+        }
+    }
+
+    [Test]
+    public void ReplayRetryKeepsSpeedAndPositionAndIgnoresDisconnectedStreams()
+    {
+        var connections = new MatchConnections();
+        var source = connections.Create(true);
+        var run = source.Run();
+        Assert.IsTrue(run.MoveNext());
+        source.Seek(123400);
+        source.Speed = 4;
+        var failed = connections.Active;
+        failed.Fail("disconnected");
+        Assert.IsTrue(run.MoveNext());
+        Assert.IsNotNull(source.Error);
+        source.Retry();
+        Assert.AreEqual(1234u, connections.Position);
+        Assert.AreEqual(4u, connections.Rate);
+        failed.Fail("late failure");
+        failed.Next = new MatchFrame { Tick = 1 };
+        failed.Pump();
+        Assert.IsNull(source.Latest);
+        Assert.IsNull(source.Error);
+        connections.Active.Next = new MatchFrame { Tick = 1240, ClockMs = 124000, Phase = Phase.FirstHalf };
+        Assert.IsTrue(run.MoveNext());
+        Assert.IsNotNull(source.Sample(0));
+        connections.Active.Fail("connection lost again");
+        source.Retry();
+        Assert.AreEqual(1240u, connections.Position);
+        connections.Active.Next = new MatchFrame { Tick = 9000, Phase = Phase.Finished };
+        Assert.IsTrue(run.MoveNext());
+        connections.Active.Fail(null);
+        Assert.IsNull(source.Error);
+        Assert.IsTrue(run.MoveNext());
+        source.Seek(0);
+        connections.Active.Next = new MatchFrame { Tick = 0 };
+        Assert.IsTrue(run.MoveNext());
+        Assert.Zero(source.Latest.Tick);
+        source.Stop();
+        Assert.IsFalse(run.MoveNext());
+    }
+
+    [UnityTest]
+    public IEnumerator EmptyLiveFeedOffersSafeRetryAndBackWithoutLeakingRawErrors()
+    {
+        var previous = ViewerContext.Inspected;
+        var connections = new MatchConnections();
+        var source = connections.Create(false, delayed: true);
+        var run = source.Run();
+        bool back = false;
+        var viewer = new ViewerOverlay(() => source, () => back = true);
+        root.Add(viewer);
+        try
+        {
+            viewer.Open(new MatchInfo { MatchId = "m", HomeName = "Atlas FC", AwayName = "Rivermere" }, false);
+            run.MoveNext();
+            connections.Active.Fail(null);
+            var prompt = viewer.Q(className: "viewer-recovery");
+            yield return Until(() => prompt.style.display == DisplayStyle.Flex);
+            Press(Find("Retry", prompt));
+            Assert.AreEqual(2, connections.Delayed);
+            Assert.AreEqual(DisplayStyle.None, prompt.style.display.value);
+            connections.Active.Fail("private transport detail");
+            yield return Until(() => prompt.style.display == DisplayStyle.Flex);
+            Assert.IsFalse(viewer.Query<Label>().ToList().Any(l => l.text?.Contains("private transport") == true));
+            Press(Find("Back", prompt));
+            Assert.IsTrue(back);
+            Assert.AreEqual(2, connections.Opens);
+        }
+        finally
+        {
+            source.Stop();
+            viewer.RemoveFromHierarchy();
+            ViewerContext.Inspected = previous;
+        }
+    }
+
+    [UnityTest]
+    public IEnumerator SignInValidatesLocallyAndLeavesTheSelectedAddressUntouched()
+    {
+        // Use an unconfigured app. Validation must stop before any credential request.
+        var page = new SignInPage(null, P11App.LocalServer, "Couldn’t restore your session.");
+        root.Add(page);
+        var error = page.Q<Label>("signin-error");
+        var fields = page.Query<TextField>().ToList();
+        var login = fields[0];
+        var password = fields[1];
+        Assert.AreEqual(P11App.LocalServer, page.Q<DropdownField>().value);
+        StringAssert.Contains("restore", error.text);
+        login.value = " ";
+        Press(Find("Sign in"));
+        StringAssert.Contains("username", error.text);
+        login.value = "coach";
+        Assert.AreEqual(DisplayStyle.None, error.style.display.value);
+        Press(Find("Sign in"));
+        StringAssert.Contains("password", error.text);
+        password.value = "sample";
+        Assert.IsTrue(password.isPasswordField);
+        Press(Find("Show"));
+        Assert.IsFalse(password.isPasswordField);
+        Press(Find("Hide"));
+        Assert.IsTrue(password.isPasswordField);
+        Assert.AreEqual("sample", password.value);
+        yield return null;
+        Assert.GreaterOrEqual(Find("Show").layout.height, 48);
+        Assert.LessOrEqual(Find("Show").worldBound.xMax, 320f);
+    }
+
+    [UnityTest]
+    public IEnumerator SigningOutOfflineClearsLocalStateAndCancelsPendingQuestions()
+    {
+        const string server = "https://offline.invalid";
+        var memory = new MemoryTokenStore();
+        memory.Save(server, "offline-example");
+        var session = new P11Session(server, memory, client);
+        typeof(P11App).GetProperty("Session").SetValue(app, session);
+        app.Open("/players/9");
+        yield return Until(() => Find("Release") != null);
+        var pending = ConfirmDialog.Ask("Discard example?", "Offline test");
+        Assert.IsFalse(pending.IsCompleted);
+        offline.Disconnected = true;
+        app.SignOut();
+        yield return Until(() => pending.IsCompleted && root.Q<SignInPage>() != null);
+        Assert.IsFalse(pending.Result);
+        Assert.IsNull(memory.Load(server));
+        Assert.IsNull(session.AccessToken);
+        Assert.Zero(AppDialog.Host.childCount);
+        Assert.IsNull(root.Q<AppFrame>());
+        Assert.IsFalse(offline.Calls.Any(c => c.StartsWith("POST ")));
+        StringAssert.Contains("confirmed", root.Q<Label>("signin-error").text);
+    }
+
+    [UnityTest]
+    public IEnumerator PaidClubSetupSurvivesNavigationAndAServiceOutage()
+    {
+        offline.Replies["GET /config/countries"] = "[{'code':'ES','name':'Spain'}]";
+        offline.Fail.Add("GET /countries");
+        offline.Replies["GET /wallet"] = "{'wallet':{'total':10500,'earned':10500,'bought':0}}";
+        offline.Replies["POST /clubs"] = "{'saga_id':'s','status':'pending'}";
+        offline.Fail.Add("GET /sagas/s");
+        app.Open("/clubs");
+        yield return Until(() => Find("Create Club") != null);
+        Press(Find("Create Club"));
+        yield return Until(() => Find("Pay")?.enabledSelf == true);
+        var fields = root.Query<TextField>().ToList();
+        fields.First().value = "  Atlas FC ";
+        root.Q<DropdownField>().index = 0;
+        fields.Last().value = " Madrid ";
+        Press(Find("Pay"));
+        yield return Until(() => Find("Pay now") != null);
+        Press(Find("Pay now"));
+        yield return Until(() => root.Query<Label>().ToList().Any(l => l.text.Contains("No need to pay again")));
+        var sent = Newtonsoft.Json.Linq.JObject.Parse(offline.Bodies["POST /clubs"]);
+        Assert.AreEqual("Atlas FC", (string)sent["name"]);
+        Assert.AreEqual("Madrid", (string)sent["city"]);
+        Assert.AreEqual("ES", (string)sent["country"]);
+        Assert.IsNull(Find("Create Club"));
+        Press(Find("Watch matches"));
+        offline.Fail.Clear();
+        offline.Replies["GET /sagas/s"] = "{'state':'running'}";
+        app.Open("/clubs");
+        yield return Until(() => root.Query<Label>().ToList().Any(l => l.text.Contains("Setup is in progress")));
+        Assert.IsNull(Find("Create Club"));
+        offline.Replies["GET /sagas/s"] = "{'state':'done'}";
+        offline.Replies["GET /clubs"] = "[" + offline.Replies["GET /clubs/c"] + "]";
+        Press(Find("Check status"));
+        yield return Until(() => Find("home-players") != null);
+        Press(Find("home-players"));
+        yield return Until(() => root.Query<Label>().ToList().Any(l => l.text.Contains("Park")));
+        Assert.AreEqual(1, offline.Calls.Count(c => c == "POST /clubs"));
+    }
+
+    [UnityTest]
+    public IEnumerator TrainingRestoresProgressIndependentlyAndOnlyConfirmsSettledRewards()
+    {
+        SetUpLineup();
+        offline.Replies["GET /config/drills"] = "{'purposes':[{'id':'p','name':'Passing','objective':'30 passes'}]}";
+        offline.Replies["POST /drills"] = "{'id':'d','purpose_id':'p','state':'running','ends_at':'2026-12-31T12:15:00Z'}";
+        offline.Fail.Add("GET /drills/d");
+        void Drill() => app.ShowPage(AppFrame.IndexOf("clubs"), new TeamPage(app, "t", 3));
+        bool Has(string value) => root.Query<Label>().ToList().Any(l => l.text?.Contains(value) == true);
+        Drill();
+        yield return Until(() => Find("Run the drill") != null);
+        Press(root.Q<Button>(className: "choice"));
+        Press(Find("Run the drill"));
+        yield return Until(() => Has("IN PROGRESS"));
+        Assert.IsNull(Find("Run the drill"));
+        offline.Fail.Add("GET /config/drills");
+        offline.Fail.Add("GET /teams/t/players");
+        Drill();
+        yield return Until(() => Has("IN PROGRESS") && Has("Passing") && offline.Calls.Contains("GET /drills/d") &&
+            root.Q(className: "training-stale")?.style.display.value == DisplayStyle.Flex);
+        Assert.AreEqual(1, offline.Calls.Count(c => c == "GET /config/drills"));
+        var card = root.Q(className: "training-card");
+        offline.Fail.Clear();
+        offline.Replies["GET /drills/d"] = "{'id':'d','state':'finished','met':true,'successes':34,'attempts':40}";
+        Press(Find("Check again"));
+        yield return Until(() => Has("Applying rewards"));
+        Assert.IsTrue(Has("34 of 40"));
+        Assert.IsFalse(Has("club earned Tokens"));
+        Assert.AreSame(card, root.Q(className: "training-card"));
+        offline.Replies["GET /drills/d"] = offline.Replies["GET /drills/d"].Replace("finished","settled");
+        Drill();
+        yield return Until(() => Has("club earned Tokens"));
+        Assert.AreEqual(1, offline.Calls.Count(c => c == "POST /drills"));
+        Assert.AreEqual(3, offline.Calls.Count(c => c == "GET /drills/d"));
+        Press(Find("Plan another drill"));
+        yield return Until(() => Find("Run the drill") != null);
+        Press(Find("‹  Drill progress"));
+        yield return Until(() => Has("club earned Tokens"));
+        Assert.AreEqual(3, offline.Calls.Count(c => c == "GET /drills/d"));
+    }
+
+    [UnityTest]
+    public IEnumerator PlanningAnotherDrillKeepsBothRunningResults()
+    {
+        SetUpLineup();
+        offline.Replies["GET /config/drills"] = "{'purposes':[{'id':'p','name':'Passing','objective':'30 passes'}]}";
+        offline.Replies["POST /drills"] = "{'id':'a','purpose_id':'p','state':'running'}";
+        app.ShowPage(AppFrame.IndexOf("clubs"), new TeamPage(app, "t", 3));
+        yield return Until(() => Find("Run the drill") != null);
+        Press(root.Q<Button>(className: "choice"));
+        Press(Find("Run the drill"));
+        yield return Until(() => Find("Plan another drill")?.enabledSelf == true);
+        Press(Find("Plan another drill"));
+        offline.Replies["POST /drills"] = "{'id':'b','purpose_id':'p','state':'running'}";
+        yield return Until(() => Find("Run the drill")?.enabledSelf == true);
+        Press(Find("Run the drill"));
+        yield return Until(() => root.Query(className: "training-card").ToList().Count == 2);
+        offline.Replies["GET /drills/a"] = "{'id':'a','state':'settled','met':false,'successes':24,'attempts':40}";
+        offline.Replies["GET /drills/b"] = "{'id':'b','state':'running'}";
+        app.ShowPage(AppFrame.IndexOf("clubs"), new TeamPage(app, "t", 3));
+        yield return Until(() => root.Query<Label>().ToList().Any(l => l.text == "OBJECTIVE MISSED"));
+        Assert.IsTrue(root.Query<Label>().ToList().Any(l => l.text == "IN PROGRESS"));
+        Assert.IsFalse(root.Query<Label>().ToList().Any(l => l.text?.Contains("club earned Tokens") == true));
+        Assert.AreEqual(2, offline.Calls.Count(c => c == "POST /drills"));
+    }
+
+    [UnityTest]
+    public IEnumerator ClubSetupRepricesBeforeSubmissionAndKeepsTheManagersFields()
+    {
+        offline.Replies["GET /config/countries"] = "[{'code':'ES','name':'Spain'}]";
+        offline.Replies["GET /wallet"] = "{'wallet':{'total':50000,'earned':50000,'bought':0}}";
+        offline.Replies["GET /prices"] = "{'prices':{'club':7100,'team':3500}}";
+        app.Open("/clubs");
+        yield return Until(() => Find("Create Club") != null);
+        Assert.IsTrue(root.Query<Label>().ToList().Any(l => l.text == "10,600 Tokens"));
+        Press(Find("Create Club"));
+        yield return Until(() => Find("Pay")?.enabledSelf == true);
+        var fields = root.Query<TextField>().ToList();
+        fields.First().value = "Atlas FC";
+        root.Q<DropdownField>().index = 0;
+        fields.Last().value = "Madrid";
+        Press(Find("Pay"));
+        yield return Until(() => Find("Pay now") != null);
+        offline.Replies["GET /prices"] = "{'prices':{'club':7100,'team':4100}}";
+        Press(Find("Pay now"));
+        yield return Until(() => root.Query<Label>().ToList().Any(l => l.text?.Contains("price changed") == true)
+            && Find("Pay")?.enabledSelf == true);
+        Assert.IsTrue(root.Query<Label>().ToList().Any(l => l.text == "11,200 Tokens"));
+        Assert.AreEqual("Atlas FC", root.Query<TextField>().ToList().First().value);
+        Assert.AreEqual("Madrid", root.Query<TextField>().ToList().Last().value);
+        Assert.IsFalse(offline.Calls.Any(c => c.StartsWith("POST")));
+        Press(Find("Pay"));
+        yield return Until(() => Find("Pay now") != null);
+        offline.Replies["GET /clubs"] = "[" + offline.Replies["GET /clubs/c"] + "]";
+        Press(Find("Pay now"));
+        yield return Until(() => Find("home-players") != null);
+        Assert.IsFalse(offline.Calls.Any(c => c.StartsWith("POST")));
+    }
+
+    [UnityTest]
+    public IEnumerator MissingTeamPriceLeavesWatchAndWalletAccessibleWithoutOfferingACheapClub()
+    {
+        offline.Replies["GET /config/countries"] = "[{'code':'ES','name':'Spain'}]";
+        offline.Replies["GET /prices"] = "{'prices':{'club':7000,'team':'unknown'}}";
+        app.Open("/clubs");
+        yield return Until(() => Find("Retry") != null);
+        Assert.IsNull(Find("Create Club"));
+        Assert.NotNull(Find("Watch matches"));
+        Assert.NotNull(Find("Open Wallet"));
+        offline.Replies["GET /prices"] = "{'prices':{'club':7000,'team':3500}}";
+        Press(Find("Retry"));
+        yield return Until(() => Find("Create Club") != null);
+    }
+
+    [Test]
+    public void LocalKickoffAndDrillEndAgreeWithZonedAndDecodedUtcValues()
+    {
+        var utc = new System.DateTimeOffset(2026, 12, 31, 13, 30, 0, System.TimeSpan.Zero);
+        var expected = utc.ToLocalTime().ToString("dd MMM yyyy · HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+        var decoded = P11.Protocol.Rest.DrillOut.FromJson(Newtonsoft.Json.Linq.JToken.Parse(
+            "{'ends_at':'2026-12-31T13:30:00Z'}"));
+        Assert.AreEqual(expected, Fmt.LocalTime(decoded.EndsAt));
+        Assert.AreEqual(expected, Fmt.LocalTime("2026-12-31T13:30:00Z"));
+        Assert.AreEqual(expected, Fmt.LocalTime("2026-12-31T09:30:00-04:00"));
+        Assert.AreEqual("2026-12-31", Fmt.LocalTime("2026-12-31"));
+    }
+
+    [UnityTest]
+    public IEnumerator WalletOutagesLeavePlanCancellationBalancesAndLedgerRetryIndependent()
+    {
+        SetUpWallet(recurring: true);
+        offline.Fail.UnionWith(new[] { "GET /prices", "GET /ledger" });
+        app.Open("/wallet");
+        yield return Until(() => root.Query<Button>().ToList().Count(b => b.text == "Retry") == 2);
+        Assert.IsTrue(root.Query<Label>().ToList().Any(l => l.text?.Contains("Investment rates are temporarily") == true));
+        Assert.IsTrue(root.Query<Label>().ToList().Any(l => l.text?.Contains("recent transactions") == true));
+        Assert.IsFalse(root.Query<Label>().ToList().Any(l => l.text?.Contains("HTTP 503") == true));
+        Assert.IsTrue(root.Query<Label>().ToList().Any(l => l.text == "3,000 Tokens"));
+        Assert.IsNull(Find("Invest"));
+        Press(Find("Stop monthly"));
+        Press(Find("Keep plan"));
+        var field = root.Q<TextField>("transfer-amount");
+        field.value = "25";
+        Assert.IsTrue(Find("Review transfer").enabledSelf);
+        offline.Fail.Clear();
+        Press(Find("Retry", root.Q(className: "wallet-history")));
+        yield return Until(() => root.Query<Label>().ToList().Any(l => l.text == "No transactions yet."));
+        Assert.AreSame(field, root.Q<TextField>("transfer-amount"));
+        Assert.AreEqual("25", field.value);
+        Press(Find("Retry", root.Q(className: "investment")));
+        yield return Until(() => Find("Invest") != null);
+        Assert.AreEqual("25", field.value);
+        Assert.AreEqual(1, offline.Calls.Count(c => c == "GET /wallet"));
+        Assert.IsTrue(offline.Calls.All(c => c.StartsWith("GET ")));
+    }
+
+    [UnityTest]
+    public IEnumerator WalletDoesNotDisplayMissingFundsAsZeroOrOfferUnverifiedTransfers()
+    {
+        SetUpWallet();
+        string valid = offline.Replies["GET /wallet"];
+        offline.Replies["GET /wallet"] = "{'wallet':{'total':3000,'earned':500,'bought':0}}";
+        app.Open("/wallet");
+        yield return Until(() => Find("Retry") != null);
+        Assert.IsNull(root.Q<Label>(className: "token-value"));
+        Assert.IsNull(Find("Review transfer"));
+        offline.Replies["GET /wallet"] = valid.Replace("'total':750,", "");
+        Press(Find("Retry"));
+        yield return Until(() => Find("Review transfer") != null);
+        root.Q<TextField>("transfer-amount").value = "10";
+        Assert.IsFalse(Find("Review transfer").enabledSelf);
+        Assert.IsTrue(root.Query<Label>().ToList().Any(l => l.text == "Balance unavailable"));
+        offline.Fail.Add("GET /clubs");
+        app.Open("/wallet");
+        yield return Until(() => Find("Refresh clubs") != null && Find("Invest") != null);
+        Assert.IsNull(Find("Review transfer"));
+        Assert.IsTrue(root.Query<Label>().ToList().Any(l => l.text == "3,000 Tokens"));
+        Assert.IsTrue(offline.Calls.All(c => c.StartsWith("GET ")));
+    }
+
+    [UnityTest]
+    public IEnumerator ChangingBalancesRequireAnotherReviewWithTheSameTransferDetails()
+    {
+        SetUpWallet();
+        app.Open("/wallet");
+        yield return Until(() => Find("Review transfer") != null);
+        var original = root.Q<TextField>("transfer-amount");
+        original.value = "100";
+        root.Q<DropdownField>("transfer-type").index = 1;
+        root.Q<DropdownField>("transfer-direction").index = 1;
+        Press(Find("Review transfer"));
+        offline.Replies["GET /wallet"] = offline.Replies["GET /wallet"].Replace("3000", "3100").Replace("2500", "2600");
+        Press(Find("Move Tokens"));
+        yield return Until(() => root.Q<TextField>("transfer-amount")?.value == "100" &&
+            original != root.Q<TextField>("transfer-amount"));
+        Assert.AreEqual(1, root.Q<DropdownField>("transfer-direction").index);
+        Assert.AreEqual(1, root.Q<DropdownField>("transfer-type").index);
+        Assert.IsFalse(offline.Calls.Contains("POST /transfers"));
+        Assert.IsTrue(root.Query<Label>().ToList().Any(l => l.text?.Contains("Balances changed") == true));
+        Press(Find("Review transfer"));
+        StringAssert.Contains("3,200 Tokens", root.Q<ConfirmDialog>().Q<Label>(className: "muted").text);
+        offline.Fail.Add("GET /wallet");
+        Press(Find("Move Tokens"));
+        yield return Until(() => root.Query<Label>().ToList().Any(l => l.text?.Contains("No transfer was sent") == true)
+            && Find("Review transfer")?.enabledInHierarchy == true);
+        Assert.IsFalse(offline.Calls.Contains("POST /transfers"));
+    }
+
+    [UnityTest]
+    public IEnumerator MatchActionsRespectTheFixturePhaseAndIgnoreALateWatchResponse()
+    {
+        offline.Replies["GET /clubs"] = "[" + offline.Replies["GET /clubs/c"] + "]";
+        offline.Replies["GET /fixtures"] = "[{'id':'m','status':'scheduled','kickoff_at':'2027-01-02T18:30:00Z'}]";
+        app.Open("/clubs");
+        yield return Until(() => root.Q(className: "kick-time") != null);
+        Assert.IsNull(Find("Watch live"));
+        Press(Find("home-tactics"));
+        yield return Until(() => Find("‹  Home") != null);
+        Assert.IsTrue(Find("Tactics").ClassListContains("on"));
+        offline.Replies["GET /fixtures"] = "[{'id':'m','status':'finished','home_goals':1,'away_goals':0}]";
+        Press(Find("‹  Home"));
+        yield return Until(() => Find("Watch replay") != null);
+        Assert.NotNull(Find("View results"));
+        offline.HoldWatch = new TaskCompletionSource<HttpResponseMessage>();
+        var launch = Find("Watch replay");
+        Press(launch);
+        yield return Until(() => offline.Calls.Contains("GET /watch"));
+        Assert.IsFalse(launch.enabledSelf);
+        Press(Find("home-players"));
+        yield return Until(() => Find("‹  Home") != null);
+        offline.HoldWatch.SetResult(new HttpResponseMessage(HttpStatusCode.OK)
+            { Content = new StringContent("{'live':[],'past':[]}") });
+        yield return Until(() => launch.enabledSelf);
+        Assert.IsFalse(Notices.All.Any(n => n.Title.Contains("available on Watch")));
+        Assert.IsTrue(Find("Players").ClassListContains("on"));
+        Assert.AreEqual(1, offline.Calls.Count(c => c == "GET /watch"));
+    }
+
+    [UnityTest]
+    public IEnumerator DelayedRenewalCannotResurrectThePreviousLogin()
+    {
+        const string server = "https://offline.invalid";
+        var memory = new MemoryTokenStore();
+        memory.Save(server, "old");
+        var first = new P11Session(server, memory, client);
+        offline.HoldRenewal = new TaskCompletionSource<HttpResponseMessage>();
+        var delayed = first.Refresh();
+        var alsoWaiting = first.Refresh();
+        Assert.AreSame(delayed, alsoWaiting);
+        yield return Until(() => offline.Calls.Contains("POST /sessions/refresh"));
+        var logout = first.SignOut();
+        yield return Until(() => logout.IsCompleted);
+        logout.GetAwaiter().GetResult();
+        Assert.IsNull(memory.Load(server));
+        offline.Replies["POST /sessions"] = "{'access_token':'current','refresh_token':'current-session'}";
+        var second = new P11Session(server, memory, client);
+        var login = second.SignIn("manager", "example");
+        yield return Until(() => login.IsCompleted);
+        login.GetAwaiter().GetResult();
+        offline.HoldRenewal.SetResult(new HttpResponseMessage(HttpStatusCode.OK)
+            { Content = new StringContent("{'access_token':'late','refresh_token':'late-session'}") });
+        yield return Until(() => delayed.IsCompleted);
+        Assert.IsFalse(delayed.Result);
+        Assert.IsNull(first.AccessToken);
+        Assert.AreEqual("current", second.AccessToken);
+        Assert.AreEqual("current-session", memory.Load(server));
+        var oldRefresh = first.Refresh();
+        yield return Until(() => oldRefresh.IsCompleted);
+        Assert.IsFalse(oldRefresh.Result);
+        Assert.AreEqual(1, offline.Calls.Count(c => c == "POST /sessions/refresh"));
+    }
+
+    [UnityTest]
+    public IEnumerator AValidRestoredSessionStillReachesHomeAndSignsOut()
+    {
+        const string server = "https://offline.invalid";
+        var memory = new MemoryTokenStore();
+        memory.Save(server, "initial");
+        offline.Replies["POST /sessions/refresh"] = "{'access_token':'fresh','refresh_token':'new-local'}";
+        var session = new P11Session(server, memory, client);
+        var restore = session.Restore();
+        yield return Until(() => restore.IsCompleted);
+        Assert.IsTrue(restore.Result);
+        Assert.AreEqual("Coach", session.Me.Username);
+        Assert.AreEqual("new-local", memory.Load(server));
+        typeof(P11App).GetProperty("Session").SetValue(app, session);
+        offline.Replies["GET /clubs"] = "[" + offline.Replies["GET /clubs/c"] + "]";
+        typeof(P11App).GetMethod("ShowHome", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(app, null);
+        yield return Until(() => Find("home-players") != null);
+        app.SignOut();
+        yield return Until(() => root.Q<SignInPage>() != null);
+        Assert.IsNull(memory.Load(server));
+        Assert.IsNull(session.Me);
+        Assert.IsNull(session.AccessToken);
+        Assert.AreEqual(1, offline.Calls.Count(c => c == "DELETE /sessions/current"));
+    }
+
+    [UnityTest]
+    public IEnumerator BackgroundChecksDoNotRepeatOrAnnounceResultsAfterSignOut()
+    {
+        var previous = ViewerSettings.Store;
+        ViewerSettings.Store = new MemoryTokenStore();
+        try
+        {
+            typeof(P11Session).GetProperty("Me").SetValue(app.Session, new Me { Id = "manager" });
+            typeof(P11Session).GetProperty("AccessToken").SetValue(app.Session, "offline");
+            var watches = new MatchWatcher(app);
+            var friends = new FriendlyWatcher(app);
+            offline.Replies["GET /clubs"] = "[" + offline.Replies["GET /clubs/c"] + "]";
+            offline.HoldWatch = new TaskCompletionSource<HttpResponseMessage>();
+            offline.HoldTeam = new TaskCompletionSource<HttpResponseMessage>();
+            var flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            void Poll(object watcher) => watcher.GetType().GetMethod("Look", flags).Invoke(watcher, null);
+            Poll(watches);
+            Poll(friends);
+            yield return Until(() => offline.Calls.Contains("GET /watch") && offline.Calls.Contains("GET /teams/t"));
+            Poll(watches);
+            Poll(friends);
+            watches.Forget();
+            friends.Forget();
+            offline.HoldWatch.SetResult(new HttpResponseMessage(HttpStatusCode.OK)
+                { Content = new StringContent("{'live':[{'match_id':'old','state':'live'}]}") });
+            offline.HoldTeam.SetResult(new HttpResponseMessage(HttpStatusCode.OK)
+                { Content = new StringContent("{'id':'t','name':'Old club','fit':5,'squad':20}") });
+            yield return Until(() => !(bool)typeof(FriendlyWatcher).GetField("checking", flags).GetValue(friends));
+            Assert.AreEqual(1, offline.Calls.Count(c => c == "GET /watch"));
+            Assert.AreEqual(1, offline.Calls.Count(c => c == "GET /teams/t"));
+            Assert.IsEmpty(Notices.All);
+            Assert.IsNull(typeof(MatchWatcher).GetField("told", flags).GetValue(watches));
+        }
+        finally { ViewerSettings.Store = previous; }
+    }
+
+    [UnityTest]
+    public IEnumerator ReleasingFromTheMiddleReturnsFocusToTheNextRosterRow()
+    {
+        const string first = "{'id':'1','first_name':'Sam','last_name':'Park','role_id':'goalkeeper'}";
+        const string last = "{'id':'3','first_name':'Jim','last_name':'Lee','role_id':'defender'}";
+        offline.Replies["GET /teams/t/players"] = "[" + first + "," + offline.Replies["GET /players/9"] + "," + last + "]";
+        app.Open("/teams/t");
+        yield return Until(() => root.Query<Button>(className: "squad-card").ToList().Count == 3);
+        Press(root.Query<Button>(className: "squad-card").ToList()[1]);
+        yield return Until(() => Find("Release") != null);
+        Press(Find("Release"));
+        offline.Replies["GET /teams/t/players"] = "[" + first + "," + last + "]";
+        Press(Find("Release", root.Q<ConfirmDialog>()));
+        yield return Until(() => root.focusController.focusedElement is Button row && row.ClassListContains("squad-card"));
+        var next = root.Query<Button>(className: "squad-card").ToList().Last();
+        Assert.AreSame(next, root.focusController.focusedElement);
+        Assert.AreEqual("Jim Lee", next.Q<Label>(className: "player-name").text);
+        Assert.AreEqual(1, offline.Calls.Count(c => c == "POST /players/9/release"));
+    }
+
+    [UnityTest]
+    public IEnumerator FriendlySetupRetriesItsPriceAndRequotesBeforeMovingFunds()
+    {
+        SetUpWallet();
+        offline.Replies["GET /teams/t/players"] = "[{'id':'p','condition':'800000000'}]";
+        offline.Replies["GET /prices"] = "{'prices':{}}";
+        app.Open("/clubs");
+        yield return Until(() => Find("Play a bot now") != null);
+        Press(Find("Play a bot now"));
+        yield return Until(() => Find("Retry price") != null && AppDialog.Host.Q<TextField>()?.value == "80");
+        Assert.IsFalse(Find("Pay").enabledSelf);
+        AppDialog.Host.Q<TextField>().value = "65";
+        offline.Replies["GET /prices"] = "{'prices':{'extra_friendly':800}}";
+        Press(Find("Retry price"));
+        yield return Until(() => Find("Pay")?.enabledSelf == true);
+        Press(Find("Pay"));
+        yield return Until(() => Find("Pay now") != null);
+        Assert.IsTrue(AppDialog.Host.Query<Label>().ToList().Any(l => l.text?.Contains("800 Tokens") == true));
+        offline.Replies["GET /prices"] = "{'prices':{'extra_friendly':825}}";
+        Press(Find("Pay now"));
+        yield return Until(() => Find("Pay")?.enabledSelf == true && AppDialog.Host.Query<Label>().ToList()
+            .Any(l => l.text?.Contains("price changed") == true));
+        Assert.AreEqual("65", AppDialog.Host.Q<TextField>().value);
+        Assert.IsTrue(AppDialog.Host.Query<Label>().ToList().Any(l => l.text?.Contains("825 Tokens") == true));
+        Assert.IsTrue(offline.Calls.All(c => c.StartsWith("GET ")));
+    }
+
+    [UnityTest]
+    public IEnumerator PortraitReplayKeepsSpeedControlsInsideTheBarAndTeamsReadable()
+    {
+        bool old = Phone.On;
+        bool boardWasShown = ViewerContext.BoardShown;
+        var phone = typeof(Phone).GetProperty("On");
+        var connections = new MatchConnections();
+        var source = connections.Create(true);
+        var run = source.Run();
+        var inspected = ViewerContext.Inspected;
+        var viewer = new ViewerOverlay(() => source, () => { });
+        try
+        {
+            phone.SetValue(null, true);
+            ViewerContext.BoardShown = true;
+            root.Add(viewer);
+            run.MoveNext();
+            viewer.Open(new MatchInfo { MatchId = "m", HomeName = "Atlas FC", AwayName = "Rivermere" }, true);
+            connections.Active.Next = new MatchFrame { Tick = 100, Phase = Phase.FirstHalf };
+            run.MoveNext();
+            source.Sample(0);
+            var bar = viewer.Q(className: "replay-bar");
+            var board = viewer.Q(className: "scoreboard");
+            var cycle = viewer.Q<Button>("cycle-speed");
+            var update = root.panel.GetType().GetMethod("Update", BindingFlags.Instance | BindingFlags.Public |
+                BindingFlags.NonPublic, null, System.Type.EmptyTypes, null);
+            void Tick() => update.Invoke(root.panel, null);
+            for (int i = 0; i < 10; i++) { Tick(); yield return null; }
+            Assert.GreaterOrEqual(cycle.layout.width, 48, $"bar {bar.layout}, panel {viewer.layout}, score {board.layout}");
+            Assert.GreaterOrEqual(board.layout.width, 300, $"score {board.layout}, frame {source.Latest?.Tick}");
+            Assert.LessOrEqual(cycle.worldBound.xMax, bar.worldBound.xMax);
+            Assert.GreaterOrEqual(board.worldBound.yMin, 54);
+            Assert.LessOrEqual(board.worldBound.xMax, 320);
+            foreach (var speed in new uint[] { 4, 16, 1 })
+            {
+                Press(cycle);
+                Assert.AreEqual(speed, source.Speed);
+            }
+            viewer.style.width = 568;
+            for (int i = 0; i < 10; i++) { Tick(); yield return null; }
+            Assert.AreEqual(DisplayStyle.None, cycle.resolvedStyle.display);
+            Assert.AreEqual(3, bar.Query<Button>(className: "replay-speed").ToList()
+                .Count(b => b.resolvedStyle.display == DisplayStyle.Flex));
+        }
+        finally
+        {
+            phone.SetValue(null, old);
+            ViewerContext.BoardShown = boardWasShown;
+            viewer.RemoveFromHierarchy();
+            source.Stop();
+            ViewerContext.Inspected = inspected;
+        }
+    }
+
+    [Test]
+    public void ServerSelectionLabelsLocalAndSavedAddressesWithoutChangingTheEndpoint()
+    {
+        const string saved = "https://example.invalid/p11";
+        var screen = new SignInPage(null, saved);
+        var server = screen.Q<DropdownField>();
+        Assert.AreEqual(saved, server.value);
+        Assert.IsTrue(screen.Query<Label>().ToList().Any(l => l.text == "Server · Saved address"));
+        StringAssert.Contains(saved, server.formatListItemCallback(saved));
+        root.Add(screen);
+        server.value = P11App.LocalServer;
+        Assert.AreEqual(P11App.LocalServer, server.value);
+        Assert.AreEqual(server.value, server.tooltip);
+        Assert.IsTrue(screen.Query<Label>().ToList().Any(l => l.text == "Server · Local development"));
+    }
+
+    [UnityTest]
+    public IEnumerator ClubRosterRemainsReachableWhenBalanceAndSigningsAreDown()
+    {
+        offline.Fail.Add("GET /club-balances/c");
+        offline.Fail.Add("GET /clubs/c/signing-offers");
+        app.Open("/clubs/c");
+        yield return Until(() => root.Query<Button>().ToList().Count(b => b.text == "Retry") == 2);
+        Assert.IsNull(root.Q<Label>(className: "token-value"));
+        Assert.IsFalse(offline.Calls.Contains("GET /prices"));
+        Press(Find("Manage Team"));
+        yield return Until(() => root.Q(className: "squad-card") != null);
+        Assert.IsTrue(offline.Calls.All(c => c.StartsWith("GET ")));
+    }
+
+    [UnityTest]
+    public IEnumerator ChangedCupPriceKeepsTheEntryBoundToTheReviewedTeam()
+    {
+        SetUpWallet();
+        offline.Replies["GET /prices"] = "{'prices':{'cup':500}}";
+        offline.Replies["POST /cups/cup/entries"] = "{}";
+        var team = new P11.Protocol.Rest.TeamSummary { Id = "t", Name = "Atlas FC" };
+        var club = new P11.Protocol.Rest.ClubOut { Id = "c", Name = "Atlas FC" };
+        var teams = new List<(P11.Protocol.Rest.ClubOut, P11.Protocol.Rest.TeamSummary)> { (club, team) };
+        LeaguesPage.ShowCupEntry(app.Session.Api, new P11.Protocol.Rest.CupOut
+            { Id = "cup", Name = "Test Cup", FeeItem = "cup" }, teams, null);
+        yield return Until(() => Find("Pay")?.enabledSelf == true);
+        Press(Find("Pay"));
+        yield return Until(() => Find("Pay now") != null);
+        offline.Replies["GET /prices"] = "{'prices':{'cup':550}}";
+        Press(Find("Pay now"));
+        yield return Until(() => Find("Pay")?.enabledSelf == true &&
+            root.Q<Label>(className: "payment-total")?.text == "550 Tokens");
+        Assert.IsTrue(offline.Calls.All(c => c.StartsWith("GET ")));
+        Press(Find("Pay"));
+        yield return Until(() => Find("Pay now") != null);
+        Press(Find("Pay now"));
+        yield return Until(() => AppDialog.Host.childCount == 0);
+        Assert.AreEqual(1, offline.Calls.Count(c => c == "POST /cups/cup/entries"));
+        var entry = Newtonsoft.Json.Linq.JObject.Parse(offline.Bodies["POST /cups/cup/entries"]);
+        Assert.AreEqual("t", (string)entry["team_id"]);
+    }
+
+    [UnityTest]
+    public IEnumerator HomeShowsOutstandingWorkWithoutPollingDetachedTraining()
+    {
+        SetUpLineup();
+        offline.Replies["GET /clubs"] = "[" + offline.Replies["GET /clubs/c"] + "]";
+        offline.Replies["GET /config/drills"] = "{'purposes':[{'id':'p','name':'Passing','objective':'30 passes'}]}";
+        offline.Replies["POST /drills"] = "{'id':'d','purpose_id':'p','state':'running'}";
+        offline.Replies["GET /drills/d"] = "{'id':'d','purpose_id':'p','state':'settled','met':true,'successes':34,'attempts':40}";
+        yield return OpenLineup();
+        root.Q<DropdownField>("slot-2").index = 2;
+        Press(Find("Training"));
+        yield return Until(() => Find("Run the drill") != null);
+        Press(root.Q<Button>(className: "choice"));
+        Press(Find("Run the drill"));
+        yield return Until(() => Find("Plan another drill")?.enabledSelf == true);
+        Press(Find("‹  Home"));
+        yield return Until(() => Find("home-training") != null);
+        Assert.AreEqual("Unsaved", Find("home-tactics").Q<Label>(className: "home-progress").text);
+        Assert.AreEqual("Check status", Find("home-training").Q<Label>(className: "home-progress").text);
+        Assert.AreEqual(0, offline.Calls.Count(c => c == "GET /drills/d"));
+        Press(Find("home-training"));
+        yield return Until(() => root.Query<Label>().ToList().Any(l => l.text == "OBJECTIVE MET"));
+        Press(Find("‹  Home"));
+        yield return Until(() => Find("home-training") != null);
+        Assert.AreEqual("See result", Find("home-training").Q<Label>(className: "home-progress").text);
+        Press(Find("home-tactics"));
+        yield return Until(() => root.Q<DropdownField>("slot-2") != null);
+        Assert.AreEqual(2, root.Q<DropdownField>("slot-2").index);
+        Assert.AreEqual(1, offline.Calls.Count(c => c == "POST /drills"));
+    }
+
+    [UnityTest]
+    public IEnumerator SavingTacticsUpdatesTheDrillPresetButKeepsAHandPickedGroup()
+    {
+        SetUpLineup();
+        offline.Replies["GET /config/drills"] = "{'purposes':[{'id':'p','name':'Passing','objective':'30 passes'}]}";
+        offline.Replies["PUT /teams/t/tactics"] = "{'id':'t'}";
+        yield return OpenLineup();
+        Press(Find("Training"));
+        yield return Until(() => Find("Run the drill") != null);
+        var boxes = root.Query<Toggle>(className: "choice-box").ToList();
+        Press(root.Q<Button>(className: "choice"));
+        CollectionAssert.AreEqual(new[] { true, false, false }, boxes.Select(b => b.value));
+        Press(Find("Tactics"));
+        root.Q<DropdownField>("slot-2").index = 2;
+        Press(Find("Save"));
+        yield return Until(() => Find("Save")?.enabledSelf == false);
+        Press(Find("Training"));
+        CollectionAssert.AreEqual(new[] { true, false, true }, boxes.Select(b => b.value));
+        boxes[0].value = false;
+        Press(Find("Tactics"));
+        root.Q<DropdownField>("slot-2").index = 1;
+        Press(Find("Save"));
+        yield return Until(() => Find("Save")?.enabledSelf == false);
+        Press(Find("Training"));
+        CollectionAssert.AreEqual(new[] { false, false, true }, boxes.Select(b => b.value));
+        Press(Find("Starters"));
+        CollectionAssert.AreEqual(new[] { true, false, false }, boxes.Select(b => b.value));
+        Assert.IsTrue(Find("Run the drill").enabledSelf);
+        Assert.AreEqual(1, offline.Calls.Count(c => c == "GET /config/drills"));
+    }
+
+    [UnityTest]
+    public IEnumerator SignOutIsReachableWithAnUnavailableProfileAndWarnsAboutUnsavedTactics()
+    {
+        SetUpLineup();
+        yield return OpenLineup();
+        root.Q<DropdownField>("slot-2").index = 2;
+        offline.Fail.Add("GET /me");
+        app.Open("/account");
+        yield return Until(() => Find("Retry") != null);
+        Assert.IsNull(Find("Delete the account"));
+        Press(Find("Sign out"));
+        yield return Until(() => Find("Stay signed in") != null);
+        Assert.AreSame(Find("Stay signed in"), root.focusController.focusedElement);
+        Press(Find("Stay signed in"));
+        Assert.IsFalse(offline.Calls.Any(c => c.StartsWith("DELETE ")));
+        yield return OpenLineup();
+        Assert.AreEqual(2, root.Q<DropdownField>("slot-2").index);
+        app.Open("/account");
+        yield return Until(() => Find("Retry") != null);
+        Press(Find("Sign out"));
+        Press(Find("Sign out", AppDialog.Host));
+        yield return Until(() => root.Q<SignInPage>() != null);
+        Assert.AreEqual(1, offline.Calls.Count(c => c == "DELETE /sessions/current"));
+        Assert.IsFalse(offline.Calls.Any(c => c.StartsWith("PUT ")));
+    }
+
+    [UnityTest]
+    public IEnumerator DelayedNamesDoNotBlockHomeOrTheSquadAndResolveWithoutMovingFocus()
+    {
+        offline.Replies["GET /clubs"] = "[{'id':'c','name':'Atlas FC','city':'Madrid','country':'ES','teams':[{'id':'t','name':'Atlas FC'}]}]";
+        offline.Replies["GET /teams/t/players"] = "[{'id':'1','nationality':'ES'},{'id':'2','nationality':'ES'}]";
+        var blocked = offline.HoldNationalities = new TaskCompletionSource<HttpResponseMessage>();
+        try
+        {
+            app.Open("/clubs");
+            yield return Until(() => Find("home-players") != null && offline.Calls.Contains("GET /config/nationalities"));
+            Assert.IsTrue(root.Query<Label>().ToList().Any(l => l.text == "Madrid, ES"));
+            Press(Find("home-players"));
+            yield return Until(() => root.Q(className: "squad-card") != null);
+            var first = root.Q<Button>(className: "squad-card");
+            first.Focus();
+            Assert.AreEqual(2, root.Query<Label>().ToList().Count(l => l.text == "ES"));
+            blocked.SetResult(new HttpResponseMessage(HttpStatusCode.OK)
+                { Content = new StringContent("[{\"code\":\"ES\",\"name\":\"Spain\"}]") });
+            yield return Until(() => root.Query<Label>().ToList().Count(l => l.text == "Spain") == 2);
+            Assert.AreSame(first, root.focusController.focusedElement);
+            Press(Find("‹  Home"));
+            yield return Until(() => root.Query<Label>().ToList().Any(l => l.text == "Madrid, Spain"));
+            Assert.AreEqual(1, offline.Calls.Count(c => c == "GET /config/nationalities"));
+            Assert.AreEqual(1, offline.Calls.Count(c => c == "GET /config/countries"));
+        }
+        finally { blocked.TrySetCanceled(); }
+    }
+
+    [UnityTest]
+    public IEnumerator CountryNamesFromAnEarlierSessionCannotReplaceTheCurrentNames()
+    {
+        var blocked = offline.HoldNationalities = new TaskCompletionSource<HttpResponseMessage>();
+        var first = Countries.Load(app.Session.Api);
+        yield return Until(() => offline.Calls.Contains("GET /config/nationalities"));
+        Countries.Forget();
+        offline.HoldNationalities = null;
+        offline.Replies["GET /config/nationalities"] = "[{'code':'ES','name':'Spain'}]";
+        var second = Countries.Load(app.Session.Api);
+        yield return Until(() => second.IsCompleted);
+        Assert.AreEqual("Spain", Countries.Name("ES"));
+        blocked.SetResult(new HttpResponseMessage(HttpStatusCode.OK)
+            { Content = new StringContent("[{\"code\":\"ES\",\"name\":\"Earlier\"}]") });
+        yield return Until(() => first.IsCompleted);
+        Assert.AreEqual("Spain", Countries.Name("ES"));
+    }
+
+    [UnityTest]
+    public IEnumerator OpeningTheSquadFromHomeReusesOnlyTheMatchingClubKitUntilRefresh()
+    {
+        offline.Replies["GET /clubs"] = "[" + offline.Replies["GET /clubs/c"] + "]";
+        app.Open("/clubs");
+        yield return Until(() => Find("home-players") != null);
+        Press(Find("home-players"));
+        yield return Until(() => root.Q(className: "squad-card") != null);
+        Assert.AreEqual(0, offline.Calls.Count(c => c == "GET /clubs/c"));
+        Assert.AreEqual(1, offline.Calls.Count(c => c == "GET /teams/t/players"));
+        Assert.AreEqual(1, offline.Calls.Count(c => c == "GET /teams/t"));
+        Press(Find("Tactics"));
+        yield return Until(() => root.Q<TacticsEditor>() != null);
+        Assert.AreEqual(0, offline.Calls.Count(c => c == "GET /clubs/c"));
+        Press(root.Q(className: "team-heading").Query<Button>().ToList().First(b => b.tooltip == "Refresh"));
+        yield return Until(() => offline.Calls.Contains("GET /clubs/c") && root.Q<TacticsEditor>() != null);
+        Assert.AreEqual(2, offline.Calls.Count(c => c == "GET /teams/t/players"));
+        Press(Find("‹  Home"));
+        yield return Until(() => Find("home-players") != null);
+        offline.Replies["GET /teams/t"] = "{'id':'t','name':'Atlas FC','club_id':'other'}";
+        offline.Replies["GET /clubs/other"] = "{'id':'other'}";
+        Press(Find("home-players"));
+        yield return Until(() => root.Q(className: "squad-card") != null);
+        Assert.AreEqual(1, offline.Calls.Count(c => c == "GET /clubs/other"));
+    }
+
+    [UnityTest]
+    public IEnumerator ClubSetupCanQuoteAndKeepTheSelectedCountryWhileLeagueSizesArePending()
+    {
+        offline.Replies["GET /config/countries"] = "[{'code':'ES','name':'Spain'},{'code':'PT','name':'Portugal'}]";
+        offline.Replies["GET /wallet"] = "{'wallet':{'total':10500,'earned':10500,'bought':0}}";
+        var sizes = offline.HoldLeagueSizes = new TaskCompletionSource<HttpResponseMessage>();
+        try
+        {
+            app.Open("/clubs");
+            yield return Until(() => Find("Create Club") != null && offline.Calls.Contains("GET /countries"));
+            Assert.IsFalse(sizes.Task.IsCompleted);
+            Assert.IsTrue(root.Query<Label>().ToList().Any(l => l.text == "10,500 Tokens"));
+            Press(Find("Create Club"));
+            yield return Until(() => Find("Pay")?.enabledSelf == true);
+            var fields = root.Query<TextField>().ToList();
+            fields.First().value = "Atlas FC";
+            fields.Last().value = "Porto";
+            var country = root.Q<DropdownField>();
+            country.index = 1;
+            sizes.SetResult(new HttpResponseMessage(HttpStatusCode.OK)
+                { Content = new StringContent("[{\"country\":\"PT\",\"teams\":7}]") });
+            Press(Find("Pay"));
+            yield return Until(() => Find("Pay now") != null);
+            Press(Find("Go back"));
+            Assert.AreEqual("Portugal", country.value);
+            Assert.AreEqual(1, country.index);
+            Assert.IsFalse(offline.Calls.Any(c => c.StartsWith("POST")));
+        }
+        finally { sizes.TrySetCanceled(); }
+    }
+
+    [UnityTest]
+    public IEnumerator SameFrameRenewalsAndALateWatchRefusalUseTheNewSessionOnce()
+    {
+        const string server = "https://offline.invalid";
+        const string endpoint = "POST /sessions/refresh";
+        offline.Replies["POST /sessions"] = "{'access_token':'initial','refresh_token':'saved'}";
+        var session = new P11Session(server, new MemoryTokenStore(), client);
+        var signIn = session.SignIn("manager", "example");
+        yield return Until(() => signIn.IsCompleted);
+        signIn.GetAwaiter().GetResult();
+
+        var awaitingReply = new TaskCompletionSource<string>();
+        var tokens = new List<string>();
+        var delayed = session.Call(token =>
+        {
+            tokens.Add(token);
+            return tokens.Count == 1 ? awaitingReply.Task : Task.FromResult("retried");
+        });
+        offline.Replies[endpoint] = "{'access_token':'next','refresh_token':'new'}";
+        var renewal = session.Refresh();
+        yield return Until(() => renewal.IsCompleted);
+        Assert.IsTrue(renewal.Result);
+        awaitingReply.SetException(new ApiException(401, "unauthenticated", "expired"));
+        yield return Until(() => delayed.IsCompleted);
+        Assert.AreEqual("retried", delayed.Result);
+        CollectionAssert.AreEqual(new[] { "initial", "next" }, tokens);
+        Assert.AreEqual(1, offline.Calls.Count(c => c == endpoint));
+
+        for (int i = 0; i < 20; i++)
+        {
+            var group = Enumerable.Range(0, 5).Select(_ => session.Refresh()).ToArray();
+            Assert.IsTrue(group.All(t => t == group[0]));
+            var done = Task.WhenAll(group);
+            yield return Until(() => done.IsCompleted);
+            Assert.IsTrue(done.Result.All(ok => ok));
+        }
+        Assert.AreEqual(21, offline.Calls.Count(c => c == endpoint));
+    }
+
+    [UnityTest]
+    public IEnumerator AReplayInterruptionOnlyShowsOneSpeedAndRestoresControlsWithTheFirstFrame()
+    {
+        var previous = ViewerContext.Inspected;
+        var connections = new MatchConnections();
+        var source = connections.Create(true);
+        var run = source.Run();
+        var viewer = new ViewerOverlay(() => source, () => { });
+        root.Add(viewer);
+        try
+        {
+            viewer.Open(new MatchInfo { MatchId = "m", HomeName = "Atlas FC", AwayName = "Rivermere" }, true);
+            run.MoveNext();
+            source.Seek(123400);
+            source.Speed = 4;
+            connections.Active.Fail("disconnected");
+            var prompt = viewer.Q(className: "viewer-recovery");
+            var bar = viewer.Q(className: "replay-bar");
+            yield return Until(() => prompt.style.display == DisplayStyle.Flex);
+            StringAssert.Contains("2:03 · 4×", prompt.Q<Label>(className: "recovery-detail").text);
+            Assert.AreEqual(DisplayStyle.None, bar.style.display.value);
+            Press(Find("Retry", prompt));
+            Assert.AreEqual(DisplayStyle.None, bar.style.display.value);
+            connections.Active.Next = new MatchFrame { Tick = 1240, ClockMs = 124000, Phase = Phase.FirstHalf };
+            run.MoveNext();
+            source.Sample(0);
+            yield return Until(() => bar.style.display == DisplayStyle.Flex);
+            Assert.AreEqual(4u, source.Speed);
+            Assert.IsTrue(bar.Query<Button>().ToList().Any(b => b.text == "4×" && b.ClassListContains("on")));
+        }
+        finally
+        {
+            source.Stop();
+            viewer.RemoveFromHierarchy();
+            ViewerContext.Inspected = previous;
+        }
+    }
+}

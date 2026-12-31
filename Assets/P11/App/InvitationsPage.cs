@@ -1,6 +1,4 @@
-// A Team's friendly invitations (P11 todo 1.5.71, ADR-0397), as the web's: their own page in the left menu (after
-// Watch, before Clubs), all the User's Teams' received and sent with their actions; the same at the top of each Team's
-// Matches page; and a count on the Team's card on the Clubs page while any wait for an answer.
+// Friendlies sits beside My matches and Watch. Invitations remain available via /invitations.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -12,13 +10,17 @@ using UnityEngine.UIElements;
 public sealed class InvitationsPage : VisualElement
 {
     readonly P11Rest api;
+    readonly P11App app;
     readonly Loaded<(List<OwnTeam> own, List<(TeamOut team, List<MatchOut> fixtures)> teams)> loaded;
 
     public InvitationsPage(P11App app)
     {
+        this.app = app;
         api = app.Session.Api;
         style.flexGrow = 1;
         loaded = new Loaded<(List<OwnTeam>, List<(TeamOut, List<MatchOut>)>)>(Load, Build, "Loading the invitations…");
+        Add(Kit.Title("Matches"));
+        Add(app.MatchTabs(1));
         Add(loaded);
     }
 
@@ -33,22 +35,39 @@ public sealed class InvitationsPage : VisualElement
         return (FriendlyDialogs.OwnTeams(clubs), all);
     }
 
+    internal static bool NeedsReply(MatchOut match, string teamId) =>
+        match.Status == "invited" ? match.AwayTeamId == teamId :
+        match.Status == "accepted" && (match.HomeTeamId == teamId ? match.HomeConfirmed : match.AwayConfirmed) != true;
+
     void Reload() => loaded.Reload("Loading the invitations…");
 
     VisualElement Build((List<OwnTeam> own, List<(TeamOut team, List<MatchOut> fixtures)> teams) d)
     {
         var (own, teams) = d;
         var page = Kit.Page();
-        page.Add(Kit.Heading("Invitations"));
+        page.AddToClassList("invitation-page");
+        var head = Head.Of("Invitations", null);
+        head.AddToClassList("invitation-head");
+        page.Add(head);
         // a friendly invited from here too, as on the Clubs page (kam, 2026-12-30)
         if (own.Count > 0)
         {
-            var invite = Kit.Row(Kit.Button("Invite For Friendly", () => FriendlyDialogs.Invite(api, own, Reload)));
+            var invite = Kit.Row(Kit.Button("Invite a team", () => FriendlyDialogs.Invite(api, own, Reload)),
+                Kit.Button("Play a bot", () => FriendlyDialogs.PlayBot(api, own, Reload), outline: true));
             invite.name = "invitations-friendly";
-            page.Add(invite);
+            head.Add(invite);
         }
-        if (teams.All(t => Invitations.Open(t.fixtures, t.team.Id).Count == 0))
-            page.Add(Kit.Text("No invitations: none sent, none received.", "muted"));
+        int count = teams.Sum(t => Invitations.Open(t.fixtures, t.team.Id).Count);
+        int replies = teams.Sum(t => Invitations.Open(t.fixtures, t.team.Id).Count(m => NeedsReply(m, t.team.Id)));
+        if (panel != null) app.InvitationCount(replies);
+        else page.RegisterCallbackOnce<AttachToPanelEvent>(_ => app.InvitationCount(replies));
+        if (count == 0)
+        {
+            var empty = SportsUI.Group("invitation-empty", P11Icons.Of(P11Icons.Invitations, 54),
+                Kit.Text("No open invitations", "heading"), Kit.Text("No pending friendlies sent or received.", "muted"));
+            FootballArt.Pitch(empty);
+            page.Add(empty);
+        }
         foreach (var (team, fixtures) in teams)
             if (Section(api, team, fixtures, Reload, showTeam: true) is VisualElement s) page.Add(s);
         return page;
@@ -62,15 +81,23 @@ public sealed class InvitationsPage : VisualElement
         var section = new VisualElement();
         section.name = "invitations";
         section.Add(Kit.Heading(showTeam ? team.Name : "Invitations"));
+        string last = null;
         foreach (var m in open)
         {
+            string direction = m.AwayTeamId == team.Id ? "Received" : "Sent";
+            if (last != direction) section.Add(Kit.Text(direction, "league-summary"));
+            last = direction;
             var row = new VisualElement();
             row.AddToClassList("match-row");
+            row.AddToClassList("invitation");
             var text = new VisualElement { style = { flexGrow = 1 } };
             text.Add(Kit.Text(m.AwayTeamId == team.Id ? $"From {m.HomeName}" : $"To {m.AwayName}", "player-name"));
-            text.Add(Kit.Text($"{(m.Asap == true ? "as soon as both confirm" : m.KickoffAt)}: {Friendlies.State(m, team.Id)}", "muted"));
+            var when = m.Asap == true ? "As soon as both confirm" : Fmt.LocalTime(m.KickoffAt);
+            text.Add(Kit.Text((string.IsNullOrEmpty(when) ? "" : when + " · ") + Friendlies.State(m, team.Id), "muted"));
             row.Add(text);
-            TeamPage.FriendlyActions(api, reload, row, m, team);
+            var actions = showTeam ? SportsUI.Group("invitation-actions") : row;
+            TeamPage.FriendlyActions(api, reload, actions, m, team);
+            if (showTeam && actions.childCount > 0) row.Add(actions);
             section.Add(row);
         }
         return section;

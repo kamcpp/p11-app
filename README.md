@@ -9,17 +9,152 @@ architecture page's "The p11-app" section.
 
 ## What it is
 
-- **Sign-in** (P11's credentials, no sign-up; a server field, the plane by default, ADR-0293). The refresh
-  token is kept in the OS's secure store (the macOS Keychain first, ADR-0292): signed in before, the app
-  opens on Watch.
+- **Sign-in** uses P11 credentials and keeps the refresh token in the OS secure store
+  (macOS Keychain first, ADR-0292). The selector starts on local development and remembers the
+  last successful server. A build may also offer P11 online (ADR-0293).
+- **Home** opens after sign-in or session restoration. The existing `/clubs` route serves Home.
+  A manager can create a first club with one squad. The app preserves access to existing clubs
+  and teams and lets an empty club recover its first team. The server still supports multiple clubs.
+  A single team opens directly to Players, Tactics, Matches or Training from the Home shortcuts.
 - **Watch**, as the web app's: live and past Matches, the User's own first, paged, in parts, searched.
 - **The Stadium Viewer**: the earlier lab's stadium, footballers, referees and ad boards, moved onto P11's
   engine; it does everything P11's web viewer does, no web interface needed (ADR-0294).
 - **The protocol layer** (ADR-0289): gRPC-web for the live API (C# generated from p11's `proto/`), REST over
   HTTPS for the rest, behind interfaces the pages and the viewer use, so they are tested against fakes.
 - **The ads** on the stadium's boards come from P11's ad-service (ADR-0290, ADR-0291).
-- **The pages** are UI Toolkit, with the web site's palette, logos and square corners until the app has its
-  own look (ADR-0295).
+- **The pages** are UI Toolkit, with shared desktop and phone controls in `Assets/P11/App/Kit.cs` (ADR-0295).
+
+## Manager navigation and shared UI
+
+The signed-in `AppFrame` keeps five destinations on both the desktop rail and the dock
+at 1,040 layout points or less. Home shows the current fixture, team shortcuts and
+outstanding decisions. Club activity expands to show the last result, cups and friendlies.
+The club name, Watch, Wallet, notifications and Account are in the header.
+
+- Squad groups Players, Tactics and Training. Search by shirt, name or role.
+  Filter the lineup or sort by condition and score. Compare opens the current lineup
+  and suggests fit bench players in the same role first. Use in draft changes the pitch.
+  Save submits the draft. Home checks starters against that draft and reports squad-wide
+  forfeit risk first when fewer than 11 players are fit.
+  Training keeps the purpose selector and drill list in sync. The planner uses the
+  configured time limit and objective. It looks up the success reward using the
+  drill configuration’s earnings key and the current win amount from the prices
+  response. If the lookup fails, the drill stays available without a numeric quote.
+- Matches groups My matches, Watch and Friendlies. The original `/watch` and `/invitations`
+  routes still work. The badge counts invitations awaiting your reply or confirmation.
+  Watch opens to All. Mine combines with the selected match type.
+- Competitions opens the club country's league and includes a Cups tab. Managers can
+  still browse standings by country through the selector.
+- Market groups Browse, Signings, Offers and Listings. Home highlights the first open
+  bid it finds. Received shows pending bids as each listing loads. Sent shows receipts
+  from this sign-in. Up to three listing reads run concurrently. Home can stop after
+  the first bid on accounts with more than six listings. A number appears only after every relevant
+  listing was checked and the response fell below the service limit of 200. An
+  exclamation mark indicates a pending bid whose total is unavailable.
+
+Opening Watch in the header keeps the previous page mounted. Use Back to return to the
+same draft, filters and scroll position. Selecting another destination leaves that preview.
+The red indicator covers public live games. Only your games are followed for notifications.
+The stadium keeps its own controls. An existing account with multiple teams can select a
+team from Squad or Matches. The first-club flow remains available on Home.
+
+The page layer owns safe-area padding. On short screens Watch scrolls its search and filters
+with the results so a full card can be brought into view. Test at 320 × 480 and 568 × 320,
+at the 1,040/1,041 breakpoint and with a desktop height under 454 points for rail scrolling.
+
+`P11Design.Configure` sets up the runtime panel and offline type fallback. The panel theme imports
+`Resources/P11/Tokens.uss` and `Dropdown.uss` so Unity's native menus share the V4.9.2 tokens.
+`P11Design.Apply` installs `App.uss`, `Components.uss` and `Screens.uss` on the document. Open dropdowns show the
+selected row, wrap long labels and fit up to eight whole rows inside the safe area. Arrow keys
+move from the checked row. Submit commits and Cancel keeps the original value. A panel resize
+dismisses the menu, while safe-area changes refit it. Rows start at 50 points
+to keep the 48-point minimum after pixel rounding.
+
+V5.7 matches the V4.9.2 layouts using the available panel width. The roster becomes a
+table at 1,100 points. Tactics keeps Save in the toolbar at all widths. The player diagram labels each axis at 630 points and uses category keys below
+that width. The same 25 ratings remain visible in the list. The shirt artwork, drill diagrams,
+trophies, and token are under `Resources/P11/Art`. Numbers and controls remain native.
+Fixtures, Watch and the league table use a cached crest when available. Otherwise
+a shield displays initials derived from the team name. Supplied flag or shirt colors
+take precedence over the fallback palette. Bot and nationality icons remain separate.
+
+Use the Kit factories for actions, tabs, chips, headings and fields. Use `P11Icons.Action` for icon
+buttons and `P11Icons.Of` for decorative icons. The 22-point glyph sits in a 48-point action target.
+The phone class adapts spacing and type without shrinking shared tap targets.
+
+Archivo carries display and section titles, Inter carries UI text and Kode Mono carries numbers.
+The bundled fallbacks are Inter, Noto Sans Arabic and Noto Sans Japanese. Run the Unity EditMode
+suite, including `DesignSystemTests` and `ComponentStateTests`, after changing these shared controls.
+
+Keep controls mounted when refreshing a list so keyboard focus survives. Use `Kit.Busy` for pending
+actions and `P11Motion.Enter` when showing a dialog, menu or notice. Entry takes 190 ms. The shared
+theme checks the system animation preference at startup and when the app regains focus on macOS,
+Windows, iOS and Android. The reduced-motion class skips entry and button transitions.
+
+`AppDialog` keeps keyboard focus in the top dialog and restores the opener on dismissal. Desktop
+forms start on a text field when available. Phones start on the title to avoid opening the keyboard.
+Confirmation prompts focus the safe choice and decline duplicate requests while a question is pending.
+Confirmed payments lock Pay, Cancel and the inputs while keeping the invoice scrollable. A failed
+request reveals the error and restores the previous field states for retry. Short dialogs measure labels at runtime.
+Short labels sit beside their fields and longer labels use the full line above the input. The
+scroll indicator appears when the invoice extends below the viewport.
+
+Cancel before settlement says nothing will be paid. After a successful Wallet transfer and a
+failed purchase, the prompt reports the verified amount. If the Club already had funds it
+identifies the transfer separately. An unconfirmed transfer or failed refresh prompts the user
+to check both balances. Cancelling does not reverse a completed transfer.
+
+Cup entry clears the old invoice immediately on a team change. Pay remains disabled until the
+current selection has a nonnegative integer fee from the price list. Only an explicit zero is
+free. Failed lookups leave Cancel available. The confirmation binds the displayed fee, the
+paying Club and the Team to enter. A different selection requires a new confirmation.
+
+First-club setup quotes both the club and its first team. Club setup, first-team recovery,
+signings, friendlies and Cup entry check the configured price again before settlement. A new
+price or Wallet funding split requires another confirmation. Missing prices keep Cancel available.
+Market offers require a positive asking price. Any transfer to the club happens before the offer
+is sent. The seller must accept before the sale or loan completes.
+
+Tactics drafts, drill progress and outgoing offer receipts live in memory for the current sign-in.
+Offer receipts reflect the response at submission. They do not track later seller decisions.
+The manager flow tests in `Assets/P11/Editor/ManagerFlowTests.cs` exercise these paths with
+simulated HTTP responses and an offscreen UI Toolkit panel.
+
+Use `PaymentDialog.ShowForm` for payments with local validation. The reader runs before
+confirmation and again on Yes, so it must have no network side effects. Submit uses that
+snapshot after settlement. Friendly errors appear beside the field in the scrollable body.
+Only the latest Bot lookup can fill the condition, and typing overrides a pending lookup.
+
+Pay stays disabled while balances load. The warning above the actions shows any shortfall.
+Settlement reads balances again before transferring the full amount needed by the Club,
+earned Tokens first. If a submission fails, the invoice refreshes before retry. A missing
+balance blocks paid requests without showing a stale or invented balance.
+
+Bot condition accepts a whole percentage from 10 to 100 with one optional trailing percent
+sign. The generated Market listing and offer readers use `Invoice.ReadPrice`, the same
+nonnegative integer check as the price list. Regenerate with `scripts/app/gen-api.mjs`
+in the parent P11 project when the REST models change.
+
+The `--selection` color is translucent because Unity draws it over text. Check the rendered result
+on desktop and phone after changing this token.
+
+### Responsive pages and match viewer
+
+Sign-in and featured Watch cards sample the illustration regions of the V4.9.2 artwork.
+Keep the source framing when replacing those textures. Fields, labels, scores, team flags
+and actions are UI Toolkit elements. Watch keeps focus on a match by ID across refreshes.
+Use `Kit.Scroll()` for an inner panel and `Kit.Page()` for a scrolling page.
+
+Tactics uses the configured formation and slot IDs. Each shirt is a native dropdown.
+The profile diagram and its grouped bars follow the ability configuration order.
+When reviewing the layout, include a five-player line, duplicate player names, long club
+names and a full set of 25 ratings.
+
+On phones the stadium runs in landscape. The top strip reserves space for Commands
+only when available. Replay controls occupy the lower left. Keep the possession card
+and mini pitch clear of that area. The scoreboard uses the stadium's existing kit clash
+rule. Test a two-digit score, cautions, an open inspector and both side panels together.
+Check rotation, the software keyboard, touch and the moving stadium on a device.
 
 ## Where it came from
 

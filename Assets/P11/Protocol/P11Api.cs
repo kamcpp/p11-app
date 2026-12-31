@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Net;
 using System.Net.Http;
+using System.Threading;
 using System.Threading.Tasks;
 using Google.Protobuf;
 using Newtonsoft.Json.Linq;
@@ -17,11 +18,15 @@ namespace P11.Protocol
     public sealed class P11Session : ISessionApi, Rest.IRestAuth
     {
         readonly HttpClient http;
+        readonly HttpClient rest;
         readonly ITokenStore store;
+        readonly object storage = new object();
+        int generation;
+        volatile bool ended;
         Rest.P11Rest api;
 
         /// <summary>P11's REST API, generated from openapi/ (ADR-0300), its calls signed by this session.</summary>
-        public Rest.P11Rest Api => api ??= new Rest.P11Rest(http, Server, this);
+        public Rest.P11Rest Api => api ??= new Rest.P11Rest(rest, Server, this);
 
         public string Server { get; }
         public string AccessToken { get; private set; }
@@ -31,15 +36,18 @@ namespace P11.Protocol
         {
             Server = server.TrimEnd('/');
             this.store = store;
-            this.http = http ?? Shared.Http;
+            this.http = http ?? Shared.Request;
+            rest = http ?? Shared.Http;
         }
 
         string Url(string path) => Server + path;
 
         public async Task<Me> SignIn(string login, string password)
         {
+            int current = Interlocked.Increment(ref generation);
+            ended = false;
             var t = await HttpJson.Send(http, HttpMethod.Post, Url("/api/v1/sessions"), null, new JObject { ["login"] = login, ["password"] = password });
-            await Keep(t);
+            if (!await Keep(t, current)) throw new OperationCanceledException();
             return await LoadMe();
         }
 
@@ -61,7 +69,7 @@ namespace P11.Protocol
 
         /// <summary>The refresh token kept on the device, read off the app's thread: the OS's secure store may ask
         /// the User for leave first, and the app must not hang meanwhile.</summary>
-        Task<string> Stored() => Task.Run(() => store.Load(Server));
+        Task<string> Stored() => Task.Run(() => { lock (storage) return ended ? null : store.Load(Server); });
 
         readonly object renewing = new object();
         Task<bool> renewal;
@@ -77,6 +85,7 @@ namespace P11.Protocol
         {
             lock (renewing)
             {
+                if (ended) return Task.FromResult(false);
                 if (renewal == null || renewal.IsCompleted) renewal = Renew();
                 return renewal;
             }
@@ -84,16 +93,23 @@ namespace P11.Protocol
 
         async Task<bool> Renew()
         {
+            int current = Volatile.Read(ref generation);
+            // Let callers in the same UI dispatch join the published task, even with a fast store.
+            await Task.Yield();
+            if (ended || current != Volatile.Read(ref generation)) return false;
             var refresh = await Stored().ConfigureAwait(false);
-            if (refresh == null) return false;
+            if (refresh == null || ended || current != Volatile.Read(ref generation)) return false;
             try
             {
-                await Keep(await HttpJson.Send(http, HttpMethod.Post, Url("/api/v1/sessions/refresh"), null, new JObject { ["refresh_token"] = refresh }).ConfigureAwait(false)).ConfigureAwait(false);
-                return true;
+                var tokens = await HttpJson.Send(http, HttpMethod.Post, Url("/api/v1/sessions/refresh"), null,
+                    new JObject { ["refresh_token"] = refresh }).ConfigureAwait(false);
+                return await Keep(tokens, current).ConfigureAwait(false);
             }
             catch (ApiException)
             {
                 // a refused renewal signs out (as on the web), and says so
+                if (ended || current != Volatile.Read(ref generation)) return false;
+                ended = true;
                 await Forget().ConfigureAwait(false);
                 SignedOut?.Invoke();
                 return false;
@@ -102,41 +118,72 @@ namespace P11.Protocol
 
         public async Task SignOut()
         {
-            try { await HttpJson.Send(http, HttpMethod.Delete, Url("/api/v1/sessions/current"), AccessToken); }
-            catch (ApiException) { }
-            await Forget();
+            var token = AccessToken;
+            ended = true;
+            Interlocked.Increment(ref generation);
+            var clear = Forget();
+            try { await HttpJson.Send(http, HttpMethod.Delete, Url("/api/v1/sessions/current"), token); }
+            catch (ApiException e) when (e.Status == 401 || e.Status == 404) { }
+            // An unreachable server cannot be allowed to silently keep this device signed in.
+            finally { await clear; }
         }
 
         /// <summary>A call, renewed once when its access token was refused (401).</summary>
         public async Task<T> Call<T>(Func<string, Task<T>> call)
         {
-            try { return await call(AccessToken); }
+            int current = Volatile.Read(ref generation);
+            var attempted = AccessToken;
+            try { return await call(attempted); }
             catch (ApiException e) when (e.Status == (int)HttpStatusCode.Unauthorized)
             {
-                if (!await Refresh()) throw;
-                return await call(AccessToken);
+                if (ended || current != Volatile.Read(ref generation)) throw;
+                // Another call may have completed renewal while this response was in flight.
+                if (attempted == AccessToken && !await Refresh()) throw;
+                var fresh = AccessToken;
+                if (ended || current != Volatile.Read(ref generation) || string.IsNullOrEmpty(fresh)) throw;
+                return await call(fresh);
             }
         }
 
         async Task<Me> LoadMe()
         {
+            int current = Volatile.Read(ref generation);
             var me = await HttpJson.Send(http, HttpMethod.Get, Url("/api/v1/me"), AccessToken);
+            if (ended || current != Volatile.Read(ref generation)) throw new OperationCanceledException();
             Me = new Me { Id = (string)me["id"] ?? "", Username = (string)me["username"] ?? "" };
             return Me;
         }
 
-        Task Keep(JToken tokens)
+        // Serialize store writes off the UI thread. A response from an earlier login cannot restore it.
+        Task<bool> Keep(JToken tokens, int current)
         {
-            AccessToken = (string)tokens["access_token"];
             var refresh = (string)tokens["refresh_token"];
-            return Task.Run(() => store.Save(Server, refresh));
+            return Task.Run(() =>
+            {
+                lock (storage)
+                {
+                    if (ended || current != Volatile.Read(ref generation)) return false;
+                    store.Save(Server, refresh);
+                    if (ended || current != Volatile.Read(ref generation)) return false;
+                    AccessToken = (string)tokens["access_token"];
+                    return true;
+                }
+            });
         }
 
         Task Forget()
         {
             AccessToken = null;
             Me = null;
-            return Task.Run(() => store.Clear(Server));
+            return Task.Run(() =>
+            {
+                lock (storage)
+                {
+                    AccessToken = null;
+                    Me = null;
+                    store.Clear(Server);
+                }
+            });
         }
     }
 
@@ -149,7 +196,7 @@ namespace P11.Protocol
         public P11Watch(P11Session session, HttpClient http = null)
         {
             this.session = session;
-            this.http = http ?? Shared.Http;
+            this.http = http ?? Shared.Request;
         }
 
         public async Task<WatchList> List(string query, string kind, bool mine)
@@ -208,7 +255,7 @@ namespace P11.Protocol
         public P11MatchInfo(P11Session session, HttpClient http = null)
         {
             this.session = session;
-            this.http = http ?? Shared.Http;
+            this.http = http ?? Shared.Request;
         }
 
         public async Task<MatchInfo> Info(string matchId)
@@ -420,9 +467,10 @@ namespace P11.Protocol
         }
     }
 
-    /// <summary>One HTTP client for the app: no time limit, the live streams lasting a Match.</summary>
+    /// <summary>Limit identity and watch lookups without imposing that limit on live streams or paid requests.</summary>
     static class Shared
     {
         public static readonly HttpClient Http = new HttpClient { Timeout = System.Threading.Timeout.InfiniteTimeSpan };
+        public static readonly HttpClient Request = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
     }
 }

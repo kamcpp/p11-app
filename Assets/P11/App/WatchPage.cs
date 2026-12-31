@@ -1,5 +1,5 @@
-// The Watch page, as the web app's (ADR-0283): a search, the chips ("Mine" first), "Live now" and "Matches",
-// each paged to what fits (nothing scrolls), the User's own first; refreshed every 5 s. A card opens its Match
+// Watch supports independent ownership and match-type filters, live scores and replays,
+// each paged to what fits, with scrolling if two minimum rows exceed the viewport, the User's own first; refreshed every 5 s. A card opens its Match
 // in the Stadium Viewer: live, or its replay.
 using System;
 using System.Collections.Generic;
@@ -10,77 +10,159 @@ using UnityEngine.UIElements;
 
 public sealed class WatchPage : VisualElement
 {
-    static readonly (string label, string value)[] Chips =
-        { ("All", null), ("Mine", "mine"), ("Leagues", "league"), ("Cups", "cup"), ("Friendlies", "friendly") };
-
-    const float CardHeight = 152, Gap = 10, Heading = 52, CardWidth = 300;
-
-    readonly P11App app;
+    static readonly string[] Kinds = { null, "league", "cup", "friendly" };
+    readonly DropdownField kind;
+    readonly IWatchApi watch;
+    readonly Action<WatchItem> openMatch;
     readonly TextField search;
-    readonly VisualElement chips, parts;
+    readonly VisualElement chips;
+    readonly VisualElement filters = new VisualElement();
+    readonly VisualElement results = new VisualElement();
+    readonly ScrollView parts;
     readonly Label error;
+    readonly VisualElement failure;
+    readonly Button retry, emptyAction;
     string chip = "mine";
     WatchList list;
-    readonly Dictionary<string, int> page = new Dictionary<string, int>();
+    readonly MatchPart live, past;
     IVisualElementScheduledItem typing;
+    readonly Action<bool> liveSignal;
 
-    public WatchPage(P11App app)
+    public WatchPage(IWatchApi watch, Action<WatchItem> openMatch, bool browseAll = false, VisualElement navigation = null, Button back = null, Action<bool> liveSignal = null)
     {
-        this.app = app;
+        if (browseAll) chip = null;
+        this.watch = watch;
+        this.liveSignal = liveSignal;
+        this.openMatch = openMatch;
         style.flexGrow = 1;
         search = new TextField();
         search.AddToClassList("search");
-        search.textEdition.placeholder = "Search a team or Club";
+        search.textEdition.placeholder = "Search teams or clubs";
         search.RegisterValueChangedCallback(_ =>
         {
             typing?.Pause();
+            // Invalidate a slow response immediately, including during the debounce.
+            asks++;
             typing = schedule.Execute(Reload).StartingIn(300);
         });
-        Add(search);
+        var head = new VisualElement();
+        head.AddToClassList("watch-head");
+        if (navigation == null) head.Add(Kit.Text("WATCH", "page-title"));
+        else
+        {
+            var title = Head.Of("Matches", null);
+            if (back != null) title.Add(back);
+            title.AddToClassList("watch-title");
+            filters.Add(title);
+            filters.Add(navigation);
+        }
+        var field = new VisualElement();
+        field.AddToClassList("search-box");
+        field.Add(search);
+        field.Add(P11Icons.Of("search", 18));
+        head.Add(field);
+        filters.style.flexShrink = 0;
+        var controls = SportsUI.Group("watch-controls", head);
+        filters.Add(controls);
         chips = new VisualElement();
         chips.AddToClassList("chips");
-        Add(chips);
-        error = new Label();
-        error.AddToClassList("error");
-        Add(error);
-        parts = new VisualElement { style = { flexGrow = 1 } };
+        chips.AddToClassList("watch-filters");
+        controls.Add(chips);
+        error = Kit.Text("", "watch-error-text");
+        error.enableRichText = false;
+        retry = Kit.Button("Retry", Refresh, outline: true);
+        retry.name = "watch-retry";
+        failure = SportsUI.Group("watch-error", error, retry);
+        failure.style.display = DisplayStyle.None;
+        Add(filters);
+        parts = new ScrollView(ScrollViewMode.Vertical)
+        {
+            verticalScrollerVisibility = ScrollerVisibility.Hidden,
+            style = { flexGrow = 1, flexBasis = 0, minHeight = 0 }
+        };
+        live = new MatchPart("Live now", "No live matches right now.", this);
+        past = new MatchPart("Replays", "No replays found.", this);
+        emptyAction = Kit.Button("", LeaveEmptyState);
+        emptyAction.name = "watch-empty-action";
+        live.Q(className: "part-head").Add(emptyAction);
         parts.RegisterCallback<GeometryChangedEvent>(_ => Render());
+        results.style.flexShrink = 0;
+        results.style.flexGrow = 1;
+        parts.Add(failure);
+        parts.Add(results);
         Add(parts);
-        DrawChips();
+        RegisterCallback<GeometryChangedEvent>(e =>
+        {
+            // Let a whole match card scroll into view even on a short landscape phone.
+            bool shortWindow = e.newRect.height < 390 && e.newRect.width >= 500;
+            controls.EnableInClassList("short-controls", shortWindow);
+            controls.EnableInClassList("across", shortWindow || e.newRect.width >= 880);
+            bool scroll = e.newRect.height < 390;
+            EnableInClassList("watch-compact", e.newRect.width < 630);
+            EnableInClassList("short-watch", shortWindow);
+            if (scroll == parts.contentContainer.Contains(filters)) return;
+            var focus = focusController.focusedElement as VisualElement;
+            bool restore = focus != null && filters.Contains(focus);
+            (scroll ? parts.contentContainer : this).Insert(0, filters);
+            if (restore) focus.Focus();
+        });
+        foreach (string scope in new[] { "All", "Mine" })
+        {
+            string value = scope == "All" ? null : "mine";
+            chips.Add(Kit.Chip(scope, chip == value, () => { chip = value; Reload(); }));
+        }
+        kind = new DropdownField(new List<string> { "All match types", "Leagues", "Cups", "Friendlies" }, 0)
+            { name = "watch-kind" };
+        kind.AddToClassList("form-field");
+        kind.RegisterValueChangedCallback(_ => Reload());
+        chips.Add(kind);
         Reload();
         // (refreshed in place: the cards stay until the new list has come, never a blank page, kam)
-        schedule.Execute(Load).Every(5000);
+        schedule.Execute(Refresh).Every(5000);
     }
 
-    void DrawChips()
+    void LeaveEmptyState()
     {
-        chips.Clear();
-        foreach (var (label, value) in Chips)
+        if (!string.IsNullOrEmpty(search.value))
         {
-            var c = new Label(label);
-            c.AddToClassList("chip");
-            if (chip == value) c.AddToClassList("on");
-            c.RegisterCallback<ClickEvent>(_ =>
-            {
-                chip = value;
-                DrawChips();
-                Reload();
-            });
-            chips.Add(c);
+            search.SetValueWithoutNotify("");
+            if (!Phone.On) search.Focus();
         }
+        else
+        {
+            chip = null;
+            kind.SetValueWithoutNotify(kind.choices[0]);
+            chips[0].AddToClassList("on");
+            chips[1].RemoveFromClassList("on");
+            chips[0].Focus();
+        }
+        Reload();
     }
 
     int asks;
+    bool loading;
+
+    void Refresh()
+    {
+        // A slow connection can take longer than a poll interval. Let that request finish.
+        if (!loading && typing == null) Load();
+    }
 
     /// <summary>Another list asked for (a chip, a search): the loading state where the cards go until it comes
     /// (kam: "these must be replaced with loadings").</summary>
     void Reload()
     {
+        typing?.Pause();
+        typing = null;
+        failure.style.display = DisplayStyle.None;
         list = null;
-        parts.Clear();
-        var wait = new Label("Loading the Matches…");
+        results.Clear();
+        live.Reset();
+        past.Reset();
+        parts.scrollOffset = Vector2.zero;
+        var wait = new Label("Loading matches…");
         wait.AddToClassList("loading-text");
-        parts.Add(wait);
+        results.Add(wait);
         Load();
     }
 
@@ -90,130 +172,349 @@ public sealed class WatchPage : VisualElement
     async void Load()
     {
         int asked = ++asks;
+        loading = true;
+        retry.SetEnabled(false);
         try
         {
-            var got = await app.Watch.List(search.value, chip == "mine" ? null : chip, chip == "mine");
+            bool unfiltered = chip == null && kind.index == 0 && string.IsNullOrEmpty(search.value);
+            var got = await watch.List(search.value, Kinds[Math.Max(0, kind.index)], chip == "mine");
             if (asked != asks) return; // a newer ask's answer is the one shown
             list = got;
-            error.text = "";
+            if (panel != null && unfiltered) liveSignal?.Invoke(got.Live.Count > 0);
+            failure.style.display = DisplayStyle.None;
             Render();
         }
-        catch (ApiException e) { if (asked == asks) error.text = e.Message; }
-        catch (Exception e) { if (asked == asks) error.text = "P11 cannot be reached: " + e.Message; }
+        catch (Exception e)
+        {
+            if (asked == asks) ShowError(e is ApiException api && api.Status < 500 && api.Code != "http"
+                ? api.Message : "Couldn’t load matches.");
+        }
+        finally
+        {
+            if (asked == asks)
+            {
+                loading = false;
+                retry.SetEnabled(true);
+            }
+        }
+    }
+
+    void ShowError(string message)
+    {
+        if (list == null) results.Clear();
+        error.text = message + (list == null ? " Retrying automatically." : " Scores may be out of date. Retrying automatically.");
+        failure.style.display = DisplayStyle.Flex;
     }
 
     void Render()
     {
         if (list == null) return;
-        parts.Clear();
         float width = parts.resolvedStyle.width, height = parts.resolvedStyle.height;
         if (float.IsNaN(width) || width <= 0) return;
-        int columns = Mathf.Clamp(Mathf.FloorToInt((width + Gap) / (CardWidth + Gap)), 1, 6);
-        // the rows under the two headings, shared: the live ones as many as they need up to half, the rest
-        int rows = Math.Max(2, Mathf.FloorToInt((height - 2 * Heading) / (CardHeight + Gap)));
-        int liveNeed = Math.Max(1, (list.Live.Count + columns - 1) / columns);
-        int liveRows = Math.Min(liveNeed, Math.Max(1, rows / 2));
-        parts.Add(Part("Live now", list.Live, "No live Match matches.", liveRows, columns));
-        parts.Add(Part("Matches", list.Past, "No Match matches.", Math.Max(1, rows - liveRows), columns));
+        if (height <= 0 || float.IsNaN(height)) return;
+        int columns = Mathf.Clamp(Mathf.FloorToInt((width + 12) / 358), 1, 5);
+        bool mobile = width < 630;
+        bool hero = list.Live.Count == 1;
+        int rows = Mathf.Max(2, Mathf.FloorToInt((height - (mobile ? 108 : 132)) / (mobile ? 116 : 138)));
+        // Keep small groups together in the scroll view. Larger feeds retain the pager.
+        bool mixed = list.Live.Count > 0 && list.Past.Count > 0;
+        int liveRows = list.Live.Count == 0 ? 0 : hero || mixed ? 1 :
+            Math.Min((list.Live.Count + columns - 1) / columns, Math.Max(1, rows / 2));
+        if (mobile && list.Live.Count > 1) liveRows = 2;
+        if (live.parent == null)
+        {
+            results.Clear();
+            results.Add(live);
+            results.Add(past);
+        }
+        bool none = list.Live.Count == 0 && list.Past.Count == 0;
+        live.EnableInClassList("stack-empty", width < 445);
+        if (none)
+            emptyAction.text = !string.IsNullOrEmpty(search.value) ? "Clear search" :
+                chip == null && kind.index == 0 ? "Refresh matches" : "Browse all matches";
+        emptyAction.style.display = none ? DisplayStyle.Flex : DisplayStyle.None;
+        live.SetLiveStatus(list.Live.Count == 0, none);
+        int liveColumns = hero ? 1 : Math.Max(1, Math.Min(columns, list.Live.Count));
+        live.Draw(list.Live, Math.Max(1, liveRows) * liveColumns, liveColumns, hero);
+        int replayRows = Math.Max(1, rows - liveRows);
+        if (mobile) replayRows = Math.Max(3, replayRows);
+        else if (mixed) replayRows = Math.Min(2, replayRows);
+        past.Draw(list.Past, replayRows * columns, columns, false);
+        past.style.display = none ? DisplayStyle.None : DisplayStyle.Flex;
     }
 
-    VisualElement Part(string title, List<WatchItem> matches, string empty, int rows, int columns)
+    // Reuse cards by match ID. Refreshing a clock must not detach the focused control.
+    sealed class MatchPart : VisualElement
     {
-        var part = new VisualElement();
-        part.AddToClassList("part");
-        var head = new VisualElement();
-        head.AddToClassList("part-head");
-        var t = new Label(title);
-        t.AddToClassList("part-title");
-        head.Add(t);
-        var n = new Label(matches.Count.ToString());
-        n.AddToClassList("part-count");
-        head.Add(n);
-        int per = rows * columns;
-        int pages = Math.Max(1, (matches.Count + per - 1) / per);
-        int at = Mathf.Clamp(page.TryGetValue(title, out var p) ? p : 0, 0, pages - 1);
-        if (pages > 1)
+        readonly WatchPage owner;
+        readonly Label title, count, range, empty;
+        readonly VisualElement pager, cards;
+        readonly Button prev, next;
+        int page, capacity;
+        string selected;
+        bool pageChanged;
+
+        public void SetLiveStatus(bool noLive, bool noResults)
         {
-            var pager = new VisualElement();
+            // Keep the focus target mounted when the last live fixture or pager disappears.
+            EnableInClassList("no-live", noLive);
+            EnableInClassList("no-results", noResults);
+            title.text = !noResults ? (noLive ? empty.text : "Live now") :
+                !string.IsNullOrEmpty(owner.search.value) ? "No teams or clubs match this search." :
+                owner.kind.index > 0 ? "No matches found with this filter." :
+                owner.chip == "mine" ? "Your teams have no live matches or replays yet." :
+                owner.chip == null ? "There are no live matches or replays yet." :
+                "No matches found with this filter.";
+        }
+
+        public void Reset() { page = capacity = 0; selected = null; pageChanged = false; }
+
+        void Turn(int delta)
+        {
+            page += delta;
+            selected = null;
+            pageChanged = true;
+            owner.Render();
+        }
+
+        public MatchPart(string name, string emptyText, WatchPage owner)
+        {
+            this.owner = owner;
+            AddToClassList("part");
+            var head = new VisualElement();
+            head.AddToClassList("part-head");
+            title = Kit.Text(name, "part-title");
+            title.tabIndex = -1;
+            title.focusable = true;
+            if (name == "Live now") head.Add(SportsUI.Group("live-dot"));
+            head.Add(title);
+            count = Kit.Text("", "part-count");
+            head.Add(count);
+            pager = new VisualElement();
             pager.AddToClassList("pager");
-            pager.Add(new Label($"{at * per + 1}–{Math.Min(matches.Count, (at + 1) * per)} of {matches.Count}"));
-            var prev = new Button(() => { page[title] = at - 1; Render(); }) { text = "‹" };
-            prev.SetEnabled(at > 0);
-            var next = new Button(() => { page[title] = at + 1; Render(); }) { text = "›" };
-            next.SetEnabled(at < pages - 1);
+            range = new Label();
+            pager.Add(range);
+            prev = P11Icons.Action("back", "Previous page", () => Turn(-1));
+            next = P11Icons.Action("next", "Next page", () => Turn(1));
             pager.Add(prev);
             pager.Add(next);
             head.Add(pager);
+            Add(head);
+            empty = Kit.Text(emptyText, "empty");
+            Add(empty);
+            cards = new VisualElement();
+            cards.AddToClassList("fixture-grid");
+            Add(cards);
         }
-        part.Add(head);
-        if (matches.Count == 0)
+
+        public void Draw(List<WatchItem> matches, int per, int columns, bool hero)
         {
-            var e = new Label(empty);
-            e.AddToClassList("empty");
-            part.Add(e);
-            return part;
+            // Preserve time order within each group even when a refresh moves the user's match.
+            if (matches.Count > 1) matches = matches.OrderByDescending(m => m.Mine).ToList();
+            var focused = panel?.focusController.focusedElement as VisualElement;
+            var current = focused as Fixture;
+            if (current != null && !cards.Contains(current)) current = null;
+            bool resize = capacity != per;
+            string anchor = current?.Match.MatchId ?? selected;
+            if (!pageChanged && !string.IsNullOrEmpty(anchor))
+            {
+                int index = matches.FindIndex(m => m.MatchId == anchor);
+                if (index >= 0) page = index / per;
+                else selected = null;
+            }
+            capacity = per;
+            int pages = Math.Max(1, (matches.Count + per - 1) / per);
+            page = Mathf.Clamp(page, 0, pages - 1);
+            int start = page * per, end = Math.Min(matches.Count, start + per);
+            count.text = matches.Count.ToString();
+            range.text = (per == 1 ? $"{start + 1}" : $"{start + 1}–{end}") + $" of {matches.Count}";
+            bool toCard = (focused == prev && page == 0) || (focused == next && page == pages - 1);
+            prev.SetEnabled(page > 0);
+            next.SetEnabled(page < pages - 1);
+            pager.style.display = pages > 1 ? DisplayStyle.Flex : DisplayStyle.None;
+            empty.style.display = matches.Count == 0 && !ClassListContains("no-live") ? DisplayStyle.Flex : DisplayStyle.None;
+            float width = Mathf.Floor((owner.parts.resolvedStyle.width + 12) / columns) - 12;
+            Fixture target = null;
+            for (int i = start; i < end; i++)
+            {
+                var m = matches[i];
+                int slot = i - start;
+                var card = slot < cards.childCount ? (Fixture)cards[slot] : null;
+                if (card == null || card.Match.MatchId != m.MatchId)
+                {
+                    // An earlier game can enter or leave this page without invalidating the focused game.
+                    card = cards.Children().Skip(slot + 1).OfType<Fixture>().FirstOrDefault(c => c.Match.MatchId == m.MatchId)
+                        ?? new Fixture(item => { selected = item.MatchId; owner.openMatch(item); });
+                    cards.Insert(slot, card);
+                }
+                card.style.width = width;
+                card.style.marginRight = slot % columns == columns - 1 ? 0 : 12;
+                card.Bind(m, hero);
+                if (!pageChanged && m.MatchId == anchor) target = card;
+            }
+            while (cards.childCount > end - start) cards.RemoveAt(cards.childCount - 1);
+            if (toCard || (current != null && (current.panel == null || panel?.focusController.focusedElement != current)))
+            {
+                if (cards.childCount == 0) title.Focus();
+                else { target ??= (Fixture)cards[0]; target.Focus(); }
+            }
+            if (target != null && (resize || toCard))
+                target.schedule.Execute(() => { if (owner.parts.Contains(target)) owner.parts.ScrollTo(target); });
+            pageChanged = false;
         }
-        var cards = new VisualElement();
-        cards.AddToClassList("cards");
-        foreach (var m in matches.Skip(at * per).Take(per)) cards.Add(Card(m));
-        part.Add(cards);
-        return part;
     }
 
-    VisualElement Card(WatchItem m)
+    sealed class Fixture : Button
     {
-        var card = new VisualElement();
-        card.AddToClassList("card");
-        if (m.Mine) card.AddToClassList("mine");
-        var head = new VisualElement();
-        head.AddToClassList("card-head");
-        var kind = new Label(m.Kind switch { "league" => "League", "cup" => "Cup", "friendly" => "Friendly", _ => m.Kind });
-        kind.AddToClassList("card-kind");
-        head.Add(kind);
-        head.Add(Badge(m.Live ? "LIVE" : "FINISHED", m.Live ? "live" : "finished"));
-        if (m.Mine) head.Add(Badge("YOURS", "yours"));
-        card.Add(head);
-        card.Add(Side(m.HomeName, m.HomeCountry, m.HomeFlag, m.HomeBot, m.HomeGoals, m.Live));
-        card.Add(Side(m.AwayName, m.AwayCountry, m.AwayFlag, m.AwayBot, m.AwayGoals, m.Live));
-        var foot = new VisualElement();
-        foot.AddToClassList("card-foot");
-        string clock = m.Tick is uint tick ? $"{tick / 600:00}:{tick / 10 % 60:00} of 15:00" : "";
-        foot.Add(new Label(m.Live ? clock : (m.FinishedAt ?? m.KickoffAt).ToLocalTime().ToString("yyyy-MM-dd HH:mm")));
-        var open = new Label((m.Live ? "Watch " : "Replay ") + (Phone.On ? "›" : "▸"));
-        open.style.flexGrow = 0;
-        foot.Add(open);
-        card.Add(foot);
-        card.RegisterCallback<ClickEvent>(_ => app.OpenMatch(m));
-        return card;
-    }
+        public WatchItem Match { get; private set; }
+        readonly Label homeGoals, awayGoals, time;
+        readonly VisualElement teams, meta, action, art, pitch;
+        readonly Label kind, mine, live, watch;
+        string identity;
 
-    static Label Badge(string text, string kind)
-    {
-        var b = new Label(text);
-        b.AddToClassList("badge");
-        b.AddToClassList(kind);
-        return b;
-    }
+        public Fixture(Action<WatchItem> open)
+        {
+            AddToClassList("fixture");
+            clicked += () => open(Match);
+            pitch = new VisualElement { pickingMode = PickingMode.Ignore };
+            pitch.AddToClassList("fixture-pitch");
+            FootballArt.Pitch(pitch);
+            Add(pitch);
+            art = new FootballArt(false);
+            Add(art);
+            meta = new VisualElement();
+            meta.AddToClassList("fixture-meta");
+            live = Kit.Text("LIVE", "fixture-live");
+            kind = Kit.Text("", "fixture-kind");
+            mine = Kit.Text("YOURS", "fixture-mine");
+            time = Kit.Text("", "fixture-time");
+            meta.Add(live); meta.Add(kind); meta.Add(mine); meta.Add(time);
+            Add(meta);
+            var body = new VisualElement();
+            body.AddToClassList("fixture-body");
+            teams = new VisualElement();
+            teams.AddToClassList("fixture-teams");
+            homeGoals = Kit.Text("", "fixture-goals");
+            awayGoals = Kit.Text("", "fixture-goals");
+            body.Add(teams);
+            action = new VisualElement();
+            action.AddToClassList("fixture-action");
+            watch = Kit.Text("", "fixture-open");
+            action.Add(watch);
+            action.Add(P11Icons.Of("next", 16));
+            body.Add(action);
+            Add(body);
+        }
 
-    static VisualElement Side(string name, string country, string flag, bool bot, int? goals, bool live)
-    {
-        var side = new VisualElement();
-        side.AddToClassList("side");
-        side.Add(TeamFlag.Of(country, flag, bot));
-        var n = new Label(name);
-        n.AddToClassList("side-name");
-        side.Add(n);
-        var g = new Label(goals?.ToString() ?? (live ? "" : "–"));
-        g.AddToClassList("side-goals");
-        side.Add(g);
-        return side;
+        public void Bind(WatchItem m, bool hero)
+        {
+            Match = m;
+            tooltip = $"{m.HomeName} – {m.AwayName}";
+            EnableInClassList("featured", hero);
+            EnableInClassList("long-fixture", Math.Max(m.HomeName?.Length ?? 0, m.AwayName?.Length ?? 0) > 16);
+            EnableInClassList("in-play", m.Live);
+            pitch.style.display = hero ? DisplayStyle.None : DisplayStyle.Flex;
+            art.style.display = hero ? DisplayStyle.Flex : DisplayStyle.None;
+            live.style.display = m.Live ? DisplayStyle.Flex : DisplayStyle.None;
+            kind.text = (m.Kind ?? "").ToUpperInvariant();
+            mine.style.display = m.Mine ? DisplayStyle.Flex : DisplayStyle.None;
+            watch.text = m.Live ? "Watch live" : "Replay";
+            time.text = m.Live ? m.Tick is uint t ? $"{t / 600:00}:{t / 10 % 60:00} of 15:00" : "" :
+                (m.FinishedAt ?? m.KickoffAt).ToLocalTime().ToString("dd MMM · HH:mm");
+            homeGoals.text = m.HomeGoals?.ToString() ?? "–";
+            awayGoals.text = m.AwayGoals?.ToString() ?? "–";
+            var key = $"{hero}|{tooltip}|{m.HomeCountry}|{m.AwayCountry}|{m.HomeFlag}|{m.AwayFlag}|{m.HomeBot}|{m.AwayBot}|{m.HomeShirt}|{m.AwayShirt}";
+            if (identity == key) return;
+            identity = key;
+            teams.Clear();
+            AddTeam(hero ? m.HomeName?.ToUpperInvariant() : m.HomeName, m.HomeCountry, m.HomeFlag, m.HomeBot, m.HomeShirt, homeGoals);
+            AddTeam(hero ? m.AwayName?.ToUpperInvariant() : m.AwayName, m.AwayCountry, m.AwayFlag, m.AwayBot, m.AwayShirt, awayGoals);
+        }
+
+        void AddTeam(string name, string country, string flag, bool bot, string shirt, Label goals)
+        {
+            var row = new VisualElement();
+            row.AddToClassList("fixture-side");
+            row.Add(TeamFlag.Club(null, name, country, bot, flag, shirt));
+            var team = Kit.Text(name, "fixture-name");
+            team.enableRichText = false;
+            row.Add(team);
+            row.Add(goals);
+            teams.Add(row);
+        }
     }
 }
 
-/// <summary>A Team's flag wherever its name shows (ADR-0286): its Club's own design if set, else its country's,
-/// a Bot's P11's mark.</summary>
+/// <summary>Club identification in fixtures and standings, country flags for geography, and the P11 bot mark.</summary>
 public static class TeamFlag
 {
+    // Fixture and standings responses lack artwork. Generate a stable monogram without
+    // requesting a team and a club for every row. Nationality and country selectors still use Of.
+    public static VisualElement Club(string id, string name, string country, bool bot,
+        string design = null, string shirt = null)
+    {
+        if (bot || string.IsNullOrWhiteSpace(name)) return Of(country, design, bot);
+        var mark = SportsUI.Group("flag");
+        mark.AddToClassList("club-mark");
+        mark.tooltip = string.IsNullOrEmpty(country) ? name : $"{name} · {country}";
+        var crest = string.IsNullOrEmpty(id) ? TeamLook.Crest(name) : TeamLook.CrestOf(id);
+        if (crest != null)
+        {
+            mark.style.backgroundImage = crest;
+            mark.style.backgroundSize = new BackgroundSize(BackgroundSizeType.Contain);
+            return mark;
+        }
+
+        string key = name.Trim().ToUpperInvariant();
+        var words = key.Split(new[] { ' ', '-', '.' }, StringSplitOptions.RemoveEmptyEntries)
+            .Where(w => w != "FC" && w != "CF" && w != "AFC" && w != "SC").ToArray();
+        string letters = words.Length >= 2 ? $"{words[0][0]}{words[1][0]}" :
+            new string((words.FirstOrDefault() ?? key).Where(char.IsLetterOrDigit).Take(2).ToArray());
+        if (letters.Length == 0) letters = "•";
+        var initials = Kit.Text(letters, "club-initials");
+        initials.enableRichText = false;
+        initials.pickingMode = PickingMode.Ignore;
+        mark.Add(initials);
+        uint hash = 0;
+        foreach (char ch in key) hash = unchecked(31 * hash + ch);
+        var accent = Color.HSVToRGB((hash % 360) / 360f, .58f, 1f);
+        Color? custom = TeamLook.ColorOf(shirt);
+        if (!string.IsNullOrEmpty(design))
+        {
+            try
+            {
+                var bg = Newtonsoft.Json.Linq.JObject.Parse(design)["background"];
+                if (bg?.Type == Newtonsoft.Json.Linq.JTokenType.String) custom = TeamLook.ColorOf((string)bg) ?? custom;
+            }
+            catch (Newtonsoft.Json.JsonException) { }
+        }
+        var paint = custom ?? accent;
+        paint.a = 1;
+        mark.generateVisualContent += ctx =>
+        {
+            var p = ctx.painter2D;
+            float w = mark.contentRect.width, h = mark.contentRect.height;
+            if (w < 4 || h < 4) return;
+            Vector2 Point(float x, float y) => new Vector2(w * x, h * y);
+            p.BeginPath();
+            p.MoveTo(Point(.5f, .045f));
+            p.LineTo(Point(.94f, .13f));
+            p.LineTo(Point(.89f, .66f));
+            p.LineTo(Point(.72f, .85f));
+            p.LineTo(Point(.5f, .97f));
+            p.LineTo(Point(.28f, .85f));
+            p.LineTo(Point(.11f, .66f));
+            p.LineTo(Point(.06f, .13f));
+            p.ClosePath();
+            p.fillColor = Color.Lerp(new Color32(11, 19, 36, 255), paint, .28f);
+            p.Fill();
+            p.lineWidth = w > 30 ? 2 : 1;
+            p.strokeColor = Color.Lerp(paint, Color.white, .35f);
+            p.Stroke();
+        };
+        return mark;
+    }
+
     public static VisualElement Of(string country, string design, bool bot)
     {
         var f = new VisualElement();

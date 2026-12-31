@@ -1,0 +1,348 @@
+/* V4.9.2 shared roles. The root class is applied to the UIDocument, alongside .phone on mobile. */
+.p11 {
+    -unity-font-definition: var(--body-font);
+    color: var(--off-white);
+    font-size: 15px;
+}
+.p11.phone { font-size: 14px; }
+.page-title, .display {
+    -unity-font-definition: var(--display-font);
+    -unity-font-style: normal;
+    color: var(--off-white);
+    font-size: 44px;
+    padding: 0 5px 0 0;
+    margin: 0 12px 0 0;
+    flex-shrink: 1;
+    white-space: normal;
+}
+.phone .page-title, .phone .display { font-size: 34px; }
+.display-row, .section-row { flex-direction: row; align-items: center; flex-shrink: 1; min-width: 0; max-width: 100%; }
+.section-row { flex-direction: row-reverse; justify-content: flex-end; margin: 12px 0 8px; }
+.p11-mark { width: 18px; height: 16px; flex-shrink: 0; color: var(--cyan); margin-right: 6px; }
+.display { margin: 0; white-space: normal; }
+.display-row .p11-mark { width: 32px; height: 28px; margin: 0 0 0 4px; }
+.phone .display-row .p11-mark { width: 24px; height: 21px; }
+.heading, .dialog-title, .part-title {
+    -unity-font-definition: var(--section-font);
+    -unity-font-style: normal;
+    color: var(--off-white);
+    font-size: 25px;
+    white-space: normal;
+    flex-shrink: 1;
+}
+.heading { padding: 0; margin: 0; }
+.phone .heading, .phone .dialog-title, .phone .part-title { font-size: 21px; }
+.card-title, .player-name, .player, .side-name {
+    -unity-font-definition: var(--player-font);
+    -unity-font-style: normal;
+    font-size: 16px;
+}
+.phone .player-name, .phone .card-title, .phone .player, .phone .side-name { font-size: 15px; }
+.status, .loading-text, .muted, .notice-text, .field-label, .form-field > Label, .error, .empty {
+    -unity-font-definition: var(--status-font);
+    font-size: 14px;
+}
+.phone .status, .phone .loading-text, .phone .field-label, .phone .form-field > Label, .phone .error { font-size: 13px; }
+.numeric, .player-score, .payment-number, .payment-total, .payment-balance, .bar-value, .pager Label, .part-count, .side-goals {
+    -unity-font-definition: var(--numeric-font);
+    -unity-font-style: normal;
+}
+.numeric { font-size: 15px; }
+.phone .numeric { font-size: 14px; }
+.meter-value { -unity-font-definition: var(--meter-font); }
+.score { -unity-font-definition: var(--score-font); }
+.score.compact { -unity-font-definition: var(--compact-font); }
+.card .badge.live, .badge.live { color: var(--live); -unity-font-definition: var(--live-font); -unity-font-style: normal; }
+.card .badge.yours { color: var(--ink); }
+.card .badge.finished { color: var(--muted); }
+
+/* Reserve the border in all states so a focus change can't reflow a row. */
+.action, .icon-button, .chip, .tab, .link {
+    min-height: var(--target);
+    min-width: var(--target);
+    margin: 0;
+    border-radius: 0;
+    border-width: var(--focus-width);
+    border-color: transparent;
+    padding: 0;
+    background-image: none;
+    background-color: transparent;
+    color: var(--off-white);
+    -unity-text-align: middle-center;
+    -unity-font-definition: var(--action-font);
+    -unity-font-style: normal;
+    transition-property: background-color, color;
+    transition-duration: var(--color-duration);
+}
+.action {
+    padding: 0 18px;
+    min-width: 88px;
+    max-width: 100%;
+    flex-shrink: 0;
+    font-size: 16px;
+    white-space: normal;
+}
+.phone .action { font-size: 15px; padding: 0 12px; }
+.action.button {
+    background-color: var(--cyan);
+    color: var(--ink);
+    padding-right: 38px;
+    -unity-font-definition: var(--action-font);
+}
+.phone .action.button { padding-right: 30px; }
+.action.button:hover { background-color: #51FFFB; }
+.action.button:active { background-color: #0BB4B4; transition-duration: var(--press-duration); }
+.action.button-outline { background-color: #1D2434; border-width: 1px; border-color: #505870; }
+.action.button-outline:hover, .chip:hover, .link:hover, .icon-button:hover, .tab:hover { background-color: var(--surface2); color: var(--cyan); }
+.action.destructive { color: var(--danger); border-color: #86505D; background-color: transparent; }
+.action.destructive:hover { color: var(--danger); background-color: #3D2433; }
+.action.button-outline:active, .chip:active, .tab:active, .link:active, .icon-button:active { background-color: var(--ink); transition-duration: var(--press-duration); }
+.action:disabled, .icon-button:disabled, .tab:disabled, .chip:disabled { opacity: 0.45; }
+.action.working:disabled { opacity: 1; background-image: none; white-space: nowrap; }
+.link { align-self: flex-start; font-size: 14px; color: var(--cyan); padding: 0 6px; }
+.row .action, .dialog-actions .action { margin-right: var(--space-2); }
+.phone .row .action { margin-bottom: var(--space-2); }
+.tab { padding: 0 18px; border-bottom-width: var(--tab-indicator); color: var(--muted); font-size: 15px; }
+.tab.on { color: var(--off-white); border-bottom-color: var(--cyan); }
+.phone .tab { font-size: 13px; padding: 0 3px; flex-grow: 1; }
+.chip { padding: 0 14px; margin: 0 8px 8px 0; border-color: var(--line); background-color: var(--surface); color: var(--muted); font-size: 14px; }
+.phone .chip { font-size: 12px; padding: 0 6px; margin-right: 4px; }
+.chip.on { color: var(--cyan); border-color: var(--cyan); background-color: #112C36; }
+.action:focus, .tab:focus, .chip:focus, .link:focus, .icon-button:focus {
+    border-color: var(--focus);
+}
+.action.button:focus { border-color: transparent; }
+.part-title:focus { color: var(--focus); }
+.tab.on:focus { border-bottom-color: var(--cyan); border-bottom-width: var(--tab-indicator); }
+
+/* The mask is decorative. Its containing button owns the complete hit rectangle. */
+.icon { flex-shrink: 0; background-size: contain; background-repeat: no-repeat; background-position-x: center; background-position-y: center; -unity-background-image-tint-color: var(--off-white); }
+.icon-button { width: var(--target); height: var(--target); align-items: center; justify-content: center; flex-shrink: 0; }
+.dialog-close .icon, .notice-close .icon { -unity-background-image-tint-color: var(--muted); }
+.icon-button:hover .icon, .icon-button:focus .icon, .notice-icon { -unity-background-image-tint-color: var(--cyan); }
+.icon.warning { -unity-background-image-tint-color: var(--amber); }
+.notice-card.error .notice-icon { -unity-background-image-tint-color: var(--danger); }
+.notice-icon { margin-right: 10px; }
+.notice-close { margin-left: 8px; }
+.bell { flex-shrink: 0; }
+
+/* Unity composites text selection over the glyphs as well as the field. */
+.p11 .unity-base-text-field__input { --unity-selection-color: var(--selection); }
+.form-field, .field-row > .form-field { min-width: 0; flex-shrink: 1; }
+.form-field > Label, .field-label { color: var(--muted); white-space: normal; }
+.p11 .unity-base-text-field__input, .p11 .unity-base-popup-field__input {
+    min-height: var(--target);
+    -unity-font-definition: var(--body-font);
+    color: var(--off-white);
+    background-color: var(--ink);
+    border-width: var(--rule);
+    border-color: #525972;
+    padding: 1px 12px;
+    margin: 0;
+    font-size: 15px;
+    -unity-text-align: middle-left;
+}
+.p11 TextField:focus > .unity-text-field__input, .p11 .unity-base-text-field__input:focus, .p11 DropdownField:focus > .unity-base-popup-field__input {
+    border-width: var(--focus-width);
+    padding: 0 11px;
+    border-color: var(--focus);
+}
+.phone .unity-base-text-field__input, .phone .unity-base-popup-field__input { font-size: 16px; }
+.p11 .unity-base-popup-field__text {
+    min-width: 0;
+    flex-shrink: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.p11 .unity-base-popup-field__arrow {
+    background-image: url("Icons/down.png");
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+    -unity-background-image-tint-color: var(--muted);
+    width: 20px;
+    height: 20px;
+    margin-left: 6px;
+}
+.page Toggle, .dialog Toggle, .choice, .bell-item { min-height: var(--target); justify-content: center; }
+.finder-pick { min-height: var(--target); }
+Toggle > Label, .unity-toggle__text { color: var(--off-white); }
+Toggle:checked .unity-toggle__checkmark { -unity-background-image-tint-color: var(--cyan); }
+.dialog { border-top-color: var(--cyan); border-top-width: 3px; }
+.dialog-title { min-width: 0; }
+.dialog-small .dialog-title { flex-grow: 0; margin-bottom: var(--space-2); }
+.dialog-small .confirmation-body { flex-grow: 0; flex-shrink: 1; min-height: 0; }
+.dialog-small .confirmation-body Label { flex-shrink: 0; }
+.phone .dialog.dialog-small { height: auto; padding: var(--space-4); }
+.phone .dialog-dim.confirmation { background-color: rgba(3, 6, 14, 0.72); }
+.phone .confirmation .dialog-small {
+    width: 94%; max-width: 420px; border-width: 1px; border-top-width: 3px;
+    border-color: var(--line); border-top-color: var(--cyan); padding: 14px;
+}
+.destructive-confirmation .dialog.dialog-small { border-top-color: var(--danger); }
+.phone .confirmation .dialog-small .dialog-actions { margin-left: -8px; padding-bottom: 0; }
+.phone .confirmation .dialog-small .dialog-actions .action { min-width: 116px; }
+.dialog-actions { flex-wrap: wrap; flex-shrink: 0; }
+.dialog-actions .action { margin: 8px 0 0 8px; }
+.phone .dialog-actions .action { flex-grow: 1; flex-shrink: 1; }
+.payment { background-color: var(--ink); }
+.commands .row { flex-wrap: wrap; }
+.commands .row > .action { font-size: 13px; padding: 0 6px; flex-grow: 1; }
+.status, .loading-text, .empty, .error, .failed Label, .dialog .muted { white-space: normal; }
+.loading-text, .empty { color: var(--muted); padding: 16px; }
+.phone .part-count { margin-left: 4px; font-size: 12px; }
+.phone .pager Label { font-size: 11px; }
+.phone .part-title { font-size: 17px; }
+.part-title { white-space: nowrap; }
+.phone .part > .cards > .card { min-height: 144px; }
+.card .side-name { min-width: 0; flex-shrink: 1; }
+.phone .field-row .action { max-width: 60%; }
+.dialog-body DropdownField { flex-direction: column; align-items: stretch; margin: 0 0 16px; }
+.dialog-body DropdownField > Label { min-width: 0; width: auto; margin-bottom: 4px; white-space: normal; }
+.phone .part-head { margin-bottom: 4px; }
+.phone .part { margin-top: 8px; }
+.phone .tabs { flex-wrap: nowrap; }
+.phone .search { margin-bottom: 8px; }
+.phone .card > .row { align-items: center; }
+.phone .dialog-title { padding-right: 8px; }
+.phone .dialog .error { margin-top: 4px; }
+.p11 .button.working:disabled, .p11 .button-outline.working:disabled { padding: 0 0 0 18px; }
+.phone .page-head .action { margin-top: 8px; }
+
+.phone .match-row { flex-wrap: wrap; }
+.phone .content { min-width: 0; }
+.phone .row > .action { max-width: 97%; }
+.tab:focus { border-bottom-width: var(--tab-indicator); }
+
+.payment-row > Label { flex-shrink: 0; }
+.payment-row .payment-words, .payment-row .payment-total-words, .payment-row .muted { white-space: normal; flex-shrink: 1; min-width: 0; }
+.phone .payment-total { font-size: 22px; }
+.notice-card { padding: 4px 4px 4px 12px; }
+.notice-card.error { border-left-color: var(--danger); background-color: #36222E; margin-top: 0; }
+.notice-text { flex-grow: 1; }
+.warning-strong { color: var(--amber); }
+.status.success { color: var(--good); }
+.status.pending { color: var(--amber); }
+.status.error { color: var(--danger); }
+
+/* Override the durations themselves, including controls which are already pressed. */
+.p11.reduced-motion {
+    --press-duration: 0ms;
+    --color-duration: 0ms;
+    --enter-duration-ms: 0;
+}
+.dialog, .notice-card { --p11-entry-ms: var(--enter-duration-ms); }
+
+/* Payment forms keep their action row outside the scroll viewport. */
+.payment-dialog .dialog-actions .button { min-width: 128px; }
+.phone .payment-dialog .dialog-actions .button { min-width: 104px; }
+.payment-dialog .payment-inputs > Label { white-space: normal; }
+.payment-dialog > .payment-warning { flex-shrink: 0; white-space: normal; margin: 6px 0 0; }
+.payment-dialog .action.button.price-unavailable:disabled {
+    background-color: var(--surface2);
+    color: var(--muted);
+    border-color: var(--line);
+    opacity: 1;
+}
+.payment-dialog .payment-inputs > .loading-text { padding: 8px 0; }
+.payment-dialog .cup-team .unity-base-popup-field__text {
+    white-space: normal;
+    text-overflow: clip;
+    padding: 4px 0;
+}
+.payment-dialog .dialog-body .p11-scrollbar.unity-scroller--vertical {
+    width: 10px;
+    min-width: 10px;
+    opacity: 1;
+}
+.payment-dialog .p11-scrollbar .unity-base-slider__dragger { background-color: #858BA7; }
+.dialog.compact-payment { max-height: 90%; }
+.phone .dialog.compact-payment { max-height: 100%; }
+.phone .dialog.short-payment { padding-top: 4px; padding-bottom: 4px; }
+.compact-payment .dialog-head { margin-bottom: 4px; }
+.compact-payment .dialog-actions { margin-top: 0; padding-bottom: 0; }
+.compact-payment .dialog-body .payment-inputs > .form-field { margin-bottom: 8px; }
+.compact-payment .dialog-body .payment-inputs > .form-field > Label { margin-bottom: 0; }
+.compact-payment .payment { padding: 8px; margin-top: 4px; }
+.compact-payment .payment-row { padding: 2px 0; }
+.compact-payment .payment-number { font-size: 18px; }
+.compact-payment .payment-rule { margin: 4px 0; }
+.short-payment .payment { margin-top: 0; padding: 6px 8px; }
+.short-payment .payment-row { padding: 0; }
+.phone .short-payment .error { margin-top: 12px; }
+.payment-dialog .dialog-body .payment-inputs > .field-error { margin: -4px 0 8px; }
+.short-payment .payment-inputs > .form-field.inline-label {
+    flex-direction: row;
+    align-items: center;
+}
+.short-payment .dialog-body .payment-inputs > .form-field.inline-label > Label {
+    width: 76px;
+    min-width: 0;
+    margin: 0;
+    flex-shrink: 0;
+}
+/* Cup entry has only one selector. Leave the rest of the line for Club and Team names. */
+.short-payment .dialog-body .payment-inputs > .cup-team.form-field.inline-label > Label { width: 52px; }
+.short-payment .payment-inputs > .form-field.inline-label > .action,
+.short-payment .payment-inputs > .form-field.inline-label > .unity-base-field__input {
+    min-width: 0;
+    flex-basis: 0;
+    flex-grow: 1;
+}
+
+/* Navigation within Watch shares the dock's underline and text roles. */
+.watch-head { flex-direction: row; align-items: center; flex-shrink: 0; }
+.watch-head .page-title { flex-shrink: 0; }
+.watch-head .search { flex: 1; min-width: 0; margin: 0; }
+.watch-filters { flex-wrap: nowrap; flex-shrink: 0; margin: 6px 0 0; border-bottom-width: 1px; border-color: var(--line); }
+.watch-filters .chip { border-width: 0; border-bottom-width: 3px; border-color: transparent; background-color: transparent; margin: 0; padding: 0 16px; min-height: 48px; }
+.watch-filters .chip.on { border-bottom-color: var(--cyan); color: var(--off-white); }
+.watch-filters .chip:hover { background-color: var(--surface); }
+.watch-filters .chip:focus { border-bottom-color: var(--focus); color: var(--focus); }
+.narrow .watch-filters .chip { flex-grow: 1; padding: 0 3px; font-size: 13px; }
+.small .watch-filters .chip { font-size: 12px; padding: 0 1px; }
+.narrow .watch-head .page-title { font-size: 32px; }
+.small .watch-head .page-title { font-size: 27px; margin-right: 6px; }
+.watch-error { margin-top: 0; }
+
+/* Keep Refresh and Create Club on the title row when the phone has room. */
+.narrow .clubs-head .display { font-size: 27px; }
+.narrow .clubs-head .p11-mark { width: 20px; height: 20px; margin-left: 0; }
+.narrow .clubs-head > * { margin-right: 0; }
+.narrow .clubs-head .action.button { margin: 0; padding: 0 26px 0 8px; font-size: 14px; }
+.small .clubs-head .display { font-size: 24px; }
+.small .clubs-head .p11-mark { width: 15px; }
+.small .clubs-head .action.button { font-size: 13px; padding-left: 6px; }
+
+/* Leave room for pixel rounding on scaled desktop panels and high-density phones. */
+.frame .bell, .frame .page-head .icon-button, .sheet-head .icon-button { width: 50px; height: 50px; }
+.frame .page-head .action, .sheet-box > .action { min-height: 50px; }
+
+/* Keep the payable amount and warning beside the actions, even when the fields scroll. */
+.payment-dialog .invoice-total {
+    margin-top: 6px; padding: 4px 8px; background-color: var(--ink);
+    border-top-width: 1px; border-top-color: var(--line); flex-shrink: 0;
+}
+.short-payment .invoice-total { padding: 2px 6px; margin-top: 2px; }
+.invoice-total .payment-total { white-space: normal; flex-shrink: 1; -unity-text-align: middle-right; }
+.invoice-total .payment-total-words { flex-shrink: 0; }
+.phone .dialog-small .dialog-actions .action { padding-left: 8px; font-size: 14px; }
+.phone .dialog-small .dialog-actions .button { padding-right: 26px; }
+
+/* Only the current banner is visible. The bell retains the complete history and text. */
+.notice-slot { flex: 1; min-width: 0; align-items: flex-end; justify-content: center; }
+.notice-slot .notice-cards {
+    position: relative; left: auto; top: auto; right: auto; width: 100%; max-width: 560px;
+}
+.notice-slot .notice-card, .over-match .notice-card {
+    margin: 0; width: 100%; max-width: 100%; min-width: 0; height: 48px; padding: 0 0 0 8px;
+}
+.notice-slot .notice-text, .over-match .notice-text {
+    min-width: 0; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; font-size: 14px;
+}
+.with-dock .topbar.has-notice .wordmark, .with-dock .topbar.has-notice .mark, .with-dock .topbar.has-notice .user { display: none; }
+.dialog.short-finder .dialog-head, .short-finder .finder-tags { margin: 0; }
+.short-finder .form-field { flex-direction: row; align-items: center; margin-bottom: 6px; }
+.short-finder .form-field > Label { width: 156px; margin: 0; padding: 0; }
+.short-finder .form-field .unity-base-field__input { flex: 1; }

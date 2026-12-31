@@ -26,28 +26,41 @@ public sealed class ViewerOverlay : VisualElement
     public System.Collections.Generic.List<(string, System.Collections.Generic.List<(string, string)>)> Categories =
         new System.Collections.Generic.List<(string, System.Collections.Generic.List<(string, string)>)>();
     readonly Label statsHome, statsAway;
+    readonly Label statsEmpty = Kit.Text("", "stats-empty");
     bool statsShownAtFullTime;
     double statsBuilt;
     readonly ScrollView eventsList;
     long eventsShown = -1;
-    readonly Label score, clock, how, homeName, awayName, homeScorers, awayScorers, homeCards, awayCards;
-    readonly VisualElement homeFlag, awayFlag, scorersRow;
+    readonly VisualElement stateIcon;
+    readonly VisualElement elapsed = new VisualElement { pickingMode = PickingMode.Ignore };
+    readonly Label score, clock, stage, duration, how, homeName, awayName, homeScorers, awayScorers, homeCards, awayCards;
+    readonly VisualElement homeFlag, awayFlag, scorersRow, homeStripe, awayStripe;
     readonly Label loading, buffering;
+    readonly VisualElement recovery;
+    readonly Label issue, recoveryMatch, recoveryDetail;
+    readonly Button reconnect;
     readonly Button play;
     readonly Button[] speeds = new Button[3];
+    readonly Button cycleSpeed;
     readonly Slider scrubber;
     MatchInfo info;
     bool replay;
+    public bool HasCommands { get; set; }
+    readonly VisualElement playIcon;
+    Color homeKit, awayKit;
+    float lastWidth, lastHeight;
+    int lastPanels = -1;
     long seekAt = -1;
     double seekWhen;
 
-    public ViewerOverlay(Func<P11Source> source)
+    public ViewerOverlay(Func<P11Source> source, Action back = null)
     {
         this.source = source;
         pickingMode = PickingMode.Ignore;
         style.position = Position.Absolute;
         style.left = style.right = style.top = style.bottom = 0;
 
+        AddToClassList("match-overlay");
         // the scoreboard, small (kam: "too big scoreboard, make the hehgit half, widht half, re-aarange the elements, and
         // show it left bottom next between live and mini pitch"): the sides and the score on one line, the clock and
         // how it is watched under it, the scorers under that only once there are goals
@@ -79,24 +92,29 @@ public sealed class ViewerOverlay : VisualElement
         awayStripe = new VisualElement();
         awayStripe.AddToClassList("sb-stripe");
         awayStripe.AddToClassList("sb-stripe-away");
+        top.Add(homeStripe);
         top.Add(homeFlag);
         top.Add(homeName);
         top.Add(homeCards);
-        top.Add(homeStripe);
         top.Add(score);
-        top.Add(awayStripe);
         top.Add(awayCards);
         top.Add(awayName);
         top.Add(awayFlag);
+        top.Add(awayStripe);
         board.Add(top);
         var under = new VisualElement();
         under.AddToClassList("sb-row");
         under.AddToClassList("sb-under");
         clock = Text("sb-clock");
         how = Text("sb-how");
+        stateIcon = SportsUI.Group("icon");
+        stateIcon.pickingMode = PickingMode.Ignore;
+        under.Add(SportsUI.Group("broadcast-state", stateIcon, how));
         under.Add(clock);
-        under.Add(how);
-        board.Add(under);
+        stage = Text("sb-phase");
+        under.Add(stage);
+        if (Phone.On) board.Add(under);
+        else board.Insert(0, under);
         var scorers = new VisualElement();
         scorers.AddToClassList("sb-row");
         scorers.AddToClassList("sb-under");
@@ -112,7 +130,9 @@ public sealed class ViewerOverlay : VisualElement
 
         replayBar = new VisualElement();
         replayBar.AddToClassList("replay-bar");
-        play = new Button(() => { if (source() is P11Source s) s.Paused = !s.Paused; }) { text = "❚❚" };
+        play = new Button(() => { if (source() is P11Source s) s.Paused = !s.Paused; });
+        playIcon = P11Icons.Of("pause", 17);
+        play.Add(playIcon);
         play.AddToClassList("replay-button");
         replayBar.Add(play);
         uint[] values = { 1, 4, 16 };
@@ -123,8 +143,20 @@ public sealed class ViewerOverlay : VisualElement
             speeds[i].AddToClassList("replay-speed");
             replayBar.Add(speeds[i]);
         }
+        cycleSpeed = new Button(() =>
+        {
+            if (source() is not P11Source match) return;
+            match.Speed = match.Speed switch { 1 => 4u, 4 => 16u, _ => 1u };
+            cycleSpeed.text = $"{match.Speed}×";
+        }) { name = "cycle-speed", text = "1×", tooltip = "Change replay speed" };
+        cycleSpeed.AddToClassList("replay-speed");
+        cycleSpeed.AddToClassList("on");
+        cycleSpeed.style.display = DisplayStyle.None;
+        replayBar.Add(cycleSpeed);
         scrubber = new Slider(0, 9000 * 100L) { style = { flexGrow = 1 } };
         scrubber.AddToClassList("replay-scrubber");
+        elapsed.AddToClassList("elapsed");
+        scrubber.Q(className: "unity-base-slider__tracker")?.Add(elapsed);
         scrubber.RegisterValueChangedCallback(e =>
         {
             // a drag: the replay moved once it settles
@@ -134,7 +166,10 @@ public sealed class ViewerOverlay : VisualElement
                 seekWhen = Time.realtimeSinceStartupAsDouble + 0.3;
             }
         });
-        replayBar.Add(scrubber);
+        replayBar.Insert(1, scrubber);
+        duration = Text("transport-time");
+        duration.text = "15:00";
+        replayBar.Insert(2, duration);
         Add(replayBar);
 
         // the Match Statistics (P11 todo 1.5.36): see-through, a close button; opened by the Statistics button at any
@@ -158,10 +193,12 @@ public sealed class ViewerOverlay : VisualElement
         statsAway = new Label();
         statsAway.AddToClassList("stats-name");
         statsAway.AddToClassList("stats-name-away");
+        statsNames.Add(SportsUI.Group("home-stat-flag"));
         statsNames.Add(statsHome);
         statsNames.Add(statsAway);
+        statsNames.Add(SportsUI.Group("away-stat-flag"));
         statsPanel.Add(statsNames);
-        statsRows = new ScrollView();
+        statsRows = Kit.Scroll();
         statsRows.AddToClassList("stats-rows");
         statsPanel.Add(statsRows);
         Add(statsPanel);
@@ -180,16 +217,17 @@ public sealed class ViewerOverlay : VisualElement
         inspectorHead.Add(closeInspector);
         inspector.Add(inspectorHead);
         // (scrolled where the screen is lower than the panel, a phone's)
-        var inspectorScroll = new ScrollView(ScrollViewMode.Vertical);
+        var inspectorScroll = Kit.Scroll();
         inspectorScroll.AddToClassList("panel-scroll");
         inspectorRows = new VisualElement();
+        BuildInspector();
         inspectorScroll.Add(inspectorRows);
         inspectorRadar = new VisualElement();
         inspectorScroll.Add(inspectorRadar);
         inspector.Add(inspectorScroll);
         Add(inspector);
         // the substitutions waiting for the next stoppage, stacked at the bottom left until made (P11 todo 1.5.81)
-        subsBoard = new VisualElement();
+        subsBoard = Kit.Scroll();
         subsBoard.AddToClassList("subs-board");
         subsBoard.name = "subs-board";
         subsBoard.style.display = DisplayStyle.None;
@@ -212,7 +250,7 @@ public sealed class ViewerOverlay : VisualElement
         closeEvents.AddToClassList("events-close");
         eventsHead.Add(closeEvents);
         eventsPanel.Add(eventsHead);
-        eventsList = new ScrollView();
+        eventsList = Kit.Scroll();
         eventsList.AddToClassList("events-list");
         eventsPanel.Add(eventsList);
         Add(eventsPanel);
@@ -226,39 +264,81 @@ public sealed class ViewerOverlay : VisualElement
         buffering.AddToClassList("viewer-buffering");
         buffering.pickingMode = PickingMode.Ignore;
         Add(buffering);
+        issue = Kit.Text("", "recovery-title");
+        recoveryMatch = Kit.Text("", "recovery-match");
+        recoveryMatch.enableRichText = false;
+        recoveryDetail = Kit.Text("", "recovery-detail");
+        var actions = SportsUI.Group("recovery-actions");
+        if (back != null) actions.Add(Kit.Button("Back", back, outline: true));
+        reconnect = Kit.Button("Retry", () =>
+        {
+            seekAt = -1;
+            source()?.Retry();
+            Refresh();
+        });
+        actions.Add(reconnect);
+        recovery = SportsUI.Group("viewer-recovery", SportsUI.Group("recovery-panel", issue, recoveryMatch, recoveryDetail, actions));
+        recovery.style.display = DisplayStyle.None;
+        Add(recovery);
+        RegisterCallback<GeometryChangedEvent>(_ => LayoutMatch());
         schedule.Execute(Refresh).Every(200);
     }
 
-    /// <summary>A Match opened: its sides, and whether it is a replay.</summary>
-    VisualElement homeStripe, awayStripe;
-
-    /// <summary>A side's stripe in its shirt's color (`#rrggbb`); none known, the stylesheet's.</summary>
-    static void Stripe(VisualElement stripe, string hex)
+    /// <summary>Do not show the previous match while the account settings are loading.</summary>
+    public void BeginMatch()
     {
-        if (stripe != null && ColorUtility.TryParseHtmlString(hex ?? "", out var c)) stripe.style.backgroundColor = c;
+        info = null;
+        recovery.style.display = DisplayStyle.None;
+        loading.style.display = DisplayStyle.Flex;
+        loading.BringToFront();
+        ViewerContext.Inspected = null;
     }
 
     public void Open(MatchInfo m, bool isReplay)
     {
-        if (info?.MatchId != m.MatchId) loading.style.display = DisplayStyle.Flex;
+        if (info == null || info.MatchId != m.MatchId || isReplay != replay)
+        {
+            recovery.style.display = DisplayStyle.None;
+            loading.style.display = DisplayStyle.Flex;
+            ViewerContext.Inspected = null;
+            inspector.style.display = eventsPanel.style.display = settings.style.display = DisplayStyle.None;
+            Abilities.Clear();
+            Categories.Clear();
+            inspectorFor = null;
+            lastPlaces.Clear();
+            inspectedSpeed = -1;
+            radarDrawn = false;
+            eventsList.Clear();
+            statsRows.Clear();
+            subsBoard.userData = null;
+            statsShownAtFullTime = false;
+            statsPanel.style.display = DisplayStyle.None;
+            seekAt = -1;
+        }
+        lastPanels = -1;
         info = m;
         replay = isReplay;
-        homeName.text = m.HomeName;
-        awayName.text = m.AwayName;
+        homeName.text = m.HomeName?.ToUpperInvariant();
+        awayName.text = m.AwayName?.ToUpperInvariant();
         // each side's stripe its shirt's color (kam: "The bars showin the score board ust follow these colors")
-        Stripe(homeStripe, m.HomeShirt);
-        Stripe(awayStripe, m.AwayShirt);
+        (homeKit, awayKit) = MatchStyle.Kits(m);
+        MatchStyle.Stripe(homeStripe, homeKit);
+        MatchStyle.Stripe(awayStripe, awayKit);
+        subsBoard.userData = null;
+        var left = statsPanel.Q(className: "home-stat-flag");
+        var right = statsPanel.Q(className: "away-stat-flag");
+        left.Clear();
+        right.Clear();
+        left.Add(TeamFlag.Of(m.HomeCountry, m.HomeFlag, m.HomeTeamId == null));
+        right.Add(TeamFlag.Of(m.AwayCountry, m.AwayFlag, m.AwayTeamId == null));
         homeFlag.Clear();
         homeFlag.Add(TeamFlag.Of(m.HomeCountry, m.HomeFlag, m.HomeTeamId == null));
         awayFlag.Clear();
         awayFlag.Add(TeamFlag.Of(m.AwayCountry, m.AwayFlag, m.AwayTeamId == null));
-        replayBar.style.display = isReplay ? DisplayStyle.Flex : DisplayStyle.None;
-        seekAt = -1;
-        // (a Match opened: its events listed afresh, a replay's key moments links; its statistics hidden until its full
-        // time)
+        replayBar.style.display = isReplay && recovery.style.display != DisplayStyle.Flex ? DisplayStyle.Flex : DisplayStyle.None;
+        // A later names/kit response for this match must preserve open panels and pending seeks.
         eventsShown = -1;
-        statsShownAtFullTime = false;
-        statsPanel.style.display = DisplayStyle.None;
+        statsBuilt = double.NegativeInfinity;
     }
 
     /// <summary>The settings menu, its three switches bound to the viewer and kept for the account.</summary>
@@ -287,11 +367,45 @@ public sealed class ViewerOverlay : VisualElement
     /// <summary>The inspected Player's card (P11 ADR-0343): what it is doing, its speed against its limits, its
     /// Stamina, Condition, reaction and last call, who it sees, the touches it saw, its Ability Diagram (a Bot's Player
     /// none); hidden when none is inspected.</summary>
+    readonly Label[] facts = new Label[10];
+    readonly VisualElement[] meters = new VisualElement[2];
+
+    void BuildInspector()
+    {
+        Label Value(int i) => facts[i] = Kit.Text("", "inspect-value");
+        void Row(int index, string text, int meter = -1)
+        {
+            var row = SportsUI.Group("inspect-row", Kit.Text(text, "inspect-key"));
+            if (meter >= 0)
+            {
+                meters[meter] = SportsUI.Group(meter == 0 ? "endurance" : "condition-level");
+                row.Add(SportsUI.Group("inspect-track", meters[meter]));
+            }
+            row.Add(Value(index));
+            inspectorRows.Add(row);
+        }
+        inspectorRows.Add(Kit.Heading("Movement"));
+        Row(0, "Doing");
+        var speeds = SportsUI.Group("inspect-speeds");
+        foreach (var (index, label) in new[] { (1, "Speed"), (2, "Sprint"), (3, "Carry") })
+            speeds.Add(SportsUI.Group("inspect-cell", Kit.Text(label, "inspect-key"), Value(index)));
+        inspectorRows.Add(speeds);
+        inspectorRows.Add(Kit.Heading("Physical condition"));
+        Row(4, "Stamina", 0);
+        Row(5, "Condition", 1);
+        Row(6, "Reaction");
+        inspectorRows.Add(Kit.Heading("Perception"));
+        Row(7, "Last call");
+        Row(8, "Sees");
+        Row(9, "Touches it saw");
+        inspectorRows.Add(Kit.Heading("Abilities"));
+    }
+
     void ShowInspector()
     {
         var s = source();
         var f = s?.Latest;
-        if (f == null) return;
+        if (f == null) { inspector.style.display = DisplayStyle.None; return; }
         foreach (var q in f.Players)
         {
             if (q.PlayerId == ViewerContext.Inspected && lastPlaces.TryGetValue(q.PlayerId, out var was) && f.Tick > was.tick)
@@ -306,35 +420,35 @@ public sealed class ViewerOverlay : VisualElement
             return;
         }
         inspector.style.display = DisplayStyle.Flex;
-        inspectorTitle.text = $"#{p.ShirtNumber} {Name(s, p.PlayerId, f)}";
+        if (inspectorFor != p.PlayerId) inspectedSpeed = -1;
+        var name = Name(s, p.PlayerId, f)?.Trim();
+        if (name?.TrimStart('#') == p.ShirtNumber.ToString()) name = "";
+        inspectorTitle.text = $"#{p.ShirtNumber} {name}".TrimEnd();
+        inspectorTitle.style.color = MatchStyle.Readable(p.Side == Side.Home ? homeKit : awayKit);
         string Speed(float v) => v > 0 ? $"{v:0.0} m/s" : "–";
-        // (a viewer behind gets neither, both 0: none shown)
-        bool stripped = p.Stamina <= 0f && p.Condition <= 0f;
-        string Share(float v) => stripped ? "–" : $"{Math.Round(v * 100)}%";
+        void Reading(int i, float value, bool unavailable)
+        {
+            facts[4 + i].text = unavailable ? "Unavailable" : $"{Math.Round(value * 100)}%";
+            meters[i].parent.style.display = unavailable ? DisplayStyle.None : DisplayStyle.Flex;
+            meters[i].style.width = Length.Percent(100 * Mathf.Clamp01(value));
+        }
         var seen = Inspector.SeenBy(f, p);
         int mates = seen.Count(q => q.Side == p.Side);
         string Clock(uint t) => $"{t / 600}:{t / 10 % 60:00}";
-        var lines = new[]
-        {
-            $"Doing: {Inspector.Doing(p.Doing)}",
-            $"Speed: {(inspectedSpeed >= 0 ? $"{inspectedSpeed:0.0} m/s" : "–")}  ·  sprint {Speed(p.TopSpeed)}  ·  carry {Speed(p.CarrySpeed)}",
-            $"Stamina: {Share(p.Stamina)}  ·  Condition: {Share(p.Condition)}",
-            $"Reaction: {(p.ReactionMs > 0 ? $"{p.ReactionMs} ms" : "–")}",
-            $"Last call: {(string.IsNullOrEmpty(p.Call) ? "–" : p.Call)}",
-            $"Sees: {seen.Count} Players ({mates} teammates, {seen.Count - mates} opponents)",
-            "Touches it saw: " + (p.TouchesSeen.Count == 0 ? "–" : string.Join(", ", p.TouchesSeen.Select(t => $"{Name(s, t.PlayerId, f)} {Clock(t.Tick)}"))),
-        };
-        inspectorRows.Clear();
-        foreach (var line in lines)
-        {
-            var l = new Label(line);
-            l.AddToClassList("events-row");
-            inspectorRows.Add(l);
-        }
+        facts[0].text = Inspector.Doing(p.Doing);
+        facts[1].text = inspectedSpeed >= 0 ? $"{inspectedSpeed:0.0} m/s" : "–";
+        facts[2].text = Speed(p.TopSpeed);
+        facts[3].text = Speed(p.CarrySpeed);
+        Reading(0, p.Stamina, p.StaminaUnavailable);
+        Reading(1, p.Condition, p.ConditionUnavailable);
+        facts[6].text = p.ReactionMs > 0 ? $"{p.ReactionMs} ms" : "–";
+        facts[7].text = string.IsNullOrEmpty(p.Call) ? "–" : p.Call;
+        facts[8].text = $"{seen.Count} Players ({mates} teammates, {seen.Count - mates} opponents)";
+        facts[9].text = p.TouchesSeen.Count == 0 ? "–" : string.Join(", ", p.TouchesSeen.Select(t => $"{Name(s, t.PlayerId, f)} {Clock(t.Tick)}"));
         // (its Ability Diagram drawn once its Abilities are read, a Bot's Players' too: P11 todo 1.5.58)
         bool known = Abilities.TryGetValue(p.PlayerId, out var held) && Categories.Count > 0;
         if (inspectorFor == p.PlayerId && (radarDrawn || !known)) return;
-        if (inspectorFor != p.PlayerId) inspectedSpeed = -1f;
+        if (inspectorFor != p.PlayerId) inspector.Q<ScrollView>().scrollOffset = Vector2.zero;
         inspectorFor = p.PlayerId;
         radarDrawn = known;
         inspectorRadar.Clear();
@@ -342,10 +456,16 @@ public sealed class ViewerOverlay : VisualElement
         {
             var axes = new System.Collections.Generic.List<(string, int, Color)>();
             for (int i = 0; i < Categories.Count; i++)
-                foreach (var (id, name) in Categories[i].Item2)
-                    axes.Add((name, held.TryGetValue(id, out var v) ? v : 0, PlayerPage.CategoryColors[i % PlayerPage.CategoryColors.Length]));
+                foreach (var (id, abilityName) in Categories[i].Item2)
+                    axes.Add((abilityName, held.TryGetValue(id, out var v) ? v : 0, PlayerPage.CategoryColors[i % PlayerPage.CategoryColors.Length]));
             // big enough that its labels do not overlap one another or the wheel (P11 todo 1.5.70)
-            inspectorRadar.Add(new AbilityRadar(axes, 440));
+            inspectorRadar.Add(new AbilityRadar(axes, 372, Categories.Select(c => c.Item1).ToList()));
+            foreach (var (label, value, color) in axes)
+            {
+                var number = Kit.Text(value.ToString(), "numeric");
+                number.style.color = color;
+                inspectorRadar.Add(SportsUI.Group("profile-detail", Kit.Text(label, "squad-detail"), number));
+            }
         }
         else
         {
@@ -360,33 +480,62 @@ public sealed class ViewerOverlay : VisualElement
     {
         bool open = statsPanel.style.display != DisplayStyle.Flex;
         statsPanel.style.display = open ? DisplayStyle.Flex : DisplayStyle.None;
-        statsBuilt = 0;
+        statsBuilt = double.NegativeInfinity;
         if (open) ShowStatistics();
     }
 
     /// <summary>The statistics' rows, redrawn every second while shown; at full time shown by themselves, once.</summary>
-    void ShowStatistics()
+    void ShowStatistics() => RenderStatistics(source()?.Latest);
+
+    void RenderStatistics(MatchFrame f)
     {
-        var f = source()?.Latest;
-        if (f?.HomeStats == null || f.AwayStats == null) return;
-        if (f.Phase == Phase.Finished && !statsShownAtFullTime)
+        bool available = f?.HomeStats != null && f.AwayStats != null;
+        if (available && f.Phase == Phase.Finished && !statsShownAtFullTime)
         {
             statsShownAtFullTime = true;
             statsPanel.style.display = DisplayStyle.Flex;
-            statsBuilt = 0;
+            statsBuilt = double.NegativeInfinity;
         }
+        if (statsPanel.style.display != DisplayStyle.Flex) return;
         double now = Time.realtimeSinceStartupAsDouble;
-        if (statsPanel.style.display != DisplayStyle.Flex || now - statsBuilt < 1) return;
+        // Never keep another frame's numbers during a seek. Bypass throttling on a data transition.
+        bool showingNumbers = statsRows.childCount > 0 && statsEmpty.parent == null;
+        if (available == showingNumbers && statsRows.childCount > 0 && now - statsBuilt < 1) return;
         statsBuilt = now;
         statsHome.text = info?.HomeName ?? "Home";
         statsAway.text = info?.AwayName ?? "Away";
-        Color Side(string hex, string fallback) =>
-            ColorUtility.TryParseHtmlString(string.IsNullOrEmpty(hex) ? fallback : hex, out var c) ? c : Color.white;
-        var home = Side(info?.HomeShirt, "#1E63D6");
-        var away = Side(info?.AwayShirt, "#E0262B");
-        statsRows.Clear();
+        var home = MatchStyle.Readable(homeKit);
+        var away = MatchStyle.Readable(awayKit);
+        statsHome.style.color = home;
+        statsAway.style.color = away;
+        if (!available)
+        {
+            if (statsEmpty.parent == null)
+            {
+                statsRows.Clear();
+                statsRows.Add(statsEmpty);
+            }
+            statsEmpty.text = f == null ? "Waiting for match data…" :
+                replay ? "Statistics unavailable for this replay." : "Statistics unavailable.";
+            return;
+        }
+        statsEmpty.RemoveFromHierarchy();
+        int index = 0;
         foreach (var (label, h, a, share) in StatRows.Of(f.HomeStats, f.AwayStats))
         {
+            if (index < statsRows.childCount)
+            {
+                var held = statsRows[index++];
+                ((Label)held[0][0]).text = h;
+                ((Label)held[0][1]).text = label;
+                ((Label)held[0][2]).text = a;
+                held[1][0].style.flexGrow = share;
+                held[1][1].style.flexGrow = 1 - share;
+                held[1][0].style.backgroundColor = home;
+                held[1][1].style.backgroundColor = away;
+                continue;
+            }
+            index++;
             var row = new VisualElement();
             row.AddToClassList("stats-row");
             var figures = new VisualElement();
@@ -412,6 +561,7 @@ public sealed class ViewerOverlay : VisualElement
             row.Add(bar);
             statsRows.Add(row);
         }
+        while (statsRows.childCount > index) statsRows.RemoveAt(index);
     }
 
     /// <summary>The events panel opened, or closed again (P11 ADR-0344).</summary>
@@ -441,18 +591,38 @@ public sealed class ViewerOverlay : VisualElement
             string words = EventWords.Of(e, id => Name(s, id, f));
             if (string.IsNullOrEmpty(words)) continue;
             string side = e.Kind == EventKind.PhaseChanged ? "" : (e.Side == Side.Home ? info?.HomeName : info?.AwayName) ?? "";
-            var row = new Label($"{e.Tick / 600}:{e.Tick / 10 % 60:00}  {side}  {words}");
-            row.AddToClassList("events-row");
-            // in a replay, a goal, card or save jumps the replay to 3 seconds before it (P11 ADR-0365, ADR-0371)
-            if (replay && EventWords.KeyMoment(e))
+            bool jump = replay && EventWords.KeyMoment(e);
+            VisualElement row = jump ? new Button(() =>
             {
-                row.AddToClassList("events-moment");
-                long at = EventWords.MomentStart(e) * 100L;
-                row.RegisterCallback<ClickEvent>(_ =>
-                {
-                    seekAt = at;
-                    seekWhen = Time.realtimeSinceStartupAsDouble;
-                });
+                seekAt = EventWords.MomentStart(e) * 100L;
+                seekWhen = Time.realtimeSinceStartupAsDouble;
+            }) : new VisualElement();
+            row.AddToClassList("event-entry");
+            string type = e.Kind switch
+            {
+                EventKind.Goal => e.OwnGoal ? "Own goal" : "Goal",
+                EventKind.Card => e.Card == CardColor.Red ? "Red card" : "Yellow card",
+                EventKind.Save => e.Caught ? "Save · caught" : "Save · parried",
+                EventKind.Substitution => "Substitution",
+                _ => ""
+            };
+            var header = SportsUI.Group("event-line", Kit.Text($"{e.Tick / 600:00}:{e.Tick / 10 % 60:00}", "event-time"),
+                Kit.Text(type, "event-type"));
+            if (jump) header.Add(P11Icons.Of("play", 12));
+            row.Add(header);
+            string who = type.Length == 0 ? words : Name(s, e.Kind == EventKind.Substitution ? e.PlayerOn : e.PlayerId, f);
+            row.Add(Kit.Text(who, "event-primary"));
+            if (e.Kind == EventKind.Goal && !string.IsNullOrEmpty(e.Assist))
+                row.Add(Kit.Text("Assist  " + Name(s, e.Assist, f), "event-detail"));
+            if (e.Kind == EventKind.Substitution)
+                row.Add(Kit.Text("Off  " + Name(s, e.PlayerOff, f), "event-detail"));
+            if (e.Kind == EventKind.Save)
+                row.Add(Kit.Text("Shot  " + Name(s, e.Target, f), "event-detail"));
+            if (!string.IsNullOrEmpty(side))
+            {
+                var team = Kit.Text(side, "event-detail");
+                team.style.color = MatchStyle.Readable(e.Side == Side.Home ? homeKit : awayKit);
+                row.Add(team);
             }
             eventsList.Add(row);
         }
@@ -466,16 +636,28 @@ public sealed class ViewerOverlay : VisualElement
             return;
         }
         settings.Clear();
+        var close = new Button(CloseSettings) { text = "×", tooltip = "Close settings" };
+        close.AddToClassList("events-close");
+        settings.Add(SportsUI.Group("events-head", Kit.Text("Settings", "events-title"), close));
         // (scrolled where the screen is lower than the menu, a phone's: kam)
-        var list = new ScrollView(ScrollViewMode.Vertical);
+        var list = Kit.Scroll();
         list.AddToClassList("panel-scroll");
         settings.Add(list);
+        settings.BringToFront();
         void Switch(string label, string key, bool now)
         {
-            // the box on the left of its text, on its line (P11 todo 1.5.75)
+            // The whole row remains a native keyboard and touch toggle.
             var t = new Toggle { text = label, value = now };
             t.AddToClassList("settings-toggle");
-            t.RegisterValueChangedCallback(e => ViewerSettings.Set(account, key, e.newValue));
+            var track = SportsUI.Group("switch-track", SportsUI.Group("switch-thumb"));
+            track.pickingMode = track[0].pickingMode = PickingMode.Ignore;
+            track.EnableInClassList("enabled-switch", now);
+            t.Add(track);
+            t.RegisterValueChangedCallback(e =>
+            {
+                track.EnableInClassList("enabled-switch", e.newValue);
+                ViewerSettings.Set(account, key, e.newValue);
+            });
             list.Add(t);
         }
         Switch("Stamina bars", "stamina", ViewerContext.Stamina);
@@ -510,46 +692,165 @@ public sealed class ViewerOverlay : VisualElement
         settings.style.display = DisplayStyle.Flex;
     }
 
-    /// <summary>A phone's scoreboard between the LIVE or REPLAY tag and the mini pitch, with room on both sides (kam: "make some
-    /// room between them"): both are drawn in the screen's pixels, larger on a larger phone.</summary>
-    void PlaceBoard(float perPoint)
+    Button eventsTool, statsTool, settingsTool, commandsTool;
+    CommandsPanel commandPanel;
+
+    public void AddCommands(CommandsPanel commands)
     {
-        const float room = 12f;
-        Rect safe = Screen.safeArea;
-        float left = MatchHud.TagRight(safe, replay ? MatchHud.Replay : "LIVE") / perPoint + room;
-        Rect pitch = MatchRadar.Layout(safe, Screen.height, 105f, 68f, out float scale);
-        float right = (pitch.x - 11f * scale - safe.xMin) / perPoint - room;
-        board.style.left = left;
-        board.style.width = Mathf.Clamp(right - left, 120f, 230f);
+        commandPanel = commands;
+        Add(commands);
+        commands.RegisterCallback<DetachFromPanelEvent>(_ =>
+        {
+            if (commandPanel == commands) commandPanel = null;
+        });
+    }
+    public void BindTools(VisualElement bar)
+    {
+        eventsTool = bar.Q<Button>("viewer-events");
+        statsTool = bar.Q<Button>("viewer-statistics");
+        settingsTool = bar.Q<Button>("viewer-settings");
+        commandsTool = bar.Q<Button>("viewer-commands");
+    }
+
+    // The safe area has already been applied by Phone.Pad.
+    void LayoutMatch()
+    {
+        float width = layout.width, height = layout.height;
+        if (!(width > 0 && height > 0)) return;
+        bool phone = Phone.On;
+        bool events = eventsPanel.style.display == DisplayStyle.Flex;
+        bool inspect = inspector.style.display == DisplayStyle.Flex;
+        bool stats = statsPanel.style.display == DisplayStyle.Flex;
+        eventsTool?.EnableInClassList("selected-tool", events);
+        statsTool?.EnableInClassList("selected-tool", stats);
+        settingsTool?.EnableInClassList("selected-tool", settings.style.display == DisplayStyle.Flex);
+        commandsTool?.EnableInClassList("selected-tool", HasCommands && commandPanel?.resolvedStyle.display == DisplayStyle.Flex);
+        int panels = (replay ? 1 : 0) | (HasCommands ? 2 : 0) | (events ? 4 : 0) | (inspect ? 8 : 0) | (stats ? 16 : 0);
+        if (lastPanels == panels && lastWidth == width && lastHeight == height) return;
+        lastPanels = panels; lastWidth = width; lastHeight = height;
+        bool separateScore = phone && width - 60 - (HasCommands ? 192 : 144) < 238;
+        float top = separateScore ? 104 : phone ? 56 : replay ? 130 : 74;
+        float bottom = phone ? 62 : 112;
+        float max = Mathf.Max(0, height - top - bottom);
+        float gap = phone ? 4 : 12;
+        float side = Mathf.Max(0, (width - 3 * gap) * .5f);
+        // The centered desktop radar reserves half its 198-unit pitch plus 11 units of padding
+        // on this side. Leave the same 12-unit gutter on either side of the scoreboard.
+        float beforeRadar = width * (.5f - 110f / 1600f) - 24;
+        float boardWidth = phone ? Mathf.Clamp(width - 60 - (HasCommands ? 192 : 144), 150, 324)
+            : Mathf.Clamp(beforeRadar, 260, 480);
+        if (separateScore) boardWidth = Mathf.Min(width - 8, 324);
+        board.style.width = boardWidth;
+        board.style.left = separateScore ? (width - boardWidth) / 2 : StyleKeyword.Null;
+        board.style.top = separateScore ? 54 : StyleKeyword.Null;
+        board.EnableInClassList("compact-score", !phone && boardWidth < 440);
+        board.EnableInClassList("tight-score", boardWidth < 296);
+        bool showFlags = boardWidth >= 310;
+        homeFlag.style.display = awayFlag.style.display = showFlags ? DisplayStyle.Flex : DisplayStyle.None;
+        foreach (var surface in new[] { eventsPanel, inspector, statsPanel, settings })
+        {
+            surface.style.top = top;
+            surface.style.maxHeight = max;
+        }
+        float eventsWidth = Mathf.Min(phone ? 216 : 370, side);
+        float statsWidth = Mathf.Min(phone ? 264 : 390, side);
+        float inspectorWidth = Mathf.Min(phone ? 320 : 454, events || stats ? side : width - gap * 2);
+        // Keep all three panels usable. Stack only if there is no room for a third column.
+        bool stack = inspect && events && stats && width < 4 * gap + 3 * 222;
+        if (inspect && events && stats && !stack)
+        {
+            float column = (width - 4 * gap) / 3;
+            inspectorWidth = Mathf.Min(inspectorWidth, column);
+            eventsWidth = Mathf.Min(eventsWidth, column);
+            statsWidth = Mathf.Min(statsWidth, column);
+        }
+        if (stack)
+        {
+            inspector.style.maxHeight = (max - gap) / 2;
+            eventsPanel.style.top = top + (max + gap) / 2;
+            eventsPanel.style.maxHeight = (max - gap) / 2;
+        }
+        inspector.style.left = stats ? gap : width - gap - inspectorWidth;
+        eventsPanel.style.left = inspect && stats && !stack ? 2 * gap + inspectorWidth : gap;
+        eventsPanel.style.width = eventsWidth;
+        statsPanel.style.width = statsWidth;
+        inspector.style.width = inspectorWidth;
+        settings.style.width = Mathf.Min(phone ? 326 : 440, width - gap * 2);
+        bool compactTransport = false;
+        if (phone)
+        {
+            // Leave room for MatchRadar (248 / 1600 including gaps) and the quarter-width owner.
+            float end = Mathf.Floor(width * .59f) - 4;
+            float transport = Mathf.Min(338, end - 4);
+            compactTransport = transport < 256;
+            replayBar.style.width = transport;
+            replayBar.style.left = end - transport;
+            duration.style.display = transport >= 324 ? DisplayStyle.Flex : DisplayStyle.None;
+        }
+        else
+        {
+            replayBar.style.width = Mathf.Max(0, width - 24);
+        }
+        cycleSpeed.style.display = compactTransport ? DisplayStyle.Flex : DisplayStyle.None;
+        foreach (var choice in speeds) choice.style.display = compactTransport ? DisplayStyle.None : DisplayStyle.Flex;
+    }
+
+    static void Cautions(Label slot, int n)
+    {
+        slot.text = n > 1 ? n.ToString() : "";
+        slot.EnableInClassList("cautioned", n > 0);
+    }
+
+    void Transport(bool paused)
+    {
+        string label = paused ? "Play" : "Pause";
+        if (play.tooltip == label) return;
+        play.tooltip = label;
+        playIcon.style.backgroundImage = Resources.Load<Texture2D>(paused ? "P11/Icons/play" : "P11/Icons/pause");
     }
 
     void Refresh()
     {
+        if (info == null || style.display == DisplayStyle.None) return;
+        var s = source();
+        if (s != null && (s.Error != null || s.Stalled))
+        {
+            bool failed = s.Error != null;
+            issue.text = failed ? s.Replaying ? "Replay interrupted" : "Match connection lost" : "Still connecting";
+            string resume = $"{s.ResumeMs / 60000}:{s.ResumeMs / 1000 % 60:00}";
+            string recoveryAction = !failed ? "This is taking longer than usual. Wait or retry." :
+                s.Replaying ? $"Resume at {resume} · {s.Speed}× speed." : "Retry to rejoin the live match.";
+            recoveryMatch.text = $"{info.HomeName} – {info.AwayName}";
+            recoveryDetail.text = recoveryAction;
+            loading.style.display = buffering.style.display = board.style.display = DisplayStyle.None;
+            // Until the next frame arrives, the recovery card owns the resume time and speed.
+            replayBar.style.display = DisplayStyle.None;
+            if (recovery.style.display != DisplayStyle.Flex)
+            {
+                recovery.style.display = DisplayStyle.Flex;
+                recovery.BringToFront();
+                if (failed && AppDialog.Host?.childCount == 0) reconnect.Focus();
+            }
+            return;
+        }
+        recovery.style.display = DisplayStyle.None;
         ShowEvents();
         ShowStatistics();
         ShowInspector();
+        LayoutMatch();
         ShowSubstitutions();
-        var s = source();
         var f = s?.Latest;
         loading.style.display = f == null ? DisplayStyle.Flex : DisplayStyle.None;
         buffering.style.display = f != null && s.Buffering ? DisplayStyle.Flex : DisplayStyle.None;
         board.style.display = ViewerContext.BoardShown && f != null ? DisplayStyle.Flex : DisplayStyle.None;
         // (on a phone always in the last owner's card's colors: kam)
         board.EnableInClassList("scoreboard-clear", ViewerContext.BoardClear && !Phone.On);
-        // its bottom on the mini pitch's (the HUD draws in screen pixels, the panel in its own units)
-        var root = panel?.visualTree;
-        if (root != null && Screen.height > 0 && root.layout.height > 0)
-            // (on a phone this layer is already above the home bar)
-            board.style.bottom = (MatchRadar.BottomGap(Screen.safeArea) - (Phone.On ? Screen.safeArea.yMin : 0f)) * root.layout.height / Screen.height;
-        // (a phone's panels under the replay's controls, never over them)
-        if (Phone.On)
-        {
-            float under = replayBar.resolvedStyle.display == DisplayStyle.Flex ? replayBar.layout.yMax + 4 : 38;
-            foreach (var p in new[] { eventsPanel, statsPanel, inspector }) p.style.top = under;
-        }
-        if (Phone.On && root != null && root.layout.width > 0) PlaceBoard(Screen.width / root.layout.width);
+        if (!Phone.On && panel?.visualTree is VisualElement root && Screen.height > 0)
+            board.style.bottom = MatchRadar.BottomGap(Screen.safeArea) * root.layout.height / Screen.height;
         if (f == null || info == null) return;
-        score.text = $"{f.HomeGoals} – {f.AwayGoals}";
+        bool wide = f.HomeGoals >= 10 || f.AwayGoals >= 10;
+        score.EnableInClassList("two-digits", wide);
+        score.text = wide ? $"{f.HomeGoals}–{f.AwayGoals}" : $"{f.HomeGoals} – {f.AwayGoals}";
         // the minute before the kick-off and half-time counted down; else the Match's clock and phase
         string Clock(int ms) => $"{ms / 60000}:{ms / 1000 % 60:00}";
         DateTime? until = replay ? null : f.Phase switch
@@ -558,10 +859,12 @@ public sealed class ViewerOverlay : VisualElement
             Phase.HalfTime => info.StartedAt.AddSeconds(60 + 450 + 180),
             _ => (DateTime?)null,
         };
+        stage.EnableInClassList("countdown", until != null);
         if (until is DateTime u)
         {
             int left = Math.Max(0, (int)(u - DateTime.UtcNow).TotalMilliseconds);
-            clock.text = (f.Phase == Phase.PreMatch ? "Kick-off in " : "Second half in ") + Clock(left);
+            stage.text = (f.Phase == Phase.PreMatch ? "Kick-off in " : "Second half in ") + Clock(left);
+            clock.text = "";
         }
         else
         {
@@ -573,21 +876,39 @@ public sealed class ViewerOverlay : VisualElement
                 Phase.Finished => "full time",
                 _ => "before the kick-off",
             };
-            clock.text = $"{Clock((int)f.ClockMs)} / 15:00  ·  {phase}";
+            stage.text = char.ToUpperInvariant(phase[0]) + phase.Substring(1);
+            clock.text = Clock((int)f.ClockMs) + (Phone.On ? "" : " / 15:00");
         }
-        how.text = replay ? "REPLAY" : $"real {Clock(Math.Max(0, (int)(DateTime.UtcNow - info.StartedAt).TotalMilliseconds))}";
-        string Scorers(Side side) => string.Join(", ",
-            // an own goal marked (P11 ADR-0329)
-            s.Goals.Where(g => g.Side == side).Select(g => $"{Name(s, g.PlayerId, f)}{(g.OwnGoal ? " (og)" : "")} {g.Tick / 600 + 1}'"));
-        homeScorers.text = Scorers(Side.Home);
-        awayScorers.text = Scorers(Side.Away);
-        scorersRow.style.display = homeScorers.text.Length + awayScorers.text.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
-        string Cards(Side side) => new string('▮', f.Players.Count(p => p.Side == side && p.Cautioned));
-        homeCards.text = Cards(Side.Home);
-        awayCards.text = Cards(Side.Away);
+        stateIcon.EnableInClassList("on-air", !replay);
+        stateIcon.EnableInClassList("paused", replay && s.Paused);
+        stateIcon.EnableInClassList("playing", replay && !s.Paused);
+        how.EnableInClassList("is-replay", replay);
+        how.EnableInClassList("is-paused", replay && s.Paused);
+        how.text = replay ? (s.Paused ? "PAUSED" : "REPLAY") : Phone.On ? "LIVE" :
+            $"LIVE  ·  real {Clock(Math.Max(0, (int)(DateTime.UtcNow - info.StartedAt).TotalMilliseconds))}";
+        if (!Phone.On)
+        {
+            string Scorers(Side side, Label target)
+            {
+                var goals = s.Goals.Where(g => g.Side == side)
+                    .Select(g => $"{MatchStyle.Scorer(Name(s, g.PlayerId, f))}{(g.OwnGoal ? " (og)" : "")} {g.Tick / 600 + 1}′").ToList();
+                var text = string.Join(", ", goals);
+                if (goals.Count > 1 && target.contentRect.width > 0 &&
+                    target.MeasureTextSize(text, 0, MeasureMode.Undefined, 0, MeasureMode.Undefined).x > target.contentRect.width)
+                    return "… " + goals.Last();
+                return text;
+            }
+            homeScorers.text = Scorers(Side.Home, homeScorers);
+            awayScorers.text = Scorers(Side.Away, awayScorers);
+        }
+        scorersRow.style.display = !Phone.On && homeScorers.text.Length + awayScorers.text.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+        Cautions(homeCards, f.Players.Count(p => p.Side == Side.Home && p.Cautioned));
+        Cautions(awayCards, f.Players.Count(p => p.Side == Side.Away && p.Cautioned));
         if (replay)
         {
-            play.text = Phone.On ? (s.Paused ? "Play" : "Pause") : s.Paused ? "▶" : "❚❚";
+            replayBar.style.display = DisplayStyle.Flex;
+            Transport(s.Paused);
+            if (cycleSpeed.style.display == DisplayStyle.Flex) cycleSpeed.text = $"{s.Speed}×";
             uint[] values = { 1, 4, 16 };
             for (int i = 0; i < 3; i++) speeds[i].EnableInClassList("on", s.Speed == values[i]);
             if (seekAt >= 0 && Time.realtimeSinceStartupAsDouble >= seekWhen)
@@ -596,6 +917,7 @@ public sealed class ViewerOverlay : VisualElement
                 seekAt = -1;
             }
             else if (seekAt < 0) scrubber.SetValueWithoutNotify(s.AtMs);
+            elapsed.style.width = Length.Percent(100 * scrubber.value / scrubber.highValue);
         }
     }
 
@@ -615,12 +937,21 @@ public sealed class ViewerOverlay : VisualElement
 #endif
         subsBoard.style.display = cards.Count == 0 ? DisplayStyle.None : DisplayStyle.Flex;
         if (cards.Count == 0) return;
-        // from the top left down, under the bars, and beside a panel open there
-        subsBoard.style.top = replayBar.resolvedStyle.display == DisplayStyle.Flex ? replayBar.layout.yMax + (Phone.On ? 4 : 8) : Phone.On ? 40 : 56;
-        float left = 12;
-        foreach (var open in new[] { eventsPanel, inspector })
-            if (open.resolvedStyle.display == DisplayStyle.Flex) left = Mathf.Max(left, open.layout.xMax + 8);
+        // A pending change must not block a close button or the replay controls.
+        float gap = Phone.On ? 4 : 12;
+        float top = Phone.On ? 56 : replay ? 130 : 74;
+        float left = gap, right = layout.width - gap;
+        foreach (var open in new[] { inspector, eventsPanel, statsPanel, settings, commandPanel })
+        {
+            if (open == null || open.resolvedStyle.display != DisplayStyle.Flex || !(open.layout.width > 0)) continue;
+            if (open.layout.center.x <= layout.width / 2) left = Mathf.Max(left, open.layout.xMax + gap);
+            else right = Mathf.Min(right, open.layout.xMin - gap);
+        }
+        subsBoard.style.top = top;
+        subsBoard.style.maxHeight = Mathf.Max(0, layout.height - top - (Phone.On ? 62 : 112));
         subsBoard.style.left = left;
+        subsBoard.style.maxWidth = Mathf.Max(0, right - left);
+        subsBoard.style.visibility = right - left >= (Phone.On ? 130 : 190) ? Visibility.Visible : Visibility.Hidden;
         string shown = string.Join("\n", cards);
         if (subsBoard.userData as string == shown) return;
         subsBoard.userData = shown;
@@ -630,8 +961,7 @@ public sealed class ViewerOverlay : VisualElement
             // each as the last owner's card (kam): its side's color, the shirt going off, the two Players
             var mark = new VisualElement();
             mark.AddToClassList("subs-side");
-            string hex = side == Side.Home ? info?.HomeShirt : info?.AwayShirt;
-            mark.style.backgroundColor = ColorUtility.TryParseHtmlString(string.IsNullOrEmpty(hex) ? (side == Side.Home ? "#1E63D6" : "#E0262B") : hex, out var c) ? c : Color.white;
+            MatchStyle.Stripe(mark, side == Side.Home ? homeKit : awayKit);
             var words = new VisualElement();
             words.AddToClassList("subs-words");
             words.Add(Kit.Text(off, "subs-off"));
@@ -639,14 +969,16 @@ public sealed class ViewerOverlay : VisualElement
             var card = new VisualElement();
             card.AddToClassList("subs-card");
             card.Add(mark);
-            card.Add(Kit.Text(number, "subs-number"));
+            var shirt = Kit.Text(number, "subs-number");
+            shirt.style.color = MatchStyle.Readable(side == Side.Home ? homeKit : awayKit);
+            card.Add(shirt);
             card.Add(words);
             subsBoard.Add(card);
         }
     }
 
     static string Name(P11Source s, string id, MatchFrame f) =>
-        s.Names.TryGetValue(id, out var n) ? n : "#" + (f.Players.FirstOrDefault(p => p.PlayerId == id)?.ShirtNumber ?? 0);
+        !string.IsNullOrEmpty(id) && s.Names.TryGetValue(id, out var n) ? n : "#" + (f.Players.FirstOrDefault(p => p.PlayerId == id)?.ShirtNumber ?? 0);
 }
 
 /// <summary>The viewer's settings kept per account (as the web's), loaded when a Match opens.</summary>

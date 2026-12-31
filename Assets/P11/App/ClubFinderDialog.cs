@@ -5,7 +5,7 @@ using P11.Protocol;
 using P11.Protocol.Rest;
 using UnityEngine.UIElements;
 
-public sealed class ClubFinderDialog : VisualElement
+public sealed class ClubFinderDialog : AppDialog
 {
     readonly P11Rest api;
     readonly string team;
@@ -21,18 +21,16 @@ public sealed class ClubFinderDialog : VisualElement
     {
         this.api = api;
         this.team = team;
-        AddToClassList("dialog-dim");
-        Phone.Pad(this);
         var box = new VisualElement();
         box.AddToClassList("dialog");
+        P11Motion.Enter(box);
         box.AddToClassList("finder");
+        RegisterCallback<GeometryChangedEvent>(_ =>
+            box.EnableInClassList("short-finder", contentRect.height <= 440 && contentRect.width >= 480));
         var head = new VisualElement();
         head.AddToClassList("dialog-head");
         head.Add(Kit.Text("Club Finder", "dialog-title"));
-        var close = P11Icons.Of(P11Icons.Close, 20);
-        close.AddToClassList("dialog-close");
-        close.RegisterCallback<ClickEvent>(_ => Close(null));
-        head.Add(close);
+        head.Add(P11Icons.Action(P11Icons.Close, "Close dialog", () => Close(null), "dialog-close"));
         box.Add(head);
         query = Kit.Field("A Club's name or city");
         query.RegisterValueChangedCallback(e =>
@@ -58,25 +56,23 @@ public sealed class ClubFinderDialog : VisualElement
     /// <summary>The row chosen, or null when closed.</summary>
     public static Task<FinderRow> Show(P11Rest api, string team)
     {
-        if (FormDialog.Host == null) return Task.FromResult<FinderRow>(null);
+        if (Host == null) return Task.FromResult<FinderRow>(null);
         var d = new ClubFinderDialog(api, team);
-        FormDialog.Host.Add(d);
-        if (!Phone.On) d.query.Focus();
+        d.Present();
         return d.chosen.Task;
     }
 
     void Close(FinderRow r)
     {
-        RemoveFromHierarchy();
+        Dismiss();
         chosen.TrySetResult(r);
     }
 
     void DrawTags()
     {
-        tags.Clear();
         foreach (var (t, words) in ClubFinder.Tags)
         {
-            var b = Kit.Button(words, () => { tag = t; DrawTags(); _ = Load(); }, outline: t != tag);
+            var b = Kit.Chip(words, t == tag, () => { tag = t; _ = Load(); });
             b.AddToClassList("finder-tag");
             tags.Add(b);
         }

@@ -1,4 +1,4 @@
-// The p11-app (ADR-0287): its pages over the Stadium Viewer's scene. It opens on sign-in, or straight on Watch
+// The p11-app (ADR-0287): its pages over the Stadium Viewer's scene. It opens on sign-in, or straight on Home
 // when the User signed in before (the refresh token in the OS's secure store, ADR-0292); a Match chosen on Watch
 // uncovers the stadium, a bar above it leading back. The pages are UI Toolkit with the web site's look
 // (ADR-0295), made at start, so the scene needs nothing added.
@@ -43,11 +43,107 @@ public sealed class P11App : MonoBehaviour
 
     public ITokenStore Tokens { get; private set; }
     public P11Session Session { get; private set; }
+    readonly System.Collections.Generic.Dictionary<string, TacticsDraft> drafts = new();
+    readonly System.Collections.Generic.Dictionary<string, TrainingLog> training = new();
+    internal TrainingLog TrainingFor(string team)
+    {
+        if (!training.TryGetValue(team, out var log)) training.Add(team, log = new TrainingLog(Session.Api));
+        return log;
+    }
+
+    void ClearTraining()
+    {
+        foreach (var log in training.Values) log.Close();
+        training.Clear();
+    }
+
+    internal string ClubSetupId { get; set; }
+    internal System.Collections.Generic.Dictionary<(string listing, string club), MarketPage.Receipt> SentOffers { get; private set; } = new();
+
+    internal TacticsDraft DraftFor(string team)
+    {
+        if (!drafts.TryGetValue(team, out var draft)) drafts.Add(team, draft = new TacticsDraft());
+        return draft;
+    }
+
+    public FixtureFeed Fixtures { get; } = new FixtureFeed();
     public P11Watch Watch { get; private set; }
     public P11Live Live { get; private set; }
     public P11MatchInfo Info { get; private set; }
 
-    VisualElement root, pages, viewerBar;
+    VisualElement root, pages, viewerBar, cards;
+    AppFrame frame;
+    P11.Protocol.Rest.ClubOut managerClub;
+    internal void SetManagerClub(P11.Protocol.Rest.ClubOut club)
+    {
+        if (managerClub?.Id != club?.Id)
+        {
+            InvitationCount(0);
+            OfferAvailable(false);
+        }
+        managerClub = club;
+        frame?.SetClub(club?.Id, club?.Name);
+    }
+
+    internal void LiveSignal(bool active) => frame?.SetLive(active);
+    int invitations;
+    internal void InvitationCount(int count)
+    {
+        invitations = count;
+        frame?.SetInvitations(count);
+        if (frame?.Current?.Q<Button>("match-invitations") is Button tab)
+            tab.text = FriendlyTab;
+    }
+    string FriendlyTab => invitations > 0 ? $"Friendlies ({invitations})" : "Friendlies";
+    internal string PendingListing { get; private set; }
+    internal int? PendingBidCount { get; private set; }
+    internal void OfferAvailable(bool available, string listing = null, int? count = null)
+    {
+        PendingListing = available ? listing : null;
+        PendingBidCount = count;
+        frame?.SetOffer(available, count);
+    }
+
+    internal VisualElement MatchTabs(int active)
+    {
+        var tabs = SportsUI.Group("tabs");
+        foreach (var route in new[] { "matches", "watch", "invitations" })
+        {
+            int index = AppFrame.IndexOf(route);
+            var button = Kit.Tab(index == 8 ? "My matches" : AppFrame.Destinations[index].label,
+                () => { if (index != active) ShowTab(index); });
+            if (index == 1) { button.name = "match-invitations"; button.text = FriendlyTab; }
+            button.EnableInClassList("on", index == active);
+            tabs.Add(button);
+        }
+        tabs.AddToClassList("match-tabs");
+        return tabs;
+    }
+
+    void BrowseMatches()
+    {
+        if (frame == null || frame.Selected == 0) return;
+        lookup++;
+        var shell = frame;
+        int previous = shell.Selected;
+        var origin = shell.Current;
+        string label = origin is TeamPage team ? team.Section : origin is PlayerPage ? "Player" :
+            origin is ClubPage ? "Club" : shell.Section;
+        WatchPage browser = null;
+        void Return()
+        {
+            if (frame != shell || shell.Current != browser) return;
+            lookup++;
+            shell.Resume(previous);
+        }
+        browser = new WatchPage(Watch, OpenMatch, browseAll: true, navigation: MatchTabs(0),
+            back: Kit.Link("‹  Back to " + label, Return), liveSignal: LiveSignal);
+        browser.RegisterCallback<NavigationCancelEvent>(e => { e.StopPropagation(); Return(); });
+        shell.Preview(browser);
+        browser.Q<Button>(className: "link").Focus();
+    }
+
+    NoticeCards notices;
     ViewerOverlay overlay;
 
     /// <summary>The stadium (the viewer's director and its feed): running only while a Match is open (kam: "sign in
@@ -82,7 +178,7 @@ public sealed class P11App : MonoBehaviour
         MatchDirector.LabKeys = false;
         if (director != null && director.GetComponent<MatchPresentation>() is MatchPresentation look) look.KeyboardControls = false;
         var panel = ScriptableObject.CreateInstance<PanelSettings>();
-        panel.themeStyleSheet = Resources.Load<ThemeStyleSheet>("P11/P11Theme");
+        P11Design.Configure(panel);
         panel.scaleMode = PanelScaleMode.ScaleWithScreenSize;
         panel.referenceResolution = new Vector2Int(1600, 900);
         panel.match = 0.5f;
@@ -108,60 +204,35 @@ public sealed class P11App : MonoBehaviour
             var at = RuntimePanelUtils.ScreenToPanel(root.panel, new Vector2(screen.x, Screen.height - screen.y));
             return root.panel.Pick(at) != null;
         };
-        root.styleSheets.Add(Resources.Load<StyleSheet>("P11/App"));
+        P11Design.Apply(root);
         root.style.flexGrow = 1;
         pages = new VisualElement();
         pages.AddToClassList("page");
         Phone.Pad(pages);
         root.Add(pages);
-        viewerBar = new VisualElement();
-        viewerBar.AddToClassList("viewer-bar");
-        Phone.Pad(viewerBar);
-        var back = new Button(CloseMatch) { text = "‹  Watch" };
-        back.AddToClassList("button-outline");
-        viewerBar.Add(back);
-        viewerTitle = new Label();
-        viewerTitle.AddToClassList("title");
-        viewerBar.Add(viewerTitle);
-        // a side's commands, for the User whose Team plays this live Match (step 1.6.6c)
-        commandsButton = new Button(ToggleCommands) { text = "Commands" };
-        commandsButton.AddToClassList("button-outline");
-        commandsButton.style.marginRight = 8;
-        commandsButton.style.display = DisplayStyle.None;
-        viewerBar.Add(commandsButton);
-        // every event, live, in a see-through panel (P11 ADR-0344)
-        var eventsButton = new Button(() => overlay.ToggleEvents()) { text = "Events" };
-        eventsButton.AddToClassList("button-outline");
-        eventsButton.style.marginRight = 8;
-        viewerBar.Add(eventsButton);
-        // the Match Statistics, at any time (P11 todo 1.5.36)
-        var statsButton = new Button(() => overlay.ToggleStatistics()) { text = "Statistics" };
-        statsButton.AddToClassList("button-outline");
-        statsButton.style.marginRight = 8;
-        viewerBar.Add(statsButton);
-        var settings = new Button(() => overlay.ToggleSettings(Session?.Me?.Id)) { text = "Settings" };
-        settings.AddToClassList("button-outline");
-        viewerBar.Add(settings);
-        viewerBar.style.display = DisplayStyle.None;
+        BuildViewerBar();
         // the scoreboard, the replay's controls and the settings over the stadium (step 1.6.6a)
-        overlay = new ViewerOverlay(() => feed != null ? feed.Source : null);
+        overlay = new ViewerOverlay(() => feed != null ? feed.Source : null, CloseMatch);
+        overlay.BindTools(viewerBar);
         overlay.style.display = DisplayStyle.None;
         overlay.AddToClassList("inset");
         Phone.Pad(overlay);
         root.Add(overlay);
         root.Add(viewerBar);
         // the dialogs and the notification cards over everything (step 1.6.5b1)
-        var dialogs = new VisualElement { pickingMode = PickingMode.Ignore };
-        dialogs.AddToClassList("dialog-host");
-        root.Add(dialogs);
-        FormDialog.Host = dialogs;
-        var cards = new VisualElement { pickingMode = PickingMode.Ignore };
+        cards = new VisualElement { pickingMode = PickingMode.Ignore };
         cards.AddToClassList("dialog-host");
         cards.AddToClassList("inset");
         Phone.Pad(cards);
-        cards.Add(new NoticeCards(Open));
+        notices = new NoticeCards(Open);
+        cards.Add(notices);
         root.Add(cards);
-        // a click anywhere outside an open menu (the settings, the bell's list) closes it; on the stadium too (Update)
+        // A fresh notice must not cover an open sheet or a payment confirmation.
+        var dialogs = new VisualElement { pickingMode = PickingMode.Ignore };
+        dialogs.AddToClassList("dialog-host");
+        root.Add(dialogs);
+        AppDialog.Host = dialogs;
+        // a click anywhere outside the viewer menus closes it; on the stadium too (Update)
         root.RegisterCallback<PointerDownEvent>(e => CloseMenus(e.target as VisualElement), TrickleDown.TrickleDown);
         // the User's live Matches told while not watched (step 1.6.6d)
         watcher = new MatchWatcher(this);
@@ -248,18 +319,26 @@ public sealed class P11App : MonoBehaviour
             Debug.Log("[p11] the development sign-in refused: " + refused);
         }
 #endif
-        // signed in before on this server: straight to Watch; a loading page meanwhile, the secure store read off
+        // signed in before on this server: straight to Home; a loading page meanwhile, the secure store read off
         // the app's thread (it may ask the User for leave first)
         var server = PlayerPrefs.GetString(ServerKey, DefaultServer);
         ShowLoading("Signing in…");
-        if (await System.Threading.Tasks.Task.Run(() => Tokens.Load(server)) != null)
+        try
         {
-            Use(server);
-            if (await Session.Restore())
+            if (await Task.Run(() => Tokens.Load(server)) != null)
             {
-                ShowWatch();
-                return;
+                Use(server);
+                if (await Session.Restore())
+                {
+                    ShowHome();
+                    return;
+                }
             }
+        }
+        catch (System.Exception)
+        {
+            ShowSignIn(server, "Couldn’t restore your session. Check the server and sign in again.");
+            return;
         }
         ShowSignIn(server);
     }
@@ -267,9 +346,20 @@ public sealed class P11App : MonoBehaviour
     /// <summary>The P11 at an address, its APIs for the pages and the viewer.</summary>
     public void Use(string server)
     {
+        managerClub = null;
+        invitations = 0;
+        PendingListing = null;
+        PendingBidCount = null;
+        Countries.Forget();
+        drafts.Clear();
+        ClearTraining();
+        ClubSetupId = null;
+        SentOffers = new();
+        signedOut = false;
         Session = new P11Session(server, Tokens);
         // a refused renewal signs out: the sign-in page, opened on the app's own thread (P11 todo 1.5.85)
-        Session.SignedOut += () => signedOut = true;
+        var current = Session;
+        Session.SignedOut += () => { if (Session == current) signedOut = true; };
         Watch = new P11Watch(Session);
         Live = new P11Live(Session);
         Info = new P11MatchInfo(Session);
@@ -285,14 +375,33 @@ public sealed class P11App : MonoBehaviour
         {
             await Session.SignIn(login, password);
             Notices.Use();
-            Countries.Forget();
             PlayerPrefs.SetString(ServerKey, Session.Server);
             PlayerPrefs.Save();
-            ShowWatch();
+            ShowHome();
             return null;
         }
         catch (ApiException e) { return e.Message; }
-        catch (System.Exception e) { return "P11 cannot be reached: " + e.Message; }
+        catch (System.Exception)
+        {
+            return Session.Server == LocalServer ? Servers.Count > 1 ?
+                "Can’t reach the local server. Choose P11 online above to play online." :
+                "Can’t reach the local server. Check that it’s running." :
+                "Couldn’t sign in. Check your connection and server, then try again.";
+        }
+    }
+
+    internal async void RequestSignOut()
+    {
+        var session = Session;
+        if (drafts.Values.Any(d => d.Dirty || d.Saving))
+        {
+            string detail = drafts.Values.Any(d => d.Saving) ?
+                "A save is in progress. Signing out clears local drafts and won’t cancel requests already sent." :
+                "Your unsaved tactics will be lost on this device.";
+            if (!await ConfirmDialog.Ask("Sign out and leave your draft?", detail, "Sign out", "Stay signed in",
+                destructive: true) || Session != session) return;
+        }
+        SignOut();
     }
 
     public async void SignOut()
@@ -300,27 +409,68 @@ public sealed class P11App : MonoBehaviour
         CloseMatch();
         watcher?.Forget();
         friendlies?.Forget();
-        if (Session != null) await Session.SignOut();
-        ShowSignIn(Session?.Server ?? DefaultServer);
+        var session = Session;
+        AppDialog.Host?.Clear();
+        ShowLoading("Signing out…");
+        string problem = null;
+        try { if (session != null) await session.SignOut(); }
+        catch (System.Exception) { problem = "Sign-out couldn’t be confirmed. Check your connection before leaving this device."; }
+        if (this != null && Session == session) ShowSignIn(session?.Server ?? DefaultServer, problem);
+    }
+
+    /// <summary>What is on screen, for the slow-frame log: the viewer, or the page's section.</summary>
+    string Where() => viewerBar.style.display == DisplayStyle.Flex ? "the viewer" : frame?.Section ?? "the pages";
+
+    Button settingsButton, statisticsButton;
+
+    void BuildViewerBar()
+    {
+        viewerBar = new VisualElement { pickingMode = PickingMode.Ignore };
+        viewerBar.AddToClassList("viewer-bar");
+        Phone.Pad(viewerBar);
+        Button Tool(string icon, string label, System.Action action)
+        {
+            var button = new Button(action) { tooltip = label, name = "viewer-" + label.ToLowerInvariant() };
+            button.AddToClassList("viewer-tool");
+            var glyph = P11Icons.Of(icon, 21);
+            var surface = SportsUI.Group("tool-surface", glyph);
+            surface.pickingMode = PickingMode.Ignore;
+            button.Add(surface);
+            if (!Phone.On)
+            {
+                var text = Kit.Text(label, "tool-name");
+                text.pickingMode = PickingMode.Ignore;
+                button.Add(text);
+            }
+            viewerBar.Add(button);
+            return button;
+        }
+        Tool("back", "Back", CloseMatch);
+        viewerTitle = new Label { pickingMode = PickingMode.Ignore };
+        viewerTitle.AddToClassList("title");
+        viewerBar.Add(viewerTitle);
+        commandsButton = Tool("commands", "Commands", ToggleCommands);
+        commandsButton.style.display = DisplayStyle.None;
+        Tool("events", "Events", () => overlay.ToggleEvents());
+        statisticsButton = Tool("statistics", "Statistics", () => overlay.ToggleStatistics());
+        settingsButton = Tool("settings", "Settings", () => overlay.ToggleSettings(Session?.Me?.Id));
+        viewerBar.style.display = DisplayStyle.None;
+        overlay?.BindTools(viewerBar);
     }
 
     /// <summary>The open menus closed but the one clicked in (kam: "when anywhere outside the settings menu is clicked,
     /// it must be closed"); the Settings button toggles its menu itself.</summary>
-    /// <summary>What is on screen, for the slow-frame log: the viewer, or the page's section.</summary>
-    string Where() => viewerBar.style.display == DisplayStyle.Flex ? "the viewer" : pages.Q<Label>(className: "title")?.text ?? "the pages";
-
     void CloseMenus(VisualElement target)
     {
-        bool onSettingsButton = target is Button b && b.text == "Settings";
+        bool onSettingsButton = ViewerOverlay.Within(target, settingsButton);
         if (!overlay.InSettings(target) && !onSettingsButton) overlay.CloseSettings();
-        overlay.CloseStatisticsOutside(target);
+        if (!ViewerOverlay.Within(target, statisticsButton)) overlay.CloseStatisticsOutside(target);
         // the side's Commands as the settings: a click outside closes them, and so does the Settings button; the
         // Commands button closes the settings in turn (kam: "clicking outside must close Commands too if open,
         // choosing Settings also closes Commands. coosing Commands also closes Settings.")
-        bool onCommandsButton = target is Button c && c.text == "Commands";
+        bool onCommandsButton = ViewerOverlay.Within(target, commandsButton);
         if (commands != null && !ViewerOverlay.Within(target, commands) && !onCommandsButton)
             commands.style.display = DisplayStyle.None;
-        root.Query<Bell>().ForEach(bell => { if (!bell.Holds(target)) bell.Close(); });
     }
 
     volatile bool signedOut;
@@ -434,6 +584,11 @@ public sealed class P11App : MonoBehaviour
         if (shown) Phone.HeardInSilentMode();
     }
 
+    void OnApplicationFocus(bool focused)
+    {
+        if (focused && root != null) P11Motion.Refresh(root);
+    }
+
     void OnApplicationPause(bool paused)
     {
         // (iOS or Unity may put the sound's kind back while the app is away)
@@ -443,6 +598,8 @@ public sealed class P11App : MonoBehaviour
     /// <summary>A wait as a page: the wordmark and what is being done (never a hang, kam).</summary>
     void ShowLoading(string what)
     {
+        frame?.CloseSheet();
+        frame = null;
         pages.Clear();
         var page = new VisualElement();
         page.AddToClassList("loading-page");
@@ -464,55 +621,115 @@ public sealed class P11App : MonoBehaviour
         Show(pages);
     }
 
-    void ShowSignIn(string server)
+    void ShowSignIn(string server, string message = null)
     {
+        lookup++;
+        managerClub = null;
+        invitations = 0;
+        PendingListing = null;
+        PendingBidCount = null;
+        Countries.Forget();
+        drafts.Clear();
+        ClearTraining();
+        ClubSetupId = null;
+        SentOffers = new();
+        AppDialog.Host?.Clear();
+        Notices.Clear();
+        frame?.CloseSheet();
+        frame = null;
         pages.Clear();
-        pages.Add(new SignInPage(this, server));
+        pages.Add(new SignInPage(this, server, message));
         Show(pages);
     }
 
-    void ShowWatch() => ShowTab(0);
+    void ShowHome() => ShowTab(AppFrame.IndexOf("clubs"));
 
     /// <summary>An address within the app, as the web's (a notification's link): a home tab, a Club, a Team, a
     /// Player, a Match's viewer.</summary>
     public void Open(string link)
     {
         var s = (link ?? "").Split('?')[0].Trim('/').Split('/');
-        int tab = System.Array.FindIndex(Tabs, t => t == s[0]);
+        int tab = AppFrame.IndexOf(s[0]);
         if (s.Length == 1 && tab >= 0) ShowTab(tab);
         else if (s.Length == 3 && s[0] == "matches" && s[2] == "live") _ = OpenMatchById(s[1]);
         else if (s.Length == 2 && Pages.TryGetValue(s[0], out var page)) ShowPage(TabOf(s[0]), page(s[1]));
     }
 
-    /// <summary>The web's home addresses, in the menu's order.</summary>
-    static readonly string[] Tabs = { "watch", "invitations", "clubs", "wallet", "leagues", "market", "account" };
-
     /// <summary>The pages opened by an id (a Club, a Team, a Player), each lighting its home tab.</summary>
     public readonly System.Collections.Generic.Dictionary<string, System.Func<string, VisualElement>> Pages =
         new System.Collections.Generic.Dictionary<string, System.Func<string, VisualElement>>();
 
-    static int TabOf(string kind) => kind == "clubs" || kind == "teams" || kind == "players" ? System.Array.IndexOf(Tabs, "clubs") : 0;
+    static int TabOf(string kind) => kind == "clubs" || kind == "teams" || kind == "players" ? AppFrame.IndexOf("clubs") : 0;
 
     /// <summary>A page in the app's frame, its home tab lit.</summary>
     public void ShowPage(int tab, VisualElement page)
     {
-        pages.Clear();
-        pages.Add(new AppFrame(this, tab, page));
+        lookup++;
+        if (frame == null)
+        {
+            pages.Clear();
+            frame = new AppFrame(Session?.Me?.Username, ShowTab, Open);
+            pages.Add(frame);
+        }
+        if (viewerBar.style.display == DisplayStyle.Flex) CloseMatch();
+        if (page is TeamPage team) tab = team.IsMatches ? 8 : 7;
+        if (page is PlayerPage) tab = 7;
+        frame.SetPage(tab, page);
         Show(pages);
     }
 
-    /// <summary>A destination of the left menu, its page in the app's frame.</summary>
+    /// <summary>A destination of the rail or dock, its page in the app's frame.</summary>
     public void ShowTab(int tab)
     {
-        pages.Clear();
+        if (viewerBar.style.display == DisplayStyle.Flex) CloseMatch();
+        if (tab == 0 && frame != null) { BrowseMatches(); return; }
+        if (tab == 7 || tab == 8)
+        {
+            int pane = tab == 8 ? 2 : 0;
+            if (frame?.Current is TeamPage current && current.SwitchSection(pane))
+            {
+                lookup++;
+                frame.SelectTab(tab);
+                return;
+            }
+            if (managerClub?.Teams?.Count == 1)
+            {
+                ShowPage(tab, new TeamPage(this, managerClub.Teams[0].Id, pane, fromHome: true, homeClub: managerClub));
+                return;
+            }
+            // A direct link may arrive before Home, or the account may have several teams.
+            var picker = Kit.Page();
+            picker.Add(Kit.Title(AppFrame.Destinations[tab].label));
+            if (tab == 8) picker.Add(MatchTabs(8));
+            var api = Session.Api;
+            picker.Add(new Loaded<System.Collections.Generic.List<P11.Protocol.Rest.ClubOut>>(
+                api.MyClubs, clubs =>
+                {
+                    var choices = SportsUI.Group("team-options");
+                    foreach (var club in clubs)
+                    {
+                        if (club.Teams == null) continue;
+                        foreach (var team in club.Teams)
+                            choices.Add(Kit.Button($"{club.Name} · {team.Name}",
+                                () => ShowPage(tab, new TeamPage(this, team.Id, pane, homeClub: club)), outline: true));
+                    }
+                    if (choices.childCount == 0)
+                    {
+                        choices.Add(Kit.Text("Finish club setup on Home to manage your team.", "empty"));
+                        choices.Add(Kit.Button("Open Home", ShowHome));
+                    }
+                    return choices;
+                }, "Checking teams…"));
+            ShowPage(tab, picker);
+            return;
+        }
         VisualElement page = tab switch
         {
-            0 => new WatchPage(this),
-            // a Team's invitations, after Watch and before Clubs (P11 todo 1.5.71, ADR-0397)
+            0 => new WatchPage(Watch, OpenMatch, browseAll: true, navigation: MatchTabs(0), liveSignal: LiveSignal),
             1 => new InvitationsPage(this),
             2 => new ClubsPage(this),
             3 => new WalletPage(this),
-            4 => new LeaguesPage(this),
+            4 => new LeaguesPage(this, managerClub?.Country),
             5 => new MarketPage(this),
             _ => new AccountPage(this),
         };
@@ -522,7 +739,13 @@ public sealed class P11App : MonoBehaviour
 
     void Show(VisualElement layer)
     {
-        pages.style.display = layer == pages ? DisplayStyle.Flex : DisplayStyle.None;
+        if (layer != pages) frame?.CloseSheet();
+        // Use the header's flexible space. The viewer has no header, so reserve its control area separately.
+        var slot = layer == pages ? frame?.NoticeSlot : null;
+        cards.EnableInClassList("over-match", layer != pages);
+        notices.Place(slot ?? cards, layer != pages ? overlay : null);
+        // Retain measured scroll positions in both the Watch browser and its originating page.
+        pages.style.visibility = layer == pages ? Visibility.Visible : Visibility.Hidden;
         viewerBar.style.display = layer == viewerBar ? DisplayStyle.Flex : DisplayStyle.None;
         overlay.style.display = layer == viewerBar ? DisplayStyle.Flex : DisplayStyle.None;
         // the stadium runs only while a Match is open: nothing playing, drawn or heard behind the pages
@@ -549,27 +772,34 @@ public sealed class P11App : MonoBehaviour
         commands?.RemoveFromHierarchy();
         commands = null;
         bool mine = m.Live && !string.IsNullOrEmpty(m.TeamId);
+        overlay.HasCommands = mine;
         commandsButton.style.display = mine ? DisplayStyle.Flex : DisplayStyle.None;
         if (!mine) return;
         commands = new CommandsPanel(Live, Session.Api, () => feed != null ? feed.Source : null, m.MatchId, m.TeamId);
         commands.style.display = DisplayStyle.None;
-        overlay.Add(commands);
+        overlay.AddCommands(commands);
     }
+
+    int matchRequest;
 
     public async void OpenMatch(WatchItem m)
     {
+        lookup++;
         if (feed == null) return;
+        int request = ++matchRequest;
+        overlay.BeginMatch();
+        viewerTitle.text = $"{m.HomeName}  –  {m.AwayName}{(m.Live ? "" : "    replay")}".ToUpperInvariant();
         Show(viewerBar);
         CommandsFor(m);
         MatchWatcher.Watching = m.MatchId;
         // P11's scoreboard in place of the lab's; the settings kept for the account
         ViewerContext.Scoreboard = false;
         await ViewerSettings.LoadAsync(Session?.Me?.Id);
+        if (request != matchRequest || this == null) return;
         // the account's camera, Director and look on the Match opened (P11 ADR-0341)
         stadium.GetComponent<MatchDirector>()?.ReapplyViewerChoices();
         // in the kits the sides wear (P11 ADR-0340)
         feed.OpenInstance(m.MatchId, !m.Live, m.HomeName, m.AwayName, new[] { m.HomeShirt, m.HomeTrim, m.AwayShirt, m.AwayTrim });
-        viewerTitle.text = $"{m.HomeName}  –  {m.AwayName}{(m.Live ? "" : "    replay")}";
         overlay.Open(new MatchInfo
         {
             MatchId = m.MatchId, HomeName = m.HomeName, AwayName = m.AwayName, HomeCountry = m.HomeCountry, AwayCountry = m.AwayCountry,
@@ -581,17 +811,20 @@ public sealed class P11App : MonoBehaviour
         try
         {
             var info = await Info.Info(m.MatchId);
+            if (request != matchRequest || this == null) return;
             overlay.Open(info, !m.Live);
             // the Ability categories, for the inspector's Ability Diagram (P11 ADR-0343); not read, the names still are
             try
             {
                 var config = await Session.Api.ConfigAbilities();
+                if (request != matchRequest || this == null) return;
                 overlay.Categories = (config?["categories"] as Newtonsoft.Json.Linq.JArray ?? new Newtonsoft.Json.Linq.JArray())
                     .Select(c => ((string)c["name"], (c["abilities"] as Newtonsoft.Json.Linq.JArray ?? new Newtonsoft.Json.Linq.JArray())
                         .Select(a => ((string)a["id"], (string)a["name"])).ToList()))
                     .ToList();
             }
             catch (System.Exception e) { Debug.Log($"[p11] the Ability categories not read: {e.Message}"); }
+            if (request != matchRequest || this == null) return;
             // every Player's Abilities, both sides, a Club's or a Bot's, as the engine plays them (P11 todo 1.5.58)
             foreach (var side in new[] { info.HomeAbilities, info.AwayAbilities })
                 foreach (var kv in side)
@@ -600,6 +833,7 @@ public sealed class P11App : MonoBehaviour
             {
                 if (string.IsNullOrEmpty(team)) continue;
                 var people = await Info.People(team);
+                if (request != matchRequest || this == null) return;
                 // the Players' Abilities, for the inspector's Ability Diagram (P11 ADR-0343)
                 foreach (var kv in people.Abilities) overlay.Abilities[kv.Key] = kv.Value;
                 if (feed.Source != null)
@@ -612,18 +846,23 @@ public sealed class P11App : MonoBehaviour
         catch (System.Exception e) { Debug.Log($"[p11] the Match's sides not read: {e.Message}"); }
     }
 
-    /// <summary>A Match by its id (a notification's link, the development arguments): found on the Watch list,
-    /// opened; told when it is not there.</summary>
-    async Task OpenMatchById(string id)
+    int lookup;
+
+    // Keep an old Watch lookup from taking over another page or an already-open match.
+    internal async Task OpenMatchById(string id)
     {
+        int request = ++lookup;
+        var session = Session;
+        bool Current() => this != null && Session == session && request == lookup;
         try
         {
             var list = await Watch.List(null, null, false);
+            if (!Current()) return;
             var m = System.Linq.Enumerable.FirstOrDefault(System.Linq.Enumerable.Concat(list.Live, list.Past), x => x.MatchId == id);
             if (m != null) OpenMatch(m);
-            else Notices.Add("That Match is not on the Watch list.", error: true);
+            else Notices.Add("This match isn’t available on Watch right now.", error: true);
         }
-        catch (System.Exception e) { Notices.Add(e.Message, error: true); }
+        catch (System.Exception) { if (Current()) Notices.Add("Couldn’t load the match. Try again.", error: true); }
     }
 
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
@@ -688,96 +927,10 @@ public sealed class P11App : MonoBehaviour
 
     public void CloseMatch()
     {
+        lookup++;
+        matchRequest++;
         MatchWatcher.Watching = null;
         if (feed != null) feed.DisconnectLive();
         if (viewerBar.style.display == DisplayStyle.Flex) Show(pages);
-    }
-}
-
-/// <summary>The app's one frame (as the web's): the top bar with the brand, the section and the User, and the
-/// left menu, around a page.</summary>
-/// <summary>The icons of the web app's menu: Flutter's Material icons font and its codepoints, so the two look alike.</summary>
-public static class P11Icons
-{
-    public const char Watch = '\ue387', Clubs = '\ue596', Wallet = '\ue041', Leagues = '\ue22c', Market = '\ue625',
-        Account = '\ue491', Bell = '\ue451', Close = '\ue16a', Error = '\ue238', Invitations = '\ue3c4';
-
-    /// <summary>More of the web's icons, by Flutter's codepoints (some past the 16-bit range).</summary>
-    public const int Warning = 0xf02a0, Refresh = 0xe514, Add = 0xe047, Youth = 0xe559, Groups = 0xe2ee, PersonAdd = 0xe492;
-
-    static Font font;
-
-    /// <summary>An icon as a label, its size in points.</summary>
-    public static Label Of(char glyph, int size = 24) => Of((int)glyph, size);
-
-    public static Label Of(int codepoint, int size = 24)
-    {
-        font ??= Resources.Load<Font>("P11/Fonts/MaterialIcons-Regular");
-        var l = new Label(char.ConvertFromUtf32(codepoint));
-        l.AddToClassList("icon");
-        l.style.unityFontDefinition = FontDefinition.FromFont(font);
-        l.style.fontSize = size;
-        return l;
-    }
-}
-
-/// <summary>The app's one frame, as the web's (kam: every page has the left menu): the top bar (the wordmark, the
-/// section, the User) and the left menu of the web's six destinations around the page.</summary>
-public sealed class AppFrame : VisualElement
-{
-    /// <summary>The web's destinations, in its order (Watch first, kam).</summary>
-    public static readonly (char icon, string name)[] Destinations =
-    {
-        (P11Icons.Watch, "Watch"), (P11Icons.Invitations, "Invitations"), (P11Icons.Clubs, "Clubs"), (P11Icons.Wallet, "Wallet"),
-        (P11Icons.Leagues, "Leagues and Cups"), (P11Icons.Market, "Market"), (P11Icons.Account, "Account"),
-    };
-
-    public AppFrame(P11App app, int tab, VisualElement page)
-    {
-        AddToClassList("frame");
-        style.flexGrow = 1;
-        var top = new VisualElement();
-        top.AddToClassList("topbar");
-        var mark = new VisualElement();
-        mark.AddToClassList("wordmark");
-        mark.style.backgroundImage = Resources.Load<Texture2D>("P11/wordmark");
-        top.Add(mark);
-        var title = new Label(Destinations[tab].name);
-        title.AddToClassList("title");
-        top.Add(title);
-        // the notifications (kam: "Impl the notifs section (bell sign)")
-        top.Add(new Bell(app.Open));
-        var user = new Label(app.Session?.Me?.Username ?? "");
-        user.AddToClassList("user");
-        top.Add(user);
-        Add(top);
-        var body = new VisualElement();
-        body.AddToClassList("body");
-        var rail = new VisualElement();
-        rail.AddToClassList("rail");
-        for (int i = 0; i < Destinations.Length; i++)
-        {
-            int at = i;
-            var item = new VisualElement();
-            item.AddToClassList("rail-item");
-            if (i == tab) item.AddToClassList("on");
-            // (as the web's rail: the selected one's icon on a square of surface2, in cyan; its label off-white)
-            var indicator = new VisualElement();
-            indicator.AddToClassList("rail-indicator");
-            indicator.Add(P11Icons.Of(Destinations[i].icon));
-            item.Add(indicator);
-            // (a phone's bottom bar has room for one word)
-            var label = new Label(Phone.On ? Destinations[i].name.Split(' ')[0] : Destinations[i].name);
-            label.AddToClassList("rail-label");
-            item.Add(label);
-            item.RegisterCallback<ClickEvent>(_ => app.ShowTab(at));
-            rail.Add(item);
-        }
-        body.Add(rail);
-        var content = new VisualElement();
-        content.AddToClassList("content");
-        content.Add(page);
-        body.Add(content);
-        Add(body);
     }
 }

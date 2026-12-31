@@ -219,9 +219,9 @@ namespace P11.Viewer
                     // standing where it lands; P11 todo 1.5.32)
                     Vx = velocity?.Item1 ?? 0,
                     Vy = velocity?.Item2 ?? 0,
-                    Stamina = Stripped ? -1 : p.Stamina,
+                    Stamina = Stripped || p.StaminaUnavailable ? -1 : p.Stamina,
                     // its Condition, the blue bar under its Stamina (P11 ADR-0318); none carried, none shown
-                    Condition = Stripped ? -1 : p.Condition,
+                    Condition = Stripped || p.ConditionUnavailable ? -1 : p.Condition,
                 };
                 float centreDistance = settingUp ? Speed(b.X, b.Y) : 0f;
                 if (settingUp && before != null && sincePrevious == 100 && p.Side != f.Restart.Side &&

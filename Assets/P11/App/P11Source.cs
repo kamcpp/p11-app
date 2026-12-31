@@ -31,6 +31,8 @@ public sealed class P11Source
     readonly List<(long simMs, double realSeconds)> paced = new List<(long, double)>();
     const int PaceOver = 81;
     IMatchStream stream;
+    bool stopped;
+    uint requestedTick;
     double playMs = -1;
     double lastRealtime = -1;
     bool bursty;
@@ -50,6 +52,7 @@ public sealed class P11Source
     /// the viewer's own time, not the Match's).</summary>
     public long AtMs => AtVersion * 100L;
     public long AtVersion { get; private set; }
+    internal long ResumeMs => playMs >= 0 ? AtMs : requestedTick * 100L;
     public string InstanceId => matchId;
 
     /// <summary>The newest frame received: the scoreboard's score, phase, clock and cautions.</summary>
@@ -84,7 +87,7 @@ public sealed class P11Source
             var v = Math.Clamp(value, 1u, 16u);
             if (v == speed || !Replaying) return;
             speed = v;
-            Seek(AtMs);
+            Seek(ResumeMs);
         }
     }
 
@@ -118,10 +121,17 @@ public sealed class P11Source
     /// <summary>Reads the Match until it ends or is stopped.</summary>
     public IEnumerator Run()
     {
+        if (stopped) yield break;
         Open(0);
-        while (!Ended)
+        // A failed stream or completed replay can be reopened while the same viewer is mounted.
+        // DisconnectLive stops this coroutine when the manager leaves the match.
+        while (!stopped)
         {
-            stream?.Pump();
+            if (!Ended)
+            {
+                try { stream?.Pump(); }
+                catch (Exception e) { Error = e.Message; Ended = true; }
+            }
             yield return null;
         }
     }
@@ -136,16 +146,39 @@ public sealed class P11Source
     /// <summary>Waiting for frames: at the start, after a seek or a speed change, or after they ran dry (the
     /// overlay says so).</summary>
     public bool Buffering => filling && !Ended;
+    public bool Stalled => Buffering && (!Paused || !HasFrames) && lastArrival >= 0 &&
+        Time.realtimeSinceStartupAsDouble - lastArrival >= 12;
 
     void Open(uint fromTick)
     {
-        Close(stream);
+        var old = stream;
+        stream = null;
+        Close(old);
+        Error = null;
+        Ended = false;
+        requestedTick = fromTick;
+        lastArrival = Time.realtimeSinceStartupAsDouble;
         // a replay moved: what comes after where it starts is seen again in its time
         if (Replaying)
-            lock (seen) seen.RemoveAll(e => e.Tick >= fromTick);
-        stream = Replaying ? live.Replay(matchId, fromTick, speed) : delayed ? live.WatchDelayed(matchId) : live.Watch(matchId);
-        stream.Frame += f =>
         {
+            lock (seen) seen.RemoveAll(e => e.Tick >= fromTick);
+            Goals.RemoveAll(g => g.Tick >= fromTick);
+        }
+        try
+        {
+            stream = Replaying ? live.Replay(matchId, fromTick, speed) : delayed ? live.WatchDelayed(matchId) : live.Watch(matchId);
+            if (stream == null) throw new InvalidOperationException("Match stream unavailable.");
+        }
+        catch (Exception e)
+        {
+            Error = e.Message;
+            Ended = true;
+            return;
+        }
+        var current = stream;
+        current.Frame += f =>
+        {
+            if (current != stream || Ended) return;
             Latest = f;
             foreach (var e in f.Events)
                 if (e.Kind == EventKind.Goal && !Goals.Exists(g => g.Tick == e.Tick && g.PlayerId == e.PlayerId)) Goals.Add(e);
@@ -156,9 +189,10 @@ public sealed class P11Source
                         seen.Add(e);
             Add(snapshots.From(f));
         };
-        stream.Ended += why =>
+        current.Ended += why =>
         {
-            if (why != null) Error = why;
+            if (current != stream || Ended) return;
+            Error = why ?? (HasFrames ? null : "No match frames received.");
             Ended = true;
         };
     }
@@ -170,8 +204,8 @@ public sealed class P11Source
         // (the frames' arrival measured: a gap far over a frame's time is a burst on the way)
         double nowReal = Time.realtimeSinceStartupAsDouble;
         if (lastArrival >= 0 && nowReal - lastArrival > .35) Debug.Log($"[p11] a frame gap of {(nowReal - lastArrival) * 1000:0} ms at {s.SimMs} ms");
-        lastArrival = nowReal;
 #endif
+        lastArrival = Time.realtimeSinceStartupAsDouble;
         paced.Add((s.SimMs, Time.realtimeSinceStartupAsDouble));
         if (paced.Count > PaceOver) paced.RemoveAt(0);
         // Measure once, during startup. Changing the lead under a running
@@ -186,15 +220,27 @@ public sealed class P11Source
     /// <summary>Moves a replay to a time of the Match (ms): P11 asked again from that tick.</summary>
     public void Seek(long simMs)
     {
-        if (!Replaying) return;
+        if (stopped || !Replaying) return;
+        Restart((uint)Math.Clamp(simMs / 100, 0, EndMs / 100));
+    }
+
+    public void Retry()
+    {
+        if (stopped || (Error == null && !Stalled)) return;
+        uint resume = Replaying ? (uint)(ResumeMs / 100) : 0;
+        Latest = null;
+        Restart(resume);
+    }
+
+    void Restart(uint fromTick)
+    {
         worlds.Clear();
         paced.Clear();
         snapshots.Reset();
         playMs = -1;
         lastRealtime = -1;
         filling = true;
-        Ended = false;
-        Open((uint)Math.Max(0, simMs / 100));
+        Open(fromTick);
     }
 
     public static bool BurstyStart(IReadOnlyList<(long simMs, double realSeconds)> arrivals)
@@ -294,8 +340,10 @@ public sealed class P11Source
 
     public void Stop()
     {
-        Close(stream);
+        stopped = true;
+        var old = stream;
         stream = null;
+        Close(old);
         Ended = true;
     }
 }

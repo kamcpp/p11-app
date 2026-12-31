@@ -11,72 +11,247 @@ using P11.Protocol.Rest;
 using UnityEngine;
 using UnityEngine.UIElements;
 
+static class SquadSelection
+{
+    internal static bool Tired(PlayerOut p) => p?.Condition != null && Fmt.Billionths(p.Condition) < .1;
+
+    internal static HashSet<string> Starters(TeamOut team, TacticsDraft draft)
+    {
+        return draft.Dirty ? new HashSet<string>(draft.Slots.Values) : Saved(team);
+    }
+
+    internal static HashSet<string> Saved(TeamOut team)
+    {
+        var saved = team.Tactics?["players"] as JArray ?? new JArray();
+        return new HashSet<string>(saved.Select(a => (string)a["player_id"]).Where(id => id != null));
+    }
+}
+
+sealed class ReplacementDialog : AppDialog
+{
+    public ReplacementDialog(PlayerOut player, bool starter, List<PlayerOut> options, Action<PlayerOut, PlayerOut> apply)
+    {
+        var box = SportsUI.Group("dialog", SportsUI.Group("dialog-head", Kit.Text("Compare players", "dialog-title"),
+            P11Icons.Action(P11Icons.Close, "Close dialog", Dismiss, "dialog-close")));
+        var body = new ScrollView();
+        body.AddToClassList("dialog-body");
+        var actions = SportsUI.Group("dialog-actions", Kit.Button("Cancel", Dismiss, outline: true));
+        box.Add(body);
+        box.Add(actions);
+        Add(box);
+        string NameOf(PlayerOut p) => (p.ShirtNumber == null ? "" : $"#{p.ShirtNumber} ") + $"{p.FirstName} {p.LastName}";
+        if (options.Count == 0 || !starter && (SquadSelection.Tired(player) || player.Condition == null))
+            body.Add(Kit.Text(starter ? "No fit replacements available on the bench." :
+                "Choose a bench player with at least 10% condition.", "muted"));
+        else
+        {
+            body.Add(Kit.Text(starter ? "Choose a fit substitute" : "Choose a starter to replace", "muted"));
+            var pick = new DropdownField(options.Select((p, i) => $"{i + 1}. {NameOf(p)} · {SportsUI.Words(p.RoleId)}").ToList(), 0)
+                { name = "compare-pick" };
+            body.Add(pick);
+            var stats = SportsUI.Group("comparison");
+            body.Add(stats);
+            void Update()
+            {
+                stats.Clear();
+                var other = options[pick.index];
+                var before = starter ? player : other;
+                var after = starter ? other : player;
+                void Row(string title, string a, string b)
+                {
+                    var row = SportsUI.Group("comparison-line", Kit.Text(title, "muted"), Kit.Text(a), Kit.Text(b));
+                    row[2].AddToClassList("compare-in");
+                    foreach (var label in row.Query<Label>().ToList()) label.enableRichText = false;
+                    stats.Add(row);
+                }
+                string Condition(PlayerOut p) => p.Condition == null ? "Unknown" : Fmt.Pct(Fmt.Billionths(p.Condition));
+                Row("", "OUT", "IN");
+                Row("Player", NameOf(before), NameOf(after));
+                Row("Role", SportsUI.Words(before.RoleId), SportsUI.Words(after.RoleId));
+                Row("Condition", Condition(before), Condition(after));
+                Row("Score", before.TotalScore?.ToString() ?? "–", after.TotalScore?.ToString() ?? "–");
+            }
+            pick.RegisterValueChangedCallback(_ => Update());
+            Update();
+            body.Add(Kit.Text("Review the change on the pitch, then tap Save.", "muted"));
+            actions.Add(Kit.Button("Use in draft", () =>
+            {
+                var other = options[pick.index];
+                Dismiss();
+                apply(starter ? player : other, starter ? other : player);
+            }));
+        }
+        Present();
+    }
+}
+
 /// <summary>A Team: its Players, its tactics, its Matches and friendlies, Drills, as tabs.</summary>
 public sealed class TeamPage : VisualElement
 {
-    static readonly string[] TabNames = { "Players", "Tactics", "Matches", "Drill" };
+    static readonly string[] TabNames = { "Players", "Tactics", "My matches", "Training" };
+    internal bool IsMatches => tab == 2;
+    internal string Section => TabNames[tab];
+    Action<int> selectPane;
+    internal bool SwitchSection(int next)
+    {
+        if (selectPane == null) return false;
+        selectPane(next);
+        return true;
+    }
 
     readonly P11App app;
     readonly P11Rest api;
     readonly string teamId;
-    readonly Loaded<(TeamOut team, List<PlayerOut> players, List<MatchOut> fixtures, JToken config)> loaded;
+    readonly Loaded<TeamOut> loaded;
     int tab;
 
-    public TeamPage(P11App app, string teamId, int tab = 0)
+    string comparePlayer;
+    Action refreshRoster;
+    string returnPlayer;
+    int returnIndex;
+    readonly bool fromHome;
+    ClubOut homeClub;
+
+    public TeamPage(P11App app, string teamId, int tab = 0, string returnPlayer = null, bool fromHome = false,
+        int returnIndex = -1, ClubOut homeClub = null, string comparePlayer = null)
     {
+        this.fromHome = fromHome;
+        this.homeClub = homeClub;
+        this.comparePlayer = comparePlayer;
         this.app = app;
         api = app.Session.Api;
         this.teamId = teamId;
         this.tab = tab;
+        this.returnPlayer = returnPlayer;
+        this.returnIndex = returnIndex;
         style.flexGrow = 1;
-        loaded = new Loaded<(TeamOut, List<PlayerOut>, List<MatchOut>, JToken)>(Load, Build, "Loading the Team…");
+        loaded = new Loaded<TeamOut>(async () => await api.GetTeam(teamId) ??
+            throw new InvalidOperationException("Could not load your team."), Build, "Loading your team…");
         Add(loaded);
     }
 
-    async Task<(TeamOut, List<PlayerOut>, List<MatchOut>, JToken)> Load()
+    async Task<(List<PlayerOut> players, JToken kit)> LoadRoster(TeamOut team)
     {
-        await Countries.Load(api);
-        return (await api.GetTeam(teamId), await api.TeamPlayers(teamId) ?? new List<PlayerOut>(),
-            await api.Fixtures(teamId, 30) ?? new List<MatchOut>(), await api.ConfigTactics());
+        var players = await api.TeamPlayers(teamId) ?? throw new InvalidOperationException("Could not load the squad.");
+        JToken kit = null;
+        if (!string.IsNullOrEmpty(team.ClubId))
+        {
+            // Home already received the kit. Always use the fresh team and player records.
+            if (homeClub?.Id == team.ClubId) return (players, homeClub.Kit);
+            try { kit = (await api.GetClub(team.ClubId))?.Kit; }
+            catch (Exception e) { Debug.Log($"[p11] Kit unavailable for the lineup: {e.Message}"); }
+        }
+        return (players, kit);
     }
 
-    void Reload() => loaded.Reload();
+    void Reload()
+    {
+        homeClub = null;
+        loaded.Reload();
+    }
 
-    VisualElement Build((TeamOut team, List<PlayerOut> players, List<MatchOut> fixtures, JToken config) d)
+    VisualElement Build(TeamOut team)
     {
         var page = new VisualElement { style = { flexGrow = 1 } };
-        var head = Kit.Row(Kit.Link("‹  Club", () => app.Open($"/clubs/{d.team.ClubId}")), Kit.Text(d.team.Name, "page-title"),
-            Kit.Text("Manage Team", "muted"));
-        head.Add(new VisualElement { style = { flexGrow = 1 } });
-        var refresh = P11Icons.Of(P11Icons.Refresh, 22);
-        refresh.AddToClassList("icon-button");
-        refresh.RegisterCallback<ClickEvent>(_ => Reload());
+        var title = Kit.Text("", "page-title");
+        title.tooltip = team.Name;
+        var head = SportsUI.Group("team-heading",
+            fromHome ? Kit.Link("‹  Home", () => app.Open("/clubs")) :
+                Kit.Link("‹  Club", () => app.Open($"/clubs/{team.ClubId}")),
+            title);
+        var refresh = P11Icons.Action(P11Icons.Refresh, "Refresh", () => Reload());
         head.Add(refresh);
-        page.Add(head);
-        var tabs = new VisualElement();
-        tabs.AddToClassList("tabs");
-        var body = new VisualElement { style = { flexGrow = 1 } };
+        var saveSlot = SportsUI.Group("save-slot");
+        head.Add(saveSlot);
+        var toolbar = SportsUI.Group("team-toolbar", head);
+        page.Add(toolbar);
+        toolbar.RegisterCallback<GeometryChangedEvent>(e =>
+        {
+            toolbar.EnableInClassList("inline-tools", e.newRect.width >= 470);
+            toolbar.EnableInClassList("tight-tools", e.newRect.width < 550);
+        });
+        var tabs = SportsUI.Group("tabs");
+        var games = app.MatchTabs(8);
+        var buttons = new Button[TabNames.Length];
+        var body = new VisualElement { style = { flexGrow = 1, flexBasis = 0, minHeight = 0 } };
+        var draft = app.DraftFor(teamId);
+        // A service failure belongs to the tab that needs it. Roster and lineup share one request.
+        Task<(List<PlayerOut> players, JToken kit)> roster = null;
+        Task<(List<PlayerOut> players, JToken kit)> Roster()
+        {
+            if (roster == null || roster.IsFaulted || roster.IsCanceled) roster = LoadRoster(team);
+            return roster;
+        }
+        var panes = new VisualElement[TabNames.Length];
+        DrillPanel planner = null;
+        refreshRoster = null;
+        void LineupSaved()
+        {
+            planner?.UseLineup(team.Tactics?["players"] as JArray);
+            refreshRoster?.Invoke();
+        }
+        void CompareWhenReady(TacticsEditor editor)
+        {
+            if (comparePlayer == null || tab != 1 || editor.panel == null || !page.Contains(editor)) return;
+            var id = comparePlayer;
+            comparePlayer = null;
+            editor.Compare(id);
+        }
+        VisualElement Editor(List<PlayerOut> players, JToken config, JToken kit)
+        {
+            var editor = new TacticsEditor(api, team, players, config, LineupSaved, kit, saveSlot, draft);
+            editor.schedule.Execute(() => CompareWhenReady(editor));
+            return editor;
+        }
+        VisualElement Pane(int i) => i switch
+        {
+            0 => new Loaded<(List<PlayerOut> players, JToken kit)>(Roster,
+                d => Players(team, d.players, d.kit), "Loading players…"),
+            1 => new Loaded<(List<PlayerOut> players, JToken kit, JToken config)>(async () =>
+            {
+                var squad = await Roster();
+                var config = await api.ConfigTactics() ?? throw new InvalidOperationException("Could not load tactics.");
+                return (squad.players, squad.kit, config);
+            }, d => Editor(d.players, d.config, d.kit), "Loading tactics…"),
+            2 => new Loaded<List<MatchOut>>(async () => await api.Fixtures(teamId, 30) ??
+                throw new InvalidOperationException("Could not load fixtures."), f => Matches(team, f), "Loading matches…"),
+            _ => new TrainingPage(app.TrainingFor(team.Id), start =>
+                new Loaded<(List<PlayerOut> players, JToken kit)>(Roster,
+                    d => planner = new DrillPanel(api, team.Id, d.players, team.Tactics?["players"] as JArray, start, homeClub?.Name ?? team.Name), "Loading drill…"))
+        };
+
+        // Preserve the pitch, scrolled roster and drill choices across tabs. Fixtures refresh on each visit.
         void Show(int i)
         {
+            if (tab == i && panes[i] != null) return;
             tab = i;
-            body.Clear();
-            for (int k = 0; k < tabs.childCount; k++) tabs[k].EnableInClassList("on", k == i);
-            body.Add(i switch
+            title.text = IsMatches ? "MATCHES" : "SQUAD";
+            tabs.style.display = IsMatches ? DisplayStyle.None : DisplayStyle.Flex;
+            games.style.display = IsMatches ? DisplayStyle.Flex : DisplayStyle.None;
+            for (int k = 0; k < panes.Length; k++)
             {
-                0 => Players(d.team, d.players),
-                1 => new TacticsEditor(api, d.team, d.players, d.config, Reload),
-                2 => Matches(d.team, d.fixtures, d.players),
-                _ => new DrillPanel(api, d.team.Id, d.players),
-            });
+                buttons[k]?.EnableInClassList("on", k == i);
+                if (panes[k] != null) panes[k].style.display = k == i ? DisplayStyle.Flex : DisplayStyle.None;
+            }
+            saveSlot.style.display = i == 1 ? DisplayStyle.Flex : DisplayStyle.None;
+            if (i == 2 && panes[i] != null)
+            {
+                panes[i].RemoveFromHierarchy();
+                panes[i] = null;
+            }
+            if (i != 1) comparePlayer = null;
+            if (panes[i] == null) body.Add(panes[i] = Pane(i));
+            else if (i == 1 && panes[i].Q<TacticsEditor>() is TacticsEditor editor) CompareWhenReady(editor);
+            else if (i == 0) refreshRoster?.Invoke();
         }
         for (int i = 0; i < TabNames.Length; i++)
         {
             int at = i;
-            var t = Kit.Text(TabNames[i], "tab");
-            t.RegisterCallback<ClickEvent>(_ => Show(at));
-            tabs.Add(t);
+            if (i != 2) tabs.Add(buttons[i] = Kit.Tab(TabNames[i], () => Show(at)));
         }
-        page.Add(tabs);
+        selectPane = Show;
+        toolbar.Add(tabs);
+        toolbar.Add(games);
         page.Add(body);
         Show(tab);
         return page;
@@ -85,7 +260,8 @@ public sealed class TeamPage : VisualElement
     /// <summary>The warning at the top of a Team's pages while its fit Players are low (P11 ADR-0396); null otherwise.</summary>
     static VisualElement FitWarning(TeamOut team)
     {
-        var w = P11.Protocol.Fitness.Warning(team.Name, team.Fit ?? 0, team.Squad ?? 0);
+        if (!team.Fit.HasValue) return null;
+        var w = P11.Protocol.Fitness.Warning(team.Name, team.Fit.Value, team.Squad ?? 0);
         if (w == null) return null;
         var box = Kit.Text(w, "fit-warning");
         box.name = "fit-warning";
@@ -93,65 +269,250 @@ public sealed class TeamPage : VisualElement
         return box;
     }
 
-    VisualElement Players(TeamOut team, List<PlayerOut> players)
+    VisualElement Players(TeamOut team, List<PlayerOut> players, JToken clubKit)
     {
         var list = Kit.Page();
         if (FitWarning(team) is VisualElement warn) list.Add(warn);
-        foreach (var p in players)
+        var search = new TextField { name = "roster-search" };
+        search.textEdition.placeholder = "Name, shirt number or role";
+        search.AddToClassList("search");
+        var roles = players.Select(p => SportsUI.Words(p.RoleId)).Distinct().OrderBy(r => r).ToList();
+        roles.Insert(0, "All roles");
+        var role = new DropdownField(roles, 0) { name = "roster-role", tooltip = "Filter by role" };
+        var order = new DropdownField(new List<string> { "Squad order", "Lowest condition", "Highest condition",
+            "Highest score", "Lowest score" }, 0) { name = "roster-sort", tooltip = "Sort players" };
+        var filters = SportsUI.Group("tabs");
+        var empty = Kit.Text("No players match these filters.", "empty");
+        int group = 0;
+        var grid = SportsUI.Group("roster");
+        var draft = app.DraftFor(team.Id);
+        var rows = new List<(VisualElement line, Button row, Label status, Button compare)>();
+        var tools = SportsUI.Group("roster-tools", search, SportsUI.Group("roster-select", role, order));
+        tools.RegisterCallback<GeometryChangedEvent>(e => tools.EnableInClassList("vertical-tools", e.newRect.width < 630));
+        void Compare(string id)
         {
-            var row = new VisualElement();
-            row.AddToClassList("player-row");
-            row.Add(new FacePortrait(p.Face, 48));
-            row.Add(Kit.Text(p.ShirtNumber?.ToString() ?? "", "shirt"));
-            var text = new VisualElement { style = { flexGrow = 1 } };
-            text.Add(Kit.Text($"{p.FirstName} {p.LastName}", "player-name"));
-            var flag = TeamFlag.Of(p.Nationality, null, false);
-            flag.style.width = 17;
-            flag.style.height = 13;
-            text.Add(Kit.Row(flag, Kit.Text($"{Countries.Name(p.Nationality)}, {Fmt.Words(p.RoleId)}, {Fmt.Years(p.Age ?? 0)}, {p.HeightCm} cm; Condition {Fmt.Pct(Fmt.Billionths(p.Condition))}, XP {p.XpTotal}", "muted")));
-            row.Add(text);
-            row.Add(Kit.Text($"{p.TotalScore}", "player-score"));
+            comparePlayer = id;
+            SwitchSection(1);
+        }
+        string injured = null;
+        var warning = Kit.Link("", () => Compare(injured));
+        warning.name = "roster-compare";
+        warning.enableRichText = false;
+        list.Add(warning);
+        list.Add(tools);
+        list.Add(filters);
+        void Filter()
+        {
+            var term = search.value?.Trim() ?? "";
+            var xi = SquadSelection.Starters(team, draft);
+            var tired = players.Where(p => xi.Contains(p.Id) && SquadSelection.Tired(p))
+                .OrderBy(p => Fmt.Billionths(p.Condition)).FirstOrDefault();
+            injured = tired?.Id;
+            warning.text = tired == null ? "" : $"{tired.LastName} needs rest · Compare  ›";
+            warning.style.display = tired != null && !draft.Saving ? DisplayStyle.Flex : DisplayStyle.None;
+            int visible = 0;
+            IEnumerable<int> indices = Enumerable.Range(0, players.Count);
+            double Fitness(int i) => Fmt.Billionths(players[i].Condition);
+            indices = order.index switch
+            {
+                1 => indices.OrderBy(i => players[i].Condition == null).ThenBy(Fitness),
+                2 => indices.OrderBy(i => players[i].Condition == null).ThenByDescending(Fitness),
+                3 => indices.OrderByDescending(i => players[i].TotalScore),
+                4 => indices.OrderBy(i => players[i].TotalScore == null).ThenBy(i => players[i].TotalScore),
+                _ => indices
+            };
+            int rowIndex = 1;
+            foreach (int i in indices)
+            {
+                var p = players[i];
+                bool starter = xi.Contains(p.Id);
+                var item = rows[i];
+                item.status.text = (draft.Dirty ? "Draft · " : "") + (starter ? "Starter" : "Bench");
+                item.status.EnableInClassList("starter", starter);
+                item.compare.SetEnabled(xi.Count > 0 && !draft.Saving);
+                string detail = $"{p.FirstName} {p.LastName} {SportsUI.Words(p.RoleId)} #{p.ShirtNumber}";
+                bool show = (group == 0 || group == 1 && starter || group == 2 && !starter || group == 3 && SquadSelection.Tired(p))
+                    && (role.index == 0 || role.value == SportsUI.Words(p.RoleId))
+                    && detail.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0;
+                item.line.style.display = item.row.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
+                if (show) visible++;
+                if (grid[rowIndex] != item.line) grid.Insert(rowIndex, item.line);
+                rowIndex++;
+            }
+            empty.style.display = visible == 0 ? DisplayStyle.Flex : DisplayStyle.None;
+        }
+        foreach (var label in new[] { "All", "Starters", "Bench", "Rest" })
+        {
+            int at = filters.childCount;
+            var chip = Kit.Tab(label, () =>
+            {
+                group = group == at ? 0 : at;
+                for (int j = 0; j < filters.childCount; j++) filters[j].EnableInClassList("on", group == j);
+                Filter();
+            });
+            chip.name = "roster-" + label.ToLowerInvariant();
+            chip.EnableInClassList("on", at == 0);
+            filters.Add(chip);
+        }
+        search.RegisterValueChangedCallback(_ => Filter());
+        role.RegisterValueChangedCallback(_ => Filter());
+        order.RegisterValueChangedCallback(_ => Filter());
+        refreshRoster = Filter;
+        var columns = SportsUI.Group("squad-labels");
+        foreach (var title in new[] { "#", "PLAYER", "ROLE", "AGE", "HEIGHT", "CONDITION", "XP", "SCORE" })
+            columns.Add(Kit.Text(title, "col-" + title.ToLowerInvariant().Replace("#", "shirt")));
+        grid.Add(columns);
+        grid.RegisterCallback<GeometryChangedEvent>(e =>
+        {
+            float width = e.newRect.width;
+            grid.EnableInClassList("table-roster", width >= 1100);
+            grid.EnableInClassList("wide-cards", width >= 530 && width < 1100);
+            grid.EnableInClassList("stacked-cards", width < 530);
+        });
+        Button restore = null;
+        for (int i = 0; i < players.Count; i++)
+        {
+            var p = players[i];
+            int position = i;
             string id = p.Id;
-            row.RegisterCallback<ClickEvent>(_ => app.Open($"/players/{id}"));
-            list.Add(row);
+            var row = new Button(() => app.ShowPage(AppFrame.IndexOf("clubs"), new PlayerPage(app, id, fromHome, position)));
+            row.AddToClassList("squad-card");
+            var bio = SportsUI.Group("squad-bio", Kit.Text($"{p.FirstName} {p.LastName}", "player-name"),
+                SportsUI.Group("nationality", TeamFlag.Of(p.Nationality, null, false),
+                    Countries.Caption(api, p.Nationality, "squad-detail")));
+            row.Add(Kit.Text("#" + p.ShirtNumber, "col-shirt"));
+            var portrait = new FacePortrait(p.Face, 48, clubKit, p.RoleId == "goalkeeper", team.Kind == "youth");
+            portrait.AddToClassList("roster-face");
+            var jersey = TeamArt.Jersey(clubKit, team.Kind == "youth", p.ShirtNumber?.ToString() ?? "–", p.RoleId == "goalkeeper");
+            row.Add(SportsUI.Group("col-player", portrait, jersey, bio));
+            var data = SportsUI.Group("squad-data");
+            row.Add(data);
+            data.Add(SportsUI.Group("squad-line", Kit.Text("#" + p.ShirtNumber, "shirt-id"),
+                Kit.Text(SportsUI.Words(p.RoleId), "col-role"), Kit.Text($"{Fmt.Years(p.Age ?? 0)} yr", "col-age"),
+                Kit.Text($"{p.HeightCm} cm", "col-height")));
+            double condition = Fmt.Billionths(p.Condition);
+            data.Add(SportsUI.Group("squad-bottom", SportsUI.Group("col-condition", Kit.Text("Condition", "metric-label"),
+                SportsUI.Meter((float)condition), Kit.Text(Fmt.Condition(condition), "squad-detail")),
+                Kit.Text($"XP  {p.XpTotal:N0}", "col-xp")));
+            row.Add(SportsUI.Group("col-score", SportsUI.Metric("Score", p.TotalScore?.ToString() ?? "–"), P11Icons.Of("next", 16)));
+            var status = Kit.Text("", "xi-status");
+            var shortRole = TacticsEditor.ShortRole(Fmt.Words(p.RoleId));
+            bio.Add(SportsUI.Group("roster-state", Kit.Text(shortRole + " · ", "row-role"), status));
+            var stat = Kit.Text(p.Condition == null ? "–" : Fmt.Pct(condition), "row-fitness");
+            stat.EnableInClassList("needs-rest", SquadSelection.Tired(p));
+            row.Add(stat);
+            var compare = Kit.Link("Compare", () => Compare(id));
+            compare.name = "compare-" + id;
+            compare.tooltip = $"Compare replacements for {p.FirstName} {p.LastName}";
+            var line = SportsUI.Group("roster-row", row, compare);
+            rows.Add((line, row, status, compare));
+            grid.Add(line);
+            if (id == returnPlayer || i == Math.Min(returnIndex, players.Count - 1)) restore = row;
+        }
+
+        list.Add(grid);
+        list.Add(empty);
+        Filter();
+        returnPlayer = null;
+        returnIndex = -1;
+        if (restore != null)
+        {
+            // Resolve the row after the fresh roster has loaded and its width-dependent layout has settled.
+            void Reveal(GeometryChangedEvent e)
+            {
+                if (e.newRect.height <= 0) return;
+                grid.UnregisterCallback<GeometryChangedEvent>(Reveal);
+                grid.schedule.Execute(() =>
+                {
+                    if (AppDialog.Host?.childCount != 0 || restore.panel == null || tab != 0 ||
+                        restore.focusController?.focusedElement != null) return;
+                    restore.Focus();
+                    list.ScrollTo(restore);
+                });
+            }
+            grid.RegisterCallback<GeometryChangedEvent>(Reveal);
         }
         return list;
     }
 
-    VisualElement Matches(TeamOut team, List<MatchOut> fixtures, List<PlayerOut> players)
+    VisualElement Matches(TeamOut team, List<MatchOut> fixtures)
     {
         var page = Kit.Page();
         if (FitWarning(team) is VisualElement warn) page.Add(warn);
         // no price in a heading: the Pay dialog shows it (P11 todo 1.5.76)
-        page.Add(Kit.Heading("Friendlies"));
-        // the shared friendly dialogs, for this Team (P11 todo 1.5.74)
-        var own = new List<OwnTeam> { OwnTeam.Of(team) };
-        var buttons = Kit.Row(Kit.Button("Play a Bot now", () => FriendlyDialogs.PlayBot(api, own, Reload)),
-            Kit.Button("Invite a Team", () => FriendlyDialogs.Invite(api, own, Reload), outline: true));
-        page.Add(buttons);
-        // its open invitations first, received then sent (P11 todo 1.5.71, ADR-0397)
-        if (InvitationsPage.Section(api, team, fixtures, Reload) is VisualElement invitations) page.Add(invitations);
-        page.Add(Kit.Heading("Matches"));
-        foreach (var m in fixtures)
+        DateTimeOffset Time(MatchOut m) => Fmt.ServerTime(m.KickoffAt, out var time) ? time : DateTimeOffset.MinValue;
+        var live = fixtures.Where(m => m.Status == "live").ToList();
+        var matches = SportsUI.Group("team-matches");
+        var results = SportsUI.Group("team-results");
+        page.AddToClassList("matches-page");
+        page.Add(matches);
+        foreach (var m in live)
+        {
+            string id = m.Id;
+            var featured = SportsUI.Group("live-fixture", new FootballArt(false));
+            featured.Add(Kit.Text($"● LIVE   {m.Kind?.ToUpperInvariant()}{(m.Round == null ? "" : $"  ·  ROUND {m.Round}")}", "live-kind"));
+            void Side(string country, string sideId, string name, string score)
+            {
+                featured.Add(SportsUI.Group("live-side", TeamFlag.Club(sideId, name, country, sideId == null),
+                    Kit.Text(name?.ToUpperInvariant(), "live-name"), Kit.Text(score, "live-goals")));
+            }
+            Side(m.HomeCountry, m.HomeTeamId, m.HomeName, $"{m.HomeGoals}");
+            Side(m.AwayCountry, m.AwayTeamId, m.AwayName, $"{m.AwayGoals}");
+            var watchButton = Kit.Busy("Watch live", () => app.OpenMatchById(id));
+            featured.Add(SportsUI.Group("live-footer", watchButton, Kit.Text(Fmt.LocalTime(m.KickoffAt) +
+                (m.Derby == true ? " · derby" : ""), "live-time")));
+            matches.Add(featured);
+        }
+        var upcoming = fixtures.Where(m => m.Status == "scheduled").OrderBy(Time).ToList();
+        var history = fixtures.Where(m => m.Status != "live" && m.Status != "scheduled" &&
+            !P11.Protocol.Invitations.IsOpen(m)).OrderByDescending(Time).ToList();
+        var agenda = SportsUI.Group("team-agenda", Kit.Heading("Upcoming"));
+        if (upcoming.Count == 0) agenda.Add(Kit.Text("No upcoming fixtures.", "muted"));
+        var invitations = P11.Protocol.Invitations.Open(fixtures, team.Id);
+        var count = invitations.Count;
+        int replies = invitations.Count(m => InvitationsPage.NeedsReply(m, team.Id));
+        page.RegisterCallbackOnce<AttachToPanelEvent>(_ => app.InvitationCount(replies));
+        var arrange = Kit.Link(count == 0 ? "Arrange a friendly  ›" : $"Friendlies · {count} open  ›",
+            () => app.Open("/invitations"));
+        arrange.name = "arrange-friendly";
+        var schedule = SportsUI.Group("team-schedule", agenda, arrange);
+        results.Add(Kit.Heading("Results"));
+        if (history.Count == 0) results.Add(Kit.Text("No results yet.", "muted"));
+        page.Add(SportsUI.Split(schedule, results, 52, 850));
+        foreach (var m in upcoming.Concat(history))
         {
             var row = new VisualElement();
             row.AddToClassList("match-row");
-            var text = new VisualElement { style = { flexGrow = 1 } };
-            var home = TeamFlag.Of(m.HomeCountry, null, m.HomeTeamId == null);
-            var away = TeamFlag.Of(m.AwayCountry, null, m.AwayTeamId == null);
-            foreach (var f in new[] { home, away }) { f.style.width = 17; f.style.height = 13; }
-            text.Add(Kit.Row(home, Kit.Text($"{m.HomeName} {m.HomeGoals?.ToString() ?? ""} – {m.AwayGoals?.ToString() ?? ""} "), away, Kit.Text(m.AwayName)));
-            // a friendly between Clubs: where it stands from this side (P11 todo 1.5.63)
-            text.Add(Kit.Text(P11.Protocol.Friendlies.BetweenClubs(m) ? $"friendly: {P11.Protocol.Friendlies.State(m, team.Id)}"
-                : $"{m.Kind}{(m.Round == null ? "" : $", round {m.Round}")}, {m.KickoffAt}, {m.Status}{P11.Protocol.Fitness.ForfeitNote(m)}{(m.Derby == true ? ", derby" : "")}", "muted"));
+            var text = SportsUI.Group("fixture-copy");
+            var home = TeamFlag.Club(m.HomeTeamId, m.HomeName, m.HomeCountry, m.HomeTeamId == null);
+            var away = TeamFlag.Club(m.AwayTeamId, m.AwayName, m.AwayCountry, m.AwayTeamId == null);
+            foreach (var f in new[] { home, away }) { f.style.width = 22; f.style.height = 22; }
+            bool friendly = P11.Protocol.Friendlies.BetweenClubs(m);
+            var pair = SportsUI.Group("fixture-pair",
+                SportsUI.Group("fixture-team", home, Kit.Text(m.HomeName, "player-name"), Kit.Text(m.Status == "scheduled" ? "" : $"{m.HomeGoals}", "numeric")),
+                SportsUI.Group("fixture-team", away, Kit.Text(m.AwayName, "player-name"), Kit.Text(m.Status == "scheduled" ? "" : $"{m.AwayGoals}", "numeric")));
+            var when = Kit.Text(friendly ? "FRIENDLY\n" + Fmt.LocalTime(m.KickoffAt) :
+                $"{m.Kind?.ToUpperInvariant()}{(m.Round == null ? "" : $"  ·  R{m.Round}")}\n{Fmt.LocalTime(m.KickoffAt)}", "fixture-when");
+            var status = Kit.Text(friendly ? P11.Protocol.Friendlies.State(m, team.Id)
+                : $"{m.Status}{P11.Protocol.Fitness.ForfeitNote(m)}{(m.Derby == true ? ", derby" : "")}", "muted");
+            text.Add(SportsUI.Group("fixture-info", when, status));
+            text.Add(pair);
             row.Add(text);
-            string matchId = m.Id;
-            if (m.Status == "live")
-                // a live Match in the Stadium Viewer (kam: "the player always opens the Stadium Viewer")
-                row.Add(Kit.Button("Watch", () => app.Open($"/matches/{matchId}/live?team={team.Id}")));
-            else if (P11.Protocol.Friendlies.BetweenClubs(m))
+            if (m.Status == "finished" && string.IsNullOrEmpty(m.ForfeitedBy))
+                row.Add(Kit.Busy("Replay", () => app.OpenMatchById(m.Id), outline: true));
+            // The Invitations section already owns the actions for open invitations.
+            if (friendly && !P11.Protocol.Invitations.IsOpen(m))
                 FriendlyActions(api, Reload, row, m, team);
-            page.Add(row);
+            if (m.Status == "scheduled")
+            {
+                if (m == upcoming[0]) row.Add(Kit.Button("Tactics", () =>
+                {
+                    app.ShowTab(7);
+                    SwitchSection(1);
+                }));
+                agenda.Add(row);
+            }
+            else results.Add(row);
         }
         return page;
     }
@@ -169,7 +530,7 @@ public sealed class TeamPage : VisualElement
         {
             if (asap.value) return (null, true);
             var k = P11.Protocol.Friendlies.KickoffOf(at.value, DateTime.Now)
-                ?? throw new P11.Protocol.ApiException(400, "invalid_kickoff", "The kick-off is a future time, YYYY-MM-DD HH:MM");
+                ?? throw new FieldError(at, "Enter a future kick-off time.");
             return (k, false);
         }
         return (asap, at, Read);
@@ -189,18 +550,21 @@ public sealed class TeamPage : VisualElement
         }
         if (m.Status == "invited" && !home)
         {
-            row.Add(Kit.Busy("Accept", () => Act.Run(api, () => api.AcceptFriendly(id), "Invitation accepted", reload), outline: true));
-            row.Add(Kit.Button("Decline", () => Asked("Decline this friendly?", "The inviter gets its Tokens back.",
-                async () => await api.DeclineFriendly(id), "Invitation declined"), outline: true));
+            row.Add(Kit.Busy("Accept", () => Act.Run(api, () => api.AcceptFriendly(id), "Invitation accepted", reload)));
+            var decline = Kit.Button("Decline", () => Asked("Decline this friendly?", "The inviter gets its Tokens back.",
+                async () => await api.DeclineFriendly(id), "Invitation declined"), outline: true);
+            decline.AddToClassList("destructive");
+            row.Add(decline);
         }
         if (m.Status == "accepted" && !mine)
             row.Add(Kit.Button("Confirm", () =>
             {
                 if (!home && m.AwayPaid != true)
-                    // the invitee's first confirmation pays its 60 (ADR-0377), in the payment dialog
-                    PaymentDialog.Show($"Confirm the friendly against {m.HomeName}", null,
-                        new Payment(api, new[] { ($"Your side of the friendly against {m.HomeName}", 60L) }, team.ClubId),
+                {
+                    var dialog = PaymentDialog.Show($"Confirm the friendly against {m.HomeName}", null, null,
                         async () => await api.ConfirmFriendly(id), api, reload);
+                    FriendlyDialogs.Quote(dialog, api, $"Your side of the friendly against {m.HomeName}", team.ClubId);
+                }
                 else
                     Asked("Confirm this friendly?", $"Kick-off {P11.Protocol.Friendlies.KickoffWords(m.Asap == true, m.KickoffAt)}.",
                         async () => await api.ConfirmFriendly(id), "Friendly confirmed");
@@ -230,23 +594,98 @@ public sealed class TacticsEditor : VisualElement
 
     readonly P11Rest api;
     readonly TeamOut team;
+    readonly JToken clubKit;
+    readonly VisualElement saveSlot;
     readonly List<PlayerOut> players;
     readonly JToken config;
     readonly Action saved;
-    readonly JObject t;
-    readonly Dictionary<long, string> slots = new Dictionary<long, string>();
+    readonly TacticsDraft draft;
+    JObject t => draft.Options;
+    Dictionary<long, string> slots => draft.Slots;
+    VisualElement state, controls;
+    Label message;
+    Button discard, save;
+    bool restored;
+    string change;
+    JArray positions;
 
-    public TacticsEditor(P11Rest api, TeamOut team, List<PlayerOut> players, JToken config, Action saved)
+    public TacticsEditor(P11Rest api, TeamOut team, List<PlayerOut> players, JToken config, Action saved, JToken clubKit = null, VisualElement saveSlot = null, TacticsDraft draft = null)
     {
         this.api = api;
         this.team = team;
+        this.clubKit = clubKit;
+        this.saveSlot = saveSlot;
         this.players = players;
         this.config = config;
         this.saved = saved;
         style.flexGrow = 1;
-        t = team.Tactics as JObject != null ? (JObject)team.Tactics.DeepClone() : new JObject();
-        foreach (var p in t["players"] as JArray ?? new JArray()) slots[(long?)p["slot"] ?? 0] = (string)p["player_id"];
+        this.draft = draft ?? new TacticsDraft();
+        this.draft.Read(team.Tactics);
+        restored = this.draft.Dirty;
+        RegisterCallback<AttachToPanelEvent>(_ =>
+        {
+            this.draft.Changed += Status;
+            Status();
+        });
+        RegisterCallback<DetachFromPanelEvent>(_ => this.draft.Changed -= Status);
         Draw();
+    }
+
+    void Status()
+    {
+        bool dirty = draft.Dirty;
+        controls.SetEnabled(!draft.Saving);
+        bool missing = slots.Values.Any(id => !players.Any(p => p.Id == id));
+        bool duplicate = slots.Values.Distinct().Count() != slots.Count;
+        bool incomplete = positions.Count == 0 || slots.Keys.Any(id => !positions.Any(s => (long?)s["slot"] == id));
+        string issue = incomplete ? "Formation unavailable. Choose another." :
+            missing ? "Replace or clear unavailable players." : duplicate ? "Choose a different player for each slot." : null;
+        save.SetEnabled(dirty && !draft.Saving && issue == null);
+        discard.SetEnabled(!draft.Saving);
+        discard.style.display = dirty ? DisplayStyle.Flex : DisplayStyle.None;
+        state.EnableInClassList("clean", !dirty);
+        message.text = issue ?? (!dirty ? "Pick a starter to swap positions." :
+            draft.Saving ? "Saving tactics…" : draft.Conflict ? "Saved tactics changed elsewhere." :
+            restored ? "Unsaved draft restored" : change ?? "Unsaved tactics");
+        state.EnableInClassList("changed-elsewhere", draft.Conflict || issue != null);
+    }
+
+    void Edited(string detail = null)
+    {
+        change = detail;
+        restored = false;
+        Status();
+    }
+
+    async void Discard()
+    {
+        if (draft.Saving || !draft.Dirty) return;
+        if (!await ConfirmDialog.Ask("Discard tactic changes?", "The last saved lineup and team settings will return.",
+            "Discard changes", "Keep editing", destructive: true)) return;
+        if (panel == null || draft.Saving) return;
+        draft.Reset();
+        restored = false;
+        Draw();
+    }
+
+    async void Save(JArray layout)
+    {
+        if (draft.Saving || !draft.Dirty) return;
+        if (draft.Conflict && !await ConfirmDialog.Ask("Replace saved tactics?",
+            "The saved lineup or settings have changed since this draft began. Replace them with your draft?",
+            "Replace tactics", "Keep editing")) return;
+        if (panel == null || draft.Saving) return;
+        var payload = draft.Payload(layout);
+        var restore = Kit.BeginWorking(save, "Saving…");
+        draft.BeginSave();
+        TeamOut result = null;
+        try { result = await Act.Run(api, () => api.SetTactics(team.Id, payload), "Tactics saved"); }
+        finally { restore(); draft.EndSave(result != null ? payload : null); }
+        if (result != null)
+        {
+            team.Tactics = payload;
+            if (panel != null) saved?.Invoke();
+        }
     }
 
     void Draw()
@@ -254,15 +693,26 @@ public sealed class TacticsEditor : VisualElement
         Clear();
         var page = Kit.Page();
         var options = config?["options"];
-        var row = new VisualElement();
-        row.AddToClassList("cards");
+        controls = page;
+        message = Kit.Text("", "draft-message");
+        discard = Kit.Link("Discard", Discard);
+        state = SportsUI.Group("tactic-state", message, discard);
+        page.Add(state);
+        var layoutGroup = SportsUI.Group("tactic-layout");
+        var settings = SportsUI.Group("tactic-settings", Kit.Text("Team tactics", "heading"));
+        VisualElement selector = null;
+        var board = SportsUI.Group("formation-board");
+        board.generateVisualContent += SportsUI.Field;
+        positions = DrawFormation(board);
+        var field = SportsUI.Group("tactic-field");
         foreach (var k in Kinds)
         {
             var list = options?[k] as JArray ?? new JArray();
             var names = list.Select(o => (string)o["name"]).ToList();
             var ids = list.Select(o => (string)o["id"]).ToList();
             int at = ids.IndexOf((string)t[$"{k}_id"] ?? "");
-            var pick = new DropdownField(Fmt.Words(k), names, at);
+            var pick = new DropdownField(char.ToUpperInvariant(k[0]) + Fmt.Words(k).Substring(1), names, at);
+            if (k == "formation") pick.tooltip = "Formation";
             pick.AddToClassList("tactic");
             string kind = k;
             pick.RegisterValueChangedCallback(e =>
@@ -270,122 +720,408 @@ public sealed class TacticsEditor : VisualElement
                 int i = names.IndexOf(e.newValue);
                 if (i < 0) return;
                 t[$"{kind}_id"] = ids[i];
-                if (kind == "formation") Draw(); // its slots differ
+                if (kind == "formation") positions = DrawFormation(board);
+                Edited();
             });
-            row.Add(pick);
+            var line = SportsUI.Group("tactic-row", P11Icons.Of(k.Replace('_', '-'), 20), pick);
+            if (k == "formation") selector = line; else settings.Add(line);
         }
-        page.Add(row);
+        field.Add(selector);
+        field.Add(board);
+        layoutGroup.Add(field);
+        layoutGroup.Add(settings);
+
+        page.Add(layoutGroup);
+        save = Kit.Button("Save tactics", () => Save(positions));
+        Status();
+        settings.Add(save);
+        void Arrange(float width)
+        {
+            bool wide = width >= 820;
+            layoutGroup.EnableInClassList("wide-tactics", wide);
+            bool paired = !wide && width >= 320;
+            state.EnableInClassList("paired-state", paired);
+            var position = wide ? settings : paired ? state : field;
+            if (selector.parent != position) position.Insert(wide ? 1 : 0, selector);
+            layoutGroup.EnableInClassList("paired", paired);
+            var target = saveSlot ?? settings;
+            if (save.parent != target) target.Add(save);
+            if (!save.ClassListContains("working")) save.text = saveSlot != null ? "Save" : "Save the tactics";
+        }
+        saveSlot?.Clear();
+        layoutGroup.RegisterCallback<GeometryChangedEvent>(e => Arrange(e.newRect.width));
+        page.RegisterCallback<GeometryChangedEvent>(e => Arrange(layoutGroup.layout.width));
+        Add(page);
+    }
+
+    static bool NeedsRest(PlayerOut p) => SquadSelection.Tired(p);
+
+    internal void Compare(string id)
+    {
+        if (draft.Saving || AppDialog.Host == null) return;
+        var player = players.Find(p => p.Id == id);
+        if (player == null) { Notices.Add("The squad changed. Review the lineup."); return; }
+        bool starter = slots.ContainsValue(id);
+        var options = players.Where(p => slots.ContainsValue(p.Id) != starter &&
+                (!starter || p.Condition != null && !NeedsRest(p)))
+            .OrderByDescending(p => p.RoleId == player.RoleId)
+            .ThenByDescending(p => starter ? Fmt.Billionths(p.Condition) : -Fmt.Billionths(p.Condition))
+            .ThenByDescending(p => p.TotalScore).ToList();
+        new ReplacementDialog(player, starter, options, (outgoing, incoming) =>
+        {
+            var slot = slots.FirstOrDefault(k => k.Value == outgoing.Id);
+            var pick = this.Q<DropdownField>("slot-" + slot.Key);
+            if (panel == null || draft.Saving || slot.Value == null || pick == null || slots.ContainsValue(incoming.Id))
+            {
+                Notices.Add("The lineup changed. Review the pitch.");
+                return;
+            }
+            // Use the pitch's own binding, duplicate checks and draft state. Only Save submits tactics.
+            pick.index = players.IndexOf(incoming);
+            pick.Focus();
+        });
+    }
+
+    internal static string ShortRole(string role)
+    {
+        if (role == "goalkeeper") return "GK";
+        if (role == "striker") return "ST";
+        if (role == "winger") return "WG";
+        string initials = string.Concat(role.Split(' ').Where(w => w.Length > 0).Select(w => w[0])).ToUpperInvariant();
+        return initials.Length == 1 ? role.Substring(0, Math.Min(3, role.Length)).ToUpperInvariant() : initials;
+    }
+
+    // Keep the pitch, scroll position and controls mounted while the eleven change shape.
+    JArray DrawFormation(VisualElement board)
+    {
+        board.Clear();
         var formation = (string)t["formation_id"] ?? "4-4-2";
         var layout = config?["formation_slots"]?[formation] as JArray ?? new JArray();
-        var choices = players.Select(p => $"{p.FirstName} {p.LastName} ({Fmt.Words(p.RoleId)}, {p.TotalScore})").ToList();
-        foreach (var s in layout)
+        var choices = players.Select(p =>
         {
-            long slot = (long?)s["slot"] ?? 0;
-            int at = slots.TryGetValue(slot, out var pid) ? players.FindIndex(p => p.Id == pid) : -1;
-            var pick = new DropdownField($"{slot}. {Fmt.Words((string)s["role_id"])}", choices, at);
-            pick.AddToClassList("slot");
-            pick.RegisterValueChangedCallback(e =>
+            string shirt = p.ShirtNumber.HasValue ? $"#{p.ShirtNumber} " : "";
+            string condition = p.Condition == null ? "" : NeedsRest(p) ? " · Rest" : $" · {Fmt.Pct(Fmt.Billionths(p.Condition))}";
+            return $"{shirt}{p.LastName} · {ShortRole(Fmt.Words(p.RoleId))} {p.TotalScore}{condition}";
+        }).ToList();
+        // DropdownField routes changes by the display string. Preserve namesakes even without shirt numbers.
+        foreach (var group in choices.Select((text, index) => (text, index)).GroupBy(x => x.text).Where(g => g.Count() > 1))
+            foreach (var choice in group) choices[choice.index] += $" · {choice.index + 1}";
+        choices.Add("Clear position");
+        var update = new Dictionary<long, Action<int>>();
+        var ordered = layout.OrderBy(s => (long?)s["slot"] ?? 0).ToArray();
+        var rows = new List<int> { 1 };
+        foreach (string count in formation.Split('-'))
+            if (int.TryParse(count, out int n) && n > 0 && n <= 5) rows.Add(n);
+        // Keep every server-provided slot accessible even if its formation has an unfamiliar name.
+        if (rows.Sum() != ordered.Length) rows = Enumerable.Repeat(1, ordered.Length).ToList();
+        int cursor = 0;
+        foreach (int count in rows)
+        {
+            var line = SportsUI.Group("formation-line");
+            board.Insert(0, line);
+            for (int j = 0; j < count; j++)
             {
-                int i = choices.IndexOf(e.newValue);
-                if (i >= 0) slots[slot] = players[i].Id;
-            });
-            page.Add(pick);
+                // Keep the server slot ID even when the holding midfielder is centred on the pitch.
+                var slotData = ordered[cursor++];
+                long slot = (long?)slotData["slot"] ?? 0;
+                string role = Fmt.Words((string)slotData["role_id"]);
+                int at = slots.TryGetValue(slot, out var pid) ? players.FindIndex(p => p.Id == pid) : -1;
+                var pick = new DropdownField(choices, at) { name = $"slot-{slot}" };
+                pick.AddToClassList("position-pick");
+                var visual = SportsUI.Group("position-label");
+                pick.Add(visual);
+                void Bind(int index)
+                {
+                    var player = index >= 0 ? players[index] : null;
+                    visual.Clear();
+                    visual.Add(TeamArt.Jersey(clubKit, team.Kind == "youth", player?.ShirtNumber?.ToString() ?? "–", role == "goalkeeper"));
+                    var arrow = P11Icons.Of("down", 10);
+                    arrow.AddToClassList("slot-arrow");
+                    visual.Add(SportsUI.Group("slot-name", Kit.Text(player?.LastName ?? "Select", "position-name"), arrow));
+                    bool rest = NeedsRest(player);
+                    bool unavailable = player == null && slots.ContainsKey(slot);
+                    pick.EnableInClassList("unfit", rest || unavailable);
+                    string score = unavailable ? "Gone" : rest ? "Rest" : player?.TotalScore?.ToString();
+                    visual.Add(Kit.Text($"{ShortRole(role)} {score}", "position-score"));
+                    visual.Query().ForEach(el => el.pickingMode = PickingMode.Ignore);
+                    visual.pickingMode = PickingMode.Ignore;
+                    string condition = player?.Condition == null ? "" : $"  ·  {Fmt.Condition(Fmt.Billionths(player.Condition))} condition";
+                    pick.tooltip = $"{slot}. {role}  ·  {player?.FirstName} {player?.LastName}{condition}";
+                }
+                Bind(at);
+                update[slot] = index =>
+                {
+                    pick.SetValueWithoutNotify(index < 0 ? null : choices[index]);
+                    Bind(index);
+                };
+                pick.formatListItemCallback = choice =>
+                {
+                    int i = choices.IndexOf(choice);
+                    if (i < 0 || i >= players.Count) return choice;
+                    string id = players[i].Id;
+                    if (!slots.Any(p => p.Key != slot && p.Value == id)) return choice;
+                    return (slots.ContainsKey(slot) ? "Swap · " : "Move · ") + choice;
+                };
+                pick.RegisterValueChangedCallback(e =>
+                {
+                    int i = choices.IndexOf(e.newValue);
+                    if (i < 0) return;
+                    if (i == players.Count)
+                    {
+                        slots.Remove(slot);
+                        update[slot](-1);
+                        Edited();
+                        return;
+                    }
+                    var selected = players[i];
+                    var other = slots.FirstOrDefault(p => p.Key != slot && p.Value == selected.Id);
+                    bool swap = false;
+                    if (other.Value != null)
+                    {
+                        int old = slots.TryGetValue(slot, out var before) ? players.FindIndex(p => p.Id == before) : -1;
+                        swap = old >= 0;
+                        if (swap) slots[other.Key] = before;
+                        else slots.Remove(other.Key);
+                        if (update.TryGetValue(other.Key, out var redraw)) redraw(old);
+                    }
+                    slots[slot] = selected.Id;
+                    Bind(i);
+                    Edited(swap ? "Positions swapped · Unsaved" : null);
+                });
+                if (count == 3 && j == 1 && line[0].ClassListContains("holding")) line.Insert(0, pick);
+                else line.Add(pick);
+                pick.EnableInClassList("holding", count > 2 && role == "defensive midfielder");
+            }
         }
-        page.Add(Kit.Busy("Save the tactics", async () =>
-        {
-            var roles = layout.ToDictionary(s => (long?)s["slot"] ?? 0, s => (string)s["role_id"]);
-            t["players"] = new JArray(slots.Where(e => roles.ContainsKey(e.Key)).Select(e => new JObject
-            {
-                ["slot"] = e.Key, ["player_id"] = e.Value, ["role_id"] = roles[e.Key], ["instruction_id"] = "", ["mark_player_id"] = "",
-            }));
-            await Act.Run(api, () => api.SetTactics(team.Id, t), "Tactics saved", saved);
-        }));
-        Add(page);
+        return layout;
     }
 }
 
 /// <summary>A Drill (ADR-0028, ADR-0210): a purpose, the Players in it (Condition at least 10%); at most 10 minutes,
-/// sooner when the objective is met; XP either way, 15 Tokens when met. Its progress read every 5 s, off the app's
+/// sooner when the objective is met. XP either way, with the configured reward on success. Its progress read every 5 s, off the app's
 /// thread.</summary>
 public sealed class DrillPanel : VisualElement
 {
     readonly P11Rest api;
     readonly string teamId;
     readonly List<PlayerOut> players;
-    readonly HashSet<string> chosen;
+    readonly HashSet<string> chosen = new();
+    HashSet<string> starters;
+    bool hasLineup, customGroup;
+    Action syncLineup;
     string purpose;
-    DrillOut drill;
+    readonly Func<DrillIn, string, Task> submit;
+    string purposeName;
+    readonly string clubName;
     JToken config;
 
-    public DrillPanel(P11Rest api, string teamId, List<PlayerOut> players)
+    public DrillPanel(P11Rest api, string teamId, List<PlayerOut> players, JArray lineup = null,
+        Func<DrillIn, string, Task> submit = null, string clubName = null)
     {
+        this.submit = submit;
+        this.clubName = clubName;
         this.api = api;
         this.teamId = teamId;
         this.players = players;
-        chosen = new HashSet<string>(players.Take(11).Where(p => Fmt.Billionths(p.Condition) >= 0.1).Select(p => p.Id));
+        UseLineup(lineup);
         style.flexGrow = 1;
         Add(new Loaded<JToken>(async () => config = await api.ConfigDrills(), _ => Build(), "Loading the Drills…"));
     }
 
+    // Saving a lineup after visiting Drill refreshes the preset without replacing a hand-picked group.
+    internal void UseLineup(JArray lineup)
+    {
+        var listed = new HashSet<string>((lineup ?? new JArray()).Select(p => (string)p["player_id"]));
+        hasLineup = listed.Count > 0;
+        var eligible = players.Where(Fit);
+        starters = new HashSet<string>((hasLineup ? eligible.Where(p => listed.Contains(p.Id)) :
+            eligible.Take(11)).Select(p => p.Id));
+        if (!customGroup)
+        {
+            chosen.Clear();
+            chosen.UnionWith(starters);
+        }
+        syncLineup?.Invoke();
+    }
+
+    static bool Fit(PlayerOut p) => Fmt.Billionths(p.Condition) >= 0.1;
+
     VisualElement Build()
     {
         var page = Kit.Page();
-        if (drill != null)
+        var participants = SportsUI.Group("drill-players");
+        var people = SportsUI.Group("drill-people");
+        var heading = Kit.Heading($"Players ({chosen.Count})");
+        void JumpTo(VisualElement section, VisualElement focus)
         {
-            page.Add(Kit.Heading($"Drill {Fmt.Words(drill.PurposeId)}: {drill.State}"));
-            page.Add(Kit.Text($"Started {drill.StartedAt}, ends by {drill.EndsAt}."));
-            if (drill.Met is bool met) page.Add(Kit.Text(met ? $"Objective met: {drill.Successes} of {drill.Attempts}." : $"Objective missed: {drill.Successes} of {drill.Attempts}."));
+            focus?.Focus();
+            float y = section.worldBound.yMin - page.contentContainer.worldBound.yMin;
+            page.scrollOffset = new Vector2(0, Mathf.Clamp(y, 0, page.verticalScroller.highValue));
         }
-        page.Add(Kit.Heading("Purpose"));
-        foreach (var p in config?["purposes"] as JArray ?? new JArray())
+        var edit = Kit.Link("Edit players", () => JumpTo(participants, participants.Q<Button>(className: "action")));
+        var minutes = (long?)config?["max_minutes"];
+        var duration = Kit.Text(minutes > 0 ? $"Up to {minutes} min" : "", "drill-duration");
+        duration.style.display = minutes > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+        var reward = Kit.Text("Players earn XP. Meet the objective to earn Tokens for your club.", "drill-guide");
+        reward.name = "drill-reward";
+        reward.enableRichText = false;
+        string item = (string)config?["tokens_when_met_item"];
+        if (!string.IsNullOrEmpty(item))
+            reward.RegisterCallbackOnce<AttachToPanelEvent>(async _ =>
+            {
+                try
+                {
+                    var earnings = (await api.Prices())?.Earnings as JObject;
+                    var value = (earnings?[item] as JObject)?["win"];
+                    if (value?.Type != JTokenType.Integer || reward.panel == null) return;
+                    long amount = (long)value;
+                    string recipient = string.IsNullOrWhiteSpace(clubName) ? "your club" : clubName;
+                    reward.text = amount > 0
+                        ? $"Players earn XP. Meet the objective to earn {Fmt.Tokens(amount)} for {recipient}."
+                        : "Players earn XP.";
+                }
+                catch (Exception) { /* Price availability must never block the drill. */ }
+            });
+        var plan = SportsUI.Group("drill-plan",
+            SportsUI.Group("drill-head", Kit.Heading("Plan a drill"), duration), reward);
+        var options = SportsUI.Group("drill-options", plan, Kit.Heading("All drills"));
+        page.Add(SportsUI.Split(options, participants, 50, 530));
+        var run = Kit.Busy("Run the drill", Start);
+        var selection = Kit.Text("Choose a purpose", "player-name");
+        int eligibleCount = players.Count(Fit);
+        var count = Kit.Text("", "muted");
+        var purposes = SportsUI.Group("purposes");
+        var drills = (config?["purposes"] as JArray ?? new JArray()).OfType<JObject>()
+            .Where(d => !string.IsNullOrEmpty((string)d["id"]) && !string.IsNullOrEmpty((string)d["name"])).ToList();
+        var names = drills.Select(d => (string)d["name"]).ToList();
+        var picker = new DropdownField(names, -1) { name = "drill-purpose", tooltip = "Choose a purpose" };
+        picker.formatSelectedValueCallback = v => string.IsNullOrEmpty(v) ? "Choose a purpose" : v;
+        picker.SetEnabled(drills.Count > 0);
+        plan.Add(Kit.Text("Purpose", "muted"));
+        plan.Add(picker);
+        var objective = Kit.Text(drills.Count == 0 ? "No drills available." : "Select a drill to see its objective.", "drill-objective");
+        var diagram = SportsUI.Group("drill-preview");
+        plan.Add(SportsUI.Group("drill-target", diagram, objective));
+        var participantsText = Kit.Text("", "player-name");
+        var groupText = Kit.Text("", "muted");
+        plan.Add(SportsUI.Group("drill-head", SportsUI.Group("drill-text", participantsText, groupText), edit));
+        void Choose(int index)
         {
-            string id = (string)p["id"];
-            var row = new VisualElement();
+            if (index < 0 || index >= drills.Count) return;
+            var drill = drills[index];
+            purpose = (string)drill["id"];
+            purposeName = selection.text = names[index];
+            picker.SetValueWithoutNotify(purposeName);
+            objective.text = (string)drill["objective"] ?? "Objective unavailable";
+            diagram.Clear();
+            diagram.Add(TeamArt.Diagram(purposeName));
+            for (int j = 0; j < purposes.childCount; j++) purposes[j].EnableInClassList("on", j == index);
+            UpdateSelection();
+        }
+        picker.RegisterValueChangedCallback(_ => Choose(picker.index));
+        for (int i = 0; i < drills.Count; i++)
+        {
+            int index = i;
+            var row = new Button(() => Choose(index));
             row.AddToClassList("choice");
-            if (purpose == id) row.AddToClassList("on");
-            row.Add(Kit.Text((string)p["name"], "player-name"));
-            row.Add(Kit.Text((string)p["objective"], "muted"));
-            row.RegisterCallback<ClickEvent>(_ => { purpose = id; Redraw(); });
-            page.Add(row);
+            row.Add(TeamArt.Diagram(names[i]));
+            row.Add(SportsUI.Group("drill-text", Kit.Text(names[i], "player-name"), Kit.Text((string)drills[i]["objective"], "muted")));
+            row.Add(SportsUI.Group("choice-dot"));
+            purposes.Add(row);
         }
-        page.Add(Kit.Heading($"Players ({chosen.Count})"));
+        if (purpose != null) Choose(drills.FindIndex(d => (string)d["id"] == purpose));
+        SportsUI.Columns(purposes, 2, 255, gap: 5);
+        options.Add(purposes);
+        void UpdateSelection()
+        {
+            heading.Q<Label>().text = $"Players ({chosen.Count})";
+            string group = customGroup ? (chosen.Count == eligibleCount ? "All fit" : "Custom") :
+                hasLineup ? "Starters" : "First fit";
+            count.text = chosen.Count == 0 ? "Choose players" : $"{group} · {chosen.Count} of {eligibleCount} fit";
+            participantsText.text = Countries.Count(chosen.Count, "player") + " selected";
+            groupText.text = chosen.Count > 30 ? "Select at most 30 players" :
+                customGroup ? (chosen.Count == eligibleCount ? "All fit players" : "Custom group") :
+                hasLineup ? "Fit starters · Saved lineup" : "First 11 fit players";
+            run.SetEnabled(purpose != null && chosen.Count > 0 && chosen.Count <= 30);
+        }
+        var entries = new Dictionary<string, Toggle>();
+        void SelectPlayers(IEnumerable<string> ids, bool custom = true)
+        {
+            customGroup = custom;
+            chosen.Clear();
+            chosen.UnionWith(ids);
+            foreach (var item in entries) item.Value.SetValueWithoutNotify(chosen.Contains(item.Key));
+            UpdateSelection();
+        }
+        var preset = Kit.Button("", () => SelectPlayers(starters, false), outline: true);
+        var tools = SportsUI.Group("drill-tools", preset,
+            Kit.Button("All fit", () => SelectPlayers(players.Where(Fit).Select(p => p.Id)), outline: true),
+            Kit.Button("Clear", () => SelectPlayers(Array.Empty<string>()), outline: true));
+        participants.Add(SportsUI.Group("drill-head", heading,
+            Kit.Link("Purpose", () => JumpTo(options, picker))));
+        var guide = Kit.Text("", "drill-guide");
+        participants.Add(guide);
+        syncLineup = () =>
+        {
+            preset.text = hasLineup ? "Starters" : "First 11";
+            guide.text = hasLineup ? "Starters come from your saved lineup. Players need 10% condition." :
+                "The first 11 fit players are selected by default. Players need 10% condition.";
+            if (!customGroup) SelectPlayers(starters, false);
+        };
+        syncLineup();
+        participants.Add(tools);
+        participants.Add(people);
+        SportsUI.Columns(people, 2, 222, gap: 4);
         foreach (var p in players)
         {
-            var box = new Toggle { text = $"{p.FirstName} {p.LastName}  ·  {Fmt.Words(p.RoleId)}, Condition {Fmt.Pct(Fmt.Billionths(p.Condition))}", value = chosen.Contains(p.Id) };
+            var box = new Toggle { value = chosen.Contains(p.Id), tooltip = $"{p.FirstName} {p.LastName}" };
+            var condition = Fmt.Billionths(p.Condition);
+            bool fit = Fit(p);
+            box.EnableInClassList("resting", !fit);
+            box.SetEnabled(fit);
+            box.Add(SportsUI.Group("drill-person",
+                SportsUI.Group("drill-identity", Kit.Text(box.tooltip, "player-name"), Kit.Text(fit ? SportsUI.Words(p.RoleId) :
+                    p.Condition == null ? "Condition unknown" : "Rest · below 10%", "muted")),
+                SportsUI.Group("drill-condition", Kit.Text(p.Condition == null ? "–" : Fmt.Condition(condition), "numeric"), SportsUI.Meter((float)condition))));
             box.AddToClassList("choice-box");
             string id = p.Id;
-            box.RegisterValueChangedCallback(e => { if (e.newValue) chosen.Add(id); else chosen.Remove(id); Redraw(); });
-            page.Add(box);
+            entries[id] = box;
+            box.RegisterValueChangedCallback(e =>
+            {
+                if (!fit)
+                {
+                    box.SetValueWithoutNotify(false);
+                    return;
+                }
+                customGroup = true;
+                if (e.newValue) chosen.Add(id); else chosen.Remove(id);
+                UpdateSelection();
+            });
+            people.Add(box);
         }
-        var run = Kit.Busy("Run the Drill", Start);
-        run.SetEnabled(purpose != null && chosen.Count > 0);
-        page.Add(run);
-        return page;
-    }
-
-    void Redraw()
-    {
-        Clear();
-        Add(Build());
+        UpdateSelection();
+        var footer = SportsUI.Group("run-footer", SportsUI.Group("drill-text", selection, count), run);
+        // A two-line purpose can grow the pinned summary after keyboard focus has scrolled into view.
+        page.contentViewport.RegisterCallback<GeometryChangedEvent>(e =>
+        {
+            if (e.newRect.height < e.oldRect.height && page.focusController?.focusedElement is VisualElement focused &&
+                purposes.Contains(focused)) page.ScrollTo(focused);
+        });
+        var shell = SportsUI.Group("drill-shell", page, footer);
+        shell.RegisterCallback<GeometryChangedEvent>(e =>
+        {
+            var parent = e.newRect.height < 210 ? page.contentContainer : shell;
+            if (footer.parent != parent) parent.Add(footer);
+        });
+        return shell;
     }
 
     async Task Start()
     {
-        var d = await Act.Run(api, () => api.StartDrill(new DrillIn { TeamId = teamId, PurposeId = purpose ?? "", PlayerIds = chosen.ToList() }), "Drill started");
-        if (d == null) return;
-        drill = d;
-        Redraw();
-        while (panel != null && drill.State != "settled")
-        {
-            await Task.Delay(5000);
-            try
-            {
-                drill = await api.GetDrill(d.Id);
-                if (panel != null) Redraw();
-            }
-            catch (Exception) { /* tried again on the next tick */ }
-        }
-        if (drill.State == "settled") Notices.Add($"Drill {Fmt.Words(drill.PurposeId)}: {(drill.Met == true ? "objective met" : "objective missed")}");
+        if (purpose == null || chosen.Count is < 1 or > 30) return;
+        var request = new DrillIn { TeamId = teamId, PurposeId = purpose, PlayerIds = chosen.ToList() };
+        if (submit != null) await submit(request, purposeName);
+        else await Act.Run(api, () => api.StartDrill(request), "Drill started");
     }
 }
 
@@ -394,17 +1130,21 @@ public sealed class PlayerPage : VisualElement
 {
     internal static readonly Color[] CategoryColors =
     {
-        new Color32(0x66, 0xBB, 0x6A, 0xFF), new Color32(0x42, 0xA5, 0xF5, 0xFF), new Color32(0xFF, 0xA7, 0x26, 0xFF),
-        new Color32(0xAB, 0x47, 0xBC, 0xFF), new Color32(0x26, 0xC6, 0xDA, 0xFF),
+        new Color32(0x76, 0xE2, 0xD5, 0xFF), new Color32(0xCA, 0xA8, 0xFF, 0xFF), new Color32(0xFF, 0xCB, 0x82, 0xFF),
+        new Color32(0x9E, 0xC6, 0xFF, 0xFF), new Color32(0x26, 0xC6, 0xDA, 0xFF),
     };
 
     readonly P11App app;
     readonly P11Rest api;
     readonly string playerId;
+    readonly int rosterIndex;
+    readonly bool fromHome;
     readonly Loaded<(PlayerOut p, ClubOut club, JToken config)> loaded;
 
-    public PlayerPage(P11App app, string playerId)
+    public PlayerPage(P11App app, string playerId, bool fromHome = false, int rosterIndex = 0)
     {
+        this.rosterIndex = rosterIndex;
+        this.fromHome = fromHome;
         this.app = app;
         api = app.Session.Api;
         this.playerId = playerId;
@@ -415,14 +1155,13 @@ public sealed class PlayerPage : VisualElement
 
     async Task<(PlayerOut, ClubOut, JToken)> Load()
     {
-        await Countries.Load(api);
         var p = await api.GetPlayer(playerId);
         return (p, p.ClubId == null ? null : await api.GetClub(p.ClubId), await api.ConfigAbilities());
     }
 
     void Reload() => loaded.Reload();
 
-    static int Ability(JToken abilities, string id)
+    internal static int Ability(JToken abilities, string id)
     {
         var v = abilities?[id];
         // a string of billionths (P11 ADR-0367), shown whole, rounded down (kam: "Whole number, as now")
@@ -433,64 +1172,97 @@ public sealed class PlayerPage : VisualElement
     {
         var p = d.p;
         var page = Kit.Page();
-        if (p.TeamId != null) page.Add(Kit.Link("‹  Team", () => app.Open($"/teams/{p.TeamId}")));
+        var head = SportsUI.Group("team-heading");
+        if (p.TeamId != null) head.Add(Kit.Link("‹  Team", () =>
+            app.ShowPage(AppFrame.IndexOf("clubs"), new TeamPage(app, p.TeamId, returnPlayer: p.Id, fromHome: fromHome))));
+        head.Add(Kit.Text("PLAYER PROFILE", "page-title"));
+        page.Add(head);
         var categories = (d.config?["categories"] as JArray ?? new JArray())
             .Select(c => ((string)c["name"], (c["abilities"] as JArray ?? new JArray()).Select(a => ((string)a["id"], (string)a["name"])).ToList())).ToList();
-        page.Add(Kit.Heading($"{p.FirstName} {p.LastName}"));
-        var top = new VisualElement();
-        top.AddToClassList("cards");
-        top.Add(new FacePortrait(p.Face, 140));
-        var facts = new VisualElement { style = { width = 360, marginLeft = 24 } };
-        facts.Add(Detail("Role", $"{Fmt.Words(p.RoleId)} (best {Fmt.Words(p.BestRoleId)})"));
-        var flag = TeamFlag.Of(p.Nationality, null, false);
-        flag.style.width = 20;
-        flag.style.height = 15;
-        facts.Add(Kit.Row(Kit.Text("Nationality", "detail-name"), flag, Kit.Text(Countries.Name(p.Nationality))));
-        facts.Add(Detail("Shirt", p.ShirtNumber?.ToString() ?? "-"));
-        facts.Add(Detail("Score", $"{p.TotalScore}"));
-        facts.Add(Detail("XP", $"{p.XpTotal}"));
-        if (p.OnLoanTo != null) facts.Add(Detail("On loan", $"to Club {Fmt.Short(p.OnLoanTo)}"));
-        top.Add(facts);
-        page.Add(top);
-        page.Add(Kit.Heading("Physical"));
-        page.Add(Detail("Age", $"{Fmt.Years(p.Age ?? 0)} years"));
-        page.Add(Detail("Height", $"{p.HeightCm} cm"));
-        page.Add(Bar("Condition", (int)Math.Round(Fmt.Billionths(p.Condition) * 100), null));
-        foreach (var (id, name) in categories.Where(c => c.Item1 == "Physical").SelectMany(c => c.Item2))
-            page.Add(Bar(name, Ability(p.Abilities, id), CategoryColors[2]));
-        page.Add(Kit.Heading("Abilities"));
-        var abilities = new VisualElement();
-        abilities.AddToClassList("cards");
+        var bio = SportsUI.Group("identity-copy",
+            Kit.Text($"{p.FirstName} {p.LastName}".ToUpperInvariant(), "page-title"),
+            SportsUI.Group("nationality", TeamFlag.Of(p.Nationality, null, false), Countries.Caption(api, p.Nationality)),
+            Kit.Text($"{SportsUI.Words(p.RoleId)}  ·  #{p.ShirtNumber}", "squad-detail"));
+        bool youth = d.club?.Teams?.Any(t => t.Id == p.TeamId && t.Kind == "youth") == true;
+        var portrait = new FacePortrait(p.Face, 108, d.club?.Kit, p.RoleId == "goalkeeper", youth);
+        var banner = SportsUI.Group("identity-banner", Kit.Text($"{p.ShirtNumber:00}", "shadow-number"), bio, portrait);
+        FootballArt.Pitch(banner);
+        var condition = (float)Fmt.Billionths(p.Condition);
+        var fitness = SportsUI.Metric("Condition", Fmt.Condition(condition));
+        fitness.Add(SportsUI.Meter(condition));
+        var identity = SportsUI.Group("profile-identity", banner,
+            SportsUI.Group("profile-metrics", SportsUI.Metric("Score", p.TotalScore?.ToString() ?? "–"),
+                SportsUI.Metric("XP", $"{p.XpTotal:N0}"), fitness),
+            Detail("Best role", SportsUI.Words(p.BestRoleId)),
+            SportsUI.Group("profile-age", Detail("Age", $"{Fmt.Years(p.Age ?? 0)} years"), Detail("Height", $"{p.HeightCm} cm")));
+        if (p.OnLoanTo != null) identity.Add(Detail("On loan", $"to Club {Fmt.Short(p.OnLoanTo)}"));
+
         var axes = new List<(string, int, Color)>();
-        for (int i = 0; i < categories.Count; i++)
-            foreach (var (id, name) in categories[i].Item2) axes.Add((name, Ability(p.Abilities, id), CategoryColors[i % CategoryColors.Length]));
-        abilities.Add(new AbilityRadar(axes, 520));
+        var ratings = SportsUI.Group("ratings");
         for (int i = 0; i < categories.Count; i++)
         {
-            var col = new VisualElement { style = { width = 280, marginRight = 24 } };
+            var color = CategoryColors[i % CategoryColors.Length];
             var title = Kit.Text(categories[i].Item1, "category");
-            title.style.color = CategoryColors[i % CategoryColors.Length];
-            col.Add(title);
-            foreach (var (id, name) in categories[i].Item2) col.Add(Bar(name, Ability(p.Abilities, id), CategoryColors[i % CategoryColors.Length]));
-            abilities.Add(col);
+            title.style.color = color;
+            var col = SportsUI.Group("rating-group", title);
+            foreach (var (id, name) in categories[i].Item2)
+            {
+                int value = Ability(p.Abilities, id);
+                axes.Add((name, value, color));
+                var bar = Bar(name, value, color);
+                bar.userData = id;
+                col.Add(bar);
+            }
+            ratings.Add(col);
         }
-        page.Add(abilities);
-        page.Add(Kit.Heading("Appearance"));
-        page.Add(Kit.Text(FacePortrait.Appearance(p, Ability(p.Abilities, "strength")), "wrap"));
-        foreach (var (k, v) in FacePortrait.Details(p.Face)) page.Add(Detail(k, v));
+        SportsUI.Columns(ratings, 4, 140, gap: 8);
+        var chart = new AbilityRadar(axes, 1000, categories.Select(c => c.Item1).ToList());
+        var diagram = SportsUI.Group("profile-diagram", Kit.Text("Abilities", "heading"), chart);
+        var overview = SportsUI.Group("profile-overview", identity, diagram);
+        overview.RegisterCallback<GeometryChangedEvent>(e =>
+        {
+            bool desktop = e.newRect.width >= 1000;
+            overview.EnableInClassList("wide-profile", desktop);
+            overview.EnableInClassList("paired-profile", e.newRect.width >= 530 && !desktop);
+            portrait.style.width = portrait.style.height = desktop ? 118 : e.newRect.width < 680 ? 84 : 100;
+        });
+        page.Add(overview);
+        page.Add(ratings);
+        var appearance = SportsUI.Group("appearance", Kit.Text("Appearance", "heading"),
+            Kit.Text(FacePortrait.Appearance(p, Ability(p.Abilities, "strength")), "wrap"));
+        var features = SportsUI.Group("features");
+        foreach (var (k, v) in FacePortrait.Details(p.Face)) features.Add(Detail(k, v));
+        SportsUI.Columns(features, 2, 210, gap: 2);
+        var description = SportsUI.Group("profile-description", appearance, features);
+        description.RegisterCallback<GeometryChangedEvent>(e => description.EnableInClassList("split-description", e.newRect.width >= 530));
+        page.Add(description);
         if (d.club != null && d.club.Mine == true)
         {
             page.Add(Kit.Heading("Manage"));
             var moves = new VisualElement();
-            moves.AddToClassList("cards");
+            moves.AddToClassList("team-moves");
             foreach (var t in (d.club.Teams ?? new List<TeamSummary>()).Where(t => t.Id != p.TeamId))
             {
                 string teamId = t.Id, name = t.Name;
                 moves.Add(Kit.Busy($"Move to {name}", () => Act.Run(api, () => api.MovePlayer(p.Id, new MoveIn { TeamId = teamId }), $"Moved to {name}", Reload), outline: true));
             }
-            moves.Add(Kit.Busy("Release", () => Act.Run(api, () => api.Release(p.Id), "Released", Reload), outline: true));
-            page.Add(moves);
+            if (moves.childCount > 0)
+            {
+                SportsUI.Columns(moves, moves.childCount == 4 ? 2 : 3, 312);
+                page.Add(moves);
+            }
             page.Add(Kit.Row(Kit.Button("List for sale", () => List(p, loan: false)), Kit.Button("List for loan", () => List(p, loan: true), outline: true)));
+            string player = $"{p.FirstName} {p.LastName}".Trim();
+            page.Add(SportsUI.Group("release-row", Kit.Destructive("Release", "Release player?",
+                $"{player} will leave {d.club.Name}. You can’t undo this.", "Release", "Keep player",
+                () => Act.Run(api, () => api.Release(p.Id), $"{player} released", () =>
+                {
+                    // The released profile no longer exists. Don't pull the manager back if they already left.
+                    if (panel == null) return;
+                    if (string.IsNullOrEmpty(p.TeamId)) app.Open("/clubs");
+                    else app.ShowPage(AppFrame.IndexOf("clubs"), new TeamPage(app, p.TeamId, fromHome: fromHome,
+                        returnIndex: rosterIndex));
+                }))));
         }
         return page;
     }
@@ -499,13 +1271,28 @@ public sealed class PlayerPage : VisualElement
     {
         var price = Kit.Field("Price in Tokens", "1000", number: true);
         var days = Kit.Field("Days (1 to 365)", "30", number: true);
-        var fields = new List<VisualElement> { Kit.Text($"{p.FirstName} {p.LastName}; the Platform keeps {(loan ? "10%" : "5%")} of the price."), price };
-        if (loan) fields.Add(days);
-        FormDialog.Show(loan ? "List for loan" : "List for sale", fields, loan ? "List for loan" : "List for sale", async () =>
-            await api.CreateListing(new ListingIn { Kind = loan ? "loan" : "sale", PlayerId = p.Id, Price = Kit.Number(price), LoanDays = loan ? Kit.Number(days) : null }), api);
+        var priceError = Kit.InputError();
+        var daysError = Kit.InputError();
+        var fields = new List<VisualElement>
+        {
+            Kit.Text($"{p.FirstName} {p.LastName} · {(loan ? "10%" : "5%")} platform fee if you accept an offer.", "wrap"),
+            price, priceError
+        };
+        if (loan) { fields.Add(days); fields.Add(daysError); }
+        long? Asking() => Kit.Whole(price.value, 1, 10000000);
+        long? Duration() => loan ? Kit.Whole(days.value, 1, 365) : null;
+        bool Valid()
+        {
+            Kit.Feedback(priceError, Asking() == null ? "Enter 1 to 10 million Tokens using digits only." : null);
+            Kit.Feedback(daysError, loan && Duration() == null ? "Enter 1 to 365 whole days." : null);
+            return Asking() != null && (!loan || Duration() != null);
+        }
+        string title = loan ? "List for loan" : "List for sale";
+        FormDialog.Show(title, fields, title, async () => await api.CreateListing(new ListingIn
+            { Kind = loan ? "loan" : "sale", PlayerId = p.Id, Price = Asking(), LoanDays = Duration() }), api, valid: Valid);
     }
 
-    static VisualElement Detail(string name, string value) => Kit.Row(Kit.Text(name, "detail-name"), Kit.Text(value));
+    static VisualElement Detail(string name, string value) => SportsUI.Group("profile-detail", Kit.Text(name, "detail-name"), Kit.Text(value, "squad-detail"));
 
     /// <summary>A labeled value with a bar, 0 to 100.</summary>
     static VisualElement Bar(string name, int value, Color? color)
@@ -517,7 +1304,20 @@ public sealed class PlayerPage : VisualElement
         fill.style.width = Length.Percent(Mathf.Clamp(value, 0, 100));
         if (color is Color c) fill.style.backgroundColor = c;
         track.Add(fill);
-        var row = Kit.Row(Kit.Text(name, "detail-name"), Kit.Text(value.ToString(), "bar-value"), track);
+        track.generateVisualContent += ctx =>
+        {
+            var pen = ctx.painter2D;
+            pen.strokeColor = new Color32(17, 18, 29, 255);
+            pen.lineWidth = 1;
+            pen.BeginPath();
+            for (int j = 1; j < 10; j++)
+            {
+                float x = track.layout.width * j / 10;
+                pen.MoveTo(new Vector2(x, 0)); pen.LineTo(new Vector2(x, track.layout.height));
+            }
+            pen.Stroke();
+        };
+        var row = Kit.Row(Kit.Text(name, "detail-name"), track, Kit.Text(value.ToString(), "bar-value"));
         row.AddToClassList("bar-row");
         return row;
     }
@@ -542,8 +1342,10 @@ public sealed class FacePortrait : VisualElement
 
     readonly JToken face;
 
-    public FacePortrait(JToken face, float size)
+    readonly Color shirt, trim;
+    public FacePortrait(JToken face, float size, JToken kit = null, bool keeper = false, bool youth = false)
     {
+        (shirt, trim) = TeamArt.Palette(kit, keeper, youth);
         this.face = face;
         style.width = size;
         style.height = size;
@@ -584,8 +1386,16 @@ public sealed class FacePortrait : VisualElement
             p.ClosePath();
             p.Fill();
         }
-        Box(0, 0, w, w, Hex(0x2A2B3D));
-        Box(w * .18f, w * .86f, w * .64f, w * .14f, Hex(0x2E7D32)); // shoulders
+        p.BeginPath();
+        p.MoveTo(new Vector2(0, w));
+        foreach (var point in new[] { new Vector2(.12f,.9f), new Vector2(.36f,.83f),
+            new Vector2(.5f,.92f), new Vector2(.64f,.83f), new Vector2(.88f,.9f), new Vector2(1,1) })
+            p.LineTo(point * w);
+        p.fillColor = shirt;
+        p.Fill();
+        p.lineWidth = Mathf.Max(1.5f, w * .037f);
+        p.strokeColor = MatchStyle.Readable(trim);
+        p.Stroke();
         Box(w * .42f, w * .78f, w * .16f, w * .1f, skin); // neck
         if (style == 8 || style == 11) Box(head.x - w * .03f, head.y, head.width + w * .06f, head.height * .85f, hair);
         if (style == 7) Oval(new Rect(head.x - w * .08f, head.y - w * .13f, head.width + w * .16f, head.height + w * .16f), hair);
@@ -639,14 +1449,72 @@ public sealed class AbilityRadar : VisualElement
     readonly List<(string label, int value, Color color)> axes;
     static readonly Color Grid = new Color32(0x36, 0x38, 0x50, 0xFF), Fill = new Color32(0xC4, 0x9D, 0xF9, 0xFF);
 
-    public AbilityRadar(List<(string, int, Color)> axes, float size)
+    readonly List<VisualElement> labels = new List<VisualElement>();
+    bool detailed;
+    const float Gutter = 161;
+
+    public AbilityRadar(List<(string, int, Color)> axes, float size, List<string> categories = null)
     {
         this.axes = axes;
-        style.width = size;
-        style.height = size;
+        AddToClassList("ability-radar");
+        style.maxWidth = size;
+        if (categories != null && categories.Count <= 4)
+        {
+            for (int i = 0; i < categories.Count; i++)
+            {
+                var key = Kit.Text(categories[i], "radar-key");
+                key.style.color = PlayerPage.CategoryColors[i];
+                key.style.unityTextAlign = i < 2 ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft;
+                if (i < 2) key.style.right = 0;
+                else key.style.left = 0;
+                if (i == 0 || i == 3) key.style.top = 0;
+                else key.style.bottom = 0;
+                Add(key);
+            }
+        }
+        if (size >= 630)
+        {
+            foreach (var axis in axes)
+            {
+                var value = Kit.Text(axis.Item2.ToString(), "numeric");
+                value.style.color = axis.Item3;
+                var row = SportsUI.Group("axis-label", Kit.Text(axis.Item1, "axis-name"), value);
+                row.tooltip = axis.Item1;
+                row.style.display = DisplayStyle.None;
+                labels.Add(row);
+                Add(row);
+            }
+        }
+        style.height = 232;
         style.flexShrink = 0;
         generateVisualContent += Paint;
-        RegisterCallback<GeometryChangedEvent>(_ => Labels());
+        RegisterCallback<GeometryChangedEvent>(e =>
+        {
+            if (e.newRect.width <= 0) return;
+            detailed = labels.Count > 2 && e.newRect.width >= 630;
+            float height = detailed ? Mathf.Max(404, Mathf.Ceil(axes.Count / 2f) * 28) : Mathf.Clamp(e.newRect.width * .73f, 160, categories != null ? 220 : 370);
+            style.height = height;
+            foreach (var child in Children())
+                if (child.ClassListContains("radar-key")) child.style.display = detailed ? DisplayStyle.None : DisplayStyle.Flex;
+            for (int i = 0; i < labels.Count; i++)
+            {
+                var row = labels[i];
+                row.style.display = detailed ? DisplayStyle.Flex : DisplayStyle.None;
+                if (!detailed) continue;
+                bool right = i < (axes.Count + 1) / 2;
+                row.EnableInClassList("axis-left", !right);
+                row.style.width = Gutter;
+                row.style.left = right ? e.newRect.width - Gutter : 0;
+                row.style.top = AxisY(i, height) - 12;
+            }
+        });
+    }
+
+    float AxisY(int i, float height)
+    {
+        int count = axes.Count;
+        bool right = i < (count + 1) / 2;
+        return 16 + (height - 32) * (right ? i : count - i - 1) / (right ? (count + 1) / 2 - 1 : Mathf.Max(1, count / 2 - 1));
     }
 
     Vector2 Point(Vector2 c, float r, int i, int n, float v)
@@ -662,7 +1530,20 @@ public sealed class AbilityRadar : VisualElement
         if (n < 3) return;
         var p = ctx.painter2D;
         var c = contentRect.center;
-        float r = Mathf.Min(contentRect.width, contentRect.height) / 2 - 92;
+        float r = detailed ? Mathf.Min(contentRect.width * .5f - Gutter - 29, contentRect.height * .5f - 18)
+            : Mathf.Min(contentRect.width, contentRect.height) / 2 - 24;
+        if (r <= 0) return;
+        float step = 360f / n;
+        for (int i = 0; i < n; i++)
+        {
+            p.lineWidth = 3;
+            p.strokeColor = axes[i].color;
+            p.BeginPath();
+            float angle = -90 + (i - .5f) * step;
+            bool end = axes[i].color != axes[(i + 1) % n].color;
+            p.Arc(c, r + 7, angle, angle + step - (end ? 1.2f : 0));
+            p.Stroke();
+        }
         p.lineWidth = 1;
         for (int ring = 20; ring <= 100; ring += 20)
         {
@@ -679,6 +1560,11 @@ public sealed class AbilityRadar : VisualElement
             p.BeginPath();
             p.MoveTo(c);
             p.LineTo(Point(c, r, i, n, 100));
+            if (detailed)
+            {
+                p.MoveTo(Point(c, r + 14, i, n, 100));
+                p.LineTo(new Vector2(i < (n + 1) / 2 ? contentRect.width - Gutter - 6 : Gutter + 6, AxisY(i, contentRect.height)));
+            }
             p.Stroke();
         }
         p.BeginPath();
@@ -698,25 +1584,4 @@ public sealed class AbilityRadar : VisualElement
         }
     }
 
-    void Labels()
-    {
-        foreach (var l in Children().OfType<Label>().ToList()) l.RemoveFromHierarchy();
-        int n = axes.Count;
-        if (n < 3) return;
-        var c = contentRect.center;
-        float r = Mathf.Min(contentRect.width, contentRect.height) / 2 - 92;
-        for (int i = 0; i < n; i++)
-        {
-            var (label, value, color) = axes[i];
-            var at = Point(c, r + 14, i, n, 100);
-            var l = new Label($"{label} <color=#{ColorUtility.ToHtmlStringRGB(color)}><b>{value}</b></color>") { enableRichText = true };
-            l.AddToClassList("radar-label");
-            l.style.position = Position.Absolute;
-            l.style.left = at.x;
-            l.style.top = at.y;
-            float dx = at.x < c.x - 4 ? -100 : at.x > c.x + 4 ? 0 : -50, dy = at.y < c.y - 4 ? -100 : at.y > c.y + 4 ? 0 : -50;
-            l.style.translate = new Translate(Length.Percent(dx), Length.Percent(dy));
-            Add(l);
-        }
-    }
 }

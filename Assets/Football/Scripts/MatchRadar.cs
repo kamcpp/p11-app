@@ -3,9 +3,8 @@ using UnityEngine;
 /// <summary>Shows the presented match positions on a fixed, overhead pitch.</summary>
 internal static class MatchRadar
 {
-    // Keep silhouettes visible behind the map. Marker outlines provide
-    // contrast over both sunlit grass and the grandstand shadow.
-    static readonly Color Panel = new Color(.025f, .048f, .064f, .23f);
+    // Give markers the same dark backing on grass and grandstand shadow.
+    static readonly Color Panel = new Color(.06f, .075f, .135f, .94f);
     static readonly Color Line = new Color(.69f, .84f, .77f, .62f);
     // (the sides' colors, the teams' own: kam, 2026-12-20)
     static Color Home => Vexus.Viewer.World.TeamColors.Home;
@@ -31,7 +30,9 @@ internal static class MatchRadar
         scale = ScaleOf(safeArea);
         float pitchWidth = PitchWidth * scale;
         float pitchHeight = pitchWidth * width / length;
-        return new Rect(safeArea.center.x - pitchWidth * .5f,
+        // The replay scrubber owns the lower left of the phone's safe area.
+        float left = Phone.On ? safeArea.xMax - pitchWidth - 24f * scale : safeArea.center.x - pitchWidth * .5f;
+        return new Rect(left,
             screenHeight - safeArea.yMin - 23f * scale - pitchHeight, pitchWidth, pitchHeight);
     }
 

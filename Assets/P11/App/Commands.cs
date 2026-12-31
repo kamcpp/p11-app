@@ -37,7 +37,7 @@ public sealed class CommandsPanel : VisualElement
         body = new VisualElement();
         body.Add(Kit.Wait("Loading the squad…"));
         // (scrolled where the screen is lower than the panel, a phone's)
-        var scroll = new ScrollView(ScrollViewMode.Vertical);
+        var scroll = Kit.Scroll();
         scroll.AddToClassList("panel-scroll");
         scroll.Add(body);
         Add(scroll);
@@ -80,7 +80,7 @@ public sealed class CommandsPanel : VisualElement
         foreach (var m in Mentalities)
         {
             string mentality = m;
-            row.Add(Kit.Busy(Fmt.Words(m), async () =>
+            row.Add(Kit.Busy(SportsUI.Words(m), async () =>
             {
                 tactics["mentality_id"] = mentality;
                 await Send(() => commands.SetMentality(matchId, teamId, Id(), tactics.ToString(), mentality));
@@ -89,11 +89,25 @@ public sealed class CommandsPanel : VisualElement
         body.Add(row);
         var onPitch = OnPitch();
         drawnFor = Lineup.Key(onPitch);
-        string Label(PlayerOut p) => $"{p.FirstName} {p.LastName} ({Fmt.Words(p.RoleId)})";
+        string Label(PlayerOut p)
+        {
+            string shirt = p.ShirtNumber.HasValue ? $"#{p.ShirtNumber} " : "";
+            return $"{shirt}{p.FirstName} {p.LastName} ({Fmt.Words(p.RoleId)})";
+        }
         var on = squad.Where(p => onPitch.Contains(p.Id)).ToList();
         var bench = squad.Where(p => !onPitch.Contains(p.Id)).ToList();
         var off = new DropdownField("Off", on.Select(Label).ToList(), -1);
         var sub = new DropdownField("On", bench.Select(Label).ToList(), -1);
+        // Keep the full role in the popup. On a phone prioritise the selected shirt and name.
+        if (Phone.On)
+        {
+            string Selected(string value)
+            {
+                int at = value?.LastIndexOf(" (", StringComparison.Ordinal) ?? -1;
+                return at < 0 ? value : value.Substring(0, at);
+            }
+            off.formatSelectedValueCallback = sub.formatSelectedValueCallback = Selected;
+        }
         off.AddToClassList("form-field");
         sub.AddToClassList("form-field");
         body.Add(off);
