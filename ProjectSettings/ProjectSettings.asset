@@ -172,10 +172,10 @@ PlayerSettings:
   androidMaxAspectRatio: 2.1
   androidMinAspectRatio: 1
   applicationIdentifier:
-    Android: com.footballprompt.matchday
-    Standalone: nl.dekrypt.p11
-    iPhone: com.footballprompt.matchday
-    tvOS: com.footballprompt.matchday
+    Android: com.prompteleven.p11
+    Standalone: com.prompteleven.p11
+    iPhone: com.prompteleven.p11
+    tvOS: com.prompteleven.p11
   buildNumber:
     Standalone: 0
     VisionOS: 0

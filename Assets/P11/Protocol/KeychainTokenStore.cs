@@ -74,7 +74,7 @@ public sealed class KeychainTokenStore : ITokenStore
     /// without waiting.</summary>
     FileStream Alone()
     {
-        var path = Path.Combine(Path.GetTempPath(), $"nl.dekrypt.p11.{item}.lock");
+        var path = Path.Combine(Path.GetTempPath(), $"com.prompteleven.p11.{item}.lock");
         for (int i = 0; i < 40; i++)
         {
             try { return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }

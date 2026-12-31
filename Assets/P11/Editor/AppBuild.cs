@@ -15,7 +15,7 @@ public static class AppBuild
         bool development = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-p11Development") >= 0;
         PlayerSettings.productName = "P11";
         PlayerSettings.companyName = "DeKrypt BV";
-        PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Standalone, "nl.dekrypt.p11");
+        PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Standalone, "com.prompteleven.p11");
         PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
         PlayerSettings.defaultScreenWidth = 1600;
         PlayerSettings.defaultScreenHeight = 900;
@@ -42,7 +42,7 @@ public static class AppBuild
         var ios = UnityEditor.Build.NamedBuildTarget.iOS;
         PlayerSettings.productName = "P11";
         PlayerSettings.companyName = "DeKrypt BV";
-        PlayerSettings.SetApplicationIdentifier(ios, "nl.dekrypt.p11");
+        PlayerSettings.SetApplicationIdentifier(ios, "com.prompteleven.p11");
         PlayerSettings.SetScriptingBackend(ios, ScriptingImplementation.IL2CPP);
         // protobuf and the JSON models are reached by reflection: only Unity's and .NET's own unused code is stripped
         PlayerSettings.SetManagedStrippingLevel(ios, ManagedStrippingLevel.Minimal);
