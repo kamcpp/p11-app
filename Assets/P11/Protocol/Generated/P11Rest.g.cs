@@ -2075,6 +2075,33 @@ namespace P11.Protocol.Rest
     }
 
     /// <summary>
+    /// A User's text for a Player.
+    /// </summary>
+    public sealed class TextIn
+    {
+        /// <summary>
+        /// As written, at most 200 characters; empty to take it back.
+        /// </summary>
+        public string Text;
+
+        public static TextIn FromJson(JToken j)
+        {
+            if (Rest.Of(j) == null) return null;
+            return new TextIn
+            {
+                Text = (string)j["text"],
+            };
+        }
+
+        public JObject ToJson()
+        {
+            var o = new JObject();
+            if (Text != null) o["text"] = Text;
+            return o;
+        }
+    }
+
+    /// <summary>
     /// A session's tokens.
     /// </summary>
     public sealed class Tokens
@@ -3063,6 +3090,16 @@ namespace P11.Protocol.Rest
         }
 
         /// <summary>
+        /// The permanent text its User writes for a Player, which only Jev reads (ADR-0435, ADR-0473): taken as written (ADR-0476).
+        /// PUT /api/v1/players/{id}/text (club-service).
+        /// </summary>
+        public async Task SetPlayerText(string id, TextIn body)
+        {
+            var a = await Send("PUT", $"/api/v1/players/{Uri.EscapeDataString(id.ToString())}/text", null, body?.ToJson()).ConfigureAwait(false);
+            _ = a;
+        }
+
+        /// <summary>
         /// The economy as configured: the ratio, the bonus ladder, prices and earnings.
         /// GET /api/v1/prices (finance-service).
         /// </summary>
@@ -3148,6 +3185,16 @@ namespace P11.Protocol.Rest
         {
             var a = await Send("PUT", $"/api/v1/teams/{Uri.EscapeDataString(id.ToString())}/tactics", null, body).ConfigureAwait(false);
             return global::P11.Protocol.Rest.TeamOut.FromJson(a.Body);
+        }
+
+        /// <summary>
+        /// The permanent texts of a Team's Players, each by its Player's id: for the Team's own User alone.
+        /// GET /api/v1/teams/{id}/texts (club-service).
+        /// </summary>
+        public async Task<JToken> TeamTexts(string id)
+        {
+            var a = await Send("GET", $"/api/v1/teams/{Uri.EscapeDataString(id.ToString())}/texts", null, null).ConfigureAwait(false);
+            return a.Body;
         }
 
         /// <summary>
