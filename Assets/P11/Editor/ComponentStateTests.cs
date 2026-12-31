@@ -1264,6 +1264,8 @@ public class ComponentStateTests
         try
         {
             dialog.Q<Toggle>().value = true;
+            Assert.IsFalse(dialog.Q<Toggle>("friendly-jev").value, "off by default");
+            dialog.Q<Toggle>("friendly-jev").value = true;
             Submit(dialog.Q<Button>(className: "button"));
             yield return null;
             Submit(AppDialog.Host.Q<ConfirmDialog>().Q<Button>(className: "button"));
@@ -1272,6 +1274,73 @@ public class ComponentStateTests
             Assert.AreEqual(1, fake.Matches);
             StringAssert.Contains(@"""opponent_team_id"":""away""", fake.Match);
             StringAssert.Contains(@"""asap"":true", fake.Match);
+            StringAssert.Contains(@"""jev"":true", fake.Match);
+        }
+        finally
+        {
+            Notices.All.Clear();
+            Notices.All.AddRange(notices);
+        }
+    }
+
+    /// <summary>Records what is sent about a friendly, in order.</summary>
+    sealed class SentApi : HttpMessageHandler
+    {
+        public readonly List<string> Sent = new List<string>();
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage req, CancellationToken token)
+        {
+            var body = Newtonsoft.Json.Linq.JObject.Parse(await req.Content.ReadAsStringAsync());
+            Sent.Add($"{req.RequestUri.AbsolutePath.Split('/').Last()} {body["team_id"]} {body["on"]}".Trim());
+            return CupApi.Reply("{}");
+        }
+    }
+
+    [UnityTest]
+    public IEnumerator EachSideSwitchesItsOwnJevAsItAcceptsAndInTheMatchSettings()
+    {
+        // P11 ADR-0470
+        var fake = new SentApi();
+        using var client = new HttpClient(fake);
+        AddDialogHost();
+        var api = new P11Rest(client, "https://offline.invalid", null);
+        var notices = Notices.All.ToArray();
+        VisualElement Row(P11.Protocol.Rest.MatchOut m, string side)
+        {
+            var row = new VisualElement();
+            AppDialog.Host.Add(row);
+            TeamPage.FriendlyActions(api, () => { }, row, m, new P11.Protocol.Rest.TeamOut { Id = side });
+            return row;
+        }
+        Button Named(VisualElement at, string text) => at.Query<Button>().ToList().FirstOrDefault(b => b.text == text);
+        P11.Protocol.Rest.MatchOut Friendly(string status, bool? home, bool? away) => new P11.Protocol.Rest.MatchOut
+        {
+            Id = "f1", Kind = "friendly", HomeTeamId = "h", AwayTeamId = "a", HomeName = "Home FC", AwayName = "Away FC",
+            KickoffAt = "2030-01-01T12:00:00Z", Status = status, HomeJev = home, AwayJev = away,
+        };
+        try
+        {
+            Submit(Named(Row(Friendly("invited", null, false), "a"), "Accept"));
+            yield return null;
+            var dialog = AppDialog.Host.Q<FormDialog>();
+            Assert.IsNotNull(dialog);
+            Assert.IsEmpty(fake.Sent, "asked in the dialog first");
+            dialog.Q<Toggle>("friendly-jev").value = true;
+            Submit(Named(dialog, "Accept"));
+            yield return Until(() => dialog.panel == null);
+            CollectionAssert.AreEqual(new[] { "jev a True", "accept" }, fake.Sent);
+
+            fake.Sent.Clear();
+            Submit(Named(Row(Friendly("scheduled", true, null), "h"), "Match settings (Jev on)"));
+            yield return null;
+            dialog = AppDialog.Host.Q<FormDialog>();
+            Assert.IsTrue(dialog.Q<Toggle>("friendly-jev").value);
+            dialog.Q<Toggle>("friendly-jev").value = false;
+            Submit(Named(dialog, "Save"));
+            yield return Until(() => dialog.panel == null);
+            CollectionAssert.AreEqual(new[] { "jev h False" }, fake.Sent);
+
+            Assert.IsNull(Named(Row(Friendly("live", true, null), "h"), "Match settings (Jev on)"), "none once kicked off");
         }
         finally
         {
@@ -1314,6 +1383,7 @@ public class ComponentStateTests
             StringAssert.Contains(@"""earned"":60", fake.Transfer);
             StringAssert.Contains(@"""team_id"":""one""", fake.Match);
             StringAssert.Contains(@"""bot_condition"":""100000000""", fake.Match);
+            StringAssert.Contains(@"""jev"":false", fake.Match);
         }
         finally
         {

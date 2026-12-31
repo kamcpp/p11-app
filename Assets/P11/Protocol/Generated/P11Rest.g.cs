@@ -749,6 +749,10 @@ namespace P11.Protocol.Rest
         /// </summary>
         public string BotCondition;
         /// <summary>
+        /// Whether Jev plays the caller's side (ADR-0470); off when not given.
+        /// </summary>
+        public bool? Jev;
+        /// <summary>
         /// Against another Team: its proposed kick-off (RFC 3339), unless `asap` (todo 1.5.63, ADR-0382).
         /// </summary>
         public string KickoffAt;
@@ -769,6 +773,7 @@ namespace P11.Protocol.Rest
             {
                 Asap = (bool?)j["asap"],
                 BotCondition = (string)j["bot_condition"],
+                Jev = (bool?)j["jev"],
                 KickoffAt = (string)j["kickoff_at"],
                 Opponent = (string)j["opponent"],
                 OpponentTeamId = (string)j["opponent_team_id"],
@@ -781,9 +786,40 @@ namespace P11.Protocol.Rest
             var o = new JObject();
             if (Asap != null) o["asap"] = Asap.Value;
             if (BotCondition != null) o["bot_condition"] = BotCondition;
+            if (Jev != null) o["jev"] = Jev.Value;
             if (KickoffAt != null) o["kickoff_at"] = KickoffAt;
             if (Opponent != null) o["opponent"] = Opponent;
             if (OpponentTeamId != null) o["opponent_team_id"] = OpponentTeamId;
+            if (TeamId != null) o["team_id"] = TeamId;
+            return o;
+        }
+    }
+
+    /// <summary>
+    /// Whether Jev plays a side of a friendly (ADR-0470).
+    /// </summary>
+    public sealed class JevIn
+    {
+        public bool? On;
+        /// <summary>
+        /// The caller's Team in the friendly.
+        /// </summary>
+        public string TeamId;
+
+        public static JevIn FromJson(JToken j)
+        {
+            if (Rest.Of(j) == null) return null;
+            return new JevIn
+            {
+                On = (bool?)j["on"],
+                TeamId = (string)j["team_id"],
+            };
+        }
+
+        public JObject ToJson()
+        {
+            var o = new JObject();
+            if (On != null) o["on"] = On.Value;
             if (TeamId != null) o["team_id"] = TeamId;
             return o;
         }
@@ -1102,6 +1138,7 @@ namespace P11.Protocol.Rest
         public bool? AwayConfirmed;
         public string AwayCountry;
         public long? AwayGoals;
+        public bool? AwayJev;
         public string AwayName;
         /// <summary>
         /// Whether the invitee has paid its 60 (taken at its first confirmation; none to pay again).
@@ -1126,6 +1163,10 @@ namespace P11.Protocol.Rest
         /// </summary>
         public string HomeCountry;
         public long? HomeGoals;
+        /// <summary>
+        /// Whether Jev plays the side's Players (ADR-0470), told to the User who holds the side; none to anyone else.
+        /// </summary>
+        public bool? HomeJev;
         public string HomeName;
         public string HomeTeamId;
         public string Id;
@@ -1150,6 +1191,7 @@ namespace P11.Protocol.Rest
                 AwayConfirmed = (bool?)j["away_confirmed"],
                 AwayCountry = (string)j["away_country"],
                 AwayGoals = (long?)j["away_goals"],
+                AwayJev = (bool?)j["away_jev"],
                 AwayName = (string)j["away_name"],
                 AwayPaid = (bool?)j["away_paid"],
                 AwayTeamId = (string)j["away_team_id"],
@@ -1158,6 +1200,7 @@ namespace P11.Protocol.Rest
                 HomeConfirmed = (bool?)j["home_confirmed"],
                 HomeCountry = (string)j["home_country"],
                 HomeGoals = (long?)j["home_goals"],
+                HomeJev = (bool?)j["home_jev"],
                 HomeName = (string)j["home_name"],
                 HomeTeamId = (string)j["home_team_id"],
                 Id = (string)j["id"],
@@ -1176,6 +1219,7 @@ namespace P11.Protocol.Rest
             if (AwayConfirmed != null) o["away_confirmed"] = AwayConfirmed.Value;
             if (AwayCountry != null) o["away_country"] = AwayCountry;
             if (AwayGoals != null) o["away_goals"] = AwayGoals.Value;
+            if (AwayJev != null) o["away_jev"] = AwayJev.Value;
             if (AwayName != null) o["away_name"] = AwayName;
             if (AwayPaid != null) o["away_paid"] = AwayPaid.Value;
             if (AwayTeamId != null) o["away_team_id"] = AwayTeamId;
@@ -1184,6 +1228,7 @@ namespace P11.Protocol.Rest
             if (HomeConfirmed != null) o["home_confirmed"] = HomeConfirmed.Value;
             if (HomeCountry != null) o["home_country"] = HomeCountry;
             if (HomeGoals != null) o["home_goals"] = HomeGoals.Value;
+            if (HomeJev != null) o["home_jev"] = HomeJev.Value;
             if (HomeName != null) o["home_name"] = HomeName;
             if (HomeTeamId != null) o["home_team_id"] = HomeTeamId;
             if (Id != null) o["id"] = Id;
@@ -2738,6 +2783,17 @@ namespace P11.Protocol.Rest
         public async Task<MatchOut> DeclineFriendly(string id)
         {
             var a = await Send("POST", $"/api/v1/friendlies/{Uri.EscapeDataString(id.ToString())}/decline", null, new JObject()).ConfigureAwait(false);
+            return global::P11.Protocol.Rest.MatchOut.FromJson(a.Body);
+        }
+
+        /// <summary>
+        /// A side turns Jev on or off for its own Players until the kick-off (ADR-0470); nobody confirms again, and the other
+        /// side is not told.
+        /// POST /api/v1/friendlies/{id}/jev (competition-service).
+        /// </summary>
+        public async Task<MatchOut> SetFriendlyJev(string id, JevIn body)
+        {
+            var a = await Send("POST", $"/api/v1/friendlies/{Uri.EscapeDataString(id.ToString())}/jev", null, body?.ToJson()).ConfigureAwait(false);
             return global::P11.Protocol.Rest.MatchOut.FromJson(a.Body);
         }
 

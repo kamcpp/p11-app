@@ -258,10 +258,19 @@ public sealed class TeamPage : VisualElement
         return (asap, at, Read);
     }
 
+    /// <summary>The Jev switch of the User's own side, in the invitation, the acceptance and the Match's settings (P11
+    /// ADR-0470); no charge of its own, open to every User (P11 ADR-0471).</summary>
+    internal static (Toggle on, Label about) JevField(bool on)
+    {
+        var jev = new Toggle { name = "friendly-jev", text = "Play with Jev", value = on };
+        jev.AddToClassList("form-field");
+        return (jev, Kit.Text("Jev, an AI, decides for your Players, at no extra cost.", "muted"));
+    }
+
     /// <summary>The actions this Team's side has on a friendly between Clubs (P11 todo 1.5.63, ADR-0377): accept or decline
     /// an invitation; confirm (the invitee's first confirmation paying its 60 in the payment dialog); change the kick-off;
     /// withdraw (each asked first).</summary>
-    internal static void FriendlyActions(P11Rest api, Action reload, VisualElement row, MatchOut m, TeamOut team)
+    public static void FriendlyActions(P11Rest api, Action reload, VisualElement row, MatchOut m, TeamOut team)
     {
         string id = m.Id;
         bool home = m.HomeTeamId == team.Id;
@@ -270,9 +279,26 @@ public sealed class TeamPage : VisualElement
         {
             if (await ConfirmDialog.Ask(question, detail)) await Act.Run(api, call, done, reload);
         }
+        bool withJev = P11.Protocol.Friendlies.JevOf(m, team.Id);
+        async Task SetJev(bool on)
+        {
+            if (on != withJev) await api.SetFriendlyJev(id, new JevIn { TeamId = team.Id, On = on });
+        }
         if (m.Status == "invited" && !home)
         {
-            row.Add(Kit.Busy("Accept", () => Act.Run(api, () => api.AcceptFriendly(id), "Invitation accepted", reload)));
+            row.Add(Kit.Button("Accept", () =>
+            {
+                var (jev, about) = JevField(withJev);
+                FormDialog.Show($"Accept the friendly against {m.HomeName}", new VisualElement[]
+                {
+                    Kit.Text($"Kick-off {P11.Protocol.Friendlies.KickoffWords(m.Asap == true, m.KickoffAt)}."), jev, about,
+                }, "Accept", async () =>
+                {
+                    // the setting first: refused, nothing is accepted
+                    await SetJev(jev.value);
+                    return await api.AcceptFriendly(id);
+                }, api, reload);
+            }));
             var decline = Kit.Button("Decline", () => Asked("Decline this friendly?", "The inviter gets its Tokens back.",
                 async () => await api.DeclineFriendly(id), "Invitation declined"), outline: true);
             decline.AddToClassList("destructive");
@@ -300,6 +326,16 @@ public sealed class TeamPage : VisualElement
                 {
                     var (kickoff, soon) = read();
                     return await api.ChangeFriendlyKickoff(id, new KickoffIn { KickoffAt = kickoff, Asap = soon });
+                }, api, reload);
+            }, outline: true));
+            row.Add(Kit.Button(withJev ? "Match settings (Jev on)" : "Match settings", () =>
+            {
+                var (jev, about) = JevField(withJev);
+                FormDialog.Show("Match settings", new VisualElement[]
+                    { Kit.Text("For your side only, until the kick-off. Nobody confirms again."), jev, about }, "Save", async () =>
+                {
+                    await SetJev(jev.value);
+                    return null;
                 }, api, reload);
             }, outline: true));
             row.Add(Kit.Button("Withdraw", () => Asked("Withdraw from this friendly?",

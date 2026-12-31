@@ -96,6 +96,9 @@ public static class FriendlyDialogs
         fields.Add(Kit.Text("A friendly against a Bot, a minute from now."));
         fields.Add(condition);
         fields.Add(help);
+        var (jev, aboutJev) = TeamPage.JevField(false);
+        fields.Add(jev);
+        fields.Add(aboutJev);
         dialog = PaymentDialog.ShowForm("Play Against Bot", fields, Pay(api, "A friendly against a Bot", team), () =>
         {
             var mean = BotCondition.Of(condition.value);
@@ -104,7 +107,7 @@ public static class FriendlyDialogs
                 if (!string.IsNullOrEmpty(condition.value)) help.style.display = DisplayStyle.None;
                 throw new FieldError(condition, "Enter a whole number from 10 to 100.");
             }
-            return new FriendlyIn { TeamId = team.Id, Opponent = "bot", BotCondition = mean };
+            return new FriendlyIn { TeamId = team.Id, Opponent = "bot", BotCondition = mean, Jev = jev.value };
         }, async request =>
         {
             var r = await api.CreateFriendly(request);
@@ -149,13 +152,16 @@ public static class FriendlyDialogs
         away.AddToClassList("form-field");
         away.Add(new Label("Away Club"));
         away.Add(choose);
-        fields.AddRange(new VisualElement[] { away, asap, at });
+        var (jev, aboutJev) = TeamPage.JevField(false);
+        fields.AddRange(new VisualElement[] { away, asap, at, jev, aboutJev });
         dialog = PaymentDialog.ShowForm("Invite For Friendly", fields, Pay(api, "A friendly against another Team", team), () =>
         {
             if (string.IsNullOrWhiteSpace(other?.TeamId)) throw new FieldError(away, "Choose an away Club.");
             var (kickoff, soon) = read();
             return new FriendlyIn
-                { TeamId = team.Id, Opponent = "team", OpponentTeamId = other.TeamId, KickoffAt = kickoff, Asap = soon };
+            {
+                TeamId = team.Id, Opponent = "team", OpponentTeamId = other.TeamId, KickoffAt = kickoff, Asap = soon, Jev = jev.value,
+            };
         }, async request => await api.CreateFriendly(request), api, done);
     }
 }
