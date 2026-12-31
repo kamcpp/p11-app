@@ -130,6 +130,9 @@ namespace P11.Protocol
     {
         public string MatchId = "";
         public uint Tick;
+        /// <summary>Its number among the frames of a pause standing at one tick, from 1; 0 for a played tick's (P11 todo
+        /// 1.5.50). Half-time's break has one every half second.</summary>
+        public uint PauseFrame;
         /// <summary>The Match's own time played, ms (15 minutes of play).</summary>
         public uint ClockMs;
         public Phase Phase;

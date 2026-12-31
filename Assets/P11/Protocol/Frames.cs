@@ -19,6 +19,7 @@ namespace P11.Protocol
             {
                 MatchId = f.MatchId,
                 Tick = f.Tick,
+                PauseFrame = f.PauseFrame,
                 ClockMs = f.ClockMs,
                 Phase = PhaseOf(f.Phase),
                 HomeGoals = (int)(f.Score?.Home ?? 0),

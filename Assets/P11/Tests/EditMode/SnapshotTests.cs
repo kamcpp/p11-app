@@ -175,6 +175,40 @@ namespace P11.Tests
         }
 
         [Test]
+        public void ThePlayersChangeEndsInRealTimeThoughABreakFrameComesEveryHalfSecond()
+        {
+            var snapshots = new P11Snapshots();
+            snapshots.From(Frame(499, 3f, 0f));
+            var whistle = snapshots.Span(Frame(500, 101f, 0f, Phase.HalfTime)).Single();
+            float at = whistle.Players[0].X;
+            long time = whistle.SimMs;
+            // 35 seconds of the break, one of its frames lost on the way
+            for (uint n = 1; n <= 70; n++)
+            {
+                if (n == 9) continue;
+                var frame = Frame(500, 101f, 0f, Phase.HalfTime);
+                frame.PauseFrame = n;
+                foreach (var s in snapshots.Span(frame))
+                {
+                    Assert.AreEqual(time + 100, s.SimMs, "no gap");
+                    Assert.That(s.Players[0].X - at, Is.InRange(0f, .361f), "a jog");
+                    (time, at) = (s.SimMs, s.Players[0].X);
+                }
+                Assert.AreEqual(whistle.SimMs + n * 500, time, "as long as it took");
+            }
+            Assert.AreEqual(100.5f - P11Snapshots.HalfLength, at, "across the pitch");
+            Assert.AreEqual(1, snapshots.Span(Frame(501, 52f, 0f, Phase.SecondHalf)).Count());
+        }
+
+        [Test]
+        public void ABreakJoinedPartwayBeginsWithOneSnapshot()
+        {
+            var frame = Frame(500, 101f, 0f, Phase.HalfTime);
+            frame.PauseFrame = 200;
+            Assert.AreEqual(1, new P11Snapshots().Span(frame).Count());
+        }
+
+        [Test]
         public void JoiningAtHalfTimeUsesTheCurrentFormation()
         {
             var frame = Frame(500, 101f, 0f, Phase.HalfTime);

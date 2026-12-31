@@ -161,7 +161,7 @@ public sealed class P11Source
                     if (!seen.Exists(x => x.Tick == e.Tick && x.Kind == e.Kind && x.PlayerId == e.PlayerId && x.Target == e.Target &&
                                           x.PlayerOn == e.PlayerOn && x.Restart == e.Restart))
                         seen.Add(e);
-            Add(snapshots.From(f));
+            foreach (var s in snapshots.Span(f)) Add(s);
         };
         stream.Ended += why =>
         {
