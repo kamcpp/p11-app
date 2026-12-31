@@ -327,10 +327,6 @@ Button.event-entry:hover, Button.event-entry:focus { background-color: #16414F; 
 .match-overlay .stats-home, .match-overlay .stats-away, .match-overlay .stats-label { font-size: 14px; }
 .phone .match-overlay .stats-home, .phone .match-overlay .stats-away, .phone .match-overlay .stats-label { font-size: 12px; }
 .match-overlay .viewer-buffering { top: 50%; left: 50%; right: auto; translate: -50% -50%; padding: 6px 12px; background-color: #111421EF; }
-.phone .match-overlay .commands .form-field { flex-direction: row; align-items: center; min-height: 48px; margin: 0 0 4px; }
-.phone .match-overlay .commands .form-field > Label { width: 36px; margin: 0; }
-.phone .match-overlay .commands .unity-base-popup-field__input { flex: 1; min-width: 0; margin: 0; }
-.phone .match-overlay .commands .unity-base-popup-field__text { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .phone .match-overlay .commands-title { margin: 4px 0; }
 .phone .match-overlay .commands .row > .action { margin-bottom: 4px; }
 
@@ -1001,3 +997,25 @@ Button.event-entry:hover, Button.event-entry:focus { background-color: #16414F; 
 .phone .monitoring-group { margin: 8px 0 2px; font-size: 12px; }
 .phone .monitoring-row { min-height: 20px; }
 .phone .monitoring-label, .phone .monitoring-figure { font-size: 12px; }
+
+/* A Player's card in a substitution (P11 todo 2.6l): one low row. */
+.player-pick { margin-bottom: 8px; flex-shrink: 0; }
+.player-pick-title { margin: 0 0 4px; padding: 0; font-size: 13px; color: var(--muted); }
+.player-pick-list { margin-top: 2px; }
+.player-card { flex-direction: row; align-items: center; flex-shrink: 0; height: 40px; margin: 0 0 2px; padding: 0 8px 0 0; border-width: 1px; border-radius: 0; border-color: var(--line); background-color: #1B2032; background-image: none; -unity-text-align: middle-left; }
+.phone .player-card { height: 48px; }
+.player-card:hover { background-color: #16414F; }
+.player-card:focus, .player-card.open { border-color: var(--focus); }
+.player-card.chosen { background-color: #112C36; border-color: var(--cyan); }
+.player-pick-head { margin: 0; background-color: var(--ink); }
+.player-pick-none { margin: 0; padding: 0 10px; font-size: 14px; color: var(--muted); }
+.player-card-number { width: 34px; margin: 0; padding: 0; font-size: 16px; -unity-text-align: middle-center; -unity-font-definition: var(--numeric-font); color: var(--cyan); }
+.player-card-who { flex: 1; min-width: 0; }
+.player-card-name { margin: 0; padding: 0; font-size: 13px; -unity-font-definition: var(--player-font); color: var(--off-white); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.player-card-role { margin: 0; padding: 0; font-size: 11px; color: var(--muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.player-card-readings { width: 124px; flex-shrink: 0; margin-left: 6px; }
+.player-card-line { flex-direction: row; align-items: center; height: 16px; }
+.player-card-label { width: 50px; margin: 0; padding: 0; font-size: 10px; color: var(--muted); }
+.player-card-track { flex: 1; height: 5px; background-color: #35394D; }
+.player-card-track > .endurance, .player-card-track > .condition-level { height: 5px; }
+.player-card-value { width: 34px; margin: 0; padding: 0; font-size: 11px; -unity-text-align: middle-right; -unity-font-definition: var(--numeric-font); color: var(--off-white); }
