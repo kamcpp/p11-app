@@ -13,6 +13,8 @@ using Vexus.Viewer.World;
 /// (kam, 2026-12-12: "i didnt mean to draw a circle on hte mini pitch aroudn the selected player. i
 /// meant on the pitch itself"). What a player or an official says is drawn as a cloud over its head while
 /// it says it, in a match and in a drill (kam, 2026-12-17: "show what they say as clouds in the 3d view").</summary>
+// (after the camera's own move of the frame, so the labels stand where the frame shows the Players)
+[DefaultExecutionOrder(1000)]
 public sealed class PlayerTagsOverlay : MonoBehaviour
 {
     /// <summary>How far from a body's line on the screen the pointer still picks it (pixels at
@@ -28,20 +30,12 @@ public sealed class PlayerTagsOverlay : MonoBehaviour
     Func<bool> hidden;
     /// <summary>How many bars stand over a Player's (or an official's) head, the HUD's: its label sits on them.</summary>
     Func<int, bool, int> bars;
-    GUIStyle labelStyle, tooltipStyle;
     readonly List<(float footX, float footY, float headX, float headY)> bodies =
         new List<(float footX, float footY, float headX, float headY)>();
     /// <summary>Each tag: its label, hover, its head's mark, its saying, where what stands over its bars begins
     /// (pixels down the screen), and the short word over it a moment (P11 ADR-0368).</summary>
     readonly List<(string label, string hover, Vector2 top, string saying, float over, string word)> tags =
         new List<(string label, string hover, Vector2 top, string saying, float over, string word)>();
-    /// <summary>A short word's amber box (how a tackle ended, "exhausted") and its dark letters (P11 ADR-0368).</summary>
-    static readonly Color WordColor = new Color(.96f, .72f, .2f, .92f), WordLetters = new Color(.08f, .08f, .1f, 1f);
-    GUIStyle wordStyle;
-    GUIStyle cloudStyle;
-    /// <summary>A cloud's white, a little see-through so the play behind it shows (the 2D view's cloud), and
-    /// its words' dark.</summary>
-    static readonly Color CloudColor = new Color(1f, 1f, 1f, .82f), CloudWords = new Color(.08f, .09f, .12f, 1f);
     /// <summary>The ring's radii on the grass (meters) and the 2D view's selection pink.</summary>
     const float RingInner = .62f, RingOuter = .82f, RingLift = .035f;
     static readonly Color RingColor = new Color(1f, .31f, .85f, .95f);
@@ -87,6 +81,7 @@ public sealed class PlayerTagsOverlay : MonoBehaviour
         var f = frame();
         Circles(f);
         Inspect(f);
+        Tags(f);
         string ringed = ViewerContext.Ringed;
         int at = -1;
         if (!hidden() && f != null && f.players != null && !string.IsNullOrEmpty(ringed))
@@ -227,95 +222,35 @@ public sealed class PlayerTagsOverlay : MonoBehaviour
         return go;
     }
 
-    void OnGUI()
+    /// <summary>The labels and the tooltip put in the app's layer, under its panels.</summary>
+    void Tags(MatchFeed.Frame f)
     {
-        if (Event.current.type != EventType.Repaint || matchCamera == null || hidden()) return;
-        var cam = matchCamera();
-        var f = frame();
-        if (cam == null || f == null || f.players == null) return;
+        var layer = PlayerTagsLayer.Shown;
+        if (layer == null) return;
+        var cam = hidden() ? null : matchCamera();
+        if (cam == null || f == null || f.players == null)
+        {
+            layer.Empty();
+            return;
+        }
         Collect(cam, f, players());
         float scale = Mathf.Clamp(Mathf.Min(Screen.width / 1440f, Screen.height / 810f), .75f, 1.8f);
-        labelStyle ??= new GUIStyle(GUI.skin.label)
-        {
-            richText = true,
-            fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, normal = { textColor = Color.white },
-        };
-        tooltipStyle ??= new GUIStyle(GUI.skin.label) { wordWrap = false, normal = { textColor = Color.white } };
-        labelStyle.fontSize = Mathf.RoundToInt(12f * scale);
-        tooltipStyle.fontSize = Mathf.RoundToInt(12f * scale);
-        cloudStyle ??= new GUIStyle(GUI.skin.label)
-        {
-            fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, wordWrap = false,
-            normal = { textColor = CloudWords },
-        };
-        cloudStyle.fontSize = Mathf.RoundToInt(11f * scale);
-        // (each saying's cloud over its speaker's head, above its label's place, with a small tail to it)
+        // (on the bars shown over its head, a hidden bar's place filled: kam; a short word shown whether the clouds
+        // are or not: P11 ADR-0368)
+        layer.Begin();
         foreach (var tag in tags)
-        {
-            if (!ViewerContext.Clouds || string.IsNullOrEmpty(tag.saying)) continue;
-            var size = cloudStyle.CalcSize(new GUIContent(tag.saying));
-            // (on its label, or on its bars where it has none: a hidden bar's place filled, kam)
-            float under = !string.IsNullOrEmpty(tag.label)
-                ? tag.over - 3f * scale - labelStyle.CalcSize(new GUIContent(tag.label)).y
-                : tag.over;
-            var cloud = new Rect(tag.top.x - size.x / 2f - 6f * scale, under - 8f * scale - size.y - 4f * scale,
-                size.x + 12f * scale, size.y + 4f * scale);
-            cloud.x = Mathf.Clamp(cloud.x, 2f, Mathf.Max(2f, Screen.width - cloud.width - 2f));
-            Fill(cloud, CloudColor);
-            Fill(new Rect(tag.top.x - 3f * scale, cloud.yMax, 6f * scale, 4f * scale), CloudColor);
-            Fill(new Rect(tag.top.x - 1.5f * scale, cloud.yMax + 4f * scale, 3f * scale, 3f * scale), CloudColor);
-            GUI.Label(cloud, tag.saying, cloudStyle);
-        }
-        // (a short word over a Player a moment, how its tackle ended or "exhausted", over its cloud where it has one;
-        // shown whether the clouds are or not: P11 ADR-0368)
-        wordStyle ??= new GUIStyle(GUI.skin.label)
-        {
-            fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, wordWrap = false,
-            normal = { textColor = WordLetters },
-        };
-        wordStyle.fontSize = Mathf.RoundToInt(11f * scale);
-        foreach (var tag in tags)
-        {
-            if (string.IsNullOrEmpty(tag.word)) continue;
-            var size = wordStyle.CalcSize(new GUIContent(tag.word));
-            float under = !string.IsNullOrEmpty(tag.label)
-                ? tag.over - 3f * scale - labelStyle.CalcSize(new GUIContent(tag.label)).y
-                : tag.over;
-            if (ViewerContext.Clouds && !string.IsNullOrEmpty(tag.saying))
-                under -= 16f * scale + cloudStyle.CalcSize(new GUIContent(tag.saying)).y;
-            var wordBox = new Rect(tag.top.x - size.x / 2f - 5f * scale, under - 4f * scale - size.y - 2f * scale,
-                size.x + 10f * scale, size.y + 2f * scale);
-            wordBox.x = Mathf.Clamp(wordBox.x, 2f, Mathf.Max(2f, Screen.width - wordBox.width - 2f));
-            Fill(wordBox, WordColor);
-            GUI.Label(wordBox, tag.word, wordStyle);
-        }
-        {
-            foreach (var tag in tags)
-            {
-                if (string.IsNullOrEmpty(tag.label)) continue;
-                var size = labelStyle.CalcSize(new GUIContent(tag.label));
-                // (on the bars shown over its head, a hidden bar's place filled: kam)
-                var r = new Rect(tag.top.x - size.x / 2f - 3f * scale, tag.over - size.y - 3f * scale,
-                    size.x + 6f * scale, size.y);
-                Fill(r, new Color(0f, 0f, 0f, .55f));
-                GUI.Label(r, tag.label, labelStyle);
-            }
-        }
-        // (the pointer's place, the GUI's top-left origin; none while the left button swings the camera)
+            layer.Put(new Vector2(tag.top.x, tag.over), tag.label, ViewerContext.Clouds ? tag.saying : null, tag.word, scale);
+        layer.End();
+        // (the pointer's place, from the top left; none while the left button swings the camera)
         if (!ViewerContext.PointerFree || Input.GetMouseButton(0)) return;
         Vector2 mouse = Input.mousePosition;
         if (mouse.x < 0f || mouse.y < 0f || mouse.x > Screen.width || mouse.y > Screen.height) return;
         var at = new Vector2(mouse.x, Screen.height - mouse.y);
         int picked = PointerPick.Nearest(bodies, at.x, at.y, PickRadius * scale);
-        if (picked < 0) return;
-        var text = new GUIContent(tags[picked].hover);
-        var box = tooltipStyle.CalcSize(text) + new Vector2(16f, 10f) * scale;
-        var place = new Rect(at.x + 14f * scale, at.y + 18f * scale, box.x, box.y);
-        place.x = Mathf.Min(place.x, Screen.width - box.x - 4f);
-        if (place.yMax > Screen.height - 4f) place.y = at.y - box.y - 8f * scale;
-        Fill(place, new Color(.12f, .12f, .12f, .9f));
-        GUI.Label(new Rect(place.x + 8f * scale, place.y + 5f * scale, box.x, box.y), text, tooltipStyle);
+        if (picked >= 0) layer.Tooltip(at, tags[picked].hover, scale);
     }
+
+    void OnDisable() => PlayerTagsLayer.Shown?.Empty();
 
     /// <summary>Each player's and official's line on the screen (feet to head, GUI pixels), its
     /// label's place and its words; those behind the camera left out.</summary>
@@ -358,13 +293,5 @@ public sealed class PlayerTagsOverlay : MonoBehaviour
         var mark = Gui(top);
         float s = BarStack.Final(BarStack.Scale(Screen.safeArea), BarStack.Size(cam, feet + Vector3.up * LabelHeight * tall));
         tags.Add((label, hover, mark, saying, BarStack.Top(mark.y, barsShown, s), word));
-    }
-
-    static void Fill(Rect r, Color color)
-    {
-        var before = GUI.color;
-        GUI.color = color;
-        GUI.DrawTexture(r, Texture2D.whiteTexture);
-        GUI.color = before;
     }
 }

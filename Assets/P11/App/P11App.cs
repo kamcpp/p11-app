@@ -115,6 +115,8 @@ public sealed class P11App : MonoBehaviour
         pages = new VisualElement();
         pages.AddToClassList("page");
         Phone.Pad(pages);
+        // the Players' labels lowest, under the pages and every panel (kam, P11 todo 2.6i)
+        root.Add(PlayerTagsLayer.Shown = new PlayerTagsLayer());
         root.Add(pages);
         BuildViewerBar();
         // the scoreboard, the replay's controls and the settings over the stadium (step 1.6.6a)
