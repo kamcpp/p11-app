@@ -1714,6 +1714,30 @@ public class ManagerFlowTests
     }
 
     [UnityTest]
+    public IEnumerator MarketBrowseLeavesActivityToOffersAndListings()
+    {
+        SetUpMarket();
+        app.Open("/market");
+        yield return Until(() => root.Q<Label>(className: "bid-total")?.text == "1");
+        Assert.IsTrue(Find("Browse").ClassListContains("on"));
+        Assert.IsNull(root.Q(className: "market-activity"));
+        var search = root.Q<TextField>("market-search");
+        search.value = "Costa";
+        Press(Find("Offers"));
+        Press(Find("Sent"));
+        Press(Find("Listings"));
+        Press(Find("Review offers  ›"));
+        Assert.IsTrue(Find("Offers").ClassListContains("on"));
+        Assert.IsTrue(Find("Received").ClassListContains("on"));
+        Assert.IsFalse(Find("Sent").ClassListContains("on"));
+        Assert.NotNull(Find("Accept"));
+        Press(Find("Browse"));
+        Assert.AreEqual("Costa", search.value);
+        Assert.NotNull(Find("preview-l"));
+        Assert.IsTrue(offline.Calls.All(key => key.StartsWith("GET ")));
+    }
+
+    [UnityTest]
     public IEnumerator PendingBidSurvivesBrowsingAndOpensBeforeListingsWithoutOffers()
     {
         SetUpMarket();

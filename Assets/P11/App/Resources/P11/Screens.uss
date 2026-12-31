@@ -459,7 +459,7 @@ Button.event-entry:hover, Button.event-entry:focus { background-color: #16414F; 
 .split-view { flex-shrink: 0; margin-bottom: 12px; }
 .split-view.across { flex-direction: row; align-items: stretch; }
 .split-view > VisualElement { min-width: 0; }
-.across > .listings, .across > .account-dates { padding-right: 24px; }
+.across > .account-dates { padding-right: 24px; }
 .adaptive-grid .club-card { padding: 0; }
 .club-banner { margin: 0; padding: 12px 12px 12px 0; min-height: 158px; border-width: 0; background-color: #121b2c; }
 .across .club-banner { min-height: 218px; }
@@ -1354,12 +1354,11 @@ Button.open-card Label { -unity-text-align: middle-left; }
 .market-bids .offers .offer-info .muted { color: var(--cyan); }
 .market-bids .receipt-hint { white-space: normal; }
 
-.market-bids .manage-listings, .market-activity { background-color: var(--surface); padding: 10px 14px; align-self: flex-start; }
-.market-bids.across .inbox-body, .market-page .across > .listings { padding-right: 18px; }
+.market-bids .manage-listings { background-color: var(--surface); padding: 10px 14px; align-self: flex-start; }
+.market-bids.across .inbox-body { padding-right: 18px; }
 .market-bids.across .market-types { max-width: 290px; }
-.market-activity .link { margin: 0; border-top-width: 1px; border-top-color: var(--line); -unity-text-align: middle-left; padding: 0 4px; align-self: stretch; white-space: normal; min-height: 52px; }
 .market-bids .manage-listings .action { margin: 10px 0 4px; }
-.market-activity .section-row, .manage-listings .section-row { margin: 4px 0 12px; }
+.manage-listings .section-row { margin: 4px 0 12px; }
 /* Monitoring (P11 todo 2.6): in the Statistics' panel, a label and its figure a row. */
 .monitoring-group { margin: 12px 0 3px; padding: 0; font-size: 14px; color: var(--cyan); -unity-font-definition: var(--action-font); flex-shrink: 0; }
 .monitoring-row { flex-direction: row; justify-content: space-between; align-items: center; min-height: 24px; flex-shrink: 0; }

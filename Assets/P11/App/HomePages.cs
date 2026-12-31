@@ -828,7 +828,6 @@ public sealed class MarketPage : VisualElement, IReloads
         var summary = Kit.Text("", "inbox-status");
         var failures = SportsUI.Group("offer-failures");
         var previous = SportsUI.Group("offer-history");
-        Button receivedLink = null;
         var badge = Kit.Text("", "bid-total");
         badge.pickingMode = PickingMode.Ignore;
         void Signal()
@@ -837,7 +836,6 @@ public sealed class MarketPage : VisualElement, IReloads
             tabs[2].EnableInClassList("pending-bids", pending);
             badge.style.display = pending ? DisplayStyle.Flex : DisplayStyle.None;
             badge.text = app.PendingBidCount is int n ? (n > 99 ? "99+" : n.ToString()) : "!";
-            receivedLink.text = app.PendingBidCount > 0 ? $"Received offers ({app.PendingBidCount})  ›" : "Received offers  ›";
         }
         receivedPane.Add(Kit.Heading("Offers on your listings"));
         receivedPane.Add(summary);
@@ -902,22 +900,16 @@ public sealed class MarketPage : VisualElement, IReloads
         }));
         var signings = SportsUI.Group("market-signings");
         var sales = SportsUI.Group("market-listings");
-        VisualElement[] panes = null;
-        void JumpToInbox(bool outgoing)
+        var panes = new[] { listings, signings, bids, sales };
+        void ReviewOffers()
         {
             Select(2);
-            Inbox(outgoing);
-            folders[0].EnableInClassList("on", !outgoing);
-            folders[1].EnableInClassList("on", outgoing);
-            folders[outgoing ? 1 : 0].Focus();
+            Inbox(false);
+            folders[0].AddToClassList("on");
+            folders[1].RemoveFromClassList("on");
+            folders[0].Focus();
             page.scrollOffset = Vector2.zero;
         }
-        receivedLink = Kit.Link("Received offers  ›", () => JumpToInbox(false));
-        var activity = SportsUI.Group("market-activity", Kit.Heading("Your activity"), receivedLink,
-            Kit.Link($"Offers sent this session ({sent.Count})  ›", () => JumpToInbox(true)),
-            Kit.Link(d.listings.Count < MarketInbox.ListingLimit ? $"Your listings ({incoming.Count})  ›" : "Your listings  ›", () => { Select(3); tabs[3].Focus(); page.scrollOffset = Vector2.zero; }));
-        var browse = SportsUI.Split(listings, activity, 68, 940);
-        panes = new[] { browse, signings, bids, sales };
         void Select(int index)
         {
             section = index;
@@ -952,7 +944,7 @@ public sealed class MarketPage : VisualElement, IReloads
                     page.scrollOffset = Vector2.zero;
                     Reload();
                 }));
-                if (incoming.Count > 0) sales.Add(Kit.Link("Review offers  ›", () => JumpToInbox(false)));
+                if (incoming.Count > 0) sales.Add(Kit.Link("Review offers  ›", ReviewOffers));
                 foreach (var l in d.listings.Where(l => mine.Contains(l.SellerClubId) && l.Status == "open"))
                 {
                     sales.Add(Listing(l, d.clubs, true));
