@@ -21,14 +21,8 @@ public sealed class StadiumLighting : MonoBehaviour
     public void Initialize()
     {
         previousCascadeSplit = QualitySettings.shadowCascade4Split;
-        QualitySettings.antiAliasing = 4;
-        QualitySettings.shadows = ShadowQuality.All;
-        QualitySettings.shadowDistance = 135f;
-        QualitySettings.shadowResolution = ShadowResolution.VeryHigh;
-        QualitySettings.shadowProjection = ShadowProjection.StableFit;
-        QualitySettings.shadowCascades = 4;
-        QualitySettings.pixelLightCount = Mathf.Max(5,QualitySettings.pixelLightCount);
-        QualitySettings.anisotropicFiltering = AnisotropicFiltering.ForceEnable;
+        MatchQuality.Apply();
+        gameObject.AddComponent<MatchMeter>();
 
         foreach (var existing in Object.FindObjectsByType<Light>())
             if (existing.type == LightType.Directional && existing.enabled) existing.enabled = false;

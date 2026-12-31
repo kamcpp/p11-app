@@ -3,6 +3,7 @@
 // time, LIVE or REPLAY), the replay's controls (play and pause, 1×, 4× and 16×, the scrubber) and the settings
 // (Stamina bars, shirt numbers, names, the scoreboard shown and see-through, sound; kept for the account).
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using P11.Protocol;
 using UnityEngine;
@@ -334,7 +335,7 @@ public sealed class ViewerOverlay : VisualElement
         // A later names/kit response for this match must preserve open panels and pending seeks.
         eventsShown = -1;
         statsBuilt = double.NegativeInfinity;
-        monitoringBuilt = 0;
+        monitoringBuilt = double.NegativeInfinity;
     }
 
     /// <summary>The settings menu, its three switches bound to the viewer and kept for the account.</summary>
@@ -363,15 +364,12 @@ public sealed class ViewerOverlay : VisualElement
         if (!Within(target, monitoringPanel) && !Within(target, monitoringTool)) monitoringPanel.style.display = DisplayStyle.None;
     }
 
-    /// <summary>Whether the Match has Monitoring to show: Jev manages a side of the User's.</summary>
-    public bool HasMonitoring => source() is P11Source s && (s.HomeMonitoring ?? s.AwayMonitoring) != null;
-
     /// <summary>Monitoring opened, or closed again (P11 todo 2.6).</summary>
     public void ToggleMonitoring()
     {
         bool open = monitoringPanel.style.display != DisplayStyle.Flex;
         monitoringPanel.style.display = open ? DisplayStyle.Flex : DisplayStyle.None;
-        monitoringBuilt = 0;
+        monitoringBuilt = double.NegativeInfinity;
         if (open) ShowMonitoring();
     }
 
@@ -379,13 +377,13 @@ public sealed class ViewerOverlay : VisualElement
     void ShowMonitoring()
     {
         double now = Time.realtimeSinceStartupAsDouble;
-        if (monitoringPanel.style.display != DisplayStyle.Flex || now - monitoringBuilt < 1 || !HasMonitoring) return;
+        if (monitoringPanel.style.display != DisplayStyle.Flex || now - monitoringBuilt < 1) return;
         monitoringBuilt = now;
         var s = source();
-        ShowMonitoring((info?.HomeName ?? "Home", s.HomeMonitoring), (info?.AwayName ?? "Away", s.AwayMonitoring));
+        ShowMonitoring((info?.HomeName ?? "Home", s?.HomeMonitoring), (info?.AwayName ?? "Away", s?.AwayMonitoring));
     }
 
-    /// <summary>The rows of the sides that have any, each under its Team's name.</summary>
+    /// <summary>The device's own readings (P11 ADR-0486), then the rows of the sides that have any, each under its Team's name.</summary>
     public void ShowMonitoring(params (string team, SideMonitoring calls)[] sides)
     {
         monitoringRows.Clear();
@@ -396,22 +394,24 @@ public sealed class ViewerOverlay : VisualElement
             on.Add(l);
             return l;
         }
+        void Group(string group, List<(string label, string figure)> rows)
+        {
+            Line(monitoringRows, group, "monitoring-group");
+            foreach (var (label, figure) in rows)
+            {
+                var row = new VisualElement();
+                row.AddToClassList("monitoring-row");
+                Line(row, label, "monitoring-label");
+                Line(row, figure, "monitoring-figure");
+                monitoringRows.Add(row);
+            }
+        }
+        Group("This device", MatchMeter.Rows());
         foreach (var (team, calls) in sides)
         {
             if (calls == null) continue;
             Line(monitoringRows, team, "stats-name");
-            foreach (var (group, rows) in MonitoringRows.Of(calls))
-            {
-                Line(monitoringRows, group, "monitoring-group");
-                foreach (var (label, figure) in rows)
-                {
-                    var row = new VisualElement();
-                    row.AddToClassList("monitoring-row");
-                    Line(row, label, "monitoring-label");
-                    Line(row, figure, "monitoring-figure");
-                    monitoringRows.Add(row);
-                }
-            }
+            foreach (var (group, rows) in MonitoringRows.Of(calls)) Group(group, rows);
         }
     }
 
@@ -788,13 +788,13 @@ public sealed class ViewerOverlay : VisualElement
         // (Monitoring takes the Statistics' place, never both)
         bool monitoring = monitoringPanel.style.display == DisplayStyle.Flex;
         bool stats = monitoring || statsPanel.style.display == DisplayStyle.Flex;
-        int tools = (HasCommands ? 4 : 3) + (HasMonitoring ? 1 : 0);
+        int tools = HasCommands ? 5 : 4;
         eventsTool?.EnableInClassList("selected-tool", events);
         statsTool?.EnableInClassList("selected-tool", stats && !monitoring);
         monitoringTool?.EnableInClassList("selected-tool", monitoring);
         settingsTool?.EnableInClassList("selected-tool", settings.style.display == DisplayStyle.Flex);
         commandsTool?.EnableInClassList("selected-tool", HasCommands && commandPanel?.resolvedStyle.display == DisplayStyle.Flex);
-        int panels = (replay ? 1 : 0) | (HasCommands ? 2 : 0) | (events ? 4 : 0) | (inspect ? 8 : 0) | (stats ? 16 : 0) | (HasMonitoring ? 32 : 0);
+        int panels = (replay ? 1 : 0) | (HasCommands ? 2 : 0) | (events ? 4 : 0) | (inspect ? 8 : 0) | (stats ? 16 : 0);
         if (lastPanels == panels && lastWidth == width && lastHeight == height) return;
         lastPanels = panels; lastWidth = width; lastHeight = height;
         float top = phone ? 56 : replay ? 130 : 74;

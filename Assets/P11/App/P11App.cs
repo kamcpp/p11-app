@@ -233,7 +233,8 @@ public sealed class P11App : MonoBehaviour
                     }
                     // (the Match opened again with its sides' names closes them)
                     if (Arg("-p11Panels") != null) await System.Threading.Tasks.Task.Delay(6000);
-                    if (Arg("-p11Panels") != null) { overlay.ToggleEvents(); overlay.ToggleStatistics(); }
+                    if (Arg("-p11Panels") == "monitoring") overlay.ToggleMonitoring();
+                    else if (Arg("-p11Panels") != null) { overlay.ToggleEvents(); overlay.ToggleStatistics(); }
                     // the side's commands opened, and a mentality sent, for a test run
                     if (Arg("-p11Commands") != null && commands != null)
                     {
@@ -277,6 +278,10 @@ public sealed class P11App : MonoBehaviour
                 {
                     if (!await Session.Restore()) break;
                     if (!other) ShowWatch();
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+                    // (the kept sign-in's newest replay, for the meter: P11 todo 2.34)
+                    if (Arg("-p11Match") == "newest" && (await Watch.List(null, null, false)).Past is { Count: > 0 } past) OpenMatch(past[0]);
+#endif
                     return;
                 }
                 // not reached, or an error of the server's: still signed in, tried again (P11 todo 2.29)
@@ -371,9 +376,8 @@ public sealed class P11App : MonoBehaviour
         commandsButton.style.display = DisplayStyle.None;
         Tool("events", "Events", () => overlay.ToggleEvents());
         Tool("statistics", "Statistics", () => overlay.ToggleStatistics());
-        // the calls to Jev and their cost, where Jev manages a side of the User's (P11 todo 2.6)
-        monitoringButton = Tool("monitoring", "Monitoring", () => overlay.ToggleMonitoring());
-        monitoringButton.style.display = DisplayStyle.None;
+        // the device's own readings, in every Match (P11 ADR-0486), and the calls to Jev where Jev manages a side of the User's
+        Tool("monitoring", "Monitoring", () => overlay.ToggleMonitoring());
         settingsButton = Tool("settings", "Settings", () => overlay.ToggleSettings(Session?.Me?.Id));
         viewerBar.style.display = DisplayStyle.None;
         overlay?.BindTools(viewerBar);
@@ -427,8 +431,6 @@ public sealed class P11App : MonoBehaviour
         // Match…" (kam's screenshot)
         if (stadiumShown && stadiumScripts.Length > 3 && stadiumScripts[3] != null)
             stadiumScripts[3].enabled = feed != null && feed.Source != null && feed.Source.HasFrames;
-        // Monitoring's button once the Match carries any (P11 todo 2.6)
-        monitoringButton.style.display = overlay.HasMonitoring ? DisplayStyle.Flex : DisplayStyle.None;
         // a click on the stadium itself (no control under it) closes the menus too
         if (Input.GetMouseButtonDown(0) && !(ViewerContext.OverApp?.Invoke(Input.mousePosition) ?? false)) CloseMenus(null);
         // a frame far over its time, logged in every build with what was shown (the Player.log): the app's thread held
@@ -674,7 +676,7 @@ public sealed class P11App : MonoBehaviour
     }
 
     /// <summary>A Match chosen on Watch: the stadium uncovered, live or replayed.</summary>
-    Button commandsButton, monitoringButton;
+    Button commandsButton;
     CommandsPanel commands;
     MatchWatcher watcher;
     FriendlyWatcher friendlies;

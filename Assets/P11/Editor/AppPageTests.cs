@@ -72,8 +72,9 @@ public class AppPageTests
         var tool = Tool(overlay, "viewer-monitoring");
         var panel = overlay.Q(className: "monitoring-panel");
         bool Open() => panel.style.display == DisplayStyle.Flex;
-        Assert.IsFalse(Open() || overlay.HasMonitoring, "none to show");
+        Assert.IsFalse(Open());
         overlay.ToggleMonitoring();
+        CollectionAssert.Contains(panel.Query<Label>().ToList().ConvertAll(l => l.text), "Frames a second", "in every Match, with no Jev too");
         overlay.ShowMonitoring(("Kam FC", new P11.Protocol.SideMonitoring { Calls = 12, Answered = 9 }), ("Bot", null));
         var texts = panel.Query<Label>().ToList().ConvertAll(l => l.text);
         CollectionAssert.Contains(texts, "Kam FC");
