@@ -219,6 +219,31 @@ public sealed class Loaded<T> : VisualElement
     }
 }
 
+/// <summary>Restore a page after its fresh data has been laid out, including late-loading rows.</summary>
+internal sealed class PagePosition
+{
+    float offset;
+
+    internal ScrollView Page()
+    {
+        var page = Kit.Page();
+        page.RegisterCallback<DetachFromPanelEvent>(_ => offset = page.scrollOffset.y);
+        page.RegisterCallback<AttachToPanelEvent>(_ =>
+        {
+            if (offset <= 0) return;
+            float target = offset;
+            void Restore(GeometryChangedEvent e)
+            {
+                if (page.contentViewport.layout.height <= 0 || page.contentContainer.layout.height <= page.contentViewport.layout.height) return;
+                page.contentContainer.UnregisterCallback<GeometryChangedEvent>(Restore);
+                page.schedule.Execute(() => page.scrollOffset = new Vector2(0, target));
+            }
+            page.contentContainer.RegisterCallback<GeometryChangedEvent>(Restore);
+        });
+        return page;
+    }
+}
+
 /// <summary>The pages' parts: headings, buttons, fields, cards, a wait.</summary>
 public static class Kit
 {
@@ -555,7 +580,6 @@ public sealed class NoticeCards : VisualElement
     internal void Place(VisualElement slot, ViewerOverlay match)
     {
         if (parent == slot && viewer == match) return;
-        parent?.parent?.RemoveFromClassList("has-notice");
         viewer = match;
         slot.Add(this);
         Refresh();
@@ -613,7 +637,6 @@ public sealed class NoticeCards : VisualElement
             }
         for (int i = 0; i < shown.Count; i++)
             shown[i].Card.style.display = i == 0 ? DisplayStyle.Flex : DisplayStyle.None;
-        if (parent?.ClassListContains("notice-slot") == true) parent.parent.EnableInClassList("has-notice", shown.Count > 0);
         PositionInViewer();
     }
 

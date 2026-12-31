@@ -87,6 +87,7 @@ public sealed class P11App : MonoBehaviour
     {
         if (managerClub?.Id != club?.Id)
         {
+            if (managerClub != null) destinations.Clear();
             InvitationCount(0);
             OfferAvailable(false);
         }
@@ -130,7 +131,9 @@ public sealed class P11App : MonoBehaviour
         return tabs;
     }
 
-    void BrowseMatches()
+    internal void WatchLeague(bool mine) => BrowseMatches(leagueOnly: true, mine: mine);
+
+    void BrowseMatches(bool leagueOnly = false, bool mine = false)
     {
         if (frame == null || frame.Selected == 0) return;
         lookup++;
@@ -146,8 +149,8 @@ public sealed class P11App : MonoBehaviour
             lookup++;
             shell.Resume(previous);
         }
-        browser = new WatchPage(Watch, OpenMatch, browseAll: true, navigation: MatchTabs(0),
-            back: Kit.Link("‹  Back to " + label, Return), liveSignal: LiveSignal);
+        browser = new WatchPage(Watch, OpenMatch, browseAll: !mine, navigation: MatchTabs(0),
+            back: Kit.Link("‹  Back to " + label, Return), liveSignal: LiveSignal, leagueOnly: leagueOnly);
         browser.RegisterCallback<NavigationCancelEvent>(e => { e.StopPropagation(); AppDialog.ClosedFrame = Time.frameCount; Return(); });
         shell.Preview(browser);
         browser.Q<Button>(className: "link").Focus();
@@ -402,6 +405,7 @@ public sealed class P11App : MonoBehaviour
     public void Use(string server)
     {
         trail.Clear();
+        destinations.Clear();
         managerClub = null;
         invitations = 0;
         PendingListing = null;
@@ -702,6 +706,7 @@ public sealed class P11App : MonoBehaviour
     {
         lookup++;
         trail.Clear();
+        destinations.Clear();
         managerClub = null;
         invitations = 0;
         PendingListing = null;
@@ -746,7 +751,7 @@ public sealed class P11App : MonoBehaviour
         if (frame == null)
         {
             pages.Clear();
-            frame = new AppFrame(Session?.Me?.Username, ShowTab, Open, Session?.Api);
+            frame = new AppFrame(Session?.Me?.Username, Navigate, Open, Session?.Api);
             pages.Add(frame);
             void UpdateWaiting() => InvitationCount(FriendlyWatcher.Waiting);
             FriendlyWatcher.WaitingChanged += UpdateWaiting;
@@ -755,6 +760,7 @@ public sealed class P11App : MonoBehaviour
         if (viewerBar.style.display == DisplayStyle.Flex) CloseMatch();
         if (page is TeamPage team) tab = team.IsMatches ? 8 : 7;
         if (page is PlayerPage) tab = 7;
+        Remember(tab, page);
         int same = trail.FindIndex(t => t.page.GetType() == page.GetType());
         if (same >= 0) trail.RemoveRange(same, trail.Count - same);
         trail.Add((tab, page));
@@ -794,7 +800,9 @@ public sealed class P11App : MonoBehaviour
         {
             trail.RemoveAt(trail.Count - 1);
             var (tab, page) = trail[^1];
+            Remember(tab, page);
             frame.SetPage(tab, page);
+            if (page is TeamPage team && team.ShowingRoster) team.Reload();
             return true;
         }
         if (trail.Count == 0 || trail[0].page is ClubsPage) return false;
@@ -802,7 +810,39 @@ public sealed class P11App : MonoBehaviour
         return true;
     }
 
-    /// <summary>A destination of the rail or dock, its page in the app's frame.</summary>
+    // Keep at most one task per primary destination. A player profile also retains its roster.
+    readonly System.Collections.Generic.Dictionary<int, (int tab, VisualElement page, TeamPage roster)> destinations = new();
+
+    void Remember(int tab, VisualElement page)
+    {
+        if (page is not (ClubsPage or TeamPage or PlayerPage or InvitationsPage or LeaguesPage or MarketPage)) return;
+        var roster = page is PlayerPage ? trail.LastOrDefault(t => t.page is TeamPage && t.tab == 7).page as TeamPage : null;
+        destinations[tab == 1 ? 8 : tab] = (tab, page, roster);
+    }
+
+    internal bool BackToTeam(string id) =>
+        trail.Count > 1 && trail[^2].page is TeamPage team && team.TeamId == id && GoBack();
+
+    // Explicit links open their requested route. Only a dock or rail switch resumes a previous task.
+    void Navigate(int tab)
+    {
+        if (frame.Selected == tab || (tab == 8 && frame.Selected is 0 or 1) ||
+            !destinations.TryGetValue(tab, out var saved))
+        {
+            ShowTab(tab);
+            return;
+        }
+        bool adjacent = frame.Current is TeamPage && saved.page is TeamPage;
+        if (frame.Selected == 0 && trail.Count > 0 && trail[^1].tab != 0) frame.Resume(trail[^1].tab);
+        trail.Clear();
+        if (saved.roster != null) trail.Add((7, saved.roster));
+        ShowPage(saved.tab, saved.page);
+        // Training polls progress on attach and owns an editable drill. Keep it intact.
+        if (saved.page is TeamPage team && (team.Planning || adjacent && !team.IsMatches)) return;
+        (saved.page as IReloads)?.Reload();
+    }
+
+    /// <summary>Open a destination at its root, including a deliberate re-tap.</summary>
     public void ShowTab(int tab)
     {
         if (viewerBar.style.display == DisplayStyle.Flex) CloseMatch();
@@ -827,15 +867,14 @@ public sealed class P11App : MonoBehaviour
             ShowPage(tab, new WalletPage(this, previous));
             return;
         }
+        if (frame?.Selected == 0 && trail.Count > 0 && trail[^1].tab != 0) frame.Resume(trail[^1].tab);
         trail.Clear();
         if (tab == 7 || tab == 8)
         {
             int pane = tab == 8 ? 2 : 0;
-            if (frame?.Current is TeamPage current && current.SwitchSection(pane))
+            if (frame?.Current is TeamPage current && current.IsMatches != (tab == 8))
             {
-                lookup++;
-                trail.Add((tab, current));
-                frame.SelectTab(tab);
+                ShowPage(tab, current.ForSection(pane));
                 return;
             }
             if (managerClub?.Teams?.Count == 1)
@@ -1060,7 +1099,7 @@ public sealed class P11App : MonoBehaviour
             {
                 pages.Q<TeamPage>()?.ShowTactics();
                 await System.Threading.Tasks.Task.Delay(1000);
-                var place = pages.Q<DropdownField>("slot-2");
+                var place = pages.Q<LineupSlot>("slot-2");
                 place?.Focus();
                 await System.Threading.Tasks.Task.Delay(100);
                 using var press = NavigationSubmitEvent.GetPooled();

@@ -10,6 +10,10 @@ public sealed class TacticsDraft
     Dictionary<long, string> originalSlots;
     internal JObject Options { get; private set; }
     internal readonly Dictionary<long, string> Slots = new();
+    internal readonly PagePosition Position = new();
+    internal string SavedFormation => (string)baseline?["formation_id"] ?? "4-4-2";
+    internal bool ChangedSlot(long slot) =>
+        Slots.GetValueOrDefault(slot) != originalSlots.GetValueOrDefault(slot);
     internal bool Saving { get; private set; }
     internal bool Conflict => !JToken.DeepEquals(baseline, latest);
     internal bool Dirty => baseline != null && (!JToken.DeepEquals(Options, baseline) || Slots.Count != originalSlots.Count ||

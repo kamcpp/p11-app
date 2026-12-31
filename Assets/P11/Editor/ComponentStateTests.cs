@@ -399,14 +399,21 @@ public class ComponentStateTests
         Assert.AreEqual(320, dock.layout.width);
     }
 
-    [Test]
-    public void AdvisoryStaysInBellAndErrorTakesPriorityWithoutCoveringContent()
+    [TestCase(390)]
+    [TestCase(430)]
+    [TestCase(1280)]
+    public void AdvisoryStaysInBellAndErrorTakesPriorityWithoutCoveringContent(int width)
     {
         var saved = Notices.All.ToArray();
         try
         {
             Notices.Clear();
             var frame = MountFrame();
+            frame.style.width = width;
+            typeof(AppFrame).GetMethod("SetClub", BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(frame, new object[] { "one", "Alejandro Fernandez United" });
+            for (int i = 0; i < 4; i++) Tick();
+            float top = frame.Q(className: "content").worldBound.yMin;
             var cards = new NoticeCards(_ => { });
             frame.Q(className: "notice-slot").Add(cards);
             Notices.Add("Squad advisory", "/teams/one", announce: false);
@@ -418,7 +425,10 @@ public class ComponentStateTests
             Assert.IsTrue(cards[0].ClassListContains("error"));
             Assert.AreEqual(DisplayStyle.None, cards[1].resolvedStyle.display);
             Assert.LessOrEqual(cards[0].worldBound.yMax, frame.Q(className: "content").worldBound.yMin);
-            Assert.LessOrEqual(cards[0].worldBound.xMax, frame.Q(className: "bell").worldBound.xMin);
+            Assert.GreaterOrEqual(cards[0].worldBound.yMin, frame.Q(className: "bell").worldBound.yMax);
+            Assert.Greater(cards[0].Q<Label>().layout.width, 240);
+            Assert.AreEqual(top + 48, frame.Q(className: "content").worldBound.yMin, 1);
+            Assert.AreEqual(DisplayStyle.Flex, frame.Q("header-account").resolvedStyle.display);
             Submit(cards[0].Q<Button>());
             Tick();
             Assert.AreEqual("Done", cards[0].Q<Label>().text);
@@ -882,7 +892,7 @@ public class ComponentStateTests
                 Assert.AreSame(board, editor.Q(className: "formation-board"));
                 var rows = board.Query(className: "formation-line").ToList();
                 CollectionAssert.AreEqual(formation.Split('-').Select(int.Parse).Reverse().Append(1), rows.Select(r => r.childCount));
-                foreach (var pick in board.Query<DropdownField>(className: "position-pick").ToList())
+                foreach (var pick in board.Query<LineupSlot>(className: "position-pick").ToList())
                 {
                     Assert.GreaterOrEqual(pick.worldBound.width, 48);
                     Assert.GreaterOrEqual(pick.worldBound.height, 48);
@@ -910,7 +920,7 @@ public class ComponentStateTests
         root.Add(editor);
         yield return null;
         Tick();
-        var picks = editor.Query<DropdownField>(className: "position-pick").ToList();
+        var picks = editor.Query<LineupSlot>(className: "position-pick").ToList();
         Assert.AreEqual(11, picks.Count);
         Assert.AreEqual(5, picks.Max(p => p.parent.childCount));
         foreach (var pick in picks)
@@ -918,9 +928,11 @@ public class ComponentStateTests
             Assert.GreaterOrEqual(pick.worldBound.width, 48);
             Assert.GreaterOrEqual(pick.worldBound.height, 48);
             Assert.LessOrEqual(pick.worldBound.xMax, 320);
-            Assert.AreNotEqual(pick.choices[0], pick.choices[1]);
         }
-        picks[0].index = 1;
+        AddDialogHost();
+        Submit(picks[0]);
+        Assert.AreNotEqual(root.Q<Button>("pick-1").tooltip, root.Q<Button>("pick-2").tooltip);
+        Submit(root.Q<Button>("pick-2"));
         Assert.AreEqual("2", picks[0].Q<Label>(className: "kit-number").text);
     }
 

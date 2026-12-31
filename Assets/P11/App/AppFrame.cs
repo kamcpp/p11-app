@@ -101,7 +101,7 @@ public sealed class AppFrame : VisualElement
         header.Add(club);
         SetClub(null, null);
         NoticeSlot.AddToClassList("notice-slot");
-        header.Add(NoticeSlot);
+        header.Add(new VisualElement { style = { flexGrow = 1 } });
         watch = Tool("watch", P11Icons.Watch, "Watch");
         watch.Add(Kit.Text("Watch"));
         live = Decoration("watch-signal");
@@ -131,6 +131,7 @@ public sealed class AppFrame : VisualElement
         account.Add(P11Icons.Of(P11Icons.Account, 22));
         account.Add(user);
         Add(header);
+        Add(NoticeSlot);
 
         var body = new VisualElement();
         body.AddToClassList("body");

@@ -338,15 +338,15 @@ public class ManagerFlowTests
         SetUpLineup();
         offline.Replies["GET /watch"] = "{'live':[],'past':[]}";
         yield return OpenLineup();
-        var pick = root.Q<DropdownField>("slot-2");
-        pick.index = 2;
+        var pick = root.Q<LineupSlot>("slot-2");
+        pick.Index = 2;
         Press(Find("header-watch"));
         yield return Until(() => Find("Refresh matches") != null);
         Assert.IsTrue(Find("dock-matches").ClassListContains("on"));
         Press(Find("‹  Back to Tactics"));
         yield return null;
-        Assert.AreSame(pick, root.Q<DropdownField>("slot-2"));
-        Assert.AreEqual(2, pick.index);
+        Assert.AreSame(pick, root.Q<LineupSlot>("slot-2"));
+        Assert.AreEqual(2, pick.Index);
         Assert.IsTrue(Find("Save").enabledSelf);
         Assert.IsTrue(Find("dock-squad").ClassListContains("on"));
         Press(Find("Players"));
@@ -428,6 +428,12 @@ public class ManagerFlowTests
         Assert.AreSame(search, root.Q("market-search"));
         Assert.AreEqual(250, scroll.scrollOffset.y, 1);
         Assert.AreEqual("Alex", search.value);
+        Press(Find("dock-leagues"));
+        yield return null;
+        Press(Find("dock-market"));
+        yield return Until(() => root.Q<TextField>("market-search") is TextField next &&
+            next != search && next.GetFirstAncestorOfType<ScrollView>().scrollOffset.y >= 249);
+        Assert.AreEqual("Alex", root.Q<TextField>("market-search").value);
     }
 
     [UnityTest]
@@ -513,6 +519,8 @@ public class ManagerFlowTests
         yield return Until(() => Find("Retry") != null);
         Press(Find("dock-squad"));
         Assert.AreSame(roster, root.Q(className: "roster"));
+        Assert.IsTrue(Find("Tactics").ClassListContains("on"));
+        Press(Find("Players"));
         Assert.AreEqual(DisplayStyle.Flex, roster.GetFirstAncestorOfType<ScrollView>().parent.style.display.value);
         Press(Find("Tactics"));
         Assert.AreSame(editor, root.Q<TacticsEditor>());
@@ -575,7 +583,7 @@ public class ManagerFlowTests
         yield return Until(() => Find("Use in draft") != null);
         StringAssert.Contains("Lee", root.Q<DropdownField>("compare-pick").value);
         Press(Find("Use in draft"));
-        Assert.AreEqual(3, root.Q<DropdownField>("slot-2").index);
+        Assert.AreEqual(3, root.Q<LineupSlot>("slot-2").Index);
         Assert.IsTrue(Find("Save").enabledSelf);
         app.Open("/clubs");
         yield return Until(() => root.Q<Button>(className: "health-alert") != null);
@@ -614,7 +622,7 @@ public class ManagerFlowTests
         yield return Until(() => Find("Use in draft") != null);
         Press(Find("Cancel"));
         Assert.IsFalse(Find("Save").enabledSelf);
-        Assert.AreEqual(1, root.Q<DropdownField>("slot-2").index);
+        Assert.AreEqual(1, root.Q<LineupSlot>("slot-2").Index);
         Assert.IsTrue(offline.Calls.All(key => key.StartsWith("GET ")));
     }
 
@@ -624,14 +632,14 @@ public class ManagerFlowTests
         SetUpLineup();
         offline.Replies["GET /watch"] = "{'live':[],'past':[]}";
         yield return OpenLineup();
-        var pick = root.Q<DropdownField>("slot-2");
-        pick.index = 2;
+        var pick = root.Q<LineupSlot>("slot-2");
+        pick.Index = 2;
         Press(Find("header-watch"));
         yield return Until(() => Find("Refresh matches") != null);
         yield return null;
         Assert.IsTrue(app.GoBack());
-        Assert.AreSame(pick, root.Q<DropdownField>("slot-2"));
-        Assert.AreEqual(2, pick.index);
+        Assert.AreSame(pick, root.Q<LineupSlot>("slot-2"));
+        Assert.AreEqual(2, pick.Index);
         Assert.IsTrue(Find("dock-squad").ClassListContains("on"));
         Assert.IsTrue(app.GoBack());
         Assert.IsTrue(Find("dock-clubs").ClassListContains("on"));
@@ -754,14 +762,14 @@ public class ManagerFlowTests
         Assert.AreEqual("Friendlies (1)", Find("match-invitations").text);
         Assert.IsNull(Find("Accept"));
         Press(root.Q(className: "team-agenda").Q<Button>());
-        yield return Until(() => root.Q<DropdownField>("slot-2") != null);
+        yield return Until(() => root.Q<LineupSlot>("slot-2") != null);
         Assert.IsTrue(Find("dock-squad").ClassListContains("on"));
     }
 
     IEnumerator OpenLineup()
     {
         app.ShowPage(AppFrame.IndexOf("clubs"), new TeamPage(app, "t", 1, fromHome: true));
-        yield return Until(() => root.Q<DropdownField>("slot-2") != null && Find("Save") != null);
+        yield return Until(() => root.Q<LineupSlot>("slot-2") != null && Find("Save") != null);
     }
 
     [UnityTest]
@@ -769,26 +777,26 @@ public class ManagerFlowTests
     {
         SetUpLineup();
         yield return OpenLineup();
-        var pick = root.Q<DropdownField>("slot-2");
+        var pick = root.Q<LineupSlot>("slot-2");
         Assert.IsFalse(Find("Save").enabledSelf);
-        pick.index = 2;
+        pick.Index = 2;
         Assert.IsTrue(Find("Save").enabledSelf);
         Press(Find("Players"));
         Press(Find("Tactics"));
-        Assert.AreSame(pick, root.Q<DropdownField>("slot-2"));
-        Assert.AreEqual(2, pick.index);
+        Assert.AreSame(pick, root.Q<LineupSlot>("slot-2"));
+        Assert.AreEqual(2, pick.Index);
         app.Open("/players/9");
         yield return Until(() => Find("Release") != null);
         yield return OpenLineup();
         Assert.AreEqual("Unsaved draft restored", root.Q<Label>(className: "draft-message").text);
-        Assert.AreEqual(2, root.Q<DropdownField>("slot-2").index);
+        Assert.AreEqual(2, root.Q<LineupSlot>("slot-2").Index);
         Press(Find("Discard"));
         Press(Find("Keep editing"));
         yield return null;
-        Assert.AreEqual(2, root.Q<DropdownField>("slot-2").index);
+        Assert.AreEqual(2, root.Q<LineupSlot>("slot-2").Index);
         Press(Find("Discard"));
         Press(Find("Discard changes"));
-        yield return Until(() => root.Q<DropdownField>("slot-2")?.index == 1);
+        yield return Until(() => root.Q<LineupSlot>("slot-2")?.Index == 1);
         Assert.IsFalse(offline.Calls.Any(c => c.StartsWith("PUT")));
     }
 
@@ -798,12 +806,12 @@ public class ManagerFlowTests
         SetUpLineup();
         yield return OpenLineup();
         const string key = "PUT /teams/t/tactics";
-        var pick = root.Q<DropdownField>("slot-2");
-        pick.index = 2;
+        var pick = root.Q<LineupSlot>("slot-2");
+        pick.Index = 2;
         offline.Fail.Add(key);
         Press(Find("Save"));
         yield return Until(() => offline.Calls.Contains(key) && Find("Save")?.enabledInHierarchy == true);
-        Assert.AreEqual(2, pick.index);
+        Assert.AreEqual(2, pick.Index);
         var body = Newtonsoft.Json.Linq.JObject.Parse(offline.LastTactics);
         Assert.AreEqual("stay", (string)body["players"][0]["instruction_id"]);
         Assert.AreEqual("3", (string)body["players"][1]["player_id"]);
@@ -825,7 +833,7 @@ public class ManagerFlowTests
     {
         SetUpLineup();
         yield return OpenLineup();
-        root.Q<DropdownField>("slot-2").index = 2;
+        root.Q<LineupSlot>("slot-2").Index = 2;
         offline.Replies["GET /teams/t"] = offline.Replies["GET /teams/t"].Replace("'steady'", "'attack'");
         yield return OpenLineup();
         StringAssert.Contains("elsewhere", root.Q<Label>(className: "draft-message").text);
@@ -834,7 +842,7 @@ public class ManagerFlowTests
         Press(Find("Keep editing"));
         yield return null;
         Assert.IsFalse(offline.Calls.Any(c => c.StartsWith("PUT")));
-        Assert.AreEqual(2, root.Q<DropdownField>("slot-2").index);
+        Assert.AreEqual(2, root.Q<LineupSlot>("slot-2").Index);
     }
 
     [UnityTest]
@@ -842,13 +850,18 @@ public class ManagerFlowTests
     {
         SetUpLineup();
         yield return OpenLineup();
-        var keeper = root.Q<DropdownField>("slot-1");
-        var forward = root.Q<DropdownField>("slot-2");
+        var keeper = root.Q<LineupSlot>("slot-1");
+        var forward = root.Q<LineupSlot>("slot-2");
         Assert.IsTrue(forward.ClassListContains("unfit"));
-        StringAssert.Contains("Swap", keeper.formatListItemCallback(keeper.choices[1]));
-        StringAssert.Contains("Rest", keeper.choices[1]);
-        keeper.index = 1;
-        Assert.AreEqual(0, forward.index);
+        Press(keeper);
+        Assert.IsNull(Find("pick-1"));
+        Assert.NotNull(Find("pick-3"));
+        Assert.IsNull(Find("pick-2"));
+        Press(Find("Swap starters"));
+        Assert.IsTrue(Find("pick-2").Q(className: "slot-fitness").ClassListContains("tired"));
+        Press(Find("pick-2"));
+        Assert.IsTrue(keeper.ClassListContains("slot-edited") && forward.ClassListContains("slot-edited"));
+        Assert.AreEqual(0, forward.Index);
         Assert.IsTrue(keeper.ClassListContains("unfit"));
         Assert.IsFalse(forward.ClassListContains("unfit"));
         Assert.AreEqual("1", forward.Q<Label>(className: "kit-number").text);
@@ -861,10 +874,14 @@ public class ManagerFlowTests
         Assert.AreEqual("1", (string)body["players"][1]["player_id"]);
         Assert.AreEqual("stay", (string)body["players"][1]["instruction_id"]);
         Assert.AreEqual("striker", (string)body["players"][1]["role_id"]);
-        forward.index = forward.choices.Count - 1;
-        Assert.AreEqual(-1, forward.index);
-        forward.index = 1;
-        Assert.AreEqual(-1, keeper.index);
+        Press(forward);
+        Press(Find("Clear position"));
+        Assert.IsTrue(forward.ClassListContains("slot-empty"));
+        StringAssert.Contains("1/2", root.Q<Label>(className: "draft-message").text);
+        Assert.IsTrue(Find("Save").enabledSelf);
+        Assert.AreEqual(-1, forward.Index);
+        forward.Index = 1;
+        Assert.AreEqual(-1, keeper.Index);
         Assert.AreEqual("9", forward.Q<Label>(className: "kit-number").text);
     }
 
@@ -873,12 +890,12 @@ public class ManagerFlowTests
     {
         SetUpLineup();
         yield return OpenLineup();
-        root.Q<DropdownField>("slot-2").index = 2;
+        root.Q<LineupSlot>("slot-2").Index = 2;
         offline.Replies["GET /teams/t/players"] = offline.Replies["GET /teams/t/players"].Replace("'id':'3'", "'id':'4'");
         yield return OpenLineup();
         Assert.IsFalse(Find("Save").enabledSelf);
         StringAssert.Contains("unavailable", root.Q<Label>(className: "draft-message").text);
-        root.Q<DropdownField>("slot-2").index = 2;
+        root.Q<LineupSlot>("slot-2").Index = 2;
         Assert.IsTrue(Find("Save").enabledSelf);
     }
 
@@ -1089,6 +1106,116 @@ public class ManagerFlowTests
         Assert.IsTrue(submit.enabledSelf);
         Press(Find("Cancel", form));
         Assert.IsTrue(offline.Calls.All(c => c.StartsWith("GET ")));
+    }
+
+    [UnityTest]
+    public IEnumerator ListingsFilterTheSquadAndReturnToTheNewListing()
+    {
+        SetUpMarket();
+        const string get = "GET /market/listings", post = "POST /market/listings";
+        offline.Replies[get] = "[]";
+        offline.Replies["GET /teams/t/players"] = "[{'id':'1','club_id':'c','last_name':'Lee','role_id':'striker'}," +
+            "{'id':'2','club_id':'c','on_loan_to':'b'},{'id':'3','club_id':'b'}]";
+        app.Open("/market");
+        yield return Until(() => Find("Listings") != null);
+        Press(Find("Listings"));
+        Press(Find("Choose player"));
+        yield return Until(() => root.Q("listing-player") != null);
+        Assert.AreEqual(1, root.Q<DropdownField>("listing-player").choices.Count);
+        Press(Find("List for loan"));
+        var dialog = root.Q<FormDialog>();
+        dialog.Q<TextField>().value = "709";
+        StringAssert.Contains("639 Tokens", dialog.Q<Label>("listing-proceeds").text);
+        Press(Find("Cancel", dialog));
+        Assert.IsFalse(offline.Calls.Contains(post));
+        Press(Find("List for sale"));
+        dialog = root.Q<FormDialog>();
+        dialog.Q<TextField>().value = "700";
+        StringAssert.Contains("665 Tokens", dialog.Q<Label>("listing-proceeds").text);
+        offline.Replies[post] = "{'id':'new','status':'open','price':700,'player_id':'1','seller_club_id':'c','kind':'sale'}";
+        offline.Replies[get] = "[" + offline.Replies[post] + "]";
+        Press(Find("List for sale", dialog));
+        yield return Until(() => Find("Withdraw") != null);
+        Assert.IsTrue(Find("Listings").ClassListContains("on"));
+        Assert.AreEqual(1, offline.Calls.Count(c => c == post));
+        Assert.AreEqual("1", (string)Newtonsoft.Json.Linq.JObject.Parse(offline.Bodies[post])["player_id"]);
+        Press(Find("Choose player"));
+        yield return Until(() => root.Query<Label>().ToList().Any(l => l.text?.Contains("No eligible players") == true));
+        Assert.IsNull(root.Q("listing-player"));
+    }
+
+    [UnityTest]
+    public IEnumerator LeagueShowsPublicationGapsAndKeepsTheAssignedCountry()
+    {
+        const string table = "GET /countries/ES/league";
+        offline.Replies["GET /clubs"] = "[{'id':'c','country':'ES','teams':[{'id':'t'}]}]";
+        offline.Replies["GET /countries"] = "[{'country':'ES','name':'Spain'},{'country':'PT','name':'Portugal'}]";
+        offline.Replies["GET /watch"] = "{'live':[],'past':[]}";
+        offline.Replies[table] = "[]";
+        app.Open("/leagues");
+        yield return Until(() => Find("Refresh standings") != null);
+        StringAssert.Contains("No standings", root.Q<Label>(className: "league-summary").text);
+        offline.Replies[table] = "[{'name':'Spain','standings':[{'team_id':'z','position':1}]}]";
+        Press(Find("Refresh standings"));
+        yield return Until(() => root.Q(className: "standings") != null);
+        StringAssert.Contains("unconfirmed", root.Q<Label>(className: "league-summary").text);
+        root.Q<DropdownField>(className: "country-selector").index = 1;
+        yield return Until(() => Find("‹  My league · Spain") != null);
+        Assert.IsTrue(Find("Standings").ClassListContains("on"));
+        offline.Fail.Add(table);
+        Press(Find("‹  My league · Spain"));
+        yield return Until(() => Find("Retry") != null);
+        Assert.IsTrue(Find("My league").ClassListContains("on"));
+        Assert.IsNull(Find("Refresh standings"));
+        Press(Find("Watch our league"));
+        yield return Until(() => root.Q("watch-kind") != null);
+        Assert.AreEqual("Leagues", root.Q<DropdownField>("watch-kind").value);
+        Assert.IsTrue(Find("Mine").ClassListContains("on"));
+        Press(Find("‹  Back to Competitions"));
+        yield return null;
+        Press(Find("Club fixtures"));
+        yield return Until(() => Find("My matches") != null);
+        Assert.IsTrue(Find("dock-matches").ClassListContains("on"));
+        Assert.IsTrue(offline.Calls.All(key => key.StartsWith("GET ")));
+    }
+
+    [UnityTest]
+    public IEnumerator DockRestoresFoldersProfilesAndFiltersWhileExplicitLinksReset()
+    {
+        SetUpMarket();
+        app.Open("/market");
+        yield return Until(() => Find("Offers") != null);
+        Press(Find("Offers"));
+        Press(Find("Sent"));
+        Press(Find("dock-leagues"));
+        yield return Until(() => Find("Cups") != null);
+        Press(Find("Cups"));
+        Press(Find("dock-market"));
+        yield return Until(() => Find("Sent")?.ClassListContains("on") == true);
+        Assert.IsTrue(Find("Offers").ClassListContains("on"));
+        Press(Find("dock-leagues"));
+        yield return Until(() => Find("Cups")?.ClassListContains("on") == true);
+        offline.Replies["GET /teams/t/players"] = "[" + offline.Replies["GET /players/9"] + "]";
+        app.Open("/teams/t");
+        yield return Until(() => root.Q("roster-search") != null);
+        var original = root.Q<TextField>("roster-search");
+        original.value = "Costa";
+        Press(Find("roster-bench"));
+        Press(root.Q<Button>(className: "squad-card"));
+        yield return Until(() => Find("‹  Team") != null);
+        Press(Find("dock-market"));
+        Press(Find("dock-squad"));
+        yield return Until(() => Find("‹  Team") != null);
+        Press(Find("‹  Team"));
+        yield return Until(() => root.Q<TextField>("roster-search") is TextField field && field != original);
+        Assert.AreEqual("Costa", root.Q<TextField>("roster-search").value);
+        Assert.IsTrue(Find("roster-bench").ClassListContains("on"));
+        Press(Find("dock-market"));
+        Press(Find("dock-market"));
+        yield return Until(() => Find("Browse")?.ClassListContains("on") == true);
+        Press(Find("Offers"));
+        app.Open("/market");
+        yield return Until(() => Find("Browse")?.ClassListContains("on") == true);
     }
 
     [UnityTest]
@@ -2146,7 +2273,7 @@ public class ManagerFlowTests
         offline.Replies["POST /drills"] = "{'id':'d','purpose_id':'p','state':'running'}";
         offline.Replies["GET /drills/d"] = "{'id':'d','purpose_id':'p','state':'settled','met':true,'successes':34,'attempts':40}";
         yield return OpenLineup();
-        root.Q<DropdownField>("slot-2").index = 2;
+        root.Q<LineupSlot>("slot-2").Index = 2;
         Press(Find("Training"));
         yield return Until(() => Find("Run the drill") != null);
         Press(root.Q<Button>(className: "choice"));
@@ -2163,8 +2290,8 @@ public class ManagerFlowTests
         yield return Until(() => Find("home-training") != null);
         Assert.AreEqual("See result", Find("home-training").Q<Label>(className: "home-progress").text);
         Press(Find("home-tactics"));
-        yield return Until(() => root.Q<DropdownField>("slot-2") != null);
-        Assert.AreEqual(2, root.Q<DropdownField>("slot-2").index);
+        yield return Until(() => root.Q<LineupSlot>("slot-2") != null);
+        Assert.AreEqual(2, root.Q<LineupSlot>("slot-2").Index);
         Assert.AreEqual(1, offline.Calls.Count(c => c == "POST /drills"));
     }
 
@@ -2181,14 +2308,14 @@ public class ManagerFlowTests
         Press(root.Q<Button>(className: "choice"));
         CollectionAssert.AreEqual(new[] { true, false, false }, boxes.Select(b => b.value));
         Press(Find("Tactics"));
-        root.Q<DropdownField>("slot-2").index = 2;
+        root.Q<LineupSlot>("slot-2").Index = 2;
         Press(Find("Save"));
         yield return Until(() => Find("Save")?.enabledSelf == false);
         Press(Find("Training"));
         CollectionAssert.AreEqual(new[] { true, false, true }, boxes.Select(b => b.value));
         boxes[0].value = false;
         Press(Find("Tactics"));
-        root.Q<DropdownField>("slot-2").index = 1;
+        root.Q<LineupSlot>("slot-2").Index = 1;
         Press(Find("Save"));
         yield return Until(() => Find("Save")?.enabledSelf == false);
         Press(Find("Training"));
@@ -2204,7 +2331,7 @@ public class ManagerFlowTests
     {
         SetUpLineup();
         yield return OpenLineup();
-        root.Q<DropdownField>("slot-2").index = 2;
+        root.Q<LineupSlot>("slot-2").Index = 2;
         offline.Fail.Add("GET /me");
         app.Open("/account");
         yield return Until(() => Find("Retry") != null);
@@ -2215,13 +2342,16 @@ public class ManagerFlowTests
         Press(Find("Stay signed in"));
         Assert.IsFalse(offline.Calls.Any(c => c.StartsWith("DELETE ")));
         yield return OpenLineup();
-        Assert.AreEqual(2, root.Q<DropdownField>("slot-2").index);
+        Assert.AreEqual(2, root.Q<LineupSlot>("slot-2").Index);
         app.Open("/account");
         yield return Until(() => Find("Retry") != null);
         Press(Find("Sign out"));
         Press(Find("Sign out", AppDialog.Host));
         yield return Until(() => root.Q<SignInPage>() != null);
         Assert.AreEqual(1, offline.Calls.Count(c => c == "DELETE /sessions/current"));
+        var memory = (System.Collections.IDictionary)typeof(P11App).GetField("destinations",
+            BindingFlags.NonPublic | BindingFlags.Instance).GetValue(app);
+        Assert.IsEmpty(memory);
         Assert.IsFalse(offline.Calls.Any(c => c.StartsWith("PUT ")));
     }
 

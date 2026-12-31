@@ -64,6 +64,8 @@ public sealed class ClubsPage : VisualElement, IReloads
     readonly P11App app;
     readonly P11Rest api;
     readonly Loaded<List<ClubOut>> loaded;
+    readonly PagePosition position = new();
+    bool activityOpen;
 
     public ClubsPage(P11App app)
     {
@@ -139,7 +141,7 @@ public sealed class ClubsPage : VisualElement, IReloads
             return ClubHome.Welcome(app, purchase);
         }
         if (clubs.Count == 1 && clubs[0].Teams?.Count > 0)
-            return ClubHome.Dashboard(app, clubs[0], Reload);
+            return ClubHome.Dashboard(app, clubs[0], Reload, position.Page(), activityOpen, open => activityOpen = open);
 
         var page = Kit.Page();
         page.AddToClassList("clubs-page");

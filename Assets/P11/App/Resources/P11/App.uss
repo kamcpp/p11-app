@@ -515,8 +515,6 @@ TextField { margin: 0; }
 .small .topbar { padding: 0 4px; }
 .small .topbar .mark { display: none; }
 .small .dock .nav-label { font-size: 10px; }
-.with-dock .topbar.has-notice .club-tool, .with-dock .topbar.has-notice #header-account,
-.with-dock .topbar.has-notice #top-tokens { display: none; }
 
 /* Keep Play in the header so the pitch and sticky actions stay clear. */
 .topbar > #float-play { display: none; }

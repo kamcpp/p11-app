@@ -8,6 +8,7 @@ using UnityEngine.UIElements;
 
 public sealed class InvitationsPage : VisualElement, IReloads
 {
+    readonly PagePosition position = new();
     readonly P11Rest api;
     readonly P11App app;
     readonly Loaded<List<OwnTeam>> loaded;
@@ -36,7 +37,7 @@ public sealed class InvitationsPage : VisualElement, IReloads
 
     VisualElement Build(List<OwnTeam> teams)
     {
-        var page = Kit.Page();
+        var page = position.Page();
         page.AddToClassList("invitation-page");
         if (teams.Count == 0)
         {

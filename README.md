@@ -30,6 +30,9 @@ The signed-in `AppFrame` keeps five destinations on both the desktop rail and th
 at 1,040 layout points or less. Home shows the current fixture, team shortcuts and
 outstanding decisions. Club activity expands to show the last result, cups and friendlies.
 The header keeps the club name, Watch, Play, Wallet, notifications and Account in reach.
+Feedback uses one row below the header. The bell retains the full text.
+Switching destinations restores the previous task. Tap the active destination again to
+open its root. Explicit links still open their requested route. Signing out clears this state.
 On a phone, Play opens a choice between inviting another team and playing a bot.
 The Wallet icon opens personal and club balances directly. Larger headers also show
 a token total that opens the breakdown. On phones, expand Move Tokens or Invest to
@@ -51,13 +54,16 @@ Android Back closes the current dialog, menu or viewer before returning to the p
   Arrange a friendly and Check fixtures stay available even when the inbox is empty.
   Watch opens to All. Mine combines with the selected match type.
 - Competitions opens the club country's league and includes a Cups tab. Managers can
-  still browse standings by country through the selector.
+  browse other countries without changing their club. Standings link to club fixtures
+  and league-filtered Watch. Missing standings do not confirm a team's placement.
 - Market groups Browse, Signings, Offers and Listings. Home highlights the first open
   bid it finds. Received shows pending bids as each listing loads. Sent shows receipts
   from this sign-in. Up to three listing reads run concurrently. Home can stop after
   the first bid on accounts with more than six listings. A number appears only after every relevant
   listing was checked and the response fell below the service limit of 200. An
   exclamation mark indicates a pending bid whose total is unavailable.
+  Choose player in Listings to select an eligible squad member. The shared sale and
+  loan forms estimate the fee and net proceeds at the asking price.
 
 Opening Watch in the header keeps the previous page mounted. Use Back to return to the
 same draft, filters and scroll position. Selecting another destination leaves that preview.
@@ -157,7 +163,9 @@ Keep the source framing when replacing those textures. Fields, labels, scores, t
 and actions are UI Toolkit elements. Watch keeps focus on a match by ID across refreshes.
 Use `Kit.Scroll()` for an inner panel and `Kit.Page()` for a scrolling page.
 
-Tactics uses the configured formation and slot IDs. Each shirt is a native dropdown.
+Tactics uses the configured formation and slot IDs. Each shirt opens a player picker
+with separate bench and starter lists. Changed roles and players are marked on the pitch.
+Vacancies remain visible and can be saved as part of a partial lineup.
 The profile diagram and its grouped bars follow the ability configuration order.
 When reviewing the layout, include a five-player line, duplicate player names, long club
 names and a full set of 25 ratings.

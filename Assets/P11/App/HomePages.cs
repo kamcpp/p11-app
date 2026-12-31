@@ -289,33 +289,38 @@ public sealed class WalletPage : VisualElement, IReloads
 }
 
 /// <summary>Leagues and Cups: a country's levels and their standings, the cups and entering one.</summary>
-public sealed class LeaguesPage : VisualElement
+public sealed class LeaguesPage : VisualElement, IReloads
 {
+    readonly PagePosition position = new();
     readonly P11Rest api;
     readonly Loaded<(List<CountryOut> countries, List<CupOut> cups, List<ClubOut> clubs)> loaded;
     string country;
 
     bool showCups;
     string homeCountry;
+    readonly P11App app;
 
     public LeaguesPage(P11App app, string initialCountry = null, bool cups = false)
     {
+        this.app = app;
         country = homeCountry = initialCountry;
         showCups = cups;
         api = app.Session.Api;
         style.flexGrow = 1;
         loaded = new Loaded<(List<CountryOut>, List<CupOut>, List<ClubOut>)>(async () =>
         {
-            return (await api.Countries() ?? new List<CountryOut>(), await api.Cups() ?? new List<CupOut>(), await api.MyClubs() ?? new List<ClubOut>());
+            return (await api.Countries() ?? throw new InvalidOperationException("Countries unavailable."),
+                await api.Cups() ?? new List<CupOut>(),
+                await api.MyClubs() ?? throw new InvalidOperationException("Club details unavailable."));
         }, Build, "Loading the leagues and cups…");
         Add(loaded);
     }
 
-    void Reload() => loaded.Reload();
+    public void Reload() => loaded.Reload();
 
     VisualElement Build((List<CountryOut> countries, List<CupOut> cups, List<ClubOut> clubs) d)
     {
-        var page = Kit.Page();
+        var page = position.Page();
         page.AddToClassList("leagues-page");
         var head = Head.Of("Competitions", Reload);
         head.AddToClassList("league-head");
@@ -327,6 +332,8 @@ public sealed class LeaguesPage : VisualElement
         var labels = d.countries.Select(c => $"{c.Name}: {Countries.Count(c.Levels ?? 0, "level")}, {Countries.Count(c.Teams ?? 0, "Team")}").ToList();
         // the first Club's country's League, until another is chosen (P11 todo 2.15)
         country ??= HomeCountry(d.clubs, d.countries);
+        string CountryName(string code) => d.countries.FirstOrDefault(c => c.Country == code)?.Name ?? Countries.Name(code);
+        bool hasHome = !string.IsNullOrEmpty(homeCountry) && clubTeams.Count > 0;
         var pick = new DropdownField(labels, d.countries.FindIndex(c => c.Country == country));
         pick.AddToClassList("form-field");
         pick.AddToClassList("country-selector");
@@ -348,15 +355,15 @@ public sealed class LeaguesPage : VisualElement
         var cupSection = SportsUI.Group("cup-section", Kit.Heading("Cups"), cupList);
         var league = new VisualElement();
         var tabs = SportsUI.Group("tabs");
-        tabs.Add(Kit.Tab("My league", () =>
+        void ReturnHome()
         {
-            if (homeCountry != null && country != homeCountry)
-            {
-                pick.SetValueWithoutNotify(labels.ElementAtOrDefault(d.countries.FindIndex(c => c.Country == homeCountry)));
-                Show(homeCountry);
-            }
-            Select(false);
-        }));
+            int home = d.countries.FindIndex(c => c.Country == homeCountry);
+            pick.SetValueWithoutNotify(home < 0 ? null : labels[home]);
+            Show(homeCountry);
+        }
+        Button leagueTab = null;
+        leagueTab = Kit.Tab(hasHome && country == homeCountry ? "My league" : "Standings", () => Select(false));
+        tabs.Add(leagueTab);
         tabs.Add(Kit.Tab("Cups", () => Select(true)));
         page.Add(tabs);
         void Select(bool cups)
@@ -366,13 +373,49 @@ public sealed class LeaguesPage : VisualElement
             tabs[1].EnableInClassList("on", cups);
             league.style.display = picker.style.display = cups ? DisplayStyle.None : DisplayStyle.Flex;
             cupSection.style.display = cups ? DisplayStyle.Flex : DisplayStyle.None;
-            if (!cups && country != null && league.childCount == 0) Show(country);
+            if (cups || league.childCount > 0) return;
+            if (!string.IsNullOrEmpty(country)) Show(country);
+            else league.Add(Kit.Text(labels.Count == 0 ? "No league tables available." :
+                "Choose a country to browse its standings.", "empty"));
         }
         void Show(string code)
         {
             country = code;
             league.Clear();
-            league.Add(new Loaded<List<LevelOut>>(async () => await api.CountryLeague(code) ?? new List<LevelOut>(), levels => Levels(code, levels, clubTeams), "Loading the league…"));
+            bool home = hasHome && code == homeCountry;
+            leagueTab.text = home ? "My league" : "Standings";
+            if (!home && hasHome)
+                league.Add(Kit.Link($"‹  My league · {CountryName(homeCountry)}", ReturnHome));
+            var routes = SportsUI.Group("league-actions");
+            if (clubTeams.Count > 0) routes.Add(Kit.Link("Club fixtures", () =>
+            {
+                if (clubTeams.Count == 1) app.ShowPage(8, new TeamPage(app, clubTeams.First(), 2, fromHome: true,
+                    homeClub: d.clubs.First(c => c.Teams?.Count > 0)));
+                else app.Open("/matches");
+            }));
+            routes.Add(Kit.Link(home ? "Watch our league" : "Watch leagues", () => app.WatchLeague(home)));
+            league.Add(routes);
+            string name = CountryName(code);
+            async Task<List<LevelOut>> Read()
+            {
+                try { return await api.CountryLeague(code) ?? throw new InvalidOperationException("Standings unavailable."); }
+                catch (P11.Protocol.ApiException e) when (e.Status == 404)
+                {
+                    throw new InvalidOperationException($"{name} · No league available yet.");
+                }
+            }
+            league.Add(new Loaded<List<LevelOut>>(Read, levels =>
+            {
+                var result = Levels(code, levels, clubTeams);
+                var rows = levels.SelectMany(l => l.Standings ?? new List<StandingRow>()).ToList();
+                string message = rows.Count == 0 ? $"{name} · No standings published yet." :
+                    home && !rows.Any(r => clubTeams.Contains(r.TeamId)) ?
+                    $"{name} · Your team isn’t in the published standings. Placement is unconfirmed." : null;
+                if (message != null)
+                    result.Insert(0, SportsUI.Group("league-empty", Kit.Text(message, "league-summary"),
+                        Kit.Link("Refresh standings", () => Show(code))));
+                return result;
+            }, "Loading the league…", $"{name} · Couldn’t load standings."));
         }
         pick.RegisterValueChangedCallback(e =>
         {
@@ -559,6 +602,56 @@ public sealed class LeaguesPage : VisualElement
     }
 }
 
+internal static class ListingTerms
+{
+    internal static long Fee(long price, bool loan) => price / (loan ? 10 : 20);
+
+    internal static string Estimate(long price, bool loan)
+    {
+        long fee = Fee(price, loan);
+        return $"Estimated fee · {Fmt.Tokens(fee)}\nClub receives about {Fmt.Tokens(price - fee)}";
+    }
+
+    internal static VisualElement Actions(P11Rest api, Func<PlayerOut> player, Action done = null)
+    {
+        var row = Kit.Row(Kit.Button("List for sale", () => List(api, player(), false, done)),
+            Kit.Button("List for loan", () => List(api, player(), true, done), outline: true));
+        row.AddToClassList("listing-actions");
+        return row;
+    }
+
+    static void List(P11Rest api, PlayerOut p, bool loan, Action done)
+    {
+        var price = Kit.Field("Price in Tokens", "1000", number: true);
+        var days = Kit.Field("Days (1 to 365)", "30", number: true);
+        var priceError = Kit.InputError();
+        var daysError = Kit.InputError();
+        var preview = Kit.Text("", "league-summary");
+        preview.name = "listing-proceeds";
+        var fields = new List<VisualElement>
+        {
+            Kit.Text($"{p.FirstName} {p.LastName} · Estimated {(loan ? "10%" : "5%")} fee if accepted at this price.", "wrap"),
+            price, priceError
+        };
+        if (loan) { fields.Add(days); fields.Add(daysError); }
+        fields.Add(preview);
+        long? Asking() => Kit.Whole(price.value, 1, 10000000);
+        long? Duration() => loan ? Kit.Whole(days.value, 1, 365) : null;
+        bool Valid()
+        {
+            var amount = Asking();
+            preview.text = amount is long priceValue ? Estimate(priceValue, loan) : "";
+            preview.style.display = amount.HasValue ? DisplayStyle.Flex : DisplayStyle.None;
+            Kit.Feedback(priceError, amount == null ? "Enter 1 to 10 million Tokens using digits only." : null);
+            Kit.Feedback(daysError, loan && Duration() == null ? "Enter 1 to 365 whole days." : null);
+            return Asking() != null && (!loan || Duration() != null);
+        }
+        string title = loan ? "List for loan" : "List for sale";
+        FormDialog.Show(title, fields, title, async () => await api.CreateListing(new ListingIn
+            { Kind = loan ? "loan" : "sale", PlayerId = p.Id, Price = Asking(), LoanDays = Duration() }), api, onDone: done, valid: Valid);
+    }
+}
+
 // The listing endpoint is capped at 200. Only a complete round of seller reads can establish a total.
 internal static class MarketInbox
 {
@@ -599,8 +692,9 @@ internal static class MarketInbox
 }
 
 /// <summary>The Market: the listings, making an offer, withdrawing one's own, the offers on one's listings.</summary>
-public sealed class MarketPage : VisualElement
+public sealed class MarketPage : VisualElement, IReloads
 {
+    readonly PagePosition position = new();
     readonly P11Rest api;
     readonly Loaded<(List<ListingOut> listings, List<ClubOut> clubs)> loaded;
 
@@ -608,6 +702,8 @@ public sealed class MarketPage : VisualElement
     readonly P11App app;
     readonly string selectedListing;
     bool showSent, refreshInbox;
+    string listingTeam, listingPlayer;
+    readonly Dictionary<string, bool> expandedOffers = new();
     readonly Dictionary<string, Task<string>> buyers = new();
     readonly System.Threading.SemaphoreSlim buyerReads = new(3);
 
@@ -630,7 +726,7 @@ public sealed class MarketPage : VisualElement
         Add(loaded);
     }
 
-    void Reload()
+    public void Reload()
     {
         refreshInbox = true;
         buyers.Clear();
@@ -650,7 +746,7 @@ public sealed class MarketPage : VisualElement
     VisualElement Build((List<ListingOut> listings, List<ClubOut> clubs) d)
     {
         var mine = new HashSet<string>(d.clubs.Select(c => c.Id));
-        var page = Kit.Page();
+        var page = position.Page();
         page.Add(Head.Of("Market", Reload));
         var tabs = SportsUI.Group("tabs");
         tabs.AddToClassList("market-tabs");
@@ -774,7 +870,8 @@ public sealed class MarketPage : VisualElement
                 if (list.Count == 0) return;
                 var sorted = list.OrderByDescending(o => o.Status == "open").ThenByDescending(o => o.Price).ToList();
                 int open = sorted.Count(o => o.Status == "open");
-                var fold = new Foldout { value = open > 0 };
+                var fold = new Foldout { value = expandedOffers.TryGetValue(listing.Id, out bool expanded) ? expanded : open > 0 };
+                fold.RegisterValueChangedCallback(e => expandedOffers[listing.Id] = e.newValue);
                 fold.AddToClassList("offers");
                 fold.text = open == 0 ? $"{listing.PlayerName} · Past offers" :
                     $"{listing.PlayerName} · {AskingPrice(sorted[0].Price)}" + (open > 1 ? $" · {open} bids" : "");
@@ -847,9 +944,22 @@ public sealed class MarketPage : VisualElement
             }
             if (index == 3 && sales.childCount == 0)
             {
-                foreach (var l in d.listings.Where(l => mine.Contains(l.SellerClubId)))
+                if (d.listings.Count >= MarketInbox.ListingLimit)
+                    sales.Add(Kit.Text("Only the latest market listings are shown.", "receipt-hint"));
+                else if (incoming.Count == 0) sales.Add(Kit.Text("No active listings.", "empty"));
+                sales.Add(ChoosePlayer(d.clubs, incoming, () =>
+                {
+                    listingTeam = listingPlayer = null;
+                    page.scrollOffset = Vector2.zero;
+                    Reload();
+                }));
+                if (incoming.Count > 0) sales.Add(Kit.Link("Review offers  ›", () => JumpToInbox(false)));
+                foreach (var l in d.listings.Where(l => mine.Contains(l.SellerClubId) && l.Status == "open"))
+                {
                     sales.Add(Listing(l, d.clubs, true));
-                if (sales.childCount == 0) sales.Add(Kit.Text("List a player from their Squad profile.", "empty"));
+                    if (l.Price is long amount && amount > 0)
+                        sales.Add(Kit.Text(ListingTerms.Estimate(amount, l.Kind == "loan"), "league-summary"));
+                }
             }
         }
         foreach (var label in new[] { "Browse", "Signings", "Offers", "Listings" })
@@ -873,6 +983,61 @@ public sealed class MarketPage : VisualElement
         Signal();
         Select(section);
         return page;
+    }
+
+    VisualElement ChoosePlayer(List<ClubOut> clubs, List<ListingOut> active, Action listed)
+    {
+        var teams = clubs.SelectMany(c => (c.Teams ?? new List<TeamSummary>())
+            .Select(t => (club: c, team: t))).ToList();
+        if (teams.Count == 0) return Kit.Link("Set up your squad on Home", () => app.Open("/clubs"));
+        var existing = new HashSet<string>(active.Select(l => l.PlayerId));
+        var editor = SportsUI.Group("listing-editor");
+        Button choose = null;
+        void Close()
+        {
+            listingTeam = listingPlayer = null;
+            editor.Clear();
+            choose.style.display = DisplayStyle.Flex;
+            choose.Focus();
+        }
+        void Start()
+        {
+            choose.style.display = DisplayStyle.None;
+            var cancel = Kit.Link("Cancel", Close);
+            editor.Add(SportsUI.Group("slot-summary", Kit.Text("Choose player", "slot-current"), cancel));
+            var selection = new VisualElement();
+            void Squad(int at)
+            {
+                var (club, team) = teams[at];
+                listingTeam = team.Id;
+                selection.Clear();
+                selection.Add(new Loaded<List<PlayerOut>>(async () => await api.TeamPlayers(team.Id)
+                    ?? throw new InvalidOperationException("Squad unavailable."), players =>
+                {
+                    var eligible = players.Where(p => !string.IsNullOrEmpty(p.Id) && p.ClubId == club.Id &&
+                        p.OnLoanTo == null && !existing.Contains(p.Id)).ToList();
+                    if (eligible.Count == 0) return Kit.Text("No eligible players. Check active listings and loans.", "empty");
+                    var pick = new DropdownField(eligible.Select((p, i) =>
+                        $"{i + 1}. {p.FirstName} {p.LastName} · {P11.Protocol.Positions.Of(p.RoleId).code} #{p.ShirtNumber}").ToList(),
+                        Math.Max(0, eligible.FindIndex(p => p.Id == listingPlayer))) { name = "listing-player" };
+                    pick.RegisterValueChangedCallback(_ => listingPlayer = eligible[pick.index].Id);
+                    return SportsUI.Group("listing-terms", pick, ListingTerms.Actions(api, () => eligible[pick.index], listed));
+                }, "Checking your squad…"));
+            }
+            int initial = Math.Max(0, teams.FindIndex(t => t.team.Id == listingTeam));
+            if (teams.Count > 1)
+            {
+                var team = new DropdownField(teams.Select((t, i) => $"{i + 1}. {t.club.Name} · {t.team.Name}").ToList(), initial);
+                team.RegisterValueChangedCallback(_ => { listingPlayer = null; Squad(team.index); });
+                editor.Add(team);
+            }
+            editor.Add(selection);
+            Squad(initial);
+            if (cancel.panel != null) cancel.Focus();
+        }
+        choose = Kit.Button("Choose player", Start);
+        if (listingTeam != null) Start();
+        return SportsUI.Group("listing-start", choose, editor);
     }
 
     VisualElement Listing(ListingOut listing, List<ClubOut> clubs, bool own)
@@ -941,7 +1106,7 @@ public sealed class MarketPage : VisualElement
                 });
             string status = o.Status;
             if (o.Status == "open" && o.Price is long amountOffered && amountOffered > 0)
-                status = $"After estimated fee · {Fmt.Tokens(amountOffered - amountOffered / (listing.Kind == "loan" ? 10 : 20))}";
+                status = $"After estimated fee · {Fmt.Tokens(amountOffered - ListingTerms.Fee(amountOffered, listing.Kind == "loan"))}";
             text.Add(Kit.Text(status, "muted"));
             row.Add(text);
             var offer = o;
@@ -952,7 +1117,7 @@ public sealed class MarketPage : VisualElement
                 string proceeds = "";
                 if (o.Price is long amount && amount > 0)
                 {
-                    long fee = amount / (loan ? 10 : 20);
+                    long fee = ListingTerms.Fee(amount, loan);
                     proceeds = $"\nEstimated fee · {Fmt.Tokens(fee)}\nYour club receives about {Fmt.Tokens(amount - fee)}.";
                 }
                 var accept = Kit.Destructive("Accept", loan ? "Accept this loan?" : "Sell this player?",

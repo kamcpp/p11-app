@@ -331,7 +331,7 @@ Toggle:checked .unity-toggle__checkmark { -unity-background-image-tint-color: va
 .phone .dialog-small .dialog-actions .button { padding-right: 26px; }
 
 /* Only the current banner is visible. The bell retains the complete history and text. */
-.notice-slot { flex: 1; min-width: 0; align-items: flex-end; justify-content: center; }
+.notice-slot { flex-shrink: 0; min-width: 0; align-items: flex-end; justify-content: center; }
 .notice-slot .notice-cards {
     position: relative; left: auto; top: auto; right: auto; width: 100%; max-width: 560px;
 }
@@ -341,10 +341,9 @@ Toggle:checked .unity-toggle__checkmark { -unity-background-image-tint-color: va
 .notice-slot .notice-text, .over-match .notice-text {
     min-width: 0; white-space: normal; font-size: 14px;
 }
-/* a long one makes the bar higher while it shows, never cut (P11 todo 2.32c) */
-.frame .topbar.has-notice { height: auto; min-height: 64px; }
-.frame.with-dock .topbar.has-notice { min-height: 52px; }
-.with-dock .topbar.has-notice .wordmark, .with-dock .topbar.has-notice .mark, .with-dock .topbar.has-notice .user { display: none; }
+/* Reserve just one row for transient feedback. Full messages remain in Notifications. */
+.notice-slot .notice-card { height: 48px; }
+.notice-slot .notice-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dialog.short-finder .dialog-head, .short-finder .finder-tags { margin: 0; }
 .short-finder .form-field { flex-direction: row; align-items: center; margin-bottom: 6px; }
 .short-finder .form-field > Label { width: 156px; margin: 0; padding: 0; }
@@ -363,9 +362,7 @@ Toggle:checked .unity-toggle__checkmark { -unity-background-image-tint-color: va
 .top-tokens .icon { -unity-background-image-tint-color: var(--lavender); }
 .top-tokens-number { margin: 0 0 0 7px; padding: 0; color: var(--lavender); font-size: 16px; white-space: nowrap; -unity-font-definition: var(--numeric-font); }
 .slim-rail .topbar .user { max-width: 150px; }
-.slim-rail .topbar.has-notice .wordmark, .slim-rail .topbar.has-notice .user { display: none; }
 .tight-top .topbar .wordmark, .tight-top .topbar .user { display: none; }
-.tight-top .topbar.has-notice .top-tokens { display: none; }
 .narrow .top-tokens { margin: 0; padding: 0 2px; }
 .narrow .top-tokens-number { margin-left: 3px; font-size: 14px; }
 .narrow .topbar .bell { width: var(--target); }

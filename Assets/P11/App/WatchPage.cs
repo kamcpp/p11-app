@@ -28,7 +28,7 @@ public sealed class WatchPage : VisualElement
     IVisualElementScheduledItem typing;
     readonly Action<bool> liveSignal;
 
-    public WatchPage(IWatchApi watch, Action<WatchItem> openMatch, bool browseAll = false, VisualElement navigation = null, Button back = null, Action<bool> liveSignal = null)
+    public WatchPage(IWatchApi watch, Action<WatchItem> openMatch, bool browseAll = false, VisualElement navigation = null, Button back = null, Action<bool> liveSignal = null, bool leagueOnly = false)
     {
         if (browseAll) chip = null;
         this.watch = watch;
@@ -112,7 +112,7 @@ public sealed class WatchPage : VisualElement
             string value = scope == "All" ? null : "mine";
             chips.Add(Kit.Chip(scope, chip == value, () => { chip = value; Reload(); }));
         }
-        kind = new DropdownField(new List<string> { "All match types", "Leagues", "Cups", "Friendlies" }, 0)
+        kind = new DropdownField(new List<string> { "All match types", "Leagues", "Cups", "Friendlies" }, leagueOnly ? Array.IndexOf(Kinds, "league") : 0)
             { name = "watch-kind" };
         kind.AddToClassList("form-field");
         kind.RegisterValueChangedCallback(_ => Reload());

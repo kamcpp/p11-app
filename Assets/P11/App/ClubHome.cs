@@ -67,9 +67,8 @@ static class ClubHome
         return page;
     }
 
-    public static VisualElement Dashboard(P11App app, ClubOut club, Action reload)
+    public static VisualElement Dashboard(P11App app, ClubOut club, Action reload, ScrollView page, bool activityOpen, Action<bool> remember)
     {
-        var page = Kit.Page();
         page.AddToClassList("manager-home");
         var team = club.Teams.FirstOrDefault(t => t.Kind == "main") ?? club.Teams[0];
         var api = app.Session.Api;
@@ -168,9 +167,10 @@ static class ClubHome
             Kit.Text("Results, cups and friendlies", "activity-hint")));
         toggle.Add(P11Icons.Of("down", 18));
         bool expanded = false;
-        toggle.clicked += () =>
+        void Toggle()
         {
             expanded = !expanded;
+            remember(expanded);
             toggle.EnableInClassList("expanded", expanded);
             activity.style.display = expanded ? DisplayStyle.Flex : DisplayStyle.None;
             if (expanded && cups.childCount == 0)
@@ -187,7 +187,9 @@ static class ClubHome
                     return SportsUI.Group("home-cup-details", summary, Kit.Button("Review entry · " + cup.Name, () => LeaguesPage.ShowCupEntry(api, cup,
                         new List<(ClubOut, TeamSummary)> { (club, team) }, reload), outline: true));
                 }, "Checking cups…"));
-        };
+        }
+        toggle.clicked += Toggle;
+        if (activityOpen) Toggle();
         var side = SportsUI.Group("home-side", attention, toggle, activity);
         page.Add(SportsUI.Split(main, side, 55, 730));
 
