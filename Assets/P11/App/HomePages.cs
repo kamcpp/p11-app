@@ -214,6 +214,8 @@ public sealed class LeaguesPage : VisualElement
         head.AddToClassList("league-head");
         page.Add(head);
         var labels = d.countries.Select(c => $"{c.Name}: {Countries.Count(c.Levels ?? 0, "level")}, {Countries.Count(c.Teams ?? 0, "Team")}").ToList();
+        // the first Club's country's League, until another is chosen (P11 todo 2.15)
+        country ??= HomeCountry(d.clubs, d.countries);
         var pick = new DropdownField(labels, d.countries.FindIndex(c => c.Country == country));
         pick.AddToClassList("form-field");
         pick.AddToClassList("country-selector");
@@ -288,6 +290,13 @@ public sealed class LeaguesPage : VisualElement
             cupList.Add(row);
         }
         return page;
+    }
+
+    /// <summary>The country of the User's first Club, if it has a League; none without a Club.</summary>
+    public static string HomeCountry(List<ClubOut> clubs, List<CountryOut> countries)
+    {
+        string home = clubs.FirstOrDefault()?.Country;
+        return home != null && countries.Any(c => c.Country == home) ? home : null;
     }
 
     static VisualElement Levels(string code, List<LevelOut> levels)

@@ -76,9 +76,8 @@ public sealed class ClubsPage : VisualElement, IReloads
         head.Add(new VisualElement { style = { flexGrow = 1 } });
         var refresh = P11Icons.Action(P11Icons.Refresh, "Refresh", () => Reload());
         head.Add(refresh);
-        var create = Kit.Button("Create Club", () => Create(d.countries, teams, taken));
-        create.SetEnabled(taken.Count < d.countries.Count);
-        head.Add(create);
+        // one Club at most for each User for now, closed only here in the UI (P11 todo 2.15)
+        if (d.clubs.Count == 0) head.Add(Kit.Button("Create Club", () => Create(d.countries, teams, taken)));
         page.Add(head);
         if (d.clubs.Count == 0) page.Add(Kit.Text("No Club yet: create one.", "muted"));
         var cards = new VisualElement();
@@ -237,20 +236,25 @@ public sealed class ClubPage : VisualElement, IReloads
             Kit.Text($"Earned {b?.Earned ?? 0:N0}{separator}Bought {b?.Bought ?? 0:N0}", "muted"));
         funds.EnableInClassList("large-balance", large);
         page.Add(SportsUI.Split(banner, funds, large ? 53 : 62, 500));
-        bool hasYouth = club.Teams?.Any(t => t.Kind == "youth") ?? false;
-        var teamsHead = Kit.Row();
-        teamsHead.AddToClassList("team-creation");
-        teamsHead.Add(Kit.Button("Create Team", () => CreateTeam(club, d.prices, youth: false), outline: true));
-        var youth = Kit.Button("Create youth team", () => CreateTeam(club, d.prices, youth: true), outline: true);
-        youth.SetEnabled(!hasYouth);
-        teamsHead.Add(youth);
-        page.Add(SportsUI.Group("team-overview", Kit.Heading("Teams"), teamsHead));
+        page.Add(SportsUI.Group("team-overview", Kit.Heading("Teams"),
+            Creation(club, youth => CreateTeam(club, d.prices, youth))));
         var cards = new VisualElement();
         SportsUI.Columns(cards, 2, 322);
         foreach (var t in club.Teams ?? new List<TeamSummary>()) cards.Add(TeamCard(t, club, () => app.Open($"/teams/{t.Id}")));
         page.Add(cards);
         page.Add(Offers(club, d.offers, d.prices));
         return page;
+    }
+
+    /// <summary>The Teams a Club can still create, one main and one youth team at most (P11 todo 2.15).</summary>
+    public static VisualElement Creation(ClubOut club, Action<bool> create)
+    {
+        var row = Kit.Row();
+        row.AddToClassList("team-creation");
+        bool Has(string kind) => club.Teams?.Any(t => t.Kind == kind) == true;
+        if (!Has("main")) row.Add(Kit.Button("Create Team", () => create(false), outline: true));
+        if (!Has("youth")) row.Add(Kit.Button("Create youth team", () => create(true), outline: true));
+        return row;
     }
 
     /// <summary>A Team as a card: its name and kind, its Players, and Manage Team.</summary>

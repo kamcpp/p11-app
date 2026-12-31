@@ -132,6 +132,28 @@ public class ComponentStateTests
         return frame;
     }
 
+    [TestCase("main,youth", "")]
+    [TestCase("main", "Create youth team")]
+    [TestCase("youth", "Create Team")]
+    [TestCase("", "Create Team,Create youth team")]
+    public void AClubOffersOnlyTheTeamsItDoesNotHave(string has, string offered)
+    {
+        // P11 todo 2.15
+        var club = new Rest.ClubOut { Teams = has.Split(',').Where(k => k.Length > 0).Select(k => new Rest.TeamSummary { Kind = k }).ToList() };
+        Assert.AreEqual(offered, string.Join(",", ClubPage.Creation(club, _ => { }).Query<Button>().ToList().Select(b => b.text)));
+    }
+
+    [Test]
+    public void TheLeaguesPageOpensAtTheFirstClubsCountry()
+    {
+        // P11 todo 2.15
+        var countries = new List<Rest.CountryOut> { new Rest.CountryOut { Country = "DE" }, new Rest.CountryOut { Country = "NL" } };
+        List<Rest.ClubOut> Clubs(params string[] codes) => codes.Select(c => new Rest.ClubOut { Country = c }).ToList();
+        Assert.AreEqual("NL", LeaguesPage.HomeCountry(Clubs("NL", "DE"), countries));
+        Assert.IsNull(LeaguesPage.HomeCountry(Clubs(), countries));
+        Assert.IsNull(LeaguesPage.HomeCountry(Clubs("FR"), countries), "no League there");
+    }
+
     [UnityTest]
     public IEnumerator TopBarFitsItsFriendliesAndTokensOnEveryWidthAndOpensTheBalances()
     {
