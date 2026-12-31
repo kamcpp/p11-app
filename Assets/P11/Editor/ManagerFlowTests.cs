@@ -639,6 +639,79 @@ public class ManagerFlowTests
     }
 
     [UnityTest]
+    public IEnumerator FriendliesSeparateRepliesFromSentInvitesAndKeepSetupWhenFixturesFail()
+    {
+        SetUpWallet();
+        offline.Replies["GET /fixtures"] = "[{'id':'s','kind':'friendly','status':'invited','home_team_id':'t','away_team_id':'x','away_name':'Hawks'}," +
+            "{'id':'r','kind':'friendly','status':'invited','home_team_id':'y','away_team_id':'t','home_name':'Wolves'}]";
+        app.Open("/invitations");
+        yield return Until(() => Find("Accept") != null);
+        var list = root.Q("invitations");
+        CollectionAssert.AreEqual(new[] { "Received", "Sent" }, list.Query<Label>(className: "heading").ToList().Select(l => l.text));
+        Assert.AreEqual("Friendlies (1)", Find("match-invitations").text);
+        Assert.AreEqual("1 pending", root.Q<Label>(className: "pending-replies").text);
+        Assert.NotNull(Find("Withdraw"));
+        Assert.NotNull(Find("Match settings"));
+        Assert.IsFalse(offline.Calls.Contains("GET /teams/t"));
+        offline.Fail.Add("GET /fixtures");
+        root.Q<InvitationsPage>().Reload();
+        yield return Until(() => Find("Retry") != null);
+        Assert.NotNull(Find("Invite a team"));
+        offline.Fail.Clear();
+        offline.Replies["GET /fixtures"] = "[]";
+        Press(Find("Retry"));
+        yield return Until(() => root.Q(className: "invitation-empty") != null);
+        Assert.AreEqual("Friendlies", Find("match-invitations").text);
+        Press(Find("Play a bot now"));
+        yield return Until(() => Find("payment-submit") != null);
+        Assert.IsTrue(offline.Calls.All(key => key.StartsWith("GET ")));
+    }
+
+    [UnityTest]
+    public IEnumerator FriendliesWithoutATeamOfferClubSetup()
+    {
+        offline.Replies["GET /clubs"] = "[]";
+        app.Open("/invitations");
+        yield return Until(() => Find("Open Home") != null);
+        Assert.IsNull(Find("Invite a team"));
+        Assert.IsNull(Find("Play a bot now"));
+        Assert.IsFalse(offline.Calls.Contains("GET /fixtures"));
+    }
+
+    [UnityTest]
+    public IEnumerator HeaderOpensWalletDirectlyAndReturnsToTheSamePage()
+    {
+        SetUpWallet();
+        app.Open("/invitations");
+        yield return Until(() => Find("Invite a team") != null);
+        var origin = root.Q<InvitationsPage>();
+        Press(Find("header-wallet"));
+        yield return Until(() => Find("wallet-move") != null);
+        Assert.IsTrue(Find("header-wallet").ClassListContains("on"));
+        Assert.IsNull(root.Q(className: "token-all"));
+        Assert.AreEqual("All funds · 3,750", root.Q<Label>(className: "wallet-combined").text);
+        var field = root.Q<TextField>("transfer-amount");
+        var form = root.Q(className: "wallet-transfers");
+        yield return Until(() => form.resolvedStyle.display == DisplayStyle.None);
+        Press(Find("wallet-move"));
+        yield return Until(() => form.resolvedStyle.display == DisplayStyle.Flex);
+        field.value = "42";
+        Press(Find("wallet-move"));
+        Press(Find("wallet-move"));
+        Assert.AreEqual("42", field.value);
+        Press(Find("‹  Back to Friendlies"));
+        Assert.AreSame(origin, root.Q<InvitationsPage>());
+        Press(Find("header-watch"));
+        yield return Until(() => root.Q<WatchPage>() != null);
+        Press(Find("header-wallet"));
+        yield return Until(() => Find("wallet-move") != null);
+        Assert.IsTrue(app.GoBack());
+        Assert.AreSame(origin, root.Q<InvitationsPage>());
+        Assert.AreNotEqual(Visibility.Hidden, origin.style.visibility.value);
+        Assert.IsTrue(offline.Calls.All(key => key.StartsWith("GET ")));
+    }
+
+    [UnityTest]
     public IEnumerator JevChangesOnlyMySideAndARejectedSettingCannotAcceptTheMatch()
     {
         offline.Replies["GET /clubs"] = "[" + offline.Replies["GET /clubs/c"] + "]";
@@ -648,6 +721,8 @@ public class ManagerFlowTests
         offline.Fail.Add(setting);
         app.Open("/invitations");
         yield return Until(() => Find("Accept") != null);
+        Press(Find("friendly-f"));
+        yield return Until(() => Find("Accept").worldBound.height > 0);
         Press(Find("Accept"));
         var toggle = AppDialog.Host.Q<Toggle>("friendly-jev");
         Assert.IsFalse(toggle.value);
@@ -909,7 +984,9 @@ public class ManagerFlowTests
         SetUpWallet();
         app.Open("/wallet");
         yield return Until(() => Find("Invest") != null);
+        Press(Find("wallet-invest"));
         var euros = root.Q<TextField>("euros");
+        Press(Find("wallet-move"));
         var tokens = root.Q<TextField>("transfer-amount");
         foreach (string value in new[] { "10.5", "-10", "10,5", "1e2", "+50", "5 0", "0", "9223372036854775808" })
         {
@@ -942,6 +1019,7 @@ public class ManagerFlowTests
         app.Open("/wallet");
         yield return Until(() => Find("Review transfer") != null);
         Assert.IsNull(root.Q<DropdownField>("transfer-club"));
+        Press(Find("wallet-move"));
         var tokens = root.Q<TextField>("transfer-amount");
         tokens.value = "600";
         root.Q<DropdownField>("transfer-type").index = 1;
@@ -957,7 +1035,7 @@ public class ManagerFlowTests
         yield return Until(() => Find("Review transfer") != null);
         Assert.IsFalse(offline.Calls.Contains("POST /transfers"));
         Press(Find("Review transfer"));
-        Press(Find("Move Tokens"));
+        Press(Find("Move Tokens", AppDialog.Host));
         yield return Until(() => offline.Bodies.ContainsKey("POST /transfers") && root.Q<TextField>("transfer-amount")?.value == "");
         var sent = Newtonsoft.Json.Linq.JObject.Parse(offline.Bodies["POST /transfers"]);
         Assert.AreEqual("wallet", (string)sent["to"]);
@@ -979,9 +1057,10 @@ public class ManagerFlowTests
         Press(Find("Keep plan"));
         yield return Until(() => Find("Stop monthly") != null);
         Assert.IsFalse(offline.Calls.Any(c => c.StartsWith("DELETE ")));
+        Press(Find("wallet-move"));
         root.Q<TextField>("transfer-amount").value = "10";
         Press(Find("Review transfer"));
-        Press(Find("Move Tokens"));
+        Press(Find("Move Tokens", AppDialog.Host));
         yield return Until(() => Find("Refresh balances") != null);
         Assert.IsFalse(root.Q<TextField>("transfer-amount").enabledInHierarchy);
         Press(Find("Refresh balances"));
@@ -1022,6 +1101,7 @@ public class ManagerFlowTests
         offline.Replies[plan] = "{'status':'pending','amount_eur':25}";
         app.Open("/wallet");
         yield return Until(() => Find("Invest") != null);
+        Press(Find("wallet-invest"));
         var euros = root.Q<TextField>("euros");
         euros.value = "5";
         Press(Find("Invest"));
@@ -1030,6 +1110,7 @@ public class ManagerFlowTests
         yield return Until(() => offline.Calls.Contains("POST /investments/fake-pay") && euros.panel == null);
         Assert.AreEqual(5L, (long)Newtonsoft.Json.Linq.JObject.Parse(offline.Bodies[checkout])["amount_eur"]);
         Assert.IsFalse(offline.Calls.Contains(plan));
+        Press(Find("wallet-invest"));
         root.Q<TextField>("euros").value = "25";
         Press(Find("Set as monthly"));
         Press(Find("Start monthly"));
@@ -1651,6 +1732,7 @@ public class ManagerFlowTests
         Assert.IsNull(Find("Invest"));
         Press(Find("Stop monthly"));
         Press(Find("Keep plan"));
+        Press(Find("wallet-move"));
         var field = root.Q<TextField>("transfer-amount");
         field.value = "25";
         Assert.IsTrue(Find("Review transfer").enabledSelf);
@@ -1679,6 +1761,7 @@ public class ManagerFlowTests
         offline.Replies["GET /wallet"] = valid.Replace("'total':750,", "");
         Press(Find("Retry"));
         yield return Until(() => Find("Review transfer") != null);
+        Press(Find("wallet-move"));
         root.Q<TextField>("transfer-amount").value = "10";
         Assert.IsFalse(Find("Review transfer").enabledSelf);
         Assert.IsTrue(root.Query<Label>().ToList().Any(l => l.text == "Balance unavailable"));
@@ -1696,13 +1779,14 @@ public class ManagerFlowTests
         SetUpWallet();
         app.Open("/wallet");
         yield return Until(() => Find("Review transfer") != null);
+        Press(Find("wallet-move"));
         var original = root.Q<TextField>("transfer-amount");
         original.value = "100";
         root.Q<DropdownField>("transfer-type").index = 1;
         root.Q<DropdownField>("transfer-direction").index = 1;
         Press(Find("Review transfer"));
         offline.Replies["GET /wallet"] = offline.Replies["GET /wallet"].Replace("3000", "3100").Replace("2500", "2600");
-        Press(Find("Move Tokens"));
+        Press(Find("Move Tokens", AppDialog.Host));
         yield return Until(() => root.Q<TextField>("transfer-amount")?.value == "100" &&
             original != root.Q<TextField>("transfer-amount"));
         Assert.AreEqual(1, root.Q<DropdownField>("transfer-direction").index);
@@ -1712,7 +1796,7 @@ public class ManagerFlowTests
         Press(Find("Review transfer"));
         StringAssert.Contains("3,200 Tokens", root.Q<ConfirmDialog>().Q<Label>(className: "muted").text);
         offline.Fail.Add("GET /wallet");
-        Press(Find("Move Tokens"));
+        Press(Find("Move Tokens", AppDialog.Host));
         yield return Until(() => root.Query<Label>().ToList().Any(l => l.text?.Contains("No transfer was sent") == true)
             && Find("Review transfer")?.enabledInHierarchy == true);
         Assert.IsFalse(offline.Calls.Contains("POST /transfers"));

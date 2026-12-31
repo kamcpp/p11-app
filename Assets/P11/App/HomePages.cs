@@ -116,9 +116,11 @@ public sealed class WalletPage : VisualElement, IReloads
     readonly P11Rest api;
     WalletActions.TransferReview pendingReview;
     readonly Loaded<(WalletOut w, List<ClubOut> clubs)> loaded;
-    public WalletPage(P11App app)
+    readonly Label combined = Kit.Text("", "wallet-combined");
+    public WalletPage(P11App app, string previous = "Home")
     {
         api = app.Session.Api;
+        Add(SportsUI.Group("wallet-back", Kit.Link("‹  Back to " + previous, () => app.GoBack()), combined));
         style.flexGrow = 1;
         loaded = new Loaded<(WalletOut, List<ClubOut>)>(async () =>
         {
@@ -139,6 +141,7 @@ public sealed class WalletPage : VisualElement, IReloads
     public void Reload()
     {
         // Keep the current view visible during refresh without allowing another submission from it.
+        combined.text = "";
         loaded.Q(className: "wallet-page")?.SetEnabled(false);
         loaded.Reload();
     }
@@ -189,22 +192,25 @@ public sealed class WalletPage : VisualElement, IReloads
         page.AddToClassList("wallet-page");
         page.RegisterCallbackOnce<AttachToPanelEvent>(_ => page.GetFirstAncestorOfType<AppFrame>()?.ShowTotal(d.w));
         page.Add(Head.Of("Wallet", Reload));
-        var total = Balance("Wallet", d.w?.Wallet, wallet: true);
+        combined.text = AppFrame.Total(d.w) is long sum && d.w.Clubs?.Count > 0 ? $"All funds · {sum:N0}" : "";
+        var total = Balance("Personal Wallet", d.w.Wallet, wallet: true);
         var balances = SportsUI.Group("balances");
         foreach (var b in d.w?.Clubs ?? new List<BalanceOut>())
             balances.Add(Balance(names.TryGetValue(b.ClubId ?? "", out var n) ? n : $"Club {Fmt.Short(b.ClubId)}", b));
         SportsUI.Columns(balances, 2, d.w?.Clubs?.Any(LargeAmount) == true ? 268 : 142, gap: 8);
-        total.style.maxWidth = 540;
-        page.Add(balances.childCount == 0 ? total : SportsUI.Split(total, balances, 39, 530));
+        var summary = SportsUI.Group("wallet-summary", total, balances);
         var investment = SportsUI.Group("investment", Kit.Heading("Invest"));
         var transfers = SportsUI.Group("wallet-transfers");
         var history = SportsUI.Group("wallet-history");
         history.RegisterCallback<GeometryChangedEvent>(e =>
             history.EnableInClassList("wide-ledger", e.newRect.width >= 560));
-        // On short windows, use both columns for actions before the full-width ledger.
-        var controls = d.clubs?.Count == 0 ? investment : SportsUI.Split(investment, transfers, 48, 510);
-        controls.AddToClassList("wallet-controls");
-        page.Add(SportsUI.Split(controls, history, 51, 900));
+        bool canMove = d.clubs?.Count != 0;
+        var move = Disclosure(page, transfers, "wallet-move", "Move Tokens", "Close transfer", primary: true,
+            expanded: pendingReview != null || d.clubs == null);
+        var invest = Disclosure(page, investment, "wallet-invest", "Invest once or monthly", "Close investment", primary: false,
+            expanded: d.w.Plan != null);
+        page.Add(canMove ? SportsUI.Split(summary, move, 50, 780) : summary);
+        page.Add(SportsUI.Split(invest, history, 50, 780));
         investment.Add(new Loaded<PricesOut>(async () =>
         {
             var price = await api.Prices();
@@ -233,6 +239,34 @@ public sealed class WalletPage : VisualElement, IReloads
             ?? throw new InvalidOperationException("Ledger unavailable."), entries => new LedgerList(api, entries, names),
             "Checking recent activity…", "Couldn’t load recent transactions. Your balances are still visible above."));
         return page;
+    }
+
+    // Keep both forms mounted so collapsing, rotating or resizing never clears an amount or a review.
+    static VisualElement Disclosure(ScrollView page, VisualElement form, string name, string title,
+        string close, bool primary, bool expanded)
+    {
+        var toggle = Kit.Button(expanded ? close : title, null, outline: !primary || expanded);
+        toggle.name = name;
+        form.AddToClassList("wallet-form");
+        var block = SportsUI.Group("wallet-task", toggle, form);
+        block.EnableInClassList("expanded", expanded);
+        toggle.clicked += () =>
+        {
+            expanded = !expanded;
+            toggle.text = expanded ? close : title;
+            toggle.EnableInClassList("button", primary && !expanded);
+            toggle.EnableInClassList("button-outline", !primary || expanded);
+            block.EnableInClassList("expanded", expanded);
+            // Wait for the expanded scroll range before bringing the form into view.
+            if (expanded) form.RegisterCallbackOnce<GeometryChangedEvent>(_ =>
+                block.schedule.Execute(() =>
+                {
+                    if (!expanded || block.panel == null) return;
+                    float top = block.worldBound.yMin - page.contentViewport.worldBound.yMin;
+                    page.scrollOffset += new Vector2(0, top);
+                }));
+        };
+        return block;
     }
 
     VisualElement Investment(PlanOut plan, PricesOut pr)

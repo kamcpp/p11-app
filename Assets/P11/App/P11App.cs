@@ -807,6 +807,26 @@ public sealed class P11App : MonoBehaviour
     {
         if (viewerBar.style.display == DisplayStyle.Flex) CloseMatch();
         if (tab == 0 && frame != null) { BrowseMatches(); return; }
+        // Wallet is a detour from the manager's current task. Keep the underlying page and its edits.
+        if (tab == AppFrame.IndexOf("wallet"))
+        {
+            if (frame?.Current is WalletPage wallet) { wallet.Reload(); return; }
+            // Watch may have hidden the task without adding itself to the navigation trail.
+            if (frame?.Selected == 0 && trail.Count > 0 && trail[^1].tab != 0)
+            {
+                frame.Resume(trail[^1].tab);
+                if (frame.Current is WalletPage) return;
+            }
+            string previous = trail.Count == 0 ? "Home" : trail[^1].page switch
+            {
+                TeamPage team => team.Section,
+                PlayerPage => "Player",
+                ClubPage => "Club",
+                _ => AppFrame.Destinations[trail[^1].tab].label
+            };
+            ShowPage(tab, new WalletPage(this, previous));
+            return;
+        }
         trail.Clear();
         if (tab == 7 || tab == 8)
         {
@@ -854,7 +874,6 @@ public sealed class P11App : MonoBehaviour
             0 => new WatchPage(Watch, OpenMatch, browseAll: true, navigation: MatchTabs(0), liveSignal: LiveSignal),
             1 => new InvitationsPage(this),
             2 => new ClubsPage(this),
-            3 => new WalletPage(this),
             4 => new LeaguesPage(this, managerClub?.Country),
             5 => new MarketPage(this),
             _ => new AccountPage(this),

@@ -47,7 +47,7 @@ public sealed class AppFrame : VisualElement
     bool narrow;
     readonly Button bell;
     readonly Label count;
-    readonly Button club, watch, account;
+    readonly Button club, watch, account, wallet;
     readonly Label clubName;
     readonly Label[] invitationBadges, offerBadges;
     readonly VisualElement live;
@@ -81,7 +81,11 @@ public sealed class AppFrame : VisualElement
         }
         Button Tool(string path, string icon, string title)
         {
-            var button = new Button(() => open("/" + path)) { name = "header-" + path, tooltip = title };
+            var button = new Button(() =>
+            {
+                if (path == "wallet" && Current is WalletPage) return;
+                open("/" + path);
+            }) { name = "header-" + path, tooltip = title };
             button.AddToClassList("manager-tool");
             if (icon != null) button.Add(P11Icons.Of(icon, 20));
             header.Add(button);
@@ -107,10 +111,12 @@ public sealed class AppFrame : VisualElement
             PlayAction("Play Friendly", "top-friendly", FriendlyDialogs.Invite, outline: false),
             PlayAction("Play Bot", "top-bot", FriendlyDialogs.PlayBot, outline: true));
         header.Add(play);
-        balance = new Button(ShowTokens) { name = "top-tokens", tooltip = "Tokens · Wallet" };
+        wallet = Tool("wallet", P11Icons.Wallet, "Wallet");
+        wallet.Add(Kit.Text("Wallet", "wallet-label"));
+        balance = new Button(ShowTokens) { name = "top-tokens", tooltip = "All balances" };
         balance.AddToClassList("top-tokens");
         balance.Add(P11Icons.Of("coin", 20));
-        balanceText = Kit.Text("Wallet", "top-tokens-number");
+        balanceText = Kit.Text("Tokens", "top-tokens-number");
         balanceText.pickingMode = PickingMode.Ignore;
         balance.Add(balanceText);
         header.Add(balance);
@@ -148,7 +154,7 @@ public sealed class AppFrame : VisualElement
         floatPlay.Add(PlayAction("Play Bot", "float-bot", FriendlyDialogs.PlayBot, outline: true));
         floatButton = Kit.Button("Play", () => OpenPlay(!floatPlay.ClassListContains("open")), outline: true);
         floatButton.name = "float-play";
-        header.Insert(header.IndexOf(balance), floatButton);
+        header.Insert(header.IndexOf(wallet), floatButton);
         floatPlay.RegisterCallback<NavigationCancelEvent>(e =>
         {
             if (!floatPlay.ClassListContains("open")) return;
@@ -244,20 +250,30 @@ public sealed class AppFrame : VisualElement
         catch (Exception) { /* the last one read stays; the next page reads it again */ }
     }
 
-    static long Total(WalletOut w) => (w?.Wallet?.Total ?? 0) + (w?.Clubs?.Sum(c => c?.Total ?? 0) ?? 0);
+    internal static long? Total(WalletOut w)
+    {
+        if (!WalletPage.Verified(w?.Wallet) || w.Clubs?.Any(c => !WalletPage.Verified(c)) == true) return null;
+        decimal amount = w.Wallet.Total.Value + (w.Clubs?.Sum(c => (decimal)c.Total.Value) ?? 0);
+        return amount <= long.MaxValue ? (long)amount : null;
+    }
 
     internal void ShowTotal(WalletOut w)
     {
-        if (w?.Wallet?.Total == null) return;
+        ++balanceRead; // An earlier header request may still be in flight when the Wallet page attaches.
         total = Total(w);
         WriteTotal();
     }
 
     void WriteTotal()
     {
-        if (total is not long n) return;
+        if (total is not long n)
+        {
+            balanceText.text = "Tokens";
+            balance.tooltip = "All balances";
+            return;
+        }
         balanceText.text = narrow ? Fmt.Brief(n) : n.ToString("#,0", System.Globalization.CultureInfo.InvariantCulture);
-        balance.tooltip = Fmt.Tokens(n);
+        balance.tooltip = "All balances · " + Fmt.Tokens(n);
     }
 
     /// <summary>The Tokens in detail: the User's, each Club's and all together, and the way to the Wallet.</summary>
@@ -267,7 +283,7 @@ public sealed class AppFrame : VisualElement
         if (ActiveSheet != null || AppDialog.Host == null) return;
         var menu = Sheet("Tokens", "coin");
         menu.List.Add(Kit.Wait("Loading the balances…"));
-        menu.Foot("Go to Wallet", () => { menu.Close(); navigate(IndexOf("wallet")); });
+        if (Current is not WalletPage) menu.Foot("Go to Wallet", () => { menu.Close(); navigate(IndexOf("wallet")); });
         menu.Open(compact ? null : balance);
         int read = ++balanceRead;
         try
@@ -276,8 +292,8 @@ public sealed class AppFrame : VisualElement
             var clubs = api.MyClubs();
             await Task.WhenAll(wallet, clubs);
             var w = wallet.Result;
-            if (w?.Wallet?.Total == null) throw new InvalidOperationException("Balance unavailable.");
             if (read == balanceRead) ShowTotal(w);
+            if (Total(w) is not long sum) throw new InvalidOperationException("Balance unavailable.");
             if (menu.parent == null) return;
             var names = (clubs.Result ?? new System.Collections.Generic.List<ClubOut>()).ToDictionary(c => c.Id, c => c.Name);
             menu.List.Clear();
@@ -288,7 +304,7 @@ public sealed class AppFrame : VisualElement
             all.AddToClassList("token-row");
             all.AddToClassList("token-all");
             all.Add(Kit.Text("Total", "token-name"));
-            all.Add(Kit.Text(Fmt.Tokens(Total(w)), "token-number"));
+            all.Add(Kit.Text(Fmt.Tokens(sum), "token-number"));
             menu.List.Add(all);
         }
         catch (Exception e)
@@ -388,7 +404,7 @@ public sealed class AppFrame : VisualElement
     {
         selected = tab;
         watch.EnableInClassList("on", tab == 0);
-        balance.EnableInClassList("on", tab == 3);
+        wallet.EnableInClassList("on", tab == 3);
         account.EnableInClassList("on", tab == 6);
         int at = Array.IndexOf(Primary, PrimaryTab);
         if (at < 0)
@@ -461,6 +477,9 @@ public sealed class AppFrame : VisualElement
         EnableInClassList("narrow", size.x - (sideDock ? 72 : 0) <= 650);
         EnableInClassList("phone-header", size.x <= 470);
         EnableInClassList("small", size.x <= 365);
+        // Keep the five phone controls at touch size, truncating only the club name.
+        club.style.maxWidth = size.x <= 470 ? new StyleLength(Mathf.Clamp(size.x - (size.x <= 365 ? 252 : 302), 66, 116))
+            : StyleKeyword.Null;
         // the top bar's buttons and Tokens before the name and the wordmark
         bool tightTop = size.x - (sideDock ? 72 : 0) <= 820;
         EnableInClassList("tight-top", tightTop);

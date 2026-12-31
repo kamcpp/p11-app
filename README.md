@@ -29,9 +29,11 @@ architecture page's "The p11-app" section.
 The signed-in `AppFrame` keeps five destinations on both the desktop rail and the dock
 at 1,040 layout points or less. Home shows the current fixture, team shortcuts and
 outstanding decisions. Club activity expands to show the last result, cups and friendlies.
-The header keeps the club name, Watch, Play, Tokens, notifications and Account in reach.
+The header keeps the club name, Watch, Play, Wallet, notifications and Account in reach.
 On a phone, Play opens a choice between inviting another team and playing a bot.
-Tap the token total for a breakdown and the link to Wallet. The ledger shows 15 changes per page.
+The Wallet icon opens personal and club balances directly. Larger headers also show
+a token total that opens the breakdown. On phones, expand Move Tokens or Invest to
+show the form. The ledger shows 15 changes per page. Back returns to the previous task.
 Android Back closes the current dialog, menu or viewer before returning to the previous page or Home.
 
 - Squad groups Players, Tactics and Training. Search by shirt, name or role.
@@ -45,6 +47,8 @@ Android Back closes the current dialog, menu or viewer before returning to the p
   response. If the lookup fails, the drill stays available without a numeric quote.
 - Matches groups My matches, Watch and Friendlies. The original `/watch` and `/invitations`
   routes still work. The badge counts invitations awaiting your reply or confirmation.
+  Friendlies groups received and sent invitations. Tap a row to show its actions on phones.
+  Arrange a friendly and Check fixtures stay available even when the inbox is empty.
   Watch opens to All. Mine combines with the selected match type.
 - Competitions opens the club country's league and includes a Cups tab. Managers can
   still browse standings by country through the selector.

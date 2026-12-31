@@ -503,7 +503,7 @@ public sealed class TeamPage : VisualElement, IReloads
                 row.Add(Kit.Busy("Replay", () => app.OpenMatchById(m.Id), outline: true));
             // The Invitations section already owns the actions for open invitations.
             if (friendly && !P11.Protocol.Invitations.IsOpen(m))
-                FriendlyActions(api, Reload, row, m, team);
+                FriendlyActions(api, Reload, row, m, team.Id, team.ClubId);
             if (m.Status == "scheduled")
             {
                 if (m == upcoming[0]) row.Add(Kit.Button("Tactics", () =>
@@ -549,19 +549,19 @@ public sealed class TeamPage : VisualElement, IReloads
     /// <summary>The actions this Team's side has on a friendly between Clubs (P11 todo 1.5.63, ADR-0377): accept or decline
     /// an invitation; confirm (the invitee's first confirmation paying its 60 in the payment dialog); change the kick-off;
     /// withdraw (each asked first).</summary>
-    public static void FriendlyActions(P11Rest api, Action reload, VisualElement row, MatchOut m, TeamOut team)
+    public static void FriendlyActions(P11Rest api, Action reload, VisualElement row, MatchOut m, string teamId, string clubId)
     {
         string id = m.Id;
-        bool home = m.HomeTeamId == team.Id;
+        bool home = m.HomeTeamId == teamId;
         bool mine = home ? m.HomeConfirmed == true : m.AwayConfirmed == true;
         async void Asked(string question, string detail, Func<Task<object>> call, string done)
         {
             if (await ConfirmDialog.Ask(question, detail)) await Act.Run(api, call, done, reload);
         }
-        bool withJev = P11.Protocol.Friendlies.JevOf(m, team.Id);
+        bool withJev = P11.Protocol.Friendlies.JevOf(m, teamId);
         async Task SetJev(bool on)
         {
-            if (on != withJev) await api.SetFriendlyJev(id, new JevIn { TeamId = team.Id, On = on });
+            if (on != withJev) await api.SetFriendlyJev(id, new JevIn { TeamId = teamId, On = on });
         }
         if (m.Status == "invited" && !home)
         {
@@ -590,7 +590,7 @@ public sealed class TeamPage : VisualElement, IReloads
                 {
                     var dialog = PaymentDialog.Show($"Confirm the friendly against {m.HomeName}", null, null,
                         async () => await api.ConfirmFriendly(id), api, reload);
-                    FriendlyDialogs.Quote(dialog, api, $"Your side of the friendly against {m.HomeName}", team.ClubId);
+                    FriendlyDialogs.Quote(dialog, api, $"Your side of the friendly against {m.HomeName}", clubId);
                 }
                 else
                     Asked("Confirm this friendly?", $"Kick-off {P11.Protocol.Friendlies.KickoffWords(m.Asap == true, m.KickoffAt)}.",

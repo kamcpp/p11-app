@@ -441,7 +441,7 @@ Button.event-entry:hover, Button.event-entry:focus { background-color: #16414F; 
 .split-view { flex-shrink: 0; margin-bottom: 12px; }
 .split-view.across { flex-direction: row; align-items: stretch; }
 .split-view > VisualElement { min-width: 0; }
-.across > .listings, .across > .wallet-controls, .across > .account-dates { padding-right: 24px; }
+.across > .listings, .across > .account-dates { padding-right: 24px; }
 .adaptive-grid .club-card { padding: 0; }
 .club-banner { margin: 0; padding: 12px 12px 12px 0; min-height: 158px; border-width: 0; background-color: #121b2c; }
 .across .club-banner { min-height: 218px; }
@@ -652,10 +652,10 @@ Button.event-entry:hover, Button.event-entry:focus { background-color: #16414F; 
 .small.shallow .run-footer .drill-text { flex-direction: column; align-items: stretch; }
 .small.shallow .run-footer .player-name { flex: none; }
 .run-footer .action.button { transition-property: background-color; }
-.invitation-empty { margin-top: 20px; min-height: 368px; padding: 18px; justify-content: center; align-items: center; background-color: #182333; border-width: 1px; border-color: var(--line); }
-.invitation-empty .icon { -unity-background-image-tint-color: var(--cyan); margin-bottom: 30px; }
-.invitation-empty Label { white-space: normal; -unity-text-align: middle-center; margin: 6px 0; }
-.small .invitation-empty { min-height: 202px; }
+.invitation-empty { margin: 12px 0; padding: 18px; align-items: center; background-color: var(--surface); }
+.invitation-empty .icon { -unity-background-image-tint-color: var(--cyan); margin-bottom: 8px; }
+.invitation-empty Label { white-space: normal; -unity-text-align: middle-center; margin: 3px 0; }
+
 .league-selector > .icon { left: 10px; top: 15px; }
 .fixture-when { color: var(--muted); font-size: 13px; white-space: normal; }
 .matches-page .heading, .market-page .heading { margin: 0; }
@@ -798,13 +798,17 @@ Button.event-entry:hover, Button.event-entry:focus { background-color: #16414F; 
 .wallet-page .compact-balance .token-value { font-size: 21px; }
 .wallet-page .tiny-balance .wallet-coin { height: 32px; width: 36px; top: 4px; right: 5px; }
 .wallet-page .wallet-total .token-value { margin: 6px 0; }
-.wallet-page .across > .balances { padding-left: 8px; }
-.wallet-page .balances .token-card { min-height: 120px; padding: 10px; }
-.wallet-page .balances .token-value { margin: 7px 0; }
+.wallet-back { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; flex-shrink: 0; }
+.wallet-back .link { margin: 0; padding: 0; }
+.wallet-combined { color: var(--lavender); -unity-font-definition: var(--numeric-font); font-size: 14px; }
+.wallet-page .page-head { margin: 0 0 8px; }
+.wallet-page .across > .wallet-summary, .wallet-page .across .investment { padding-right: 18px; }
 .wallet-page .balances .player-name { font-size: 16px; }
 .wallet-page .balances .metric { min-width: 52px; margin-right: 4px; }
 .wallet-page .token-card .metric-value { margin-top: 3px; }
-.wallet-page .wallet-controls.across .investment { padding-right: 14px; }
+.wallet-page .wallet-task > .action { margin: 0 0 8px; min-height: 48px; }
+.wallet-task > .wallet-form, .across > .wallet-task > .action { display: none; }
+.wallet-task.expanded > .wallet-form, .across > .wallet-task > .wallet-form { display: flex; }
 .wallet-page .rates { padding: 10px; margin: 0 0 8px; }
 .wallet-page .rates Label, .wallet-page .plan-status, .wallet-transfers > Label {
     padding: 0; margin: 0; white-space: normal;
@@ -887,17 +891,34 @@ Button.open-card Label { -unity-text-align: middle-left; }
 .side-dock .club-detail .team-card { padding: 7px; }
 
 /* Invitations */
-.invitation-page .invitation-head { flex-wrap: wrap; }
-.invitation-page .invitation-head .row { margin: 0; }
-.invitation-page .invitation > VisualElement { flex: 1; min-width: 0; }
-.invitation-page .invitation Label { padding: 0; margin: 0; }
-.invitation-page .invitation .muted { margin: 3px 0 0; }
-.invitation-page .section-row { margin: 8px 0; }
-.narrow .invitation-page .invitation > VisualElement { width: 100%; flex: none; }
-.invitation-page .invitation > .invitation-actions { flex-direction: row; flex: none; flex-wrap: wrap; }
-.invitation-page .invitation-actions > Button { margin-left: 8px; }
+.pending-replies { color: var(--cyan); background-color: #132C38; padding: 4px 8px; font-size: 13px; }
+.friendly-setup { background-color: var(--surface); padding: 6px 12px 12px; margin-top: 10px; }
+.friendly-setup .muted { white-space: normal; margin: 0 0 12px; padding: 0; }
+.friendly-setup .action { margin: 0; min-height: 48px; padding: 0 4px; font-size: 14px; }
+.friendly-setup .button { padding-right: 18px; }
+.across > .friendly-side { padding-left: 18px; }
+.friendly-side > .link { align-self: stretch; margin: 10px 0; background-color: var(--surface); min-height: 48px; }
+.page-head.friendly-head { margin-bottom: 0; }
+.invitation-page .section-row { margin: 10px 0 6px; }
+.invitation-page .invitation { padding: 0; min-height: 60px; margin-bottom: 4px; }
+.invitation-page .invitation-summary {
+    flex-direction: row; align-items: center; flex: 1; min-width: 0; min-height: 60px;
+    background-image: none; background-color: transparent; padding: 6px 10px;
+    border-width: 1px; border-color: transparent; margin: 0;
+}
+.invitation-page .invitation-summary:hover, .invitation-page .invitation-summary:focus { background-color: #224051; border-color: var(--cyan); }
+.invitation-summary .icon { -unity-background-image-tint-color: var(--muted); }
+.invitation-summary .invitation-arrow { -unity-background-image-tint-color: var(--cyan); }
+.invitation.expanded .invitation-arrow { rotate: 180deg; }
+.invitation-copy { flex: 1; margin: 0 9px; }
+.invitation-page .invitation Label { padding: 0; margin: 0; -unity-text-align: middle-left; }
+.invitation-page .invitation .muted { margin: 3px 0 0; font-size: 13px; white-space: normal; }
+.invitation-page .invitation > .invitation-actions { flex-direction: row; flex: none; flex-wrap: wrap; max-width: 59%; padding: 4px; }
+.invitation-page .invitation-actions > Button { margin: 3px; }
 .narrow .invitation-page .invitation { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
-.narrow .invitation-page .invitation-actions > Button { flex-grow: 1; margin: 6px 3px 0; }
+.narrow .invitation-page .invitation-summary { flex: none; }
+.narrow .invitation-page .invitation > .invitation-actions { max-width: 100%; padding: 0 6px 6px; }
+.narrow .invitation-page .invitation-actions > Button { flex-grow: 1; }
 
 /* Competition summaries */
 .leagues-page .compact-head .display { font-size: 23px; }
@@ -1161,8 +1182,6 @@ Button.open-card Label { -unity-text-align: middle-left; }
 .watch-compact .watch-filters #watch-kind .unity-base-popup-field__input { padding: 0 6px; }
 .watch-compact .watch-filters #watch-kind .unity-base-popup-field__text { font-size: 13px; }
 
-.invitation-page #invitations-friendly .action { margin-left: 6px; min-height: 48px; }
-.narrow .invitation-page #invitations-friendly .action { flex: 1; padding: 0 2px; margin: 4px 2px; font-size: 14px; }
 
 /* Manager decisions and lineup review */
 .home-health .health-alert.critical { background-color: #462338; color: #ffb6b9; border-left-width: 4px; border-left-color: #ff5465; }

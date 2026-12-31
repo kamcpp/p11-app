@@ -532,16 +532,21 @@ TextField { margin: 0; }
 .phone-header .topbar { padding: 0 4px; }
 .phone-header .topbar #header-account { width: 48px; min-width: 48px; }
 .phone-header .topbar .club-tool { border-left-width: 0; }
-.phone-header #top-tokens { max-width: 79px; }
-.phone-header .top-tokens-number { overflow: hidden; text-overflow: ellipsis; }
-.small .topbar #top-tokens .icon { display: none; }
-.phone-header .topbar #header-watch .icon { display: none; }
-.phone-header .topbar #header-watch .watch-signal { left: 40px; top: 5px; }
-.phone-header .topbar .mark { width: 23px; margin-right: 1px; }
-.with-dock .topbar > #float-play { color: var(--cyan); border-color: var(--cyan); }
+/* The Wallet icon opens balances directly. Larger headers also have room for the combined total. */
+.narrow .topbar #top-tokens, .slim-rail .topbar .wallet-label { display: none; }
+.slim-rail .topbar #header-wallet .icon { margin: 0; }
+.phone-header .topbar .mark { width: 25px; margin-right: 2px; }
+.phone-header .topbar #header-watch .icon { margin-right: 4px; }
+.phone-header .topbar #header-watch .watch-signal { left: 19px; top: 8px; }
+.small .topbar #header-watch .icon { display: none; }
+.small .topbar #header-watch .watch-signal { left: 40px; top: 5px; }
+.with-dock .topbar > #float-play {
+    color: var(--cyan); border-color: transparent; background-color: transparent;
+    min-width: 48px; margin: 0; padding: 0 5px; font-size: 14px;
+}
+.with-dock .topbar > #float-play:hover, .with-dock .topbar > #float-play:focus { border-color: var(--cyan); }
 
 .slim-rail .topbar .wordmark { display: none; }
 .slim-rail .topbar #header-account { max-width: 108px; }
 .with-dock .topbar #header-account { max-width: 80px; }
 .phone-header .topbar #header-account { max-width: 48px; }
-.phone-header .topbar #header-club { max-width: 76px; }

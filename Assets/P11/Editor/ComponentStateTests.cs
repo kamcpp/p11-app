@@ -202,8 +202,8 @@ public class ComponentStateTests
         club.style.display = DisplayStyle.Flex;
         club.Q<Label>(className: "manager-name").text = "Sportvereniging Noordwest Amsterdam";
         var number = frame.Q<Label>(className: "top-tokens-number");
-        yield return Until(() => number.text.Length > 0 && number.text != "Wallet");
-        foreach (var (width, height) in new[] { (1440, 900), (1041, 700), (900, 700), (700, 600), (844, 390), (430, 900), (390, 844), (360, 740), (320, 568) })
+        yield return Until(() => number.text.Length > 0 && number.text != "Tokens");
+        foreach (var (width, height) in new[] { (1440, 900), (1041, 700), (900, 700), (700, 600), (844, 390), (430, 900), (390, 844), (375, 812), (366, 812), (360, 740), (320, 568) })
         {
             frame.style.width = width;
             frame.style.height = height;
@@ -212,7 +212,14 @@ public class ComponentStateTests
             bool docked = width <= 1040;
             Assert.AreEqual(docked ? DisplayStyle.None : DisplayStyle.Flex, frame.Q(className: "top-play").resolvedStyle.display);
             Assert.AreEqual(docked ? DisplayStyle.Flex : DisplayStyle.None, frame.Q(className: "float-play").resolvedStyle.display);
-            var shown = (docked ? new[] { "top-tokens" } : new[] { "top-friendly", "top-bot", "top-tokens" }).Select(n => (VisualElement)frame.Q<Button>(n)).Append(frame.Q(className: "bell")).ToArray();
+            var actions = docked ? new[] { "float-play" } : new[] { "top-friendly", "top-bot" };
+            var shown = new[] { "header-club", "header-watch" }.Concat(actions).Append("header-wallet")
+                .Select(n => (VisualElement)frame.Q<Button>(n)).ToList();
+            var totals = frame.Q<Button>("top-tokens");
+            Assert.AreEqual(width <= 650 ? DisplayStyle.None : DisplayStyle.Flex, totals.resolvedStyle.display);
+            if (width > 650) shown.Add(totals);
+            shown.Add(frame.Q(className: "bell"));
+            shown.Add(frame.Q<Button>("header-account"));
             float at = 0;
             foreach (var part in shown)
             {
@@ -220,15 +227,12 @@ public class ComponentStateTests
                 Assert.GreaterOrEqual(part.worldBound.height, 43.5f, $"{part.name} at {width}");
                 at = part.worldBound.xMax;
             }
-            Assert.LessOrEqual(at, frame.worldBound.xMax + .5f, $"the bell at {width}");
-            if (width >= 390)
-            {
-                var account = frame.Q<Button>("header-account");
-                Assert.GreaterOrEqual(account.worldBound.xMin, at - .5f, $"the account at {width}");
-                Assert.LessOrEqual(account.worldBound.xMax, frame.worldBound.xMax + .5f, $"the account at {width}");
-            }
+            Assert.LessOrEqual(at, frame.worldBound.xMax + .5f, $"the account at {width}");
+            if (width >= 390) Assert.AreEqual(DisplayStyle.Flex, frame.Q("header-watch").Q(className: "icon").resolvedStyle.display);
             Assert.AreEqual(width <= 820 || height < 400 ? "1.2M" : "1,234,565", number.text, $"at {width}");
         }
+        frame.style.width = 1440;
+        for (int i = 0; i < 5; i++) Tick();
         Submit(frame.Q<Button>("top-tokens"));
         yield return Until(() => AppDialog.Host.Q(className: "token-all") != null);
         Assert.IsFalse(AppDialog.Host.Query<Button>().ToList().Any(b => b.text == "Clear all"));
@@ -450,7 +454,7 @@ public class ComponentStateTests
         }
         foreach (var path in new[] { "watch", "wallet", "account" })
         {
-            var tool = frame.Q<Button>(path == "wallet" ? "top-tokens" : "header-" + path);
+            var tool = frame.Q<Button>("header-" + path);
             Assert.GreaterOrEqual(tool.layout.width, P11Design.Target);
             Assert.GreaterOrEqual(tool.layout.height, P11Design.Target);
             Assert.LessOrEqual(tool.worldBound.xMax, frame.worldBound.xMax);
@@ -1363,7 +1367,7 @@ public class ComponentStateTests
 
         public HttpResponseMessage Balances()
         {
-            var clubs = MissingClub ? "[]" : $"[{{\"club_id\":\"a\",\"total\":{Club}}},{{\"club_id\":\"b\",\"total\":0}}]";
+            var clubs = MissingClub ? "[]" : $"[{{\"club_id\":\"a\",\"total\":{Club},\"earned\":{Club},\"bought\":0}},{{\"club_id\":\"b\",\"total\":0,\"earned\":0,\"bought\":0}}]";
             return CupApi.Reply($"{{\"wallet\":{{\"total\":{Earned + Bought},\"earned\":{Earned},\"bought\":{Bought}}},\"clubs\":{clubs}}}");
         }
 
@@ -1513,7 +1517,7 @@ public class ComponentStateTests
         {
             var row = new VisualElement();
             AppDialog.Host.Add(row);
-            TeamPage.FriendlyActions(api, () => { }, row, m, new P11.Protocol.Rest.TeamOut { Id = side });
+            TeamPage.FriendlyActions(api, () => { }, row, m, side, null);
             return row;
         }
         Button Named(VisualElement at, string text) => at.Query<Button>().ToList().FirstOrDefault(b => b.text == text);
