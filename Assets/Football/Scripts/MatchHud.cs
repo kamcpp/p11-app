@@ -88,17 +88,24 @@ internal sealed class MatchHud
             else
             {
                 if (showRadar) MatchRadar.Draw(paint, frame, safe, height, pitchLength, pitchWidth);
-                Score(frame, state, safe.xMin + 32f * scale, height - safe.yMax + 28f * scale, scale, showScore, showDecisions);
-                // (the ball's last owner at the bottom right, its bottom on the mini pitch's: kam, "show the last
-                // player bottom right, align from bottom")
-                OwnerCard(frame, safe.xMax - 32f * scale, height - MatchRadar.BottomGap(safe), scale);
-                // (the state tag at the bottom left where the score strip is hidden: kam,
-                // 2026-12-09, "but | LIVE will be hidden. show it bottom left")
-                // (its bottom on the mini pitch's and the app's scoreboard's: kam, "also LIVE must be aligned from bottom")
-                if (!showScore && state != null)
-                    Tag(safe.xMin + 32f * scale, height - MatchRadar.BottomGap(safe) - 26f * scale, scale,
-                        // (on a phone a paused replay's tag no longer than a playing one's: the scoreboard is beside it)
-                        Phone.On && state.EndsWith("PAUSED") ? "● PAUSED" : state, Muted);
+                float top = height - safe.yMax;
+                float inset = showScore ? 28f * scale : Phone.On ? 56f * Phone.PixelsPerPoint : 120f * scale;
+                Score(frame, state, safe.xMin + 32f * scale, top + inset, scale, showScore, showDecisions);
+                float right = safe.xMax - 32f * scale;
+                if (Phone.On && showRadar)
+                    right = MatchRadar.Layout(safe, height, pitchLength, pitchWidth, out float radarScale).x - 26f * radarScale;
+                float ownerScale = Phone.On ? Mathf.Min(.76f * Phone.PixelsPerPoint, safe.width / 880f) : scale;
+                float limit = Phone.On ? safe.width * .25f : safe.width * .36f;
+                OwnerCard(frame, right, height - MatchRadar.BottomGap(safe), ownerScale, limit);
+                // The app scoreboard carries its own state. Keep the tag when the board is hidden.
+                if (!showScore && state != null && !ViewerContext.BoardShown)
+                {
+                    if (Phone.On)
+                        Tag(safe.xMin + 56f * Phone.PixelsPerPoint, top + 12f * Phone.PixelsPerPoint,
+                            Phone.PixelsPerPoint, state.EndsWith("PAUSED") ? "● PAUSED" : state, Muted);
+                    else
+                        Tag(safe.xMin + 32f * scale, height - MatchRadar.BottomGap(safe) - 26f * scale, scale, state, Muted);
+                }
             }
         }
         finally
@@ -150,7 +157,7 @@ internal sealed class MatchHud
     /// <summary>Whoever had the ball last (`possession`, the World's `rules.ball_owner`), kept while
     /// the ball is loose: number, name, club color and stamina.</summary>
     /// <summary>The card of the ball's last owner, its bottom right corner at (right, bottom).</summary>
-    void OwnerCard(MatchFeed.Frame frame, float right, float bottom, float scale)
+    void OwnerCard(MatchFeed.Frame frame, float right, float bottom, float scale, float limit)
     {
         MatchFeed.PlayerPose? owner = null;
         foreach (var p in frame.players) if (p.possession) { owner = p; break; }
@@ -162,12 +169,13 @@ internal sealed class MatchHud
         string club = ShortName(o.team == 0 ? frame.homeName : frame.awayName);
         string name = string.IsNullOrWhiteSpace(o.name) ? "" : o.name.Trim();
         float w = Mathf.Max(220f, 70f + 9.5f * Mathf.Max(name.Length + 4, club.Length + 6)) * scale, h = 56f * scale;
+        w = Mathf.Min(limit, w);
         float x = right - w, y = bottom - h;
         var card = new Rect(x, y, w, h);
-        paint.Rounded(card, 0f, Panel); // (square: no rounded corners in P11's UI)
+        paint.Rounded(card, 0f, new Color(.06f,.075f,.135f,.98f)); // (square: no rounded corners in P11's UI)
         paint.Fill(new Rect(x + 5f * scale, y + 8f * scale, 3f * scale, h - 16f * scale), o.team == 0 ? Home : Away);
         var number = new Rect(x + 14f * scale, y, 40f * scale, h);
-        paint.Text(number, o.number > 0 ? o.number.ToString() : "", 22f * scale, Gold);
+        paint.Text(number, o.number > 0 ? o.number.ToString() : "", 24f * scale, MatchStyle.Readable(o.team == 0 ? Home : Away));
         paint.Text(new Rect(x + 58f * scale, y + 6f * scale, w - 66f * scale, 24f * scale), name, 16f * scale, Ivory, TextAnchor.MiddleLeft);
         paint.Text(new Rect(x + 58f * scale, y + 29f * scale, w - 130f * scale, 20f * scale), club, 12f * scale, Muted, TextAnchor.MiddleLeft);
         // its stamina, the bars' colors

@@ -2,11 +2,17 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Newtonsoft.Json.Linq;
 
 namespace P11.Protocol
 {
     public static class Invoice
     {
+        /// <summary>Only a nonnegative JSON integer within Int64 range is a Token price.</summary>
+        public static long? ReadPrice(JToken value) =>
+            value?.Type == JTokenType.Integer && long.TryParse(value.ToString(), out long amount) && amount >= 0
+                ? amount : (long?)null;
+
         /// <summary>The total of an invoice's items.</summary>
         public static long Total(IEnumerable<(string words, long tokens)> items) => items.Sum(i => i.tokens);
 

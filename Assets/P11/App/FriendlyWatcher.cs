@@ -47,7 +47,12 @@ public sealed class FriendlyWatcher : VisualElement
                 var w = Fitness.Warning(team.Name, team.Fit ?? 0, team.Squad ?? 0);
                 if (w == null) continue;
                 now.Add(team.Id);
-                if (!warned.Contains(team.Id)) Notices.Add(w, $"/teams/{team.Id}", error: (team.Fit ?? 0) < Fitness.FieldNeeds);
+                if (!warned.Contains(team.Id))
+                {
+                    bool shortHanded = (team.Fit ?? 0) < Fitness.FieldNeeds;
+                    // The full advisory remains in the bell and on the team's pages.
+                    Notices.Add(w, $"/teams/{team.Id}", error: shortHanded, announce: shortHanded);
+                }
             }
         var keep = JsonConvert.SerializeObject(now);
         await Task.Run(() => ViewerSettings.Store.Save(key, keep));

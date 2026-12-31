@@ -26,6 +26,8 @@ namespace P11.Protocol
         public float Stamina;
         /// <summary>Its Condition now, 0 to 1 (P11 ADR-0316); 0 when the frame carries none.</summary>
         public float Condition;
+        /// <summary>Some replay formats omit one or both readings. Explicit zero is still a measurement.</summary>
+        public bool StaminaUnavailable, ConditionUnavailable;
         /// <summary>What it calls to its teammates now, for a text cloud (P11 ADR-0312); empty for none.</summary>
         public string Call = "";
         public bool HasBall;

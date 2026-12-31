@@ -37,16 +37,28 @@ public class AppPageTests
         CollectionAssert.Contains(server.choices, P11App.LocalServer, "the local stack among the choices");
     }
 
+    /// <summary>The viewer's bar with this one button, its glyph in it, bound to the overlay.</summary>
+    static Button Tool(ViewerOverlay overlay, string name)
+    {
+        var bar = new VisualElement();
+        var tool = new Button { name = name };
+        tool.Add(new VisualElement());
+        bar.Add(tool);
+        overlay.BindTools(bar);
+        return tool;
+    }
+
     [Test]
     public void AClickOutsideTheStatisticsClosesThem()
     {
         var overlay = new ViewerOverlay(() => null);
+        var tool = Tool(overlay, "viewer-statistics");
         var panel = overlay.Q(className: "stats-panel");
         bool Open() => panel.style.display == DisplayStyle.Flex;
         overlay.ToggleStatistics();
         overlay.CloseStatisticsOutside(panel[0]);
         Assert.IsTrue(Open(), "a click on them");
-        overlay.CloseStatisticsOutside(new Button { text = "Statistics" });
+        overlay.CloseStatisticsOutside(tool[0]);
         Assert.IsTrue(Open(), "their button toggles them itself");
         overlay.CloseStatisticsOutside(overlay.Q(className: "events-panel"));
         Assert.IsFalse(Open(), "a click on another panel");
@@ -59,6 +71,7 @@ public class AppPageTests
     public void MonitoringShowsTheCallsOfASideAndClosesWithAClickOutside()
     {
         var overlay = new ViewerOverlay(() => null);
+        var tool = Tool(overlay, "viewer-monitoring");
         var panel = overlay.Q(className: "monitoring-panel");
         bool Open() => panel.style.display == DisplayStyle.Flex;
         Assert.IsFalse(Open() || overlay.HasMonitoring, "none to show");
@@ -70,9 +83,9 @@ public class AppPageTests
         CollectionAssert.DoesNotContain(texts, "Bot");
         overlay.CloseStatisticsOutside(panel[0]);
         Assert.IsTrue(Open(), "a click on it");
-        overlay.CloseStatisticsOutside(new Button { text = "Monitoring" });
+        overlay.CloseStatisticsOutside(tool[0]);
         Assert.IsTrue(Open(), "its button toggles it itself");
-        overlay.CloseStatisticsOutside(new Button { text = "Statistics" });
+        overlay.CloseStatisticsOutside(new Button());
         Assert.IsFalse(Open(), "the Statistics take its place");
         overlay.ToggleMonitoring();
         overlay.CloseStatisticsOutside(null);

@@ -1,0 +1,47 @@
+/* V4.9.2 foundation. Units are panel points, before Phone.Pad safe-area offsets. */
+:root {
+    --ink: #11121D;
+    --surface: #1B1D2C;
+    --surface2: #292C40;
+    --line: #393B52;
+    --off-white: #F5F7FC;
+    --muted: #B6BBD1;
+    --cyan: #12F8F4;
+    --lavender: #C49DF9;
+    --live: #FF8278;
+    --good: #81E7C2;
+    --amber: #FFCB77;
+    --danger: #FF919C;
+    --stamina: #62E796;
+    --condition: #CA9CFF;
+    --focus: #BCFFFC;
+    --selection: rgba(0, 155, 159, 0.31);
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 20px;
+    --space-6: 24px;
+    --space-8: 32px;
+    --space-10: 40px;
+    --space-12: 48px;
+    --space-16: 64px;
+    --target: 48px;
+    --rule: 1px;
+    --focus-width: 2px;
+    --tab-indicator: 3px;
+    --press-duration: 100ms;
+    --color-duration: 150ms;
+    --enter-duration-ms: 190;
+    --display-font: url("Fonts/P11Sprint880 SDF.asset");
+    --section-font: url("Fonts/P11Section700 SDF.asset");
+    --live-font: url("Fonts/P11Section800 SDF.asset");
+    --body-font: url("Fonts/P11Text500 SDF.asset");
+    --status-font: url("Fonts/P11Text550 SDF.asset");
+    --player-font: url("Fonts/P11Text600 SDF.asset");
+    --meter-font: url("Fonts/P11Text650 SDF.asset");
+    --action-font: url("Fonts/P11Text700 SDF.asset");
+    --numeric-font: url("Fonts/KodeMono-SemiBold SDF.asset");
+    --score-font: url("Fonts/P11Display860 SDF.asset");
+    --compact-font: url("Fonts/P11Compact860 SDF.asset");
+}

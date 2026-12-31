@@ -58,6 +58,10 @@ namespace P11.Protocol
                 // carried as strings of billionths (P11 ADR-0367); a frame stored before them, its floats
                 Stamina = Share(p.StaminaBillionths, p.Stamina),
                 Condition = Share(p.ConditionBillionths, p.Condition),
+                // Scripted replays carry stamina alone. A legacy proto3 float has no presence bit
+                // for zero, whereas a "0" string on the current wire is an explicit measurement.
+                StaminaUnavailable = p.Stamina == 0 && string.IsNullOrEmpty(p.StaminaBillionths),
+                ConditionUnavailable = p.Condition == 0 && string.IsNullOrEmpty(p.ConditionBillionths),
                 Call = p.Call ?? "",
                 HasBall = p.HasBall,
                 Cautioned = p.Cautioned,
