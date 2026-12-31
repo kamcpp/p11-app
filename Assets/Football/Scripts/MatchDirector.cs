@@ -46,20 +46,26 @@ public sealed class MatchDirector : MonoBehaviour
     // Reuse only an unambiguous subset of the same team's existing rigs.
     bool KeepRemainingPlayers(MatchFeed.PlayerPose[] roster)
     {
-        if (!feed.IsLive || playerIds == null || roster.Length >= players.Length ||
+        if (!feed.IsLive || playerIds == null || roster.Length > players.Length ||
             usingMatchdaySquads != UseMatchdaySquads || roster.Length == 0) return false;
         var retained = new bool[players.Length];
         var lineup = new FootballerVisual[roster.Length];
         var atlas = new AtlasMatchPlayer[roster.Length];
         var keys = new (int, int, int)[roster.Length];
         var ids = new string[roster.Length];
+        var came = new System.Collections.Generic.List<int>();
         int focus = -1;
         for (int i = 0; i < roster.Length; i++)
         {
             var p = roster[i];
             if (string.IsNullOrEmpty(p.id)) return false;
             int old = System.Array.IndexOf(playerIds, p.id);
-            if (old < 0 || retained[old] || appearanceKeys[old] != (p.team,p.number,p.squadV4) ||
+            if (old < 0)
+            {
+                came.Add(i);
+                continue;
+            }
+            if (retained[old] || appearanceKeys[old] != (p.team,p.number,p.squadV4) ||
                 players[old].IsKeeper != p.keeper) return false;
             retained[old] = true;
             lineup[i] = players[old];
@@ -68,8 +74,22 @@ public sealed class MatchDirector : MonoBehaviour
             ids[i] = p.id;
             if (old == featuredPlayer) focus = i;
         }
+        // (substitutes: only their own bodies built, the others play on; another Match's Players, or bodies of a generated squad,
+        // built from the start: P11 todo 2.31)
+        if (came.Count > 0 && (came.Count > SubstitutesAtOnce || came.Count == roster.Length || squad != null || home != null ||
+            away != null || Look(frame) != builtLook)) return false;
         for (int i = 0; i < players.Length; i++)
             if (!retained[i]) Retire(players[i]);
+        foreach (int i in came)
+        {
+            lineup[i] = BuildBody(i, atlas);
+            lineup[i].transform.position = roster[i].position;
+            Dress(lineup[i]);
+            keys[i] = (roster[i].team, roster[i].number, roster[i].squadV4);
+            ids[i] = roster[i].id;
+            fresh.Add(lineup[i]);
+        }
+        if (came.Count > 0) Debug.Log($"[p11] {came.Count} substitutes' bodies built at {frame.matchSeconds:0.0} s");
         players = lineup;
         atlasPlayers = atlas;
         appearanceKeys = keys;
@@ -78,6 +98,51 @@ public sealed class MatchDirector : MonoBehaviour
         separationTick = -1;
         GetComponent<BootContactShadows>()?.SetPlayers(players);
         return true;
+    }
+
+    /// <summary>As many substitutes as come on together; more is another Team.</summary>
+    const int SubstitutesAtOnce = 6;
+    // the substitutes' bodies just built: their first pose begins where they stand
+    readonly System.Collections.Generic.HashSet<FootballerVisual> fresh = new System.Collections.Generic.HashSet<FootballerVisual>();
+
+    /// <summary>One Player's body, for its place in the moment shown.</summary>
+    FootballerVisual BuildBody(int i, AtlasMatchPlayer[] atlas)
+    {
+        var p = frame.players[i];
+        var actor = new GameObject((p.team == 0 ? "Home " : "Away ") + p.number);
+        actor.transform.SetParent(transform, false);
+        string club = p.team == 0 ? frame.homeName : frame.awayName;
+        bool fullMatch = frame.players.Length == 22;
+        var teamSquad = (p.team == 0 ? home : away) ?? (club == "Atlas FC" ? squad : null);
+        bool custom = fullMatch && useStudio && club == "Atlas FC" && p.number == 3 && !p.keeper;
+        bool studioOverride = custom && (usingMatchdaySquads || previewSquads) && squad == null;
+        bool fromSquad = !studioOverride && teamSquad != null && p.number >= 1 && p.number <= SquadRecipe.Count &&
+            (SquadRecipe.Role(p.number) == SquadRecipe.Position.Keeper) == p.keeper;
+        var body = actor.AddComponent<FootballerVisual>();
+        if (fromSquad)
+        {
+            teamSquad.Fill(generated, p.number, true);
+            generated.awayKit = p.team != 0 && away != null;
+            body.InitializeGenerated(i, generated);
+            return body;
+        }
+        var profile = custom ? studio.Profile() : fullMatch ? SquadProfiles.Find(club, p.number) : null;
+        bool atlasKit = profile == null ? p.team == 0 : club == "Atlas FC";
+        body.Initialize(i, atlasKit, p.keeper, p.number, false, profile);
+        if (!p.keeper && club == "Atlas FC" && atlasModel && (p.number == 8 || (!fullMatch && profile == null)))
+        {
+            atlas[i] = Instantiate(atlasModel, actor.transform, false);
+            atlas[i].Bind(body, p.number);
+            if (!sprintSource) sprintSource = atlas[i];
+        }
+        return body;
+    }
+
+    /// <summary>A body's sprint and actions.</summary>
+    void Dress(FootballerVisual body)
+    {
+        body.UseMocapSprint(SquadSprintMotion.For(atlasModel, sprintSource));
+        body.UseMatchActions(Resources.Load<MatchActionLibrary>("MatchActions"));
     }
 
     bool RosterChanged(MatchFeed.PlayerPose[] roster)
@@ -743,55 +808,21 @@ public sealed class MatchDirector : MonoBehaviour
         {
             for (int n = 0; n < BuiltAFrame && built < building.Length; n++, built++)
             {
-                int i = built;
                 partClock.Restart();
-                    var p = frame.players[i];
-                    playerIds[i] = p.id;
-                    appearanceKeys[i]=(p.team,p.number,p.squadV4);
-                    var actor = new GameObject((p.team == 0 ? "Home " : "Away ") + p.number);
-                    actor.transform.SetParent(transform, false);
-                    string club = p.team == 0 ? frame.homeName : frame.awayName;
-                    bool fullMatch = frame.players.Length == 22;
-                    var teamSquad=(p.team==0?home:away) ?? (club=="Atlas FC"?squad:null);
-                    bool custom = fullMatch && useStudio && club == "Atlas FC" && p.number == 3 && !p.keeper;
-                    bool studioOverride = custom && (usingMatchdaySquads || previewSquads) && squad == null;
-                    bool fromSquad=!studioOverride && teamSquad!=null && p.number>=1 && p.number<=SquadRecipe.Count &&
-                        (SquadRecipe.Role(p.number)==SquadRecipe.Position.Keeper)==p.keeper;
-                    building[i] = actor.AddComponent<FootballerVisual>();
-                    if(fromSquad)
-                    {
-                        teamSquad.Fill(generated,p.number,true);
-                        generated.awayKit=p.team!=0 && away!=null;
-                        building[i].InitializeGenerated(i,generated);
-                    }
-                    else
-                    {
-                        var profile = custom ? studio.Profile() : fullMatch ? SquadProfiles.Find(club, p.number) : null;
-                        bool atlasKit = profile == null ? p.team == 0 : club == "Atlas FC";
-                        building[i].Initialize(i, atlasKit, p.keeper, p.number, false, profile);
-                        if (!p.keeper && club == "Atlas FC" && atlasModel &&
-                            (p.number == 8 || (!fullMatch && profile == null)))
-                        {
-                            atlasPlayers[i] = Instantiate(atlasModel, actor.transform, false);
-                            atlasPlayers[i].Bind(building[i], p.number);
-                            if (!sprintSource) sprintSource = atlasPlayers[i];
-                        }
-                    }
+                var p = frame.players[built];
+                playerIds[built] = p.id;
+                appearanceKeys[built] = (p.team, p.number, p.squadV4);
+                building[built] = BuildBody(built, atlasPlayers);
             }
             Part($"the body {built}");
             if (built < building.Length) return;
             players = building;
             building = null;
             if(generated) Destroy(generated);
-            var squadSprint = SquadSprintMotion.For(atlasModel, sprintSource);
-            var actions = Resources.Load<MatchActionLibrary>("MatchActions");
-            foreach (var player in players)
-            {
-                player.UseMocapSprint(squadSprint);
-                player.UseMatchActions(actions);
-            }
+            foreach (var player in players) Dress(player);
             GetComponent<BootContactShadows>()?.SetPlayers(players);
         }
+        ViewerContext.BodiesStand = true;
         float elapsed = frame.matchSeconds - lastTime;
         Vector3 travel = frame.ball - lastBall;
         bool cut = frame.epoch != lastEpoch || lastTime < 0 || elapsed < 0 || elapsed > .5f ||
@@ -850,7 +881,8 @@ public sealed class MatchDirector : MonoBehaviour
             Vector3 point=p.contactPoint;
             if(redirect && p.contactKind==MatchFeed.ContactKind.DribbleTap)
                 point+=pivot.Offset(Mathf.Round(tick-p.contactAge*30f));
-            players[i].SetBallContext(redirect?visibleBall:frame.ball, p.contactKind, point, p.contactAge, (cut && !keepStride) || p.placed);
+            players[i].SetBallContext(redirect?visibleBall:frame.ball, p.contactKind, point, p.contactAge,
+                (cut && !keepStride) || p.placed || fresh.Remove(players[i]));
             PosePlayer(i, p, position, strideVelocity, playerDt);
             if (feed.IsLive) visibleBall = players[i].PresentHandBall(p, visibleBall);
             if (p.contactKind == MatchFeed.ContactKind.ThrowSetup ||

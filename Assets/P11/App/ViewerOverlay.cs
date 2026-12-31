@@ -39,6 +39,7 @@ public sealed class ViewerOverlay : VisualElement
     readonly Label score, clock, stage, duration, how, homeName, awayName, homeScorers, awayScorers, homeCards, awayCards;
     readonly VisualElement homeFlag, awayFlag, scorersRow, homeStripe, awayStripe;
     readonly Label loading, buffering;
+    bool bodiesSeen;
     readonly Button play;
     readonly Button[] speeds = new Button[3];
     readonly Slider scrubber;
@@ -291,6 +292,7 @@ public sealed class ViewerOverlay : VisualElement
         if (info == null || info.MatchId != m.MatchId || isReplay != replay)
         {
             loading.style.display = DisplayStyle.Flex;
+            ViewerContext.BodiesStand = bodiesSeen = false;
             ViewerContext.Inspected = null;
             inspector.style.display = eventsPanel.style.display = settings.style.display = DisplayStyle.None;
             Abilities.Clear();
@@ -865,7 +867,9 @@ public sealed class ViewerOverlay : VisualElement
         ShowSubstitutions();
         var s = source();
         var f = s?.Latest;
-        loading.style.display = f == null ? DisplayStyle.Flex : DisplayStyle.None;
+        // (its Players' bodies built first, never in view half made; once seen, never covered again)
+        bodiesSeen |= f != null && ViewerContext.BodiesStand;
+        loading.style.display = f == null || !bodiesSeen ? DisplayStyle.Flex : DisplayStyle.None;
         buffering.style.display = f != null && s.Buffering ? DisplayStyle.Flex : DisplayStyle.None;
         board.style.display = ViewerContext.BoardShown && f != null ? DisplayStyle.Flex : DisplayStyle.None;
         // (on a phone always in the last owner's card's colors: kam)
