@@ -748,6 +748,8 @@ public sealed class PlayerPage : VisualElement
         var description = SportsUI.Group("profile-description", appearance, features);
         description.RegisterCallback<GeometryChangedEvent>(e => description.EnableInClassList("split-description", e.newRect.width >= 530));
         page.Add(description);
+        if (d.club != null && d.club.Mine == true && p.TeamId != null && p.OnLoanTo == null)
+            page.Add(PlayerTexts.Permanent(api, p.Id, p.TeamId));
         if (d.club != null && d.club.Mine == true)
         {
             page.Add(Kit.Heading("Manage"));

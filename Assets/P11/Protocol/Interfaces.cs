@@ -79,6 +79,8 @@ namespace P11.Protocol
     {
         Task<CommandAnswer> SetMentality(string matchId, string teamId, string commandId, string tacticsJson, string mentality);
         Task<CommandAnswer> Substitute(string matchId, string teamId, string commandId, string playerOff, string playerOn);
+        /// <summary>A Player's text, for a side Jev plays (P11 ADR-0473); an empty one takes it back.</summary>
+        Task<CommandAnswer> SetPlayerText(string matchId, string teamId, string commandId, string playerId, string text, TextLasts lasts);
     }
 
     /// <summary>A Match's sides and their people, for the viewer's scoreboard and labels.</summary>

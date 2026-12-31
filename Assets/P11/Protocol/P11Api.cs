@@ -344,6 +344,15 @@ namespace P11.Protocol
                 Substitute = new Pb.Substitution { PlayerOffId = playerOff, PlayerOnId = playerOn },
             });
 
+        public Task<CommandAnswer> SetPlayerText(string matchId, string teamId, string commandId, string playerId, string text, TextLasts lasts) =>
+            Send(new Pb.SendCommandRequest
+            {
+                MatchId = matchId,
+                TeamId = teamId,
+                CommandId = commandId,
+                SetPlayerText = new Pb.PlayerText { PlayerId = playerId, Text = text ?? "", Lasts = (Pb.TextLasts)(int)lasts },
+            });
+
         async Task<CommandAnswer> Send(Pb.SendCommandRequest r)
         {
             var bytes = await session.Call(t => GrpcWeb.Unary(http, session.Server + Service + "SendCommand", t, r.ToByteArray()));

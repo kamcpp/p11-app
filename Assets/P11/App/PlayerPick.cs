@@ -23,6 +23,8 @@ public sealed class PlayerPick : VisualElement
     public PlayerOut Chosen { get; private set; }
     /// <summary>The cards came or went.</summary>
     public event Action<bool> Toggled;
+    /// <summary>One was chosen by a press.</summary>
+    public event Action<PlayerOut> Picked;
     public bool Open => list.style.display == DisplayStyle.Flex;
 
     public PlayerPick(string title, List<PlayerOut> players, Reading reading, string chosen = null)
@@ -41,7 +43,11 @@ public sealed class PlayerPick : VisualElement
         foreach (var p in players)
         {
             var player = p;
-            var row = new Button(() => Choose(player));
+            var row = new Button(() =>
+            {
+                Choose(player);
+                Picked?.Invoke(player);
+            });
             row.AddToClassList("player-card");
             var card = new Card(row, player);
             cards.Add((player, card));

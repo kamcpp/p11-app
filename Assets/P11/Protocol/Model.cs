@@ -74,6 +74,18 @@ namespace P11.Protocol
             Overloaded, KeyRefused, BadRequest, Unreadable, TookMeanMs, TookMedianMs, TookP95Ms, TookMostMs;
         public long InputTokens, PriceNanodollars, UnusedNanodollars, ExpectedNanodollars;
         public bool WholeMatch;
+        /// <summary>The texts its Players go by now (P11 ADR-0473).</summary>
+        public System.Collections.Generic.List<PlayerText> Texts = new System.Collections.Generic.List<PlayerText>();
+    }
+
+    /// <summary>How long a Player's text counts (P11 ADR-0473, ADR-0474), numbered as the live API's.</summary>
+    public enum TextLasts { Unspecified, Short, Mid, Long, Half, Match, Permanent }
+
+    /// <summary>A User's text for a Player, which only Jev reads (P11 ADR-0435).</summary>
+    public sealed class PlayerText
+    {
+        public string PlayerId = "", Text = "";
+        public TextLasts Lasts;
     }
 
     /// <summary>A restart under way (P11 ADR-0368): its kind (`kick_off`, `throw_in`, `goal_kick`, `corner_kick`,

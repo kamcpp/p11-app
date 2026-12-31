@@ -19,12 +19,15 @@ public sealed class CommandsPanel : VisualElement
     readonly Func<P11Source> source;
     readonly string matchId, teamId;
     readonly VisualElement body;
+    readonly ScrollView scroll;
     List<PlayerOut> squad = new List<PlayerOut>();
     JObject tactics = new JObject();
     int sent;
     /// <summary>The Players on the pitch the lists were drawn for (P11 todo 1.5.61).</summary>
     string drawnFor;
     PlayerPick off, sub;
+    /// <summary>The texts for Jev, once it is seen to play the side (P11 todo 2.9b).</summary>
+    PlayerTexts.InMatch texts;
 
     public CommandsPanel(ICommandApi commands, P11Rest api, Func<P11Source> source, string matchId, string teamId)
     {
@@ -41,6 +44,7 @@ public sealed class CommandsPanel : VisualElement
         var scroll = Kit.Scroll();
         scroll.AddToClassList("panel-scroll");
         scroll.Add(body);
+        this.scroll = scroll;
         Add(scroll);
         Load();
     }
@@ -58,6 +62,8 @@ public sealed class CommandsPanel : VisualElement
                 if (Lineup.Key(OnPitch()) != drawnFor) Draw();
                 off?.Refresh();
                 sub?.Refresh();
+                texts?.Player.Refresh();
+                if (texts == null && Own() != null) AddTexts();
             }).Every(1000);
         }
         catch (Exception e)
@@ -65,6 +71,25 @@ public sealed class CommandsPanel : VisualElement
             body.Clear();
             body.Add(Kit.Text(e is ApiException a ? a.Message : e.Message, "error"));
         }
+    }
+
+    /// <summary>Monitoring of the User's side: only its own is received, and only if Jev plays it.</summary>
+    SideMonitoring Own() => source()?.HomeMonitoring ?? source()?.AwayMonitoring;
+
+    /// <summary>Apart from the lists drawn anew as the pitch changes, so nothing being written is lost.</summary>
+    void AddTexts()
+    {
+        texts = new PlayerTexts.InMatch(squad, Now, () => Own()?.Texts, async told =>
+        {
+            // a permanent one is kept with the Club too
+            if (told.Lasts == TextLasts.Permanent)
+            {
+                try { await api.SetPlayerText(told.PlayerId, new TextIn { Text = told.Text }); }
+                catch (Exception e) { Notices.Add(e is ApiException x ? x.Message : $"The text was not saved: {e.Message}", error: true); return; }
+            }
+            await Send(() => commands.SetPlayerText(matchId, teamId, Id(), told.PlayerId, told.Text, told.Lasts));
+        });
+        scroll.Add(texts);
     }
 
     string Id() => $"{DateTime.UtcNow.Ticks}-{sent++}";

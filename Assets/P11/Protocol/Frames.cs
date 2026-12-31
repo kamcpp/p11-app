@@ -206,6 +206,7 @@ namespace P11.Protocol
             UnusedNanodollars = (long)m.UnusedNanodollars,
             ExpectedNanodollars = (long)m.ExpectedNanodollars,
             WholeMatch = m.WholeMatch,
+            Texts = m.Texts.Select(t => new PlayerText { PlayerId = t.PlayerId, Text = t.Text, Lasts = (TextLasts)(int)t.Lasts }).ToList(),
         };
 
         /// <summary>The restart under way, if any (P11 ADR-0368).</summary>

@@ -61,5 +61,16 @@ namespace P11.Tests
             CollectionAssert.DoesNotContain(labels, "Waiting now");
             CollectionAssert.DoesNotContain(labels, "Expected for the Match");
         }
+
+        [Test]
+        public void ItsPlayersTextsComeWithIt()
+        {
+            var wire = Wire();
+            wire.Texts.Add(new Pb.PlayerText { PlayerId = "p", Text = "Shoot", Lasts = Pb.TextLasts.Permanent });
+            var told = Frames.From(new Pb.WorldFrame { HomeMonitoring = wire }).HomeMonitoring.Texts.Single();
+            Assert.AreEqual(("p", "Shoot", TextLasts.Permanent), (told.PlayerId, told.Text, told.Lasts));
+            foreach (Pb.TextLasts lasts in System.Enum.GetValues(typeof(Pb.TextLasts)))
+                Assert.AreEqual(lasts.ToString(), ((TextLasts)(int)lasts).ToString(), "numbered alike");
+        }
     }
 }

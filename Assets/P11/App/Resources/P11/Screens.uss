@@ -1008,6 +1008,10 @@ Button.event-entry:hover, Button.event-entry:focus { background-color: #16414F; 
 .player-card:focus, .player-card.open { border-color: var(--focus); }
 .player-card.chosen { background-color: #112C36; border-color: var(--cyan); }
 .player-pick-head { margin: 0; background-color: var(--ink); }
+/* a Player's text for Jev (P11 todo 2.9b) */
+.player-texts { margin-top: 10px; padding-top: 6px; border-top-width: 1px; border-color: var(--line); flex-shrink: 0; }
+.player-text .unity-base-text-field__input { min-height: 64px; height: auto; white-space: normal; -unity-text-align: upper-left; }
+.player-text-note { margin: 0 0 8px; padding: 0; font-size: 12px; color: var(--muted); white-space: normal; }
 .player-pick-none { margin: 0; padding: 0 10px; font-size: 14px; color: var(--muted); }
 .player-card-number { width: 34px; margin: 0; padding: 0; font-size: 16px; -unity-text-align: middle-center; -unity-font-definition: var(--numeric-font); color: var(--cyan); }
 .player-card-who { flex: 1; min-width: 0; }
