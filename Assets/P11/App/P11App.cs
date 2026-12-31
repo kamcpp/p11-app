@@ -822,8 +822,22 @@ public sealed class P11App : MonoBehaviour
             if (stop == "@invite") FriendlyDialogs.Invite(api, FriendlyDialogs.OwnTeams(await api.MyClubs()), () => { });
             else if (stop == "@tokens") frame?.ShowTokens();
             else if (stop == "@finder") _ = ClubFinderDialog.Show(api, team);
-            else Open(link);
-            await System.Threading.Tasks.Task.Delay(6000);
+            else if (stop != "@tactics") Open(link);
+            // the Tactics with a place's Players open, and a long notification over them
+            if (stop == "@tactics")
+            {
+                pages.Q<TeamPage>()?.ShowTactics();
+                await System.Threading.Tasks.Task.Delay(1000);
+                var place = pages.Q<DropdownField>("slot-2");
+                place?.Focus();
+                await System.Threading.Tasks.Task.Delay(100);
+                using var press = NavigationSubmitEvent.GetPooled();
+                press.target = place;
+                place?.SendEvent(press);
+                Notices.Add("Command rejected: both Players must be of the side, and this one is longer than any bar", error: true);
+                await System.Threading.Tasks.Task.Delay(1000);
+            }
+            else await System.Threading.Tasks.Task.Delay(6000);
             var path = Path.Combine(folder, $"tour-{i++}-{stop.Trim('/', '@').Replace('/', '-')}.png");
             ScreenCapture.CaptureScreenshot(path);
             Debug.Log("[p11] screenshot " + path);

@@ -111,3 +111,16 @@
     min-height: 22px;
 }
 .p11-scrollbar .unity-base-slider__dragger:hover { background-color: var(--cyan); }
+
+/* The Tactics' Players, one line each (P11 todo 2.33a). The list stands outside the pages, so only this sheet reaches it. */
+.unity-base-dropdown .drawn-option .unity-base-dropdown__item-content { display: none; }
+.unity-base-dropdown .drawn-option { min-height: 46px; flex-direction: row; align-items: center; }
+.player-option { flex-direction: row; align-items: center; flex: 1; min-width: 0; }
+.player-option Label { margin: 0; padding: 0; flex-shrink: 0; font-size: 14px; color: var(--off-white); -unity-text-align: middle-left; }
+.player-option .player-card-number { width: 28px; color: var(--cyan); -unity-font-definition: var(--numeric-font); }
+.player-option .player-card-name { flex: 1; min-width: 0; margin-right: 6px; -unity-font-definition: var(--player-font); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.player-option .player-option-role { width: 40px; -unity-font-definition: var(--score-font); }
+.player-option .player-option-score { width: 42px; color: var(--lavender); -unity-font-definition: var(--numeric-font); }
+.player-option .player-card-track { flex: 0.5; min-width: 40px; height: 5px; background-color: #35394D; }
+.player-option .condition-level { height: 5px; background-color: var(--lavender); }
+.player-option .player-card-value { width: 40px; font-size: 12px; -unity-text-align: middle-right; -unity-font-definition: var(--numeric-font); }

@@ -326,11 +326,14 @@ Toggle:checked .unity-toggle__checkmark { -unity-background-image-tint-color: va
     position: relative; left: auto; top: auto; right: auto; width: 100%; max-width: 560px;
 }
 .notice-slot .notice-card, .over-match .notice-card {
-    margin: 0; width: 100%; max-width: 100%; min-width: 0; height: 48px; padding: 0 0 0 8px;
+    margin: 0; width: 100%; max-width: 100%; min-width: 0; min-height: 48px; padding: 0 0 0 8px;
 }
 .notice-slot .notice-text, .over-match .notice-text {
-    min-width: 0; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; font-size: 14px;
+    min-width: 0; white-space: normal; font-size: 14px;
 }
+/* a long one makes the bar higher while it shows, never cut (P11 todo 2.32c) */
+.frame .topbar.has-notice { height: auto; min-height: 64px; }
+.frame.with-dock .topbar.has-notice { min-height: 52px; }
 .with-dock .topbar.has-notice .wordmark, .with-dock .topbar.has-notice .mark, .with-dock .topbar.has-notice .user { display: none; }
 .dialog.short-finder .dialog-head, .short-finder .finder-tags { margin: 0; }
 .short-finder .form-field { flex-direction: row; align-items: center; margin-bottom: 6px; }

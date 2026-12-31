@@ -992,3 +992,7 @@ Button.open-card Label { -unity-text-align: middle-left; }
 .player-card-track { flex: 1; height: 5px; background-color: #35394D; }
 .player-card-track > .endurance, .player-card-track > .condition-level { height: 5px; }
 .player-card-value { width: 34px; margin: 0; padding: 0; font-size: 11px; -unity-text-align: middle-right; -unity-font-definition: var(--numeric-font); color: var(--off-white); }
+/* a Condition bar under each Player on the Tactics' Pitch (P11 todo 2.33a); the list's rows are Dropdown.uss's */
+.position-label .fitness-track { flex: none; width: 52px; height: 4px; margin: 3px 0 0; }
+.position-label .fitness-fill { height: 4px; }
+.wide-tactics .position-label .fitness-track { width: 74px; }

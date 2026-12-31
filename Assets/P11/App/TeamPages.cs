@@ -52,6 +52,9 @@ public sealed class TeamPage : VisualElement, IReloads
 
     public void Reload() => loaded.Reload();
 
+    /// <summary>Its Tactics tab (the development tour).</summary>
+    internal void ShowTactics() { tab = 1; Reload(); }
+
     VisualElement Build((TeamOut team, List<PlayerOut> players, List<MatchOut> fixtures, JToken config, JToken kit) d)
     {
         var page = new VisualElement { style = { flexGrow = 1 } };
@@ -473,6 +476,7 @@ public sealed class TacticsEditor : VisualElement
                 int at = slots.TryGetValue(slot, out var pid) ? players.FindIndex(p => p.Id == pid) : -1;
                 var pick = new DropdownField(choices, at) { name = $"slot-{slot}" };
                 pick.AddToClassList("position-pick");
+                pick.userData = (Func<int, VisualElement>)(i => PlayerPick.Line(players[i]));
                 var visual = SportsUI.Group("position-label");
                 pick.Add(visual);
                 void Bind(int index)
@@ -485,6 +489,7 @@ public sealed class TacticsEditor : VisualElement
                     visual.Add(SportsUI.Group("slot-name", Kit.Text(player?.LastName ?? "Select", "position-name"), arrow));
                     var spot = Kit.Position((string)slotData["role_id"], "position-spot");
                     visual.Add(SportsUI.Group("position-line", spot, Kit.Text($"{player?.TotalScore}", "position-score")));
+                    if (player != null) visual.Add(SportsUI.Meter((float)Fmt.Billionths(player.Condition)));
                     visual.Query().ForEach(el => el.pickingMode = PickingMode.Ignore);
                     visual.pickingMode = PickingMode.Ignore;
                     pick.tooltip = $"{slot}. {role}  ·  {player?.FirstName} {player?.LastName}";

@@ -85,6 +85,22 @@ public sealed class PlayerPick : VisualElement
         foreach (var (player, card) in cards) card.Read(reading(player));
     }
 
+    /// <summary>A Player on one line for the Tactics' list (P11 todo 2.33a): its number, name, position, Score and Condition; no
+    /// Stamina, which means nothing before a Match.</summary>
+    public static VisualElement Line(PlayerOut player)
+    {
+        float condition = Mathf.Clamp01((float)Fmt.Billionths(player.Condition));
+        var name = Kit.Text($"{player.FirstName} {player.LastName}", "player-card-name");
+        name.enableRichText = false;
+        var level = SportsUI.Group("condition-level");
+        level.style.width = Length.Percent(condition * 100f);
+        var line = SportsUI.Group("player-option", Kit.Text(player.ShirtNumber?.ToString() ?? "–", "player-card-number"), name,
+            Kit.Position(player.RoleId, "player-option-role"), Kit.Text($"{player.TotalScore}", "player-option-score"),
+            SportsUI.Group("player-card-track", level), Kit.Text(Fmt.Pct(condition), "player-card-value"));
+        line.Query().ForEach(e => e.pickingMode = PickingMode.Ignore);
+        return line;
+    }
+
     sealed class Card
     {
         public readonly VisualElement Row;

@@ -21,6 +21,8 @@ public sealed class CommandsPanel : VisualElement
     readonly VisualElement body;
     readonly ScrollView scroll;
     List<PlayerOut> squad = new List<PlayerOut>();
+    /// <summary>The Players the Match was started with, the only ones who can come on (P11 todo 2.32b); null not known.</summary>
+    List<string> entered;
     JObject tactics = new JObject();
     int sent;
     /// <summary>The Players on the pitch the lists were drawn for (P11 todo 1.5.61).</summary>
@@ -55,11 +57,17 @@ public sealed class CommandsPanel : VisualElement
         {
             squad = await api.TeamPlayers(teamId) ?? new List<PlayerOut>();
             tactics = (await api.GetTeam(teamId))?.Tactics as JObject ?? new JObject();
+            await ReadEntered();
             Draw();
             // the lists follow the pitch: drawn again once the frames show it, and as it changes (P11 todo 1.5.61)
             schedule.Execute(() =>
             {
-                if (Lineup.Key(OnPitch()) != drawnFor) Draw();
+                if (Lineup.Key(OnPitch()) != drawnFor)
+                {
+                    Draw();
+                    // (opened as it kicked off, before its start was logged)
+                    if (entered == null) ReadEntered(Draw);
+                }
                 off?.Refresh();
                 sub?.Refresh();
                 texts?.Player.Refresh();
@@ -71,6 +79,18 @@ public sealed class CommandsPanel : VisualElement
             body.Clear();
             body.Add(Kit.Text(e is ApiException a ? a.Message : e.Message, "error"));
         }
+    }
+
+    async System.Threading.Tasks.Task ReadEntered()
+    {
+        try { entered = (await api.LiveMatch(matchId))?.Entered is { Count: > 0 } ids ? ids : null; }
+        catch (Exception e) { UnityEngine.Debug.Log($"[p11] The Players entered not read: {e.Message}"); }
+    }
+
+    async void ReadEntered(Action then)
+    {
+        await ReadEntered();
+        if (entered != null) then();
     }
 
     /// <summary>Monitoring of the User's side: only its own is received, and only if Jev plays it.</summary>
@@ -133,7 +153,7 @@ public sealed class CommandsPanel : VisualElement
         // (who has come off cannot come on again)
         var gone = new HashSet<string>((source()?.Events() ?? Array.Empty<MatchEvent>())
             .Where(e => e.Kind == EventKind.Substitution).Select(e => e.PlayerOff));
-        var bench = squad.Where(p => !onPitch.Contains(p.Id) && !gone.Contains(p.Id)).ToList();
+        var bench = squad.Where(p => !onPitch.Contains(p.Id) && !gone.Contains(p.Id) && Lineup.CanComeOn(entered, p.Id)).ToList();
         off = new PlayerPick("Off", on, Now, off?.Chosen?.Id);
         sub = new PlayerPick("On", bench, Now, sub?.Chosen?.Id);
         // one's cards at a time, so the panel stays low
@@ -142,6 +162,13 @@ public sealed class CommandsPanel : VisualElement
         comes.Toggled += open => { if (open) goes.Show(false); };
         body.Add(off);
         body.Add(sub);
+        var left = squad.Where(p => !onPitch.Contains(p.Id) && !Lineup.CanComeOn(entered, p.Id)).Select(p => p.LastName).ToList();
+        if (left.Count > 0)
+        {
+            var why = Kit.Text(Lineup.NotEntered(left), "player-text-note");
+            why.enableRichText = false;
+            body.Add(why);
+        }
         body.Add(Kit.Busy("Substitute", async () =>
         {
             PlayerOut a = off.Chosen, b = sub.Chosen;

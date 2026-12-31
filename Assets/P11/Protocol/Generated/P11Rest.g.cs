@@ -1047,6 +1047,11 @@ namespace P11.Protocol.Rest
         /// </summary>
         public string AwayTeamId;
         /// <summary>
+        /// The Players entered at the kick-off, both sides', the only ones who can come on (todo 2.32b); none while the
+        /// engine has not logged the Match's start, or for a Match not played on it.
+        /// </summary>
+        public List<string> Entered;
+        /// <summary>
         /// The gRPC-web service to watch it on, at the same origin (ADR-0186).
         /// </summary>
         public string GrpcWebService;
@@ -1091,6 +1096,7 @@ namespace P11.Protocol.Rest
                 AwayKit = global::P11.Protocol.Rest.Worn.FromJson(j["away_kit"]),
                 AwayName = (string)j["away_name"],
                 AwayTeamId = (string)j["away_team_id"],
+                Entered = Rest.List(j["entered"], e => (string)e),
                 GrpcWebService = (string)j["grpc_web_service"],
                 HomeAbilities = j["home_abilities"],
                 HomeCountry = (string)j["home_country"],
@@ -1114,6 +1120,7 @@ namespace P11.Protocol.Rest
             if (AwayKit != null) o["away_kit"] = AwayKit?.ToJson();
             if (AwayName != null) o["away_name"] = AwayName;
             if (AwayTeamId != null) o["away_team_id"] = AwayTeamId;
+            if (Entered != null) o["entered"] = Rest.Array(Entered, e => e);
             if (GrpcWebService != null) o["grpc_web_service"] = GrpcWebService;
             if (HomeAbilities != null) o["home_abilities"] = HomeAbilities;
             if (HomeCountry != null) o["home_country"] = HomeCountry;
