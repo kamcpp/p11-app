@@ -28,6 +28,9 @@ public sealed class ViewerOverlay : VisualElement
     readonly Label statsHome, statsAway;
     bool statsShownAtFullTime;
     double statsBuilt;
+    readonly VisualElement monitoringPanel;
+    readonly ScrollView monitoringRows;
+    double monitoringBuilt;
     readonly ScrollView eventsList;
     long eventsShown = -1;
     readonly Label score, clock, how, homeName, awayName, homeScorers, awayScorers, homeCards, awayCards;
@@ -166,6 +169,26 @@ public sealed class ViewerOverlay : VisualElement
         statsPanel.Add(statsRows);
         Add(statsPanel);
 
+        // Monitoring (P11 todo 2.6, ADR-0447): what became of the calls to Jev and what they cost, as the Statistics and in
+        // their place
+        monitoringPanel = new VisualElement();
+        monitoringPanel.AddToClassList("stats-panel");
+        monitoringPanel.AddToClassList("monitoring-panel");
+        monitoringPanel.style.display = DisplayStyle.None;
+        var monitoringHead = new VisualElement();
+        monitoringHead.AddToClassList("events-head");
+        var monitoringTitle = new Label("Monitoring");
+        monitoringTitle.AddToClassList("events-title");
+        monitoringHead.Add(monitoringTitle);
+        var closeMonitoring = new Button(() => monitoringPanel.style.display = DisplayStyle.None) { text = "×" };
+        closeMonitoring.AddToClassList("events-close");
+        monitoringHead.Add(closeMonitoring);
+        monitoringPanel.Add(monitoringHead);
+        monitoringRows = new ScrollView();
+        monitoringRows.AddToClassList("stats-rows");
+        monitoringPanel.Add(monitoringRows);
+        Add(monitoringPanel);
+
         // a Player's inspector (P11 ADR-0343): clicked on, a see-through card with a close button
         inspector = new VisualElement();
         inspector.AddToClassList("inspector-panel");
@@ -259,6 +282,7 @@ public sealed class ViewerOverlay : VisualElement
         eventsShown = -1;
         statsShownAtFullTime = false;
         statsPanel.style.display = DisplayStyle.None;
+        monitoringPanel.style.display = DisplayStyle.None;
     }
 
     /// <summary>The settings menu, its three switches bound to the viewer and kept for the account.</summary>
@@ -266,10 +290,63 @@ public sealed class ViewerOverlay : VisualElement
     public void CloseSettings() => settings.style.display = DisplayStyle.None;
 
     /// <summary>A click or tap on `target` (none: the stadium) closes the statistics unless it is on them, or on the
-    /// Statistics button, which toggles them itself (P11 todo 2.6a).</summary>
+    /// Statistics button, which toggles them itself (P11 todo 2.6a); Monitoring the same (2.6e).</summary>
     public void CloseStatisticsOutside(VisualElement target)
     {
         if (!Within(target, statsPanel) && !(target is Button { text: "Statistics" })) statsPanel.style.display = DisplayStyle.None;
+        if (!Within(target, monitoringPanel) && !(target is Button { text: "Monitoring" })) monitoringPanel.style.display = DisplayStyle.None;
+    }
+
+    /// <summary>Whether the Match has Monitoring to show: Jev manages a side of the User's.</summary>
+    public bool HasMonitoring => source() is P11Source s && (s.HomeMonitoring ?? s.AwayMonitoring) != null;
+
+    /// <summary>Monitoring opened, or closed again (P11 todo 2.6).</summary>
+    public void ToggleMonitoring()
+    {
+        bool open = monitoringPanel.style.display != DisplayStyle.Flex;
+        monitoringPanel.style.display = open ? DisplayStyle.Flex : DisplayStyle.None;
+        monitoringBuilt = 0;
+        if (open) ShowMonitoring();
+    }
+
+    /// <summary>Monitoring's rows, redrawn every second while shown.</summary>
+    void ShowMonitoring()
+    {
+        double now = Time.realtimeSinceStartupAsDouble;
+        if (monitoringPanel.style.display != DisplayStyle.Flex || now - monitoringBuilt < 1 || !HasMonitoring) return;
+        monitoringBuilt = now;
+        var s = source();
+        ShowMonitoring((info?.HomeName ?? "Home", s.HomeMonitoring), (info?.AwayName ?? "Away", s.AwayMonitoring));
+    }
+
+    /// <summary>The rows of the sides that have any, each under its Team's name.</summary>
+    public void ShowMonitoring(params (string team, SideMonitoring calls)[] sides)
+    {
+        monitoringRows.Clear();
+        Label Line(VisualElement on, string text, string cls)
+        {
+            var l = new Label(text);
+            l.AddToClassList(cls);
+            on.Add(l);
+            return l;
+        }
+        foreach (var (team, calls) in sides)
+        {
+            if (calls == null) continue;
+            Line(monitoringRows, team, "stats-name");
+            foreach (var (group, rows) in MonitoringRows.Of(calls))
+            {
+                Line(monitoringRows, group, "monitoring-group");
+                foreach (var (label, figure) in rows)
+                {
+                    var row = new VisualElement();
+                    row.AddToClassList("monitoring-row");
+                    Line(row, label, "monitoring-label");
+                    Line(row, figure, "monitoring-figure");
+                    monitoringRows.Add(row);
+                }
+            }
+        }
     }
 
     /// <summary>Whether a picked element is the settings menu or within it.</summary>
@@ -372,6 +449,7 @@ public sealed class ViewerOverlay : VisualElement
         if (f.Phase == Phase.Finished && !statsShownAtFullTime)
         {
             statsShownAtFullTime = true;
+            monitoringPanel.style.display = DisplayStyle.None;
             statsPanel.style.display = DisplayStyle.Flex;
             statsBuilt = 0;
         }
@@ -527,6 +605,7 @@ public sealed class ViewerOverlay : VisualElement
     {
         ShowEvents();
         ShowStatistics();
+        ShowMonitoring();
         ShowInspector();
         ShowSubstitutions();
         var s = source();

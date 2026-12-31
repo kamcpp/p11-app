@@ -56,6 +56,30 @@ public class AppPageTests
     }
 
     [Test]
+    public void MonitoringShowsTheCallsOfASideAndClosesWithAClickOutside()
+    {
+        var overlay = new ViewerOverlay(() => null);
+        var panel = overlay.Q(className: "monitoring-panel");
+        bool Open() => panel.style.display == DisplayStyle.Flex;
+        Assert.IsFalse(Open() || overlay.HasMonitoring, "none to show");
+        overlay.ToggleMonitoring();
+        overlay.ShowMonitoring(("Kam FC", new P11.Protocol.SideMonitoring { Calls = 12, Answered = 9 }), ("Bot", null));
+        var texts = panel.Query<Label>().ToList().ConvertAll(l => l.text);
+        CollectionAssert.Contains(texts, "Kam FC");
+        CollectionAssert.Contains(texts, "9 (75%)");
+        CollectionAssert.DoesNotContain(texts, "Bot");
+        overlay.CloseStatisticsOutside(panel[0]);
+        Assert.IsTrue(Open(), "a click on it");
+        overlay.CloseStatisticsOutside(new Button { text = "Monitoring" });
+        Assert.IsTrue(Open(), "its button toggles it itself");
+        overlay.CloseStatisticsOutside(new Button { text = "Statistics" });
+        Assert.IsFalse(Open(), "the Statistics take its place");
+        overlay.ToggleMonitoring();
+        overlay.CloseStatisticsOutside(null);
+        Assert.IsFalse(Open(), "a tap on the stadium");
+    }
+
+    [Test]
     public void TheViewersOverlayBuildsItsSettingsKeptPerAccount()
     {
         const string account = "p11-app-tests";

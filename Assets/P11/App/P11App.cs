@@ -139,6 +139,12 @@ public sealed class P11App : MonoBehaviour
         statsButton.AddToClassList("button-outline");
         statsButton.style.marginRight = 8;
         viewerBar.Add(statsButton);
+        // the calls to Jev and their cost, where Jev manages a side of the User's (P11 todo 2.6)
+        monitoringButton = new Button(() => overlay.ToggleMonitoring()) { text = "Monitoring" };
+        monitoringButton.AddToClassList("button-outline");
+        monitoringButton.style.marginRight = 8;
+        monitoringButton.style.display = DisplayStyle.None;
+        viewerBar.Add(monitoringButton);
         var settings = new Button(() => overlay.ToggleSettings(Session?.Me?.Id)) { text = "Settings" };
         settings.AddToClassList("button-outline");
         viewerBar.Add(settings);
@@ -347,6 +353,8 @@ public sealed class P11App : MonoBehaviour
         // Match…" (kam's screenshot)
         if (stadiumShown && stadiumScripts.Length > 3 && stadiumScripts[3] != null)
             stadiumScripts[3].enabled = feed != null && feed.Source != null && feed.Source.HasFrames;
+        // Monitoring's button once the Match carries any (P11 todo 2.6)
+        monitoringButton.style.display = overlay.HasMonitoring ? DisplayStyle.Flex : DisplayStyle.None;
         // a click on the stadium itself (no control under it) closes the menus too
         if (Input.GetMouseButtonDown(0) && !(ViewerContext.OverApp?.Invoke(Input.mousePosition) ?? false)) CloseMenus(null);
         // a frame far over its time, logged in every build with what was shown (the Player.log): the app's thread held
@@ -532,7 +540,7 @@ public sealed class P11App : MonoBehaviour
     }
 
     /// <summary>A Match chosen on Watch: the stadium uncovered, live or replayed.</summary>
-    Button commandsButton;
+    Button commandsButton, monitoringButton;
     CommandsPanel commands;
     MatchWatcher watcher;
     FriendlyWatcher friendlies;

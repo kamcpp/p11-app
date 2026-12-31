@@ -55,6 +55,11 @@ public sealed class P11Source
     /// <summary>The newest frame received: the scoreboard's score, phase, clock and cautions.</summary>
     public MatchFrame Latest { get; private set; }
 
+    /// <summary>The newest Monitoring received of each side, null for one not the User's or not Jev's: a frame a second carries
+    /// it (P11 todo 2.6).</summary>
+    public SideMonitoring HomeMonitoring { get; private set; }
+    public SideMonitoring AwayMonitoring { get; private set; }
+
     /// <summary>The goals seen, oldest first, for the scoreboard's scorers.</summary>
     public readonly List<MatchEvent> Goals = new List<MatchEvent>();
     /// <summary>Every event seen so far, in order, for the events panel (P11 ADR-0344); the stream adds to it from its
@@ -147,6 +152,8 @@ public sealed class P11Source
         stream.Frame += f =>
         {
             Latest = f;
+            HomeMonitoring = f.HomeMonitoring ?? HomeMonitoring;
+            AwayMonitoring = f.AwayMonitoring ?? AwayMonitoring;
             foreach (var e in f.Events)
                 if (e.Kind == EventKind.Goal && !Goals.Exists(g => g.Tick == e.Tick && g.PlayerId == e.PlayerId)) Goals.Add(e);
             lock (seen)

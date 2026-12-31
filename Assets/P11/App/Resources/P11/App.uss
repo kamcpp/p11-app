@@ -317,6 +317,13 @@ TextField > .unity-text-field__input, .unity-base-text-field__input { background
 .stats-label { color: #D6E0E1; font-size: 12px; flex-grow: 1; -unity-text-align: middle-center; }
 .stats-away { color: #F7F9F4; font-size: 12px; width: 80px; -unity-text-align: middle-right; }
 .stats-bar { flex-direction: row; height: 3px; margin-top: 1px; }
+/* Monitoring (P11 todo 2.6): the Statistics' panel, a label and its figure a row */
+.monitoring-group { color: #FDE39C; font-size: 12px; -unity-font-style: bold; margin: 6px 0 1px 0; padding: 0; }
+.monitoring-row { flex-direction: row; justify-content: space-between; margin: 1px 6px 1px 0; }
+.monitoring-label { color: #D6E0E1; font-size: 12px; margin: 0; padding: 0; }
+.monitoring-figure { color: #F7F9F4; font-size: 12px; margin: 0; padding: 0; -unity-text-align: middle-right; }
+.monitoring-panel .stats-name { margin: 0; padding: 0; }
+.monitoring-panel .events-head { flex-shrink: 0; }
 /* a Player's inspector (P11 ADR-0343): the last owner's card's color and transparency (kam); square corners */
 .inspector-panel { position: absolute; top: 52px; left: 12px; width: 460px; max-height: 85%; padding: 8px 10px; background-color: rgba(47, 67, 78, 0.95); }
 .commands-title { color: var(--off-white); -unity-font-style: bold; font-size: 16px; margin-bottom: 8px; }
