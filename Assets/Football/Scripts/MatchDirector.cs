@@ -311,19 +311,31 @@ public sealed class MatchDirector : MonoBehaviour
         hudLens.DrawHud = RenderHud;
         pitchAudio = gameObject.AddComponent<PitchAudio>();
         pitchAudio.Begin(presentation.MatchCamera,System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-footballSilent") >= 0);
-        SetLook(StartupLook(args));
         // the rest a step a frame, after the app's "Loading P11…" shows: built in one frame it held the app 5.9 s
         // before anything was drawn (measured; kam: "ALSO THE INTI BLOCKS UI, ALL SUCHTASKS MUST BE HANDLED ASYNC")
         StartCoroutine(Build(args));
     }
 
-    /// <summary>The stadium built: its pitch, touchline, ball and first moment, one a frame.</summary>
+    /// <summary>The stadium built: its ground, its pitch, touchline, ball and first moment, one a frame.</summary>
     public bool Ready { get; private set; }
 
     System.Collections.IEnumerator Build(string[] args)
     {
         var clock = System.Diagnostics.Stopwatch.StartNew();
         void Step(string what) { Debug.Log($"[p11] {what}: {clock.ElapsedMilliseconds} ms"); clock.Restart(); }
+        yield return null;
+        clock.Restart();
+        var look = StartupLook(args);
+        if (look != MatchLook.BlueHour)
+            for (var parts = StadiumBowl.Parts(transform, Length, Width, false); parts.MoveNext();)
+            {
+                Step("a part of the ground");
+                originalGround = parts.Current;
+                yield return null;
+                clock.Restart();
+            }
+        SetLook(look);
+        Step("the look");
         yield return null;
         clock.Restart();
         MatchPitch.Build(transform, Length, Width);
