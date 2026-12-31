@@ -35,29 +35,6 @@ public sealed class SignInPage : VisualElement
             label.AddToClassList("field-label");
             card.Add(SportsUI.Group("entry-field", label, field));
         }
-        TextField Field(string label, string value, bool password = false)
-        {
-            var l = new Label(label);
-            var f = new TextField { value = value, isPasswordField = password };
-            // a phone's keyboard as typed: no first capital, no corrections (kam: "the keyboard does not let me start with lower case")
-            f.autoCorrection = false;
-            if (!password) f.keyboardType = TouchScreenKeyboardType.EmailAddress;
-            if (!password) AddField(l, f);
-            else
-            {
-                var show = Kit.Link("Show", null);
-                show.name = "toggle-password";
-                show.tooltip = "Show password";
-                show.clicked += () =>
-                {
-                    f.isPasswordField = !f.isPasswordField;
-                    show.text = f.isPasswordField ? "Show" : "Hide";
-                    show.tooltip = show.text + " password";
-                };
-                AddField(l, SportsUI.Group("password-input", f, show));
-            }
-            return f;
-        }
         // the plane or the local stack (kam: "show the local and remote servers both in a combo box")
         var servers = P11App.Servers;
         var online = servers.Count > 1 ? servers[1] : null;
@@ -70,8 +47,20 @@ public sealed class SignInPage : VisualElement
         serverField.tooltip = server;
         serverField.AddToClassList("server-choice");
         if (!Phone.On) AddField(serverLabel, serverField);
-        var login = Field("Email or username", "");
-        var password = Field("Password", "", true);
+        var login = new TextField { autoCorrection = false, keyboardType = TouchScreenKeyboardType.EmailAddress };
+        AddField(new Label("Email or username"), login);
+        var password = new TextField { autoCorrection = false, isPasswordField = true };
+        var reveal = new Button { name = "toggle-password", tooltip = "Show password" };
+        reveal.AddToClassList("icon-button");
+        reveal.generateVisualContent += context => DrawEye(context, !password.isPasswordField);
+        void SetPasswordVisible(bool visible)
+        {
+            password.isPasswordField = !visible;
+            reveal.tooltip = visible ? "Hide password" : "Show password";
+            reveal.MarkDirtyRepaint();
+        }
+        reveal.clicked += () => SetPasswordVisible(password.isPasswordField);
+        AddField(new Label("Password"), SportsUI.Group("password-input", password, reveal));
         var error = new Label { enableRichText = false };
         error.name = "signin-error";
         error.AddToClassList("error");
@@ -108,10 +97,7 @@ public sealed class SignInPage : VisualElement
             if (string.IsNullOrEmpty(password.value)) { Explain("Enter your password.", password); return; }
             var restore = Kit.BeginWorking(signIn, "Signing in…");
             ClearError();
-            password.isPasswordField = true;
-            var reveal = card.Q<Button>("toggle-password");
-            reveal.text = "Show";
-            reveal.tooltip = "Show password";
+            SetPasswordVisible(false);
             serverField.SetEnabled(false);
             login.SetEnabled(false);
             password.SetEnabled(false);
@@ -159,5 +145,29 @@ public sealed class SignInPage : VisualElement
         });
         // (not on a phone, whose keyboard would open over the page at once)
         if (!Phone.On) login.schedule.Execute(() => login.Focus());
+    }
+
+    static void DrawEye(MeshGenerationContext context, bool visible)
+    {
+        var pen = context.painter2D;
+        var center = context.visualElement.contentRect.center;
+        pen.strokeColor = context.visualElement.resolvedStyle.color;
+        pen.lineWidth = 2;
+        pen.lineCap = LineCap.Round;
+        pen.lineJoin = LineJoin.Round;
+        pen.BeginPath();
+        pen.MoveTo(center + new Vector2(-10, 0));
+        pen.BezierCurveTo(center + new Vector2(-5, -9), center + new Vector2(5, -9), center + new Vector2(10, 0));
+        pen.BezierCurveTo(center + new Vector2(5, 9), center + new Vector2(-5, 9), center + new Vector2(-10, 0));
+        pen.ClosePath();
+        pen.Stroke();
+        pen.BeginPath();
+        pen.Arc(center, 3, 0, 360);
+        pen.Stroke();
+        if (!visible) return;
+        pen.BeginPath();
+        pen.MoveTo(center + new Vector2(-9, -9));
+        pen.LineTo(center + new Vector2(9, 9));
+        pen.Stroke();
     }
 }

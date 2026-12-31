@@ -1130,7 +1130,10 @@ Button.open-card Label { -unity-text-align: middle-left; }
 
 .password-input { flex-direction: row; align-items: center; min-width: 0; }
 .password-input TextField { flex: 1; min-width: 0; }
-.password-input .link { margin: 0 0 0 4px; min-height: 48px; min-width: 58px; padding: 0 6px; }
+.p11 .password-input .unity-text-field__input { padding-right: var(--target); }
+.p11 .password-input TextField:focus > .unity-text-field__input { padding-right: var(--target); }
+.password-input #toggle-password { position: absolute; right: 0; top: 0; color: var(--cyan); background-color: transparent; }
+.password-input #toggle-password:hover, .password-input #toggle-password:focus { color: var(--focus); }
 .short-entry .password-input { flex: 1; }
 .signin-card #signin-error { white-space: normal; margin: 8px 0 0; color: #ffb49f; }
 .wallet-page .transfer-preview { color: var(--off-white); white-space: normal; font-size: 14px; padding: 8px; background-color: #192b3c; }

@@ -2264,14 +2264,34 @@ public class ManagerFlowTests
         StringAssert.Contains("password", error.text);
         password.value = "sample";
         Assert.IsTrue(password.isPasswordField);
-        Press(Find("Show"));
+        var toggle = page.Q<Button>("toggle-password");
+        Assert.IsTrue(string.IsNullOrEmpty(toggle.text));
+        Assert.AreEqual("Show password", toggle.tooltip);
+        Press(toggle);
         Assert.IsFalse(password.isPasswordField);
-        Press(Find("Hide"));
+        Assert.AreEqual("Hide password", toggle.tooltip);
+        Press(toggle);
         Assert.IsTrue(password.isPasswordField);
+        Assert.AreEqual("Show password", toggle.tooltip);
         Assert.AreEqual("sample", password.value);
-        yield return null;
-        Assert.GreaterOrEqual(Find("Show").layout.height, 48);
-        Assert.LessOrEqual(Find("Show").worldBound.xMax, 320f);
+        foreach (var size in new[] { (320, 480), (740, 360), (1600, 900) })
+        {
+            root.EnableInClassList("phone", size.Item1 < 800);
+            page.style.width = size.Item1;
+            page.style.height = size.Item2;
+            page.style.flexShrink = 0;
+            password.Focus();
+            yield return Until(() => Mathf.Abs(page.layout.width - size.Item1) < 1);
+            var input = password.Q(className: "unity-text-field__input");
+            var user = login.Q(className: "unity-text-field__input").worldBound;
+            var bounds = input.worldBound;
+            Assert.AreEqual(user.xMin, bounds.xMin, 1);
+            Assert.AreEqual(user.xMax, bounds.xMax, 1);
+            Assert.AreEqual(bounds.xMax, toggle.worldBound.xMax, 1);
+            Assert.AreEqual(bounds.center.y, toggle.worldBound.center.y, 1);
+            Assert.GreaterOrEqual(toggle.layout.height, P11Design.Target);
+            Assert.GreaterOrEqual(input.resolvedStyle.paddingRight, toggle.layout.width);
+        }
     }
 
     [UnityTest]
