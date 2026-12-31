@@ -4,31 +4,37 @@ using Newtonsoft.Json.Linq;
 using P11.Protocol.Rest;
 using UnityEngine.UIElements;
 
-/// <summary>Read-only scouting from a listing. Keep the current filters and scroll position underneath.</summary>
+/// <summary>Read-only player details over the current listing, comparison or training session.</summary>
 sealed class MarketPlayer : AppDialog
 {
     internal static void Show(P11Rest api, ListingOut listing, string terms, string price, Action offer)
     {
         if (Host == null) return;
-        var dialog = new MarketPlayer(api, listing, terms, price, offer);
+        var dialog = new MarketPlayer(api, listing.PlayerId, listing.PlayerName, terms, price, offer);
         dialog.Present();
     }
 
-    MarketPlayer(P11Rest api, ListingOut listing, string terms, string price, Action offer)
+    internal static void Profile(P11Rest api, string id, string name)
     {
-        var title = Kit.Text(listing.PlayerName, "dialog-title");
+        if (Host == null) return;
+        new MarketPlayer(api, id, name, null, null, null).Present();
+    }
+
+    MarketPlayer(P11Rest api, string id, string name, string terms, string price, Action offer)
+    {
+        var title = Kit.Text(name, "dialog-title");
         title.enableRichText = false;
         var box = SportsUI.Group("dialog", SportsUI.Group("dialog-head", title));
         box.AddToClassList("scout");
         var body = Kit.Scroll();
         body.AddToClassList("dialog-body");
-        body.Add(Kit.Text(terms, "muted"));
-        body.Add(Kit.Text(price, "listing-price"));
+        if (terms != null) body.Add(Kit.Text(terms, "muted"));
+        if (price != null) body.Add(Kit.Text(price, "listing-price"));
         var actions = SportsUI.Group("dialog-actions", Kit.Button("Close", Dismiss, outline: true));
         body.Add(new Loaded<PlayerOut>(async () =>
         {
-            var player = await api.GetPlayer(listing.PlayerId);
-            if (player?.Id != listing.PlayerId) throw new InvalidOperationException("Player details unavailable.");
+            var player = await api.GetPlayer(id);
+            if (player?.Id != id) throw new InvalidOperationException("Player details unavailable.");
             return player;
         }, player =>
         {

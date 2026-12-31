@@ -1067,7 +1067,7 @@ Button.open-card Label { -unity-text-align: middle-left; }
 /* Training selection */
 .drill-head, .drill-tools { flex-direction: row; align-items: center; justify-content: space-between; }
 .drill-head .link { margin: 0; min-height: 48px; }
-.across .drill-head .link { display: none; }
+.drill-shell .across .drill-head .link { display: none; }
 .drill-guide { white-space: normal; font-size: 14px; color: var(--muted); margin: 0 0 12px; }
 .drill-tools .action { flex: 1; margin: 0 4px 8px 0; padding: 0 3px; min-height: 48px; font-size: 14px; }
 .drill-people .choice-box.resting:disabled { opacity: 1; background-color: #1e2030; }
@@ -1134,7 +1134,25 @@ Button.open-card Label { -unity-text-align: middle-left; }
 .market-page .offer-receipt Label { white-space: normal; }
 .market-page .offer-receipt .listing-price { font-size: 16px; }
 
-.training-card { flex-shrink: 0; background-color: var(--surface); padding: 16px; margin-bottom: 12px; }
+.training-card { align-items: flex-start; }
+.training-card.across { align-items: flex-start; }
+.training-card .drill-summary { padding: 14px; background-color: var(--surface); }
+.drill-summary .action { margin: 12px 0 0; }
+.drill-summary .drill-target { margin-bottom: 14px; }
+.training-card .saved-starters { background-color: var(--surface); margin-top: 10px; padding: 2px 14px; }
+.training-card.across .drill-side { padding-left: 14px; }
+.training-card.across .saved-starters { margin-top: 0; }
+.saved-starters .drill-head .player-name { font-size: 17px; margin: 0; }
+.drill-clock { margin: 10px 0 2px; height: 6px; background-color: #363b53; }
+.drill-elapsed { height: 100%; background-color: var(--cyan); }
+.training-card .drill-group .unity-foldout__content { margin-left: 0; }
+.trained-row { min-height: 52px; flex-direction: row; align-items: center; padding: 4px 8px; margin: 0; background-color: var(--ink); border-width: 2px; border-color: transparent; }
+.trained-row:focus { border-color: var(--focus); }
+.trained-row:hover { background-color: #132d3a; }
+.trained-row .drill-text Label { -unity-text-align: middle-left; margin: 1px 0; white-space: normal; }
+.trained-row .drill-text { margin-left: 8px; }
+.trained-row .muted { font-size: 13px; }
+.trained-row .numeric { margin: 0 8px; font-size: 14px; color: var(--lavender); }
 .training-card .wrap { white-space: normal; margin: 10px 0 0; }
 .training-card .player-name { white-space: normal; font-size: 20px; margin-top: 6px; }
 .training-stale .wrap { color: #ffcc80; }
@@ -1239,7 +1257,21 @@ Button.open-card Label { -unity-text-align: middle-left; }
 .comparison-line { border-bottom-color: #363b53; border-bottom-width: 1px; min-height: 42px; }
 .comparison-line Label { flex: 1; white-space: normal; font-size: 15px; padding: 3px; margin: 0; }
 .comparison-line .muted { font-size: 13px; }
-.comparison-line .compare-in { color: var(--cyan); }
+.comparison-line .compare-best { color: var(--cyan); -unity-font-definition: var(--action-font); }
+.compare-dialog { width: 580px; max-width: 100%; }
+.compare-slot { white-space: normal; color: var(--cyan); background-color: #132d3a; padding: 10px; margin: 0 0 10px; border-left-width: 3px; border-left-color: var(--cyan); }
+.compare-pair { flex-direction: row; }
+.compare-column { flex: 1; min-width: 0; margin: 0 4px; }
+.compare-dialog .compare-pair DropdownField { margin: 4px 0 8px; min-width: 0; }
+.compare-profile { flex: 1; min-width: 0; margin: 0 4px; min-height: 74px; padding: 6px; flex-direction: row; align-items: center; background-color: var(--ink); border-width: 2px; border-color: transparent; }
+.compare-profile:focus { border-color: var(--focus); }
+.compare-profile:hover { background-color: #132d3a; }
+.compare-profile .jersey { flex-shrink: 0; }
+.compare-name { font-size: 15px; -unity-font-definition: var(--action-font); color: var(--off-white); white-space: normal; }
+.compare-profile .muted { font-size: 13px; white-space: normal; }
+.comparison .comparison-line Label { -unity-text-align: middle-center; }
+.comparison .comparison-line .muted { flex: 1.4; }
+.comparison .slot-hint { background-color: #29263d; padding: 10px; margin: 8px 0; }
 .paired .formation-board { min-height: 316px; margin: 5px 0; padding: 2px; }
 .paired .formation-line { min-height: 60px; }
 .paired .tactic-settings { flex-direction: row; flex-wrap: wrap; }
@@ -1405,12 +1437,11 @@ Button.open-card Label { -unity-text-align: middle-left; }
 .league-actions .link { margin: 0 16px 0 0; min-height: 48px; }
 
 .comparison .comparison-line { min-height: 34px; }
-.comparison .slot-hint { margin: 8px 0; }
 .training-card .drill-goal { margin-top: 6px; color: var(--muted); white-space: normal; }
 .training-card .home-kicker.missed { color: #ffcc80; }
-.training-card .drill-group { margin: 10px 0 0; border-top-width: 1px; border-top-color: var(--line); }
+.training-card .drill-group { margin: 10px 0 0; padding: 0 12px 8px; background-color: var(--surface); }
 .drill-group > Toggle { min-height: 48px; }
-.training-card .trained-player { color: var(--off-white); white-space: normal; margin: 3px 0; }
+.training-card .trained-player { color: var(--off-white); font-size: 15px; -unity-font-definition: var(--action-font); }
 
 .stale-scores .live-dot { display: none; }
 .stale-scores .fixture-meta .fixture-live { color: #ffcc80; }

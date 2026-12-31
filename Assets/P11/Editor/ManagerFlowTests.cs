@@ -643,10 +643,47 @@ public class ManagerFlowTests
         yield return Until(() => root.Q(className: "comparison") != null && Values().Contains("Shooting") &&
             Values().IndexOf("Shooting") < Values().IndexOf("Passing"));
         var labels = Values();
-        CollectionAssert.AreEqual(new[] { "Shooting", "78", "83", "Passing", "61", "68", "Pace", "–", "90" },
-            labels.Skip(labels.IndexOf("Shooting")).Take(9));
+        CollectionAssert.AreEqual(new[] { "78", "Shooting", "83", "61", "Passing", "68", "–", "Pace", "90" },
+            labels.Skip(labels.IndexOf("Shooting") - 1).Take(9));
         Press(Find("Cancel"));
         Assert.IsFalse(Find("Save").enabledSelf);
+    }
+
+    [UnityTest]
+    public IEnumerator ComparisonSwitchesBothPlayersAndRetainsThePairAcrossProfileReview()
+    {
+        SetUpLineup();
+        offline.Replies["GET /teams/t/players"] = offline.Replies["GET /teams/t/players"].TrimEnd(']') +
+            ",{'id':'4','first_name':'Kai','last_name':'Scott','role_id':'goalkeeper','condition':'900000000'}]";
+        offline.Replies["GET /players/4"] = "{'id':'4','first_name':'Kai','last_name':'Scott','role_id':'goalkeeper'}";
+        app.ShowPage(7, new TeamPage(app, "t"));
+        yield return Until(() => Find("compare-2") != null);
+        Press(Find("compare-2"));
+        yield return Until(() => Find("Use in draft") != null);
+        var outgoing = root.Q<DropdownField>("compare-starter");
+        var incoming = root.Q<DropdownField>("compare-pick");
+        StringAssert.StartsWith("#9 Alex Costa", outgoing.value);
+        StringAssert.Contains("Striker slot · 4-3-3", root.Q<Label>(className: "compare-slot").text);
+        StringAssert.Contains("Costa needs rest", root.Q<Label>(className: "slot-hint").text);
+        outgoing.index = 1;
+        StringAssert.Contains("Goalkeeper slot", root.Q<Label>(className: "compare-slot").text);
+        StringAssert.Contains("Lee", incoming.value);
+        StringAssert.Contains("out of position", root.Q<Label>(className: "slot-hint").text);
+        incoming.index = 1;
+        Press(Find("replacement-profile"));
+        yield return Until(() => offline.Calls.Contains("GET /players/4"));
+        Press(Find("Close"));
+        Assert.AreEqual(1, incoming.index);
+        Assert.AreEqual(1, outgoing.index);
+        Press(Find("Use in draft"));
+        Assert.AreEqual(3, root.Q<LineupSlot>("slot-1").Index);
+        Assert.AreEqual(1, root.Q<LineupSlot>("slot-2").Index);
+        Press(Find("Players"));
+        Press(Find("compare-4"));
+        yield return Until(() => Find("Use in draft") != null);
+        StringAssert.Contains("Unsaved lineup", root.Q<Label>(className: "compare-slot").text);
+        Press(Find("Cancel"));
+        Assert.IsTrue(offline.Calls.All(key => key.StartsWith("GET ")));
     }
 
     [UnityTest]
@@ -1875,6 +1912,9 @@ public class ManagerFlowTests
         var card = root.Q(className: "training-card");
         Assert.AreEqual("30 passes", card.Q<Label>(className: "drill-goal").text);
         CollectionAssert.AreEqual(new[] { "#1 Sam Park" }, card.Query<Label>(className: "trained-player").ToList().Select(l => l.text));
+        var participant = card.Q<Button>("participant-1");
+        Assert.IsTrue(participant.Query<Label>().ToList().Any(l => l.text == "Goalkeeper"));
+        Assert.AreEqual("80%", participant.Q<Label>(className: "numeric").text);
         card.Q<Foldout>().value = true;
         offline.Fail.Clear();
         offline.Replies["GET /drills/d"] = "{'id':'d','state':'finished','met':true,'successes':34,'attempts':40}";
@@ -1885,6 +1925,10 @@ public class ManagerFlowTests
         Assert.AreSame(card, root.Q(className: "training-card"));
         Assert.IsTrue(card.Q<Foldout>().value);
         offline.Replies["GET /drills/d"] = offline.Replies["GET /drills/d"].Replace("finished","settled");
+        Press(Find("Check rewards"));
+        yield return Until(() => Has("club earned Tokens"));
+        Assert.AreSame(card, root.Q(className: "training-card"));
+        Assert.AreEqual(DisplayStyle.None, Find("Check rewards").style.display.value);
         Drill();
         yield return Until(() => Has("club earned Tokens"));
         Assert.AreEqual(1, offline.Calls.Count(c => c == "POST /drills"));
@@ -1894,6 +1938,40 @@ public class ManagerFlowTests
         Press(Find("‹  Drill progress"));
         yield return Until(() => Has("club earned Tokens"));
         Assert.AreEqual(3, offline.Calls.Count(c => c == "GET /drills/d"));
+    }
+
+    [UnityTest]
+    public IEnumerator TrainingShowsElapsedTimeAndKeepsTheOriginalGroupWhenTacticsChange()
+    {
+        SetUpLineup();
+        offline.Replies["GET /config/drills"] = "{'purposes':[{'id':'p','name':'Passing','objective':'30 passes'}]}";
+        var now = System.DateTime.UtcNow;
+        offline.Replies["POST /drills"] = "{'id':'a','state':'running','started_at':'" +
+            now.AddMinutes(-4).ToString("o") + "','ends_at':'" + now.AddMinutes(6).ToString("o") + "'}";
+        offline.Replies["PUT /teams/t/tactics"] = "{'id':'t'}";
+        app.ShowPage(7, new TeamPage(app, "t", 3));
+        yield return Until(() => Find("Run the drill") != null);
+        Press(root.Q<Button>(className: "choice"));
+        Press(Find("Run the drill"));
+        yield return Until(() => Find("Review tactics") != null);
+        var fill = root.Q(className: "drill-elapsed");
+        Assert.That(fill.style.width.value.value, Is.InRange(39f, 42f));
+        bool Summary(string text) => root.Q(className: "saved-starters").Query<Label>().ToList()
+            .Any(l => l.text?.Contains(text) == true);
+        yield return Until(() => Summary("1 of 2 starters fit"));
+        Assert.IsTrue(Summary("Alex Costa needs rest"));
+        Press(Find("Review tactics"));
+        yield return Until(() => root.Q<LineupSlot>("slot-2") != null);
+        root.Q<LineupSlot>("slot-2").Index = 2;
+        Press(Find("Training"));
+        Assert.IsTrue(Summary("1 of 2 starters fit"));
+        Press(Find("Review tactics"));
+        Press(Find("Save"));
+        yield return Until(() => Summary("2 of 2 starters fit"));
+        Press(Find("Training"));
+        Assert.IsNotNull(Find("participant-1"));
+        Assert.IsNull(Find("participant-3"));
+        Assert.AreEqual(1, offline.Calls.Count(c => c == "POST /drills"));
     }
 
     [UnityTest]

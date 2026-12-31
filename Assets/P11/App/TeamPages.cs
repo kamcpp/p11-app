@@ -37,26 +37,72 @@ sealed class ReplacementDialog : AppDialog
         return value >= 1 && value <= 100 ? PlayerPage.Ability(data, id).ToString() : null;
     }
 
-    public ReplacementDialog(P11Rest api, PlayerOut player, bool starter, List<PlayerOut> options, Func<PlayerOut, string> targetRole, Action<PlayerOut, PlayerOut> apply)
+    public ReplacementDialog(P11Rest api, List<PlayerOut> starters, List<PlayerOut> bench,
+        Func<PlayerOut, string> targetRole, string formation, bool dirty, JToken kit, bool youth,
+        Action<PlayerOut, PlayerOut> apply)
     {
         var box = SportsUI.Group("dialog", SportsUI.Group("dialog-head", Kit.Text("Compare players", "dialog-title"),
             P11Icons.Action(P11Icons.Close, "Close dialog", Dismiss, "dialog-close")));
-        var body = new ScrollView();
+        box.AddToClassList("compare-dialog");
+        var body = Kit.Scroll();
         body.AddToClassList("dialog-body");
         var actions = SportsUI.Group("dialog-actions", Kit.Button("Cancel", Dismiss, outline: true));
         box.Add(body);
         box.Add(actions);
         Add(box);
-        string NameOf(PlayerOut p) => (p.ShirtNumber == null ? "" : $"#{p.ShirtNumber} ") + $"{p.FirstName} {p.LastName}";
-        if (options.Count == 0 || !starter && (SquadSelection.Tired(player) || player.Condition == null))
-            body.Add(Kit.Text(starter ? "No fit replacements available on the bench." :
-                "Choose a bench player with at least 10% condition.", "muted"));
+        string NameOf(PlayerOut p) => $"{p.FirstName} {p.LastName}".Trim();
+        if (starters.Count == 0 || bench.Count == 0)
+            body.Add(Kit.Text(starters.Count == 0 ? "Choose a starter on the pitch first." :
+                "No fit replacements available on the bench.", "muted"));
         else
         {
-            body.Add(Kit.Text(starter ? "Choose a fit substitute" : "Choose a starter to replace", "muted"));
-            var pick = new DropdownField(options.Select((p, i) => $"{i + 1}. {NameOf(p)} · {SportsUI.Words(p.RoleId)}").ToList(), 0)
-                { name = "compare-pick" };
-            body.Add(pick);
+            DropdownField Selector(string name, List<PlayerOut> players)
+            {
+                var choices = new List<string>();
+                foreach (var p in players)
+                {
+                    string shirt = p.ShirtNumber.HasValue ? $"#{p.ShirtNumber} " : "";
+                    string choice = $"{shirt}{NameOf(p)} · {SportsUI.Words(p.RoleId)}";
+                    choices.Add(choices.Contains(choice) ? $"{choice} ({choices.Count + 1})" : choice);
+                }
+                var field = new DropdownField(choices, 0) { name = name };
+                field.formatSelectedValueCallback = value =>
+                {
+                    int i = choices.IndexOf(value);
+                    if (i < 0) return value;
+                    var p = players[i];
+                    return (p.ShirtNumber.HasValue ? $"#{p.ShirtNumber} " : "") +
+                        (string.IsNullOrWhiteSpace(p.LastName) ? p.FirstName : p.LastName);
+                };
+                field.SetValueWithoutNotify(choices[0]);
+                return field;
+            }
+            var starter = Selector("compare-starter", starters);
+            var pick = Selector("compare-pick", bench);
+            var context = Kit.Text("", "compare-slot");
+            body.Add(context);
+            body.Add(SportsUI.Group("compare-pair",
+                SportsUI.Group("compare-column", Kit.Text("Starter", "muted"), starter),
+                SportsUI.Group("compare-column", Kit.Text("Replacement", "muted"), pick)));
+            Button Profile(string id, Func<PlayerOut> selected)
+            {
+                var button = new Button(() => MarketPlayer.Profile(api, selected().Id, NameOf(selected()))) { name = id };
+                button.AddToClassList("compare-profile");
+                return button;
+            }
+            var left = Profile("starter-profile", () => starters[starter.index]);
+            var right = Profile("replacement-profile", () => bench[pick.index]);
+            body.Add(SportsUI.Group("compare-pair", left, right));
+            void Identity(Button button, PlayerOut p)
+            {
+                button.Clear();
+                button.tooltip = $"View {NameOf(p)}";
+                button.Add(TeamArt.Jersey(kit, youth, p.ShirtNumber?.ToString() ?? "–", p.RoleId == "goalkeeper"));
+                var name = Kit.Text(NameOf(p), "compare-name");
+                name.enableRichText = false;
+                button.Add(SportsUI.Group("compare-column", name, Kit.Text(SportsUI.Words(p.RoleId), "muted")));
+                button.Add(P11Icons.Of("next", 12));
+            }
             var stats = SportsUI.Group("comparison");
             JObject config = null;
             // Do not block changing the lineup on the optional role configuration.
@@ -70,22 +116,21 @@ sealed class ReplacementDialog : AppDialog
             void Update()
             {
                 stats.Clear();
-                var other = options[pick.index];
-                var before = starter ? player : other;
-                var after = starter ? other : player;
+                var before = starters[starter.index];
+                var after = bench[pick.index];
+                string role = targetRole(before);
+                context.text = $"{SportsUI.Words(role)} slot · {formation} · " + (dirty ? "Unsaved lineup" : "Saved lineup");
+                Identity(left, before);
+                Identity(right, after);
                 void Row(string title, string a, string b)
                 {
-                    var row = SportsUI.Group("comparison-line", Kit.Text(title, "muted"), Kit.Text(a), Kit.Text(b));
-                    row[2].AddToClassList("compare-in");
+                    var row = SportsUI.Group("comparison-line", Kit.Text(a), Kit.Text(title, "muted"), Kit.Text(b));
+                    if (int.TryParse(a.TrimEnd('%'), out int x) && int.TryParse(b.TrimEnd('%'), out int y) && x != y)
+                        row[x > y ? 0 : 2].AddToClassList("compare-best");
                     foreach (var label in row.Query<Label>().ToList()) label.enableRichText = false;
                     stats.Add(row);
                 }
                 string Condition(PlayerOut p) => p.Condition == null ? "Unknown" : Fmt.Condition(Fmt.Billionths(p.Condition));
-                Row("", "OUT", "IN");
-                Row("Player", NameOf(before), NameOf(after));
-                string role = targetRole(before);
-                stats.Insert(0, Kit.Text($"{SportsUI.Words(role)} · Lineup position", "slot-hint"));
-                Row("Natural role", SportsUI.Words(before.RoleId), SportsUI.Words(after.RoleId));
                 Row("Condition", Condition(before), Condition(after));
                 Row("Score", before.TotalScore?.ToString() ?? "–", after.TotalScore?.ToString() ?? "–");
                 var weights = (config?["roles"] as JArray)?.OfType<JObject>()
@@ -108,19 +153,25 @@ sealed class ReplacementDialog : AppDialog
                     Row((string)ability?["name"] ?? SportsUI.Words(id), a ?? "–", b ?? "–");
                 }
                 if (ratings.Count == 0) stats.Add(Kit.Text("Ability ratings unavailable.", "muted"));
+                var notes = new List<string>();
+                if (SquadSelection.Tired(before)) notes.Add($"{before.LastName} needs rest.");
                 if (!string.IsNullOrEmpty(role) && role != after.RoleId)
-                    stats.Add(Kit.Text($"The replacement will play out of their natural position at {SportsUI.Words(role)}.", "slot-hint"));
+                    notes.Add($"{after.LastName} would play out of position at {SportsUI.Words(role)}.");
+                else if (role != null) notes.Add($"{after.LastName} fits this slot.");
+                var hint = Kit.Text(string.Join(" ", notes), "slot-hint");
+                hint.enableRichText = false;
+                stats.Add(hint);
             }
+            starter.RegisterValueChangedCallback(_ => Update());
             pick.RegisterValueChangedCallback(_ => Update());
             Update();
-            if (api != null && (player.Abilities is JObject || options.Any(p => p.Abilities is JObject)))
+            if (api != null && starters.Concat(bench).Any(p => p.Abilities is JObject))
                 stats.RegisterCallbackOnce<AttachToPanelEvent>(_ => LoadWeights());
             body.Add(Kit.Text("Review the change on the pitch, then tap Save.", "muted"));
             actions.Add(Kit.Button("Use in draft", () =>
             {
-                var other = options[pick.index];
                 Dismiss();
-                apply(starter ? player : other, starter ? other : player);
+                apply(starters[starter.index], bench[pick.index]);
             }));
         }
         Present();
@@ -235,10 +286,12 @@ public sealed class TeamPage : VisualElement, IReloads
         }
         var panes = new VisualElement[TabNames.Length];
         DrillPanel planner = null;
+        TrainingPage training = null;
         refreshRoster = null;
         void LineupSaved()
         {
             planner?.UseLineup(team.Tactics?["players"] as JArray);
+            training?.RefreshLineup();
             refreshRoster?.Invoke();
         }
         void CompareWhenReady(TacticsEditor editor)
@@ -266,9 +319,18 @@ public sealed class TeamPage : VisualElement, IReloads
             }, d => Editor(d.players, d.config, d.kit), "Loading tactics…"),
             2 => new Loaded<List<MatchOut>>(async () => await api.Fixtures(teamId, 30) ??
                 throw new InvalidOperationException("Could not load fixtures."), f => Matches(team, f), "Loading matches…"),
-            _ => new TrainingPage(app.TrainingFor(team.Id), start =>
+            _ => training = new TrainingPage(app.TrainingFor(team.Id), start =>
                 new Loaded<(List<PlayerOut> players, JToken kit)>(Roster,
-                    d => planner = new DrillPanel(api, team.Id, d.players, team.Tactics?["players"] as JArray, start, homeClub?.Name ?? team.Name), "Loading drill…"))
+                    d => planner = new DrillPanel(api, team.Id, d.players, team.Tactics?["players"] as JArray, start, homeClub?.Name ?? team.Name), "Loading drill…"),
+                () => new Loaded<(List<PlayerOut> players, JToken kit)>(Roster,
+                    d =>
+                    {
+                        var label = Kit.Text(DrillPanel.SavedSummary(d.players, SquadSelection.Saved(team)), "drill-guide");
+                        label.enableRichText = false;
+                        return label;
+                    },
+                    "Checking starters…", "Starter fitness unavailable."),
+                () => Show(1), p => MarketPlayer.Profile(api, p.Id, p.Name))
         };
 
         // Preserve the pitch, scrolled roster and drill choices across tabs. Fixtures refresh on each visit.
@@ -382,7 +444,10 @@ public sealed class TeamPage : VisualElement, IReloads
                 var item = rows[i];
                 item.status.text = (draft.Dirty ? "Draft · " : "") + (starter ? "Starter" : "Bench");
                 item.status.EnableInClassList("starter", starter);
-                item.compare.SetEnabled(xi.Count > 0 && !draft.Saving);
+                bool canReplace = starter || (p.Condition != null && !SquadSelection.Tired(p));
+                item.compare.SetEnabled(xi.Count > 0 && !draft.Saving && canReplace);
+                item.compare.tooltip = canReplace ? $"Compare {p.FirstName} {p.LastName}" :
+                    "A replacement needs at least 10% condition.";
                 string detail = $"{p.FirstName} {p.LastName} {SportsUI.Words(p.RoleId)} #{p.ShirtNumber}";
                 bool show = (group == 0 || group == 1 && starter || group == 2 && !starter || group == 3 && SquadSelection.Tired(p))
                     && (role.index == 0 || role.value == SportsUI.Words(p.RoleId))
@@ -455,7 +520,6 @@ public sealed class TeamPage : VisualElement, IReloads
             row.Add(stat);
             var compare = Kit.Link("Compare", () => Compare(id));
             compare.name = "compare-" + id;
-            compare.tooltip = $"Compare replacements for {p.FirstName} {p.LastName}";
             var line = SportsUI.Group("roster-row", row, compare);
             rows.Add((line, row, status, compare));
             grid.Add(line);
@@ -956,12 +1020,22 @@ public sealed class TacticsEditor : VisualElement
             var assignment = slots.FirstOrDefault(pair => pair.Value == p.Id);
             return (string)positions.FirstOrDefault(slot => (long?)slot["slot"] == assignment.Key)?["role_id"] ?? p.RoleId;
         }
-        var options = players.Where(p => slots.ContainsValue(p.Id) != starter &&
-                (!starter || p.Condition != null && !NeedsRest(p)))
-            .OrderByDescending(p => starter ? p.RoleId == TargetRole(player) : TargetRole(p) == player.RoleId)
-            .ThenByDescending(p => starter ? Fmt.Billionths(p.Condition) : -Fmt.Billionths(p.Condition))
-            .ThenByDescending(p => p.TotalScore).ToList();
-        new ReplacementDialog(api, player, starter, options, TargetRole, (outgoing, incoming) =>
+        // Start on the tapped player. Changing one side keeps the other selection stable.
+        var starters = players.Where(p => slots.ContainsValue(p.Id))
+            .OrderByDescending(p => p.Id == id)
+            .ThenByDescending(p => !starter && TargetRole(p) == player.RoleId)
+            .ThenBy(p => Fmt.Billionths(p.Condition)).ToList();
+        var bench = players.Where(p => !slots.ContainsValue(p.Id) && p.Condition != null && !NeedsRest(p))
+            .OrderByDescending(p => p.Id == id)
+            .ThenByDescending(p => starter && p.RoleId == TargetRole(player))
+            .ThenByDescending(p => Fmt.Billionths(p.Condition)).ThenByDescending(p => p.TotalScore).ToList();
+        if (!starter && (player.Condition == null || NeedsRest(player)))
+        {
+            Notices.Add("Choose a bench player with at least 10% condition.");
+            return;
+        }
+        new ReplacementDialog(api, starters, bench, TargetRole, (string)t["formation_id"] ?? "4-4-2",
+            draft.Dirty, clubKit, team.Kind == "youth", (outgoing, incoming) =>
         {
             var slot = slots.FirstOrDefault(k => k.Value == outgoing.Id);
             var pick = this.Q<LineupSlot>("slot-" + slot.Key);
@@ -1079,9 +1153,23 @@ public sealed class DrillPanel : VisualElement
     readonly HashSet<string> chosen = new();
     HashSet<string> starters;
     bool hasLineup, customGroup;
+    string savedSummary;
     Action syncLineup;
     string purpose;
-    public delegate Task SubmitDrill(DrillIn request, string title, string objective, string[] participants);
+    // A result describes the group at submission, even after roster and lineup changes.
+    public readonly struct Participant
+    {
+        public readonly string Id, Name, Role, Condition;
+        internal Participant(PlayerOut p)
+        {
+            Id = p.Id;
+            Name = (p.ShirtNumber.HasValue ? $"#{p.ShirtNumber} " : "") + $"{p.FirstName} {p.LastName}".Trim();
+            Role = SportsUI.Words(p.RoleId);
+            Condition = p.Condition == null ? "–" : Fmt.Condition(Fmt.Billionths(p.Condition));
+        }
+    }
+
+    public delegate Task SubmitDrill(DrillIn request, string title, string objective, Participant[] participants);
     readonly SubmitDrill submit;
     string purposeName, objectiveText;
     readonly string clubName;
@@ -1105,6 +1193,7 @@ public sealed class DrillPanel : VisualElement
     {
         var listed = new HashSet<string>((lineup ?? new JArray()).Select(p => (string)p["player_id"]));
         hasLineup = listed.Count > 0;
+        savedSummary = SavedSummary(players, listed);
         var eligible = players.Where(Fit);
         starters = new HashSet<string>((hasLineup ? eligible.Where(p => listed.Contains(p.Id)) :
             eligible.Take(11)).Select(p => p.Id));
@@ -1117,6 +1206,21 @@ public sealed class DrillPanel : VisualElement
     }
 
     static bool Fit(PlayerOut p) => Fmt.Billionths(p.Condition) >= 0.1;
+
+    internal static string SavedSummary(List<PlayerOut> roster, HashSet<string> ids)
+    {
+        if (ids.Count == 0) return "No saved lineup yet.";
+        var players = roster.Where(p => ids.Contains(p.Id)).ToList();
+        var summary = $"{players.Count(Fit)} of {ids.Count} starters fit.";
+        var tired = players.Where(SquadSelection.Tired).OrderBy(p => Fmt.Billionths(p.Condition)).ToList();
+        if (tired.Count > 0)
+        {
+            var p = tired[0];
+            summary += $" {p.FirstName} {p.LastName} needs rest ({Fmt.Condition(Fmt.Billionths(p.Condition))}).";
+        }
+        if (players.Count(p => p.Condition != null) < ids.Count) summary += " Some conditions are unknown.";
+        return summary;
+    }
 
     VisualElement Build()
     {
@@ -1232,11 +1336,12 @@ public sealed class DrillPanel : VisualElement
         participants.Add(SportsUI.Group("drill-head", heading,
             Kit.Link("Purpose", () => JumpTo(options, picker))));
         var guide = Kit.Text("", "drill-guide");
+        guide.enableRichText = false;
         participants.Add(guide);
         syncLineup = () =>
         {
             preset.text = hasLineup ? "Starters" : "First 11";
-            guide.text = hasLineup ? "Starters come from your saved lineup. Players need 10% condition." :
+            guide.text = hasLineup ? $"Saved lineup · {savedSummary} Players need 10% condition." :
                 "The first 11 fit players are selected by default. Players need 10% condition.";
             if (!customGroup) SelectPlayers(starters, false);
         };
@@ -1295,8 +1400,7 @@ public sealed class DrillPanel : VisualElement
         if (submit != null)
         {
             // Keep the submitted group even if a player changes team before the drill ends.
-            var participants = players.Where(p => chosen.Contains(p.Id)).Select(p =>
-                (p.ShirtNumber.HasValue ? $"#{p.ShirtNumber} " : "") + $"{p.FirstName} {p.LastName}".Trim()).ToArray();
+            var participants = players.Where(p => chosen.Contains(p.Id)).Select(p => new Participant(p)).ToArray();
             await submit(request, purposeName, objectiveText, participants);
         }
         else await Act.Run(api, () => api.StartDrill(request), "Drill started");

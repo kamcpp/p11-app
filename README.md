@@ -41,7 +41,9 @@ Android Back closes the current dialog, menu or viewer before returning to the p
 
 - Squad groups Players, Tactics and Training. Search by shirt, name or role.
   Filter the lineup or sort by condition and score. Compare opens the current lineup
-  and suggests fit bench players in the same role first. It compares up to four abilities,
+  and suggests fit bench players in the same role first. Change either player independently.
+  The dialog shows the active formation, slot and saved or draft status. Tap either player
+  for a read-only profile without losing the comparison. It compares up to four abilities,
   prioritizing shared ratings and the lineup position’s configured weights. Roster ratings
   remain available if the configuration request fails. Use in draft changes the pitch.
   Save submits the draft. Home checks starters against that draft and reports squad-wide
@@ -50,8 +52,11 @@ Android Back closes the current dialog, menu or viewer before returning to the p
   configured time limit and objective. It looks up the success reward using the
   drill configuration’s earnings key and the current win amount from the prices
   response. If the lookup fails, the drill stays available without a numeric quote.
-  Each result keeps the target and the selected players from submission. The card
-  separates successful attempts from reward settlement. Earlier settled results
+  The clock uses the start and end times returned by the service. Each result keeps the
+  target, players, roles and conditions from submission. The saved lineup reflects changes
+  only after Save. Participant links open current profiles. A wide view shows the lineup
+  and participants beside the result. Check rewards reads the drill again while settlement
+  is pending. The response supplies settlement status without amounts. Earlier settled results
   stay accessible for this team during the current sign-in.
 - Matches groups My matches, Watch and Friendlies. The original `/watch` and `/invitations`
   routes still work. The badge counts invitations awaiting your reply or confirmation.

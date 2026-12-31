@@ -11,7 +11,7 @@ sealed class TrainingLog
     internal sealed class Entry
     {
         public string Name, Objective;
-        public string[] Participants;
+        public DrillPanel.Participant[] Participants;
         public DrillOut Drill;
         public bool Stale, Reading;
     }
@@ -30,7 +30,7 @@ sealed class TrainingLog
         Changed = null;
     }
 
-    public async Task Start(DrillIn request, string title, string objective, string[] participants)
+    public async Task Start(DrillIn request, string title, string objective, DrillPanel.Participant[] participants)
     {
         if (Starting || closed) return;
         Starting = true;
@@ -85,14 +85,21 @@ sealed class TrainingPage : VisualElement
     readonly Dictionary<TrainingLog.Entry, Action> refresh = new();
     readonly VisualElement results = SportsUI.Group("training-results");
     readonly Button plan, back;
+    readonly Func<VisualElement> savedSummary;
+    readonly Action<DrillPanel.Participant> inspect;
+    readonly VisualElement lineup = SportsUI.Group("saved-starters");
     readonly Foldout previous = new Foldout { text = "Earlier results this session", value = false };
     VisualElement form;
     bool planning;
 
-    public TrainingPage(TrainingLog log, Func<DrillPanel.SubmitDrill, VisualElement> planner)
+    public TrainingPage(TrainingLog log, Func<DrillPanel.SubmitDrill, VisualElement> planner,
+        Func<VisualElement> savedSummary, Action tactics, Action<DrillPanel.Participant> inspect)
     {
         this.log = log;
         this.planner = planner;
+        this.savedSummary = savedSummary;
+        this.inspect = inspect;
+        lineup.Add(SportsUI.Group("drill-head", Kit.Text("Saved lineup", "player-name"), Kit.Link("Review tactics", tactics)));
         style.flexGrow = 1;
         plan = Kit.Button("Plan another drill", () => { planning = true; Render(); });
         back = Kit.Link("‹  Drill progress", () => { planning = false; Render(); });
@@ -114,12 +121,19 @@ sealed class TrainingPage : VisualElement
         }).Every(1000);
     }
 
+    public void RefreshLineup()
+    {
+        if (lineup.childCount < 2) return;
+        lineup.RemoveAt(1);
+        lineup.Add(savedSummary());
+    }
+
     void Poll()
     {
         foreach (var entry in log.Entries.ToArray()) log.Check(entry);
     }
 
-    async Task Start(DrillIn request, string title, string objective, string[] participants)
+    async Task Start(DrillIn request, string title, string objective, DrillPanel.Participant[] participants)
     {
         var before = log.Entries.FirstOrDefault();
         planning = false;
@@ -161,16 +175,46 @@ sealed class TrainingPage : VisualElement
         var retry = Kit.Button("Check again", () => log.Check(entry), outline: true);
         var warning = SportsUI.Group("training-stale",
             Kit.Text("Update failed. We’ll retry automatically.", "wrap"), retry);
-        var players = new Foldout { text = $"Participants · {entry.Participants.Length}", value = false };
-        players.AddToClassList("drill-group");
-        foreach (var name in entry.Participants)
+        bool latest = entry == log.Entries[0];
+        var players = new Foldout
         {
-            var label = Kit.Text(name, "trained-player");
+            text = $"Participants · {entry.Participants.Length}",
+            value = latest && log.Entries.Skip(1).All(e => e.Drill.State == "settled")
+        };
+        players.AddToClassList("drill-group");
+        players.Add(Kit.Text("Role and condition at the start of the drill", "drill-guide"));
+        var group = SportsUI.Group("trained-group");
+        players.Add(group);
+        foreach (var p in entry.Participants)
+        {
+            var label = Kit.Text(p.Name, "trained-player");
             label.enableRichText = false;
-            players.Add(label);
+            var button = new Button(() => inspect(p)) { name = "participant-" + p.Id, tooltip = $"View {p.Name}" };
+            button.AddToClassList("trained-row");
+            button.Add(P11Icons.Of(P11Icons.Groups, 18));
+            button.Add(SportsUI.Group("drill-text", label, Kit.Text(p.Role, "muted")));
+            button.Add(Kit.Text(p.Condition, "numeric"));
+            button.Add(P11Icons.Of("next", 14));
+            group.Add(button);
         }
-        var card = SportsUI.Group("training-card", state, Kit.Text(entry.Name, "player-name"),
-            Kit.Text(entry.Objective, "drill-goal"), countdown, detail, warning, players);
+        SportsUI.Columns(group, 2, 242, gap: 4);
+        var fill = SportsUI.Group("drill-elapsed");
+        var track = SportsUI.Group("drill-clock", fill);
+        var check = Kit.Button("Check rewards", () => log.Check(entry), outline: true);
+        var title = SportsUI.Group("drill-target", TeamArt.Diagram(entry.Name),
+            SportsUI.Group("drill-text", Kit.Text(entry.Name, "player-name"), Kit.Text(entry.Objective, "drill-goal")));
+        var summary = SportsUI.Group("drill-summary", title, state, countdown, track, detail, warning, check);
+        var side = SportsUI.Group("drill-side");
+        if (latest)
+        {
+            summary.Add(plan);
+            // Load the saved lineup independently. Results still work if the roster is unavailable.
+            if (lineup.childCount == 1) lineup.Add(savedSummary());
+            side.Add(lineup);
+        }
+        side.Add(players);
+        var card = SportsUI.Split(summary, side, 50, 740);
+        card.AddToClassList("training-card");
         container.Add(card);
         refresh.Add(entry, () =>
         {
@@ -180,11 +224,20 @@ sealed class TrainingPage : VisualElement
             state.text = !ended ? "IN PROGRESS" : TrainingLog.Outcome(d).ToUpperInvariant();
             state.EnableInClassList("missed", ended && d.Met != true);
             string time = "";
+            bool showClock = false;
+            check.style.display = ended && !paid && !entry.Stale ? DisplayStyle.Flex : DisplayStyle.None;
             if (!ended && Fmt.ServerTime(d.EndsAt, out var end))
             {
                 var seconds = (long)Math.Ceiling((end - DateTimeOffset.UtcNow).TotalSeconds);
+                if (Fmt.ServerTime(d.StartedAt, out var start) && end > start)
+                {
+                    float elapsed = (float)((DateTimeOffset.UtcNow - start).TotalSeconds / (end - start).TotalSeconds);
+                    fill.style.width = Length.Percent(UnityEngine.Mathf.Clamp01(elapsed) * 100);
+                    showClock = true;
+                }
                 time = seconds > 0 ? $"{seconds / 60}:{seconds % 60:00} remaining" : "Checking result…";
             }
+            track.style.display = showClock ? DisplayStyle.Flex : DisplayStyle.None;
             countdown.text = time;
             countdown.style.display = time.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             string attempts = d.Successes.HasValue && d.Attempts.HasValue ?
