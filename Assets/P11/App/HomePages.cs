@@ -28,6 +28,88 @@ static class Head
     }
 }
 
+/// <summary>The ledger, newest first, 15 changes a page (kam: "the ledger must be paginated, showing the last 15 in each
+/// page"). A page asks for one change more than it shows, to know whether another follows.</summary>
+public sealed class LedgerList : VisualElement
+{
+    public const int PageSize = 15;
+    readonly P11Rest api;
+    readonly Dictionary<string, string> clubs;
+    readonly Label range = new Label();
+    readonly VisualElement pager = SportsUI.Group("pager"), rows = new VisualElement();
+    readonly Button prev, next;
+    int page;
+    bool turning;
+
+    public LedgerList(P11Rest api, List<LedgerEntry> first, Dictionary<string, string> clubs)
+    {
+        this.api = api;
+        this.clubs = clubs;
+        prev = P11Icons.Action("back", "Newer changes", () => Turn(-1));
+        next = P11Icons.Action("next", "Older changes", () => Turn(1));
+        pager.Add(range);
+        pager.Add(prev);
+        pager.Add(next);
+        var heading = Kit.Heading("Ledger");
+        heading.style.flexGrow = 1;
+        var head = SportsUI.Group("ledger-head", heading, pager);
+        head.style.flexDirection = FlexDirection.Row;
+        head.style.alignItems = Align.Center;
+        Add(head);
+        Add(rows);
+        Show(first);
+    }
+
+    async void Turn(int delta)
+    {
+        if (turning) return;
+        turning = true;
+        prev.SetEnabled(false);
+        next.SetEnabled(false);
+        int to = Math.Max(0, page + delta);
+        var got = await Act.Run(api, () => api.LedgerEntries(limit: PageSize + 1, offset: (long)to * PageSize));
+        turning = false;
+        if (got != null) page = to;
+        Show(got ?? shown);
+    }
+
+    List<LedgerEntry> shown;
+
+    void Show(List<LedgerEntry> entries)
+    {
+        shown = entries;
+        int count = Math.Min(PageSize, entries.Count);
+        bool more = entries.Count > PageSize;
+        range.text = count == 0 ? "" : $"{page * PageSize + 1}–{page * PageSize + count}";
+        prev.SetEnabled(page > 0);
+        next.SetEnabled(more);
+        pager.style.display = page > 0 || more ? DisplayStyle.Flex : DisplayStyle.None;
+        rows.Clear();
+        if (count == 0) rows.Add(Kit.Text("No changes yet.", "muted"));
+        foreach (var e in entries.Take(PageSize)) rows.Add(Row(e));
+    }
+
+    VisualElement Row(LedgerEntry e)
+    {
+        var row = new VisualElement();
+        row.AddToClassList("ledger");
+        long earned = e.EarnedDelta ?? 0, bought = e.BoughtDelta ?? 0;
+        var detail = SportsUI.Group("ledger-detail", Kit.Text(SportsUI.Words(e.Reason), "player-name"));
+        row.Add(detail);
+        var changes = SportsUI.Group("ledger-deltas");
+        foreach (var (amount, type) in new[] { (earned, "earned"), (bought, "bought") })
+        {
+            var value = Kit.Text($"{amount:+#,0;-#,0;0} {type}", "numeric");
+            value.EnableInClassList("credit", amount > 0);
+            value.EnableInClassList("debit", amount < 0);
+            changes.Add(value);
+        }
+        row.Add(changes);
+        detail.Add(Kit.Text($"{Fmt.LocalTime(e.CreatedAt)}  {(e.ClubId == null ? "Wallet" : clubs.TryGetValue(e.ClubId, out var cn) ? cn : Fmt.Short(e.ClubId))}", "muted"));
+        return row;
+    }
+}
+
 /// <summary>The Wallet: the balances, investing, the monthly plan, moving Tokens, the ledger.</summary>
 public sealed class WalletPage : VisualElement, IReloads
 {
@@ -41,7 +123,7 @@ public sealed class WalletPage : VisualElement, IReloads
         api = app.Session.Api;
         style.flexGrow = 1;
         loaded = new Loaded<(WalletOut, List<ClubOut>, PricesOut, List<LedgerEntry>)>(async () =>
-            (await api.Wallet(), await api.MyClubs() ?? new List<ClubOut>(), await api.Prices(), await api.LedgerEntries(limit: 30) ?? new List<LedgerEntry>()),
+            (await api.Wallet(), await api.MyClubs() ?? new List<ClubOut>(), await api.Prices(), await api.LedgerEntries(limit: LedgerList.PageSize + 1) ?? new List<LedgerEntry>()),
             Build, "Loading the Wallet…");
         Add(loaded);
     }
@@ -94,7 +176,7 @@ public sealed class WalletPage : VisualElement, IReloads
         page.Add(balances.childCount == 0 ? total : SportsUI.Split(total, balances, 39, 530));
         var investment = SportsUI.Group("investment", Kit.Heading("Invest"));
         var transfers = SportsUI.Group("wallet-transfers");
-        var history = SportsUI.Group("wallet-history", Kit.Heading("Ledger (latest 30)"));
+        var history = SportsUI.Group("wallet-history", new LedgerList(api, d.ledger, names));
         history.RegisterCallback<GeometryChangedEvent>(e =>
             history.EnableInClassList("wide-ledger", e.newRect.width >= 560));
         // On short windows, use both columns for actions before the full-width ledger.
@@ -145,25 +227,6 @@ public sealed class WalletPage : VisualElement, IReloads
                 SportsUI.Columns(row, 2, 116, gap: 5);
                 transfers.Add(row);
             }
-        }
-        foreach (var e in d.ledger)
-        {
-            var row = new VisualElement();
-            row.AddToClassList("ledger");
-            long earned = e.EarnedDelta ?? 0, bought = e.BoughtDelta ?? 0;
-            var detail = SportsUI.Group("ledger-detail", Kit.Text(SportsUI.Words(e.Reason), "player-name"));
-            row.Add(detail);
-            var changes = SportsUI.Group("ledger-deltas");
-            foreach (var (amount, type) in new[] { (earned, "earned"), (bought, "bought") })
-            {
-                var value = Kit.Text($"{amount:+#,0;-#,0;0} {type}", "numeric");
-                value.EnableInClassList("credit", amount > 0);
-                value.EnableInClassList("debit", amount < 0);
-                changes.Add(value);
-            }
-            row.Add(changes);
-            detail.Add(Kit.Text($"{Fmt.LocalTime(e.CreatedAt)}  {(e.ClubId == null ? "Wallet" : names.TryGetValue(e.ClubId, out var cn) ? cn : Fmt.Short(e.ClubId))}", "muted"));
-            history.Add(row);
         }
         return page;
     }

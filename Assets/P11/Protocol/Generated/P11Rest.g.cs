@@ -2910,9 +2910,9 @@ namespace P11.Protocol.Rest
         /// The account's ledger, newest first.
         /// GET /api/v1/ledger (finance-service).
         /// </summary>
-        public async Task<List<LedgerEntry>> LedgerEntries(string clubId = null, bool? wallet = null, long? limit = null)
+        public async Task<List<LedgerEntry>> LedgerEntries(string clubId = null, bool? wallet = null, long? limit = null, long? offset = null)
         {
-            var a = await Send("GET", $"/api/v1/ledger", new Dictionary<string, object> { ["club_id"] = clubId, ["wallet"] = wallet, ["limit"] = limit }, null).ConfigureAwait(false);
+            var a = await Send("GET", $"/api/v1/ledger", new Dictionary<string, object> { ["club_id"] = clubId, ["wallet"] = wallet, ["limit"] = limit, ["offset"] = offset }, null).ConfigureAwait(false);
             return Rest.List(a.Body, e => global::P11.Protocol.Rest.LedgerEntry.FromJson(e));
         }
 
