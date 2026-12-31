@@ -2244,6 +2244,96 @@ public class ManagerFlowTests
     }
 
     [UnityTest]
+    public IEnumerator RememberPasswordRequiresOptInAndSuccessfulSignIn()
+    {
+        const string url = "https://offline.invalid";
+        var store = new MemoryTokenStore();
+        string refusal = null;
+        int attempts = 0;
+        var page = new SignInPage(url + "/", store, (server, user, secret) =>
+        {
+            attempts++;
+            return Task.FromResult(refusal);
+        });
+        root.Add(page);
+        var remember = page.Q<Toggle>("remember-password");
+        yield return Until(() => remember.enabledSelf);
+        Assert.IsFalse(remember.value);
+        var fields = page.Query<TextField>().ToList();
+        fields[0].value = "coach";
+        fields[1].value = "test only";
+        Press(Find("Sign in"));
+        yield return Until(() => attempts == 1);
+        Assert.IsNull(store.Load(url));
+        page.RemoveFromHierarchy();
+
+        refusal = "Sign-in failed";
+        page = new SignInPage(url + "/", store, (server, user, secret) => Task.FromResult(refusal));
+        root.Add(page);
+        remember = page.Q<Toggle>("remember-password");
+        yield return Until(() => remember.enabledSelf);
+        fields = page.Query<TextField>().ToList();
+        fields[0].value = " coach ";
+        fields[1].value = " test only ";
+        remember.value = true;
+        Press(Find("Sign in"));
+        yield return Until(() => Find("Sign in")?.enabledSelf == true);
+        Assert.IsNull(store.Load(url));
+        refusal = null;
+        Press(Find("Sign in"));
+        yield return Until(() => store.Load(url) != null);
+        Assert.AreEqual(("coach", " test only "), SavedLogin.Read(store, url));
+        Assert.IsTrue(string.IsNullOrEmpty(fields[1].value));
+    }
+
+    [UnityTest]
+    public IEnumerator RememberedSignInIsScopedToTheServerAndNeverRevealsTheStoredPassword()
+    {
+        const string url = "https://offline.invalid";
+        var store = new MemoryTokenStore();
+        SavedLogin.Save(store, url, "coach", "test only");
+        SavedLogin.Save(store, P11App.LocalServer, "other", "local only");
+        int attempts = 0;
+        var page = new SignInPage(url, store, (server, user, secret) =>
+        {
+            attempts++;
+            return Task.FromResult(server == url && user == "coach" && secret == "test only" ? "Refused" : "Unexpected");
+        });
+        root.Add(page);
+        var remember = page.Q<Toggle>("remember-password");
+        var fields = page.Query<TextField>().ToList();
+        var login = fields[0];
+        var password = fields[1];
+        yield return Until(() => remember.value);
+        Assert.AreEqual("coach", login.value);
+        Assert.IsTrue(string.IsNullOrEmpty(password.value));
+        Assert.IsFalse(Find("toggle-password").enabledSelf);
+        Press(Find("Sign in"));
+        yield return Until(() => page.Q<Label>("signin-error").text == "Refused");
+        Assert.IsTrue(Find("toggle-password").enabledSelf);
+        password.value = "replacement";
+        Press(Find("toggle-password"));
+        var serverChoice = page.Q<DropdownField>();
+        serverChoice.value = P11App.LocalServer;
+        yield return Until(() => login.value == "other");
+        Assert.IsTrue(password.isPasswordField);
+        Assert.IsTrue(string.IsNullOrEmpty(password.value));
+        login.value = "different";
+        Assert.IsFalse(remember.value);
+        Press(Find("Sign in"));
+        Assert.AreEqual(1, attempts);
+        serverChoice.value = url;
+        yield return Until(() => login.value == "coach");
+        remember.value = false;
+        yield return Until(() => remember.enabledSelf);
+        Assert.IsNull(store.Load(url));
+        Assert.IsNotNull(store.Load(P11App.LocalServer));
+        Assert.IsTrue(string.IsNullOrEmpty(password.value));
+        Press(Find("Sign in"));
+        Assert.AreEqual(1, attempts);
+    }
+
+    [UnityTest]
     public IEnumerator SignInValidatesLocallyAndLeavesTheSelectedAddressUntouched()
     {
         // Use an unconfigured app. Validation must stop before any credential request.

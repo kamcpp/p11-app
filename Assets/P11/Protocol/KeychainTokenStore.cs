@@ -1,4 +1,4 @@
-// What the app keeps in the Keychain of macOS and iOS (ADR-0292, ADR-0298): the refresh token of each server, each account's viewer settings and
+// What the app keeps in the Keychain of macOS and iOS (ADR-0292, ADR-0298): the refresh token and opt-in login of each server, viewer settings and
 // seen notices, all in one generic password, so macOS asks the User's leave once for a new build and not once for each (kam: "why should I
 // enter the password MULTIPLE TIMES"); nothing readable on disk. On Android the
 // same item is encrypted by a key of the Android Keystore (P11 todo 2.1.5). Elsewhere (Windows comes later) the app keeps it in memory for now.
@@ -47,7 +47,19 @@ public sealed class KeychainTokenStore : ITokenStore
 
     public string Load(string server)
     {
-        lock (One) return (string)Read()?[part]?[server];
+        TryLoad(server, out var value);
+        return value;
+    }
+
+    // Distinguish an empty slot from denied access when verifying a save or removal.
+    public bool TryLoad(string server, out string value)
+    {
+        lock (One)
+        {
+            var all = Read();
+            value = (string)all?[part]?[server];
+            return all != null;
+        }
     }
 
     public void Save(string server, string refreshToken) => Change(all =>

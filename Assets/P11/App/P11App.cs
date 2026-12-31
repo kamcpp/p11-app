@@ -51,6 +51,8 @@ public sealed partial class P11App : MonoBehaviour
     const string ServerKey = "p11.server";
 
     public ITokenStore Tokens { get; private set; }
+    internal ITokenStore SavedLogins => !testRun && Tokens is KeychainTokenStore
+        ? new KeychainTokenStore("saved-logins") : null;
     public P11Session Session { get; private set; }
     readonly System.Collections.Generic.Dictionary<string, TacticsDraft> drafts = new();
     readonly System.Collections.Generic.Dictionary<string, TrainingLog> training = new();
@@ -482,7 +484,7 @@ public sealed partial class P11App : MonoBehaviour
         try
         {
             await signingIn.SignIn(login, password);
-            if (this == null || signingIn != Session || signingIn.Api.Lifetime.IsCancellationRequested) return null;
+            if (this == null || signingIn != Session || signingIn.Api.Lifetime.IsCancellationRequested) return "Sign-in cancelled.";
             Notices.Use();
             Countries.Forget();
             if (!testRun)

@@ -1135,6 +1135,11 @@ Button.open-card Label { -unity-text-align: middle-left; }
 .password-input #toggle-password { position: absolute; right: 0; top: 0; color: var(--cyan); background-color: transparent; }
 .password-input #toggle-password:hover, .password-input #toggle-password:focus { color: var(--focus); }
 .short-entry .password-input { flex: 1; }
+.signin-card #remember-password { margin: 4px 0 0; padding: 0; min-height: 48px; align-self: stretch; }
+.signin-card #remember-password .unity-toggle__checkmark { width: 20px; height: 20px; }
+.signin-card #remember-password .unity-toggle__text { margin-left: 10px; font-size: 15px; }
+.signin-card #remember-password:focus .unity-toggle__checkmark { border-color: var(--focus); }
+.entry-stage .signin-card.with-remember .button { margin-top: 6px; }
 .signin-card #signin-error { white-space: normal; margin: 8px 0 0; color: #ffb49f; }
 .wallet-page .transfer-preview { color: var(--off-white); white-space: normal; font-size: 14px; padding: 8px; background-color: #192b3c; }
 .market-page .receipt-hint { color: var(--muted); font-size: 14px; white-space: normal; margin: 4px 0 8px; }

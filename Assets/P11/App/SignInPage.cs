@@ -1,10 +1,18 @@
 // The server choices and initial selection come from the app. Keep the chosen address visible.
+using System;
+using System.Threading.Tasks;
+using Newtonsoft.Json;
+using P11.Protocol;
 using UnityEngine;
 using UnityEngine.UIElements;
 
 public sealed class SignInPage : VisualElement
 {
     public SignInPage(P11App app, string server, string message = null)
+        : this(server, app?.SavedLogins, (url, user, secret) => app.SignIn(url, user, secret), message) { }
+
+    internal SignInPage(string server, ITokenStore store, Func<string, string, string, Task<string>> submit,
+        string message = null)
     {
         AddToClassList("signin");
         var scroll = new ScrollView { verticalScrollerVisibility = ScrollerVisibility.Hidden };
@@ -61,6 +69,14 @@ public sealed class SignInPage : VisualElement
         }
         reveal.clicked += () => SetPasswordVisible(password.isPasswordField);
         AddField(new Label("Password"), SportsUI.Group("password-input", password, reveal));
+        var remember = new Toggle { name = "remember-password", text = "Remember password" };
+        if (store != null)
+        {
+            remember.tooltip = "Save this login on this device. Uncheck to forget it.";
+            remember.SetEnabled(false);
+            card.AddToClassList("with-remember");
+            card.Add(remember);
+        }
         var error = new Label { enableRichText = false };
         error.name = "signin-error";
         error.AddToClassList("error");
@@ -74,14 +90,103 @@ public sealed class SignInPage : VisualElement
             error.schedule.Execute(() => scroll.ScrollTo(error));
         }
         void ClearError() => error.style.display = DisplayStyle.None;
+        string Endpoint() => (Phone.On ? P11App.PhoneServer : serverField.value).Trim().TrimEnd('/');
+        string savedUser = null;
+        int revision = 0;
+        bool useSaved = false;
+        void UseSaved(bool use)
+        {
+            useSaved = use;
+            password.textEdition.placeholder = use ? "Saved password" : "";
+            reveal.SetEnabled(!use);
+            reveal.style.display = use ? DisplayStyle.None : DisplayStyle.Flex;
+            if (use) SetPasswordVisible(false);
+        }
+
+        // Load just the username into the form. Never put a stored secret into a text field.
+        async void LoadSaved()
+        {
+            if (store == null) return;
+            int request = ++revision;
+            string url = Endpoint();
+            remember.SetEnabled(false);
+            try
+            {
+                string user = await Task.Run(() => SavedLogin.Read(store, url).user);
+                if (request != revision || panel == null) return;
+                if (user == null || !string.IsNullOrEmpty(login.value) || !string.IsNullOrEmpty(password.value)) return;
+                savedUser = user;
+                login.SetValueWithoutNotify(user);
+                remember.SetValueWithoutNotify(true);
+                UseSaved(true);
+            }
+            catch (Exception)
+            {
+                if (request == revision) Explain("Couldn’t read saved sign-in details. Enter your password.");
+            }
+            finally
+            {
+                if (request == revision) remember.SetEnabled(true);
+            }
+        }
+        // Unity may reattach the document while a keychain request is still in flight.
+        RegisterCallback<AttachToPanelEvent>(_ =>
+        {
+            if (!remember.enabledSelf && signIn.enabledSelf) LoadSaved();
+        });
+        RegisterCallback<DetachFromPanelEvent>(_ => revision++);
         serverField.RegisterValueChangedCallback(e =>
         {
             serverField.tooltip = e.newValue;
             serverLabel.text = $"Server · {Kind(e.newValue)}";
             ClearError();
+            login.SetValueWithoutNotify("");
+            savedUser = null;
+            password.SetValueWithoutNotify("");
+            SetPasswordVisible(false);
+            UseSaved(false);
+            remember.SetValueWithoutNotify(false);
+            LoadSaved();
         });
-        login.RegisterValueChangedCallback(_ => ClearError());
-        password.RegisterValueChangedCallback(_ => ClearError());
+        login.RegisterValueChangedCallback(_ =>
+        {
+            ClearError();
+            if (savedUser == null || login.value?.Trim() == savedUser) return;
+            UseSaved(false);
+            remember.SetValueWithoutNotify(false);
+            savedUser = null;
+        });
+        password.RegisterValueChangedCallback(_ =>
+        {
+            ClearError();
+            UseSaved(false);
+        });
+        remember.RegisterValueChangedCallback(async e =>
+        {
+            if (e.newValue || savedUser == null) return;
+            var url = Endpoint();
+            UseSaved(false);
+            remember.SetEnabled(false);
+            signIn.SetEnabled(false);
+            serverField.SetEnabled(false);
+            try
+            {
+                await Task.Run(() => SavedLogin.Forget(store, url));
+                savedUser = null;
+                ClearError();
+            }
+            catch (Exception)
+            {
+                remember.SetValueWithoutNotify(true);
+                Explain("Couldn’t remove the saved password. Check device access and try again.");
+            }
+            finally
+            {
+                serverField.SetEnabled(true);
+                remember.SetEnabled(true);
+                signIn.SetEnabled(true);
+            }
+        });
         login.RegisterCallback<KeyDownEvent>(e =>
         {
             if (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter)
@@ -94,7 +199,7 @@ public sealed class SignInPage : VisualElement
         {
             if (!signIn.enabledSelf) return;
             if (string.IsNullOrWhiteSpace(login.value)) { Explain("Enter your email or username.", login); return; }
-            if (string.IsNullOrEmpty(password.value)) { Explain("Enter your password.", password); return; }
+            if (!useSaved && string.IsNullOrEmpty(password.value)) { Explain("Enter your password.", password); return; }
             var restore = Kit.BeginWorking(signIn, "Signing in…");
             ClearError();
             SetPasswordVisible(false);
@@ -102,15 +207,38 @@ public sealed class SignInPage : VisualElement
             login.SetEnabled(false);
             password.SetEnabled(false);
             reveal.SetEnabled(false);
-            var refused = await app.SignIn(Phone.On ? P11App.PhoneServer : serverField.value, login.value.Trim(), password.value);
+            remember.SetEnabled(false);
+            ++revision;
+            string url = Endpoint(), user = login.value.Trim(), secret = password.value;
+            bool save = remember.value && !useSaved;
+            if (useSaved)
+            {
+                try
+                {
+                    var saved = await Task.Run(() => SavedLogin.Read(store, url));
+                    if (panel == null) return;
+                    secret = saved.user == user ? saved.secret : null;
+                }
+                catch (Exception) { secret = null; }
+            }
+            string refused = string.IsNullOrEmpty(secret) ? "Saved password unavailable. Enter your password." :
+                await submit(url, user, secret);
             if (refused != null)
             {
                 serverField.SetEnabled(true);
                 login.SetEnabled(true);
                 password.SetEnabled(true);
-                reveal.SetEnabled(true);
+                remember.SetEnabled(true);
+                UseSaved(false);
                 restore();
                 Explain(refused);
+                return;
+            }
+            password.SetValueWithoutNotify("");
+            if (save)
+            {
+                try { await Task.Run(() => SavedLogin.Save(store, url, user, secret)); }
+                catch (Exception) { Notices.Add("Signed in, but couldn’t save your password on this device.", error: true); }
             }
         }
         signIn.clicked += Go;
@@ -130,7 +258,7 @@ public sealed class SignInPage : VisualElement
             bool shortWindow = height <= 440 && width >= 500;
             bool stacked = width < 800 && !shortWindow;
             stage.EnableInClassList("short-entry", shortWindow);
-            float banner = stacked ? Mathf.Clamp(height - (Phone.On ? 298 : 372), 96, Mathf.Min(420, width * .88f)) : 0;
+            float banner = stacked ? Mathf.Clamp(height - (Phone.On ? 298 : 372) - (store == null ? 0 : 32), 96, Mathf.Min(420, width * .88f)) : 0;
             stage.style.minHeight = height;
             stage.EnableInClassList("stacked", stacked);
             stage.EnableInClassList("compact-entry", height < 575);
@@ -169,5 +297,39 @@ public sealed class SignInPage : VisualElement
         pen.MoveTo(center + new Vector2(-9, -9));
         pen.LineTo(center + new Vector2(9, 9));
         pen.Stroke();
+    }
+}
+
+// One optional sign-in per server, separate from the session tokens cleared at sign-out.
+internal static class SavedLogin
+{
+    static string Load(ITokenStore store, string url)
+    {
+        if (store is not KeychainTokenStore secure) return store.Load(url);
+        if (!secure.TryLoad(url, out var value)) throw new InvalidOperationException();
+        return value;
+    }
+
+    internal static (string user, string secret) Read(ITokenStore store, string url)
+    {
+        string json = Load(store, url);
+        if (json == null) return default;
+        var pair = JsonConvert.DeserializeObject<string[]>(json);
+        if (pair?.Length != 2 || string.IsNullOrEmpty(pair[0]) || string.IsNullOrEmpty(pair[1]))
+            throw new InvalidOperationException();
+        return (pair[0], pair[1]);
+    }
+
+    internal static void Save(ITokenStore store, string url, string user, string secret)
+    {
+        string json = JsonConvert.SerializeObject(new[] { user, secret });
+        store.Save(url, json);
+        if (Load(store, url) != json) throw new InvalidOperationException();
+    }
+
+    internal static void Forget(ITokenStore store, string url)
+    {
+        store.Clear(url);
+        if (Load(store, url) != null) throw new InvalidOperationException();
     }
 }
