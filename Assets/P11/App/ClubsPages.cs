@@ -41,7 +41,7 @@ public static class Countries
 }
 
 /// <summary>The User's Clubs as cards, and creating one.</summary>
-public sealed class ClubsPage : VisualElement
+public sealed class ClubsPage : VisualElement, IReloads
 {
     readonly P11App app;
     readonly P11Rest api;
@@ -62,7 +62,7 @@ public sealed class ClubsPage : VisualElement
         return (await api.MyClubs() ?? new List<ClubOut>(), await api.ConfigCountries() ?? new List<CountryName>(), await api.Countries() ?? new List<CountryOut>());
     }
 
-    void Reload() => loaded.Reload();
+    public void Reload() => loaded.Reload();
 
     VisualElement Build((List<ClubOut> clubs, List<CountryName> countries, List<CountryOut> leagues) d)
     {
@@ -81,24 +81,6 @@ public sealed class ClubsPage : VisualElement
         head.Add(create);
         page.Add(head);
         if (d.clubs.Count == 0) page.Add(Kit.Text("No Club yet: create one.", "muted"));
-        // a friendly from any of the User's own Teams, chosen first in its dialog (P11 todo 1.5.74)
-        if (d.clubs.Count > 0)
-        {
-            var own = FriendlyDialogs.OwnTeams(d.clubs);
-            var friendly = Kit.Row(Kit.Button("Invite for friendly", () => FriendlyDialogs.Invite(api, own, Reload), outline: true),
-                Kit.Button("Play against bot", () => FriendlyDialogs.PlayBot(api, own, Reload), outline: true));
-            friendly.name = "clubs-friendly";
-            page.Add(friendly);
-            bool inline = false;
-            page.RegisterCallback<GeometryChangedEvent>(_ =>
-            {
-                bool room = page.contentViewport.layout.width >= 930;
-                if (room == inline) return;
-                inline = room;
-                if (room) head.Insert(head.IndexOf(create), friendly);
-                else page.Insert(1, friendly);
-            });
-        }
         var cards = new VisualElement();
         SportsUI.Columns(cards, 1, 322);
         foreach (var c in d.clubs) cards.Add(ClubCard(c, () => app.Open($"/clubs/{c.Id}"), api));
@@ -211,7 +193,7 @@ public sealed class ClubsPage : VisualElement
 
 /// <summary>Managing a Club: its Teams as cards, creating another Team or a youth team, signings (ADR-0207: paid from
 /// the Club's balance).</summary>
-public sealed class ClubPage : VisualElement
+public sealed class ClubPage : VisualElement, IReloads
 {
     readonly P11App app;
     readonly P11Rest api;
@@ -234,7 +216,7 @@ public sealed class ClubPage : VisualElement
         return (await api.GetClub(clubId), await api.ClubBalance(clubId), await api.SigningOffers(clubId), await api.Prices());
     }
 
-    void Reload() => loaded.Reload();
+    public void Reload() => loaded.Reload();
 
     VisualElement Build((ClubOut club, BalanceOut balance, JToken offers, PricesOut prices) d)
     {
@@ -319,7 +301,8 @@ public sealed class ClubPage : VisualElement
             flag.style.width = 24;
             var text = SportsUI.Group("signing-copy");
             text.Add(Kit.Text($"{p?["first_name"]} {p?["last_name"]}, {Fmt.Years((double?)p?["age"] ?? 0)}"));
-            text.Add(Kit.Text($"{Fmt.Words((string)o["best_role_id"])}, score {o["total_score"]}, {Countries.Name((string)p?["nationality"])}", "muted"));
+            text.Add(SportsUI.Group("nationality", Kit.Position((string)o["best_role_id"]),
+                Kit.Text($"score {o["total_score"]}, {Countries.Name((string)p?["nationality"])}", "muted")));
             row.Add(flag);
             row.Add(text);
             string offerId = (string)o["offer_id"];

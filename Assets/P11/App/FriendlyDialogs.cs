@@ -1,4 +1,4 @@
-// The friendly dialogs, from a Team's Matches page or the Clubs page (P11 todo 1.5.74), as the web's
+// The friendly dialogs, from the top bar (P11 todos 1.5.74, 2.13), as the web's
 // friendly_dialogs.dart: "Play Against Bot" and "Invite For Friendly", each choosing first, on top, one of the User's
 // own Teams (never another User's), then the opponent; each paid from the chosen Team's Club (P11 ADR-0380).
 using System;
@@ -18,7 +18,6 @@ public sealed class OwnTeam
     /// <summary>As the chooser lists it: the Team, and its Club when its name is not the Club's.</summary>
     public string Label => Name == ClubName ? Name : $"{Name} ({ClubName})";
 
-    public static OwnTeam Of(TeamOut t) => new OwnTeam { Id = t.Id, Name = t.Name, ClubId = t.ClubId, ClubName = t.Name };
 }
 
 public static class FriendlyDialogs

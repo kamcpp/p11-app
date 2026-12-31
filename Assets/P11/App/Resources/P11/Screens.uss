@@ -232,9 +232,6 @@
 .narrow .match-row.invitation { flex-wrap: wrap; }
 .narrow .match-row.invitation > VisualElement { width: 100%; }
 .narrow .match-row.invitation > Button { flex-grow: 1; margin: 6px 5px 0 0; }
-.narrow #clubs-friendly > .action { flex: 1; margin-right: 6px; min-width: 0; padding: 0 5px; font-size: 13px; }
-.narrow #clubs-friendly > .button { padding-right: 24px; }
-.narrow #invitations-friendly .action { flex-grow: 1; margin: 12px 0; }
 .standings { background-color: var(--surface); border-width: 1px; border-color: var(--line); max-width: 960px; margin: 10px 0; }
 .standings .standing, .standings .standing-head { padding: 7px; min-height: 40px; }
 .standings .st-team { flex: 1; min-width: 0; }
@@ -370,10 +367,6 @@ Button.event-entry:hover, Button.event-entry:focus { background-color: #16414F; 
 .position-label .slot-arrow { margin: 0 0 0 2px; -unity-background-image-tint-color: var(--muted); }
 .wide-tactics .position-name { font-size: 18px; }
 .wide-tactics .position-score { font-size: 14px; }
-.team-friendly { flex-wrap: nowrap; }
-.team-friendly .action { flex: 1; min-width: 0; max-width: 240px; padding: 0 5px; margin: 0 6px 0 0; }
-.phone .team-friendly .action { font-size: 14px; }
-.team-friendly .first-action { color: #84F8F3; border-color: #44818A; }
 .live-fixture { min-height: 208px; padding: 16px; border-width: 1px; border-color: #34384E; background-color: #151728; overflow: hidden; max-width: 890px; justify-content: center; }
 .live-kind, .live-time { color: var(--off-white); -unity-font-definition: var(--numeric-font); font-size: 13px; margin: 0; padding: 0; }
 .live-kind { color: var(--live); margin-bottom: 10px; white-space: normal; }
@@ -524,7 +517,6 @@ Button.event-entry:hover, Button.event-entry:focus { background-color: #16414F; 
 .cloth-space { width: 43%; }
 .across .cloth { width: 46%; max-width: 372px; }
 .across .cloth-space { max-width: 320px; }
-.clubs-head #clubs-friendly { margin: 0; }
 .league-head { flex-wrap: nowrap; }
 .league-selector { justify-content: center; max-width: 100%; }
 .league-selector > .icon { position: absolute; left: 12px; top: 16px; -unity-background-image-tint-color: var(--cyan); }
@@ -644,8 +636,6 @@ Button.event-entry:hover, Button.event-entry:focus { background-color: #16414F; 
 .table-roster .col-score { position: relative; top: auto; right: auto; width: 84px; justify-content: space-between; }
 .table-roster .shirt-id, .table-roster .metric-label { display: none; }
 .across > .team-actions { padding-left: 12px; }
-.across .team-actions .team-friendly { flex-direction: column; align-items: stretch; }
-.across .team-actions .team-friendly .action { flex: none; max-width: none; margin: 0 0 8px; }
 .across > .drill-options { padding-right: 14px; }
 .drill-shell .heading { margin: 0; }
 .drill-shell .section-row { margin: 8px 0; }
@@ -860,8 +850,6 @@ Button.event-entry:hover, Button.event-entry:focus { background-color: #16414F; 
 
 /* Club identity and management */
 .clubs-page .page-head, .leagues-page .page-head, .invitation-page .page-head { margin-bottom: 8px; }
-.clubs-page #clubs-friendly .action { color: #b7eeef; border-color: #3c6571; }
-.clubs-page #clubs-friendly .action:focus { border-color: var(--focus); }
 .club-banner .page-title, .club-team > Label, .club-funds > Label, .club-detail .card-title { padding: 0; margin: 0; }
 .club-banner .club-place Label { padding: 0; margin: 0 0 0 7px; }
 .club-banner .club-place { margin-top: 5px; }
@@ -909,13 +897,11 @@ Button.event-entry:hover, Button.event-entry:focus { background-color: #16414F; 
 .side-dock .clubs-page .club-team > Label { font-size: 13px; }
 .side-dock .clubs-page .club-team > .invitation-count { font-size: 12px; }
 .side-dock .clubs-page .club-card .card-action { margin: 0; }
-.side-dock .clubs-page #clubs-friendly { margin: 0 0 6px; }
 .side-dock .club-detail .team-card { padding: 7px; }
 
 /* Invitations */
 .invitation-page .invitation-head { flex-wrap: wrap; }
 .invitation-page .invitation-head .row { margin: 0; }
-.invitation-page #invitations-friendly .action { margin-right: 0; }
 .invitation-page .invitation > VisualElement { flex: 1; min-width: 0; }
 .invitation-page .invitation Label { padding: 0; margin: 0; }
 .invitation-page .invitation .muted { margin: 3px 0 0; }
@@ -925,10 +911,6 @@ Button.event-entry:hover, Button.event-entry:focus { background-color: #16414F; 
 .invitation-page .invitation-actions > Button { margin-left: 8px; }
 .narrow .invitation-page .invitation { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
 .narrow .invitation-page .invitation-actions > Button { flex-grow: 1; margin: 6px 3px 0; }
-.narrow .invitation-page #invitations-friendly { width: 100%; }
-.narrow .invitation-page #invitations-friendly .action { margin: 6px 0 0; }
-.side-dock .invitation-page #invitations-friendly { width: 194px; }
-.side-dock .invitation-page #invitations-friendly .action { margin: 0; }
 
 /* Competition summaries */
 .leagues-page .compact-head .display { font-size: 23px; }

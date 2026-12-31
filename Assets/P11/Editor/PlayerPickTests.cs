@@ -64,8 +64,8 @@ public class PlayerPickTests
         Assert.IsTrue(pick.Open);
         var cards = pick.Q(className: "player-pick-list").Query<Button>().ToList();
         string[] Read(VisualElement card) => card.Query<Label>().ToList().Select(l => l.text).ToArray();
-        CollectionAssert.AreEqual(new[] { "2", "Finn Janssen", "Center back", "Stamina", "78%", "Condition", "39%" }, Read(cards[0]));
-        CollectionAssert.AreEqual(new[] { "14", "Maximiliano Van Leeuwen-Rodriguez", "Defensive midfielder", "Stamina", "–", "Condition", "0%" }, Read(cards[1]));
+        CollectionAssert.AreEqual(new[] { "2", "Finn Janssen", "CB", "Stamina", "78%", "Condition", "39%" }, Read(cards[0]));
+        CollectionAssert.AreEqual(new[] { "14", "Maximiliano Van Leeuwen-Rodriguez", "DMF", "Stamina", "–", "Condition", "0%" }, Read(cards[1]));
         Assert.LessOrEqual(cards[0].layout.height, 40f, "low");
         foreach (var card in cards)
             foreach (var part in card.Query<Label>().ToList())

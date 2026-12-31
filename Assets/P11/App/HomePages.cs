@@ -29,7 +29,7 @@ static class Head
 }
 
 /// <summary>The Wallet: the balances, investing, the monthly plan, moving Tokens, the ledger.</summary>
-public sealed class WalletPage : VisualElement
+public sealed class WalletPage : VisualElement, IReloads
 {
     readonly P11Rest api;
     readonly Loaded<(WalletOut w, List<ClubOut> clubs, PricesOut prices, List<LedgerEntry> ledger)> loaded;
@@ -46,7 +46,7 @@ public sealed class WalletPage : VisualElement
         Add(loaded);
     }
 
-    void Reload() => loaded.Reload();
+    public void Reload() => loaded.Reload();
 
     internal static bool LargeAmount(BalanceOut b) => (b?.Total ?? 0) >= 100000 || (b?.Earned ?? 0) >= 100000 ||
         (b?.Bought ?? 0) >= 100000;

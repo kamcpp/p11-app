@@ -336,3 +336,47 @@ Toggle:checked .unity-toggle__checkmark { -unity-background-image-tint-color: va
 .short-finder .form-field { flex-direction: row; align-items: center; margin-bottom: 6px; }
 .short-finder .form-field > Label { width: 156px; margin: 0; padding: 0; }
 .short-finder .form-field .unity-base-field__input { flex: 1; }
+
+/* The top bar's friendlies and Tokens: beside the brand on desktop, the brand's words and the User's name giving way on a phone. */
+.top-play { flex-direction: row; flex-shrink: 0; align-items: center; margin-left: 16px; }
+.top-play .action { margin: 0 8px 0 0; height: 44px; min-height: 44px; font-size: 15px; white-space: nowrap; }
+.top-play .action.button { padding: 0 34px 0 16px; }
+.top-tokens {
+    flex-direction: row; flex-shrink: 0; align-items: center; justify-content: center; height: var(--target); min-height: var(--target); min-width: var(--target);
+    margin: 0 4px; padding: 0 10px; border-width: 2px; border-color: transparent; background-image: none; background-color: transparent;
+}
+.top-tokens:hover { background-color: var(--surface2); }
+.top-tokens:focus { border-color: var(--focus); }
+.top-tokens .icon { -unity-background-image-tint-color: var(--lavender); }
+.top-tokens-number { margin: 0 0 0 7px; padding: 0; color: var(--lavender); font-size: 16px; white-space: nowrap; -unity-font-definition: var(--numeric-font); }
+.slim-rail .topbar .user { max-width: 150px; }
+.slim-rail .topbar.has-notice .wordmark, .slim-rail .topbar.has-notice .user { display: none; }
+.tight-top .topbar .wordmark, .tight-top .topbar .user { display: none; }
+.tight-top .topbar.has-notice .top-play, .tight-top .topbar.has-notice .top-tokens { display: none; }
+.narrow .top-play { margin-left: 4px; }
+.narrow .top-play .action { margin-right: 5px; padding: 0 8px; font-size: 13px; }
+.narrow .top-play .action.button { padding: 0 20px 0 8px; }
+.narrow .top-tokens { margin: 0; padding: 0 2px; }
+.narrow .top-tokens-number { margin-left: 3px; font-size: 14px; }
+.narrow .topbar .bell { width: var(--target); }
+.small .topbar .mark { display: none; }
+.small .top-play { margin-left: 0; }
+.small .top-tokens .icon { display: none; }
+.small .top-tokens-number { margin-left: 0; }
+.small .top-play .action { padding: 0 6px; font-size: 12px; }
+.small .top-play .action.button { padding: 0 18px 0 6px; }
+.token-row { flex-direction: row; align-items: center; min-height: 62px; padding: 8px 4px; border-bottom-width: 1px; border-color: var(--line); flex-shrink: 0; }
+.token-words { flex: 1; min-width: 0; margin-right: 10px; }
+.token-name { margin: 0; padding: 0; color: var(--off-white); font-size: 15px; white-space: normal; -unity-font-definition: var(--player-font); }
+.token-number { margin: 0; padding: 0; flex-shrink: 0; color: var(--lavender); font-size: 17px; -unity-font-definition: var(--numeric-font); }
+.token-all { border-bottom-width: 0; }
+.token-all .token-name { flex: 1; -unity-font-definition: var(--action-font); }
+.token-all .token-number { font-size: 21px; }
+
+/* A Player's position in short, in its own color, and the age as the Score is. */
+.p11 .position-code { -unity-font-definition: var(--score-font); font-size: 18px; margin: 0 8px 0 0; padding: 0; white-space: nowrap; }
+.p11 .table-roster .squad-card .position-code { margin: 0 0 0 8px; }
+.p11 .position-code.player-card-role { font-size: 14px; }
+.p11 .squad-card .col-age { color: var(--lavender); font-size: 21px; -unity-font-definition: var(--numeric-font); margin: 0; padding: 0; }
+.position-line { flex-direction: row; align-items: center; justify-content: center; }
+.p11 .position-code.position-spot { font-size: 14px; margin: 0 4px 0 0; }

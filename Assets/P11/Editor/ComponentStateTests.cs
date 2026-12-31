@@ -132,6 +132,47 @@ public class ComponentStateTests
         return frame;
     }
 
+    [UnityTest]
+    public IEnumerator TopBarFitsItsFriendliesAndTokensOnEveryWidthAndOpensTheBalances()
+    {
+        // P11 todo 2.13: the Wallet's and every Club's Tokens together
+        using var http = new HttpClient(new FriendlyApi { Earned = 1234000, Bought = 500, Club = 65 });
+        root.style.flexGrow = 1;
+        root.AddToClassList("reduced-motion");
+        int went = -1;
+        AppFrame frame = null;
+        frame = new AppFrame("AlejandroFernandezDeLaCruz", i => went = i, null, new P11Rest(http, "https://offline.invalid", null));
+        root.Add(frame);
+        AddDialogHost();
+        frame.SetPage(0, new VisualElement());
+        frame.style.flexGrow = frame.style.flexShrink = 0;
+        frame.style.flexBasis = StyleKeyword.Auto;
+        var number = frame.Q<Label>(className: "top-tokens-number");
+        yield return Until(() => number.text.Length > 0);
+        foreach (var (width, height) in new[] { (1440, 900), (1041, 700), (900, 700), (700, 600), (844, 390), (430, 900), (390, 844), (360, 740), (320, 568) })
+        {
+            frame.style.width = width;
+            frame.style.height = height;
+            for (int i = 0; i < 5; i++) Tick();
+            var shown = new[] { "top-friendly", "top-bot", "top-tokens" }.Select(n => (VisualElement)frame.Q<Button>(n)).Append(frame.Q(className: "bell")).ToArray();
+            float at = 0;
+            foreach (var part in shown)
+            {
+                Assert.GreaterOrEqual(part.worldBound.xMin, at - .5f, $"{part.name} at {width}");
+                Assert.GreaterOrEqual(part.worldBound.height, 43.5f, $"{part.name} at {width}");
+                at = part.worldBound.xMax;
+            }
+            Assert.LessOrEqual(at, frame.worldBound.xMax + .5f, $"the bell at {width}");
+            Assert.AreEqual(width <= 820 || height < 400 ? "1.2M" : "1,234,565", number.text, $"at {width}");
+        }
+        Submit(frame.Q<Button>("top-tokens"));
+        yield return Until(() => AppDialog.Host.Q(className: "token-all") != null);
+        Assert.AreEqual("1,234,565 Tokens", AppDialog.Host.Q(className: "token-all").Q<Label>(className: "token-number").text);
+        Submit(AppDialog.Host.Q<Button>(className: "button"));
+        Assert.AreEqual(AppFrame.IndexOf("wallet"), went);
+        Assert.Zero(AppDialog.Host.childCount);
+    }
+
     [TestCase(960, 540)]
     [TestCase(1440, 900)]
     public void DesktopScoreboardLeavesSpaceForTheCenteredRadar(int width, int height)
@@ -1181,6 +1222,7 @@ public class ComponentStateTests
                 case "/api/v1/teams/two/players":
                     Interlocked.Increment(ref Lookups);
                     return await SecondTeam.Task;
+                case "/api/v1/clubs": return CupApi.Reply(@"[{""id"":""a"",""name"":""Rivermere"",""teams"":[]}]");
                 case "/api/v1/transfers":
                     Transfer = await req.Content.ReadAsStringAsync();
                     var move = Newtonsoft.Json.Linq.JObject.Parse(Transfer);

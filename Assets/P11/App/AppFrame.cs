@@ -1,7 +1,15 @@
 using System;
 using System.Linq;
+using System.Threading.Tasks;
+using P11.Protocol.Rest;
 using UnityEngine;
 using UnityEngine.UIElements;
+
+/// <summary>A page that reads its data again when something it shows was changed from the top bar.</summary>
+public interface IReloads
+{
+    void Reload();
+}
 
 /// <summary>The signed-in shell. Page changes replace the content, leaving the navigation mounted.</summary>
 public sealed class AppFrame : VisualElement
@@ -27,8 +35,13 @@ public sealed class AppFrame : VisualElement
     readonly ScrollView rail = new ScrollView();
     readonly VisualElement dock = new VisualElement();
     internal readonly VisualElement NoticeSlot = new VisualElement();
-    readonly Button bell;
-    readonly Label count;
+    readonly P11Rest api;
+    readonly Button bell, balance;
+    readonly Label count, balanceText;
+    long? total;
+    int balanceRead;
+    Notice newest;
+    bool narrow;
     readonly Button more;
     readonly VisualElement railMarker = Marker(), dockMarker = Marker();
     readonly Button[] items = new Button[Destinations.Length];
@@ -40,8 +53,9 @@ public sealed class AppFrame : VisualElement
     int selected;
     public string Section => Destinations[selected].label;
 
-    public AppFrame(string username, Action<int> navigate, Action<string> open)
+    public AppFrame(string username, Action<int> navigate, Action<string> open, P11Rest api = null)
     {
+        this.api = api;
         this.navigate = navigate;
         this.open = open;
         AddToClassList("frame");
@@ -56,6 +70,19 @@ public sealed class AppFrame : VisualElement
         }
         NoticeSlot.AddToClassList("notice-slot");
         header.Add(NoticeSlot);
+        // a friendly started from any page, and the Tokens (kam, 2026-12-31; P11 todo 2.13)
+        var play = new VisualElement();
+        play.AddToClassList("top-play");
+        play.Add(TopAction("Play Friendly", "top-friendly", FriendlyDialogs.Invite, outline: false));
+        play.Add(TopAction("Play Bot", "top-bot", FriendlyDialogs.PlayBot, outline: true));
+        header.Add(play);
+        balance = new Button(ShowTokens) { name = "top-tokens", tooltip = "Tokens" };
+        balance.AddToClassList("top-tokens");
+        balance.Add(P11Icons.Of("coin", 20));
+        balanceText = Kit.Text("", "top-tokens-number");
+        balanceText.pickingMode = PickingMode.Ignore;
+        balance.Add(balanceText);
+        header.Add(balance);
         bell = P11Icons.Action(P11Icons.Bell, "Notifications", ShowNotifications, "bell");
         count = Kit.Text("", "bell-unread");
         count.pickingMode = PickingMode.Ignore;
@@ -89,8 +116,114 @@ public sealed class AppFrame : VisualElement
         Add(dock);
 
         RegisterCallback<GeometryChangedEvent>(e => Resize(e.newRect.size));
-        RegisterCallback<AttachToPanelEvent>(_ => { Notices.Changed += RefreshBell; RefreshBell(); });
+        RegisterCallback<AttachToPanelEvent>(_ => { Notices.Changed += RefreshBell; RefreshBell(); ReadBalance(); });
         RegisterCallback<DetachFromPanelEvent>(_ => { Notices.Changed -= RefreshBell; CloseSheet(); });
+    }
+
+    /// <summary>A friendly's button: its dialog over the User's own Teams, read as it is pressed; the page behind reads
+    /// its data again once it is made.</summary>
+    Button TopAction(string label, string name, Action<P11Rest, System.Collections.Generic.List<OwnTeam>, Action> dialog, bool outline)
+    {
+        Button button = null;
+        button = Kit.Button(label, async () =>
+        {
+            if (api == null || !button.enabledSelf) return;
+            button.SetEnabled(false);
+            try
+            {
+                var own = FriendlyDialogs.OwnTeams(await api.MyClubs());
+                if (panel == null || AppDialog.Host == null || AppDialog.Host.childCount > 0) return;
+                if (own.Count > 0) dialog(api, own, () => content.Query().ToList().OfType<IReloads>().FirstOrDefault()?.Reload());
+                else
+                {
+                    Notices.Add("Create a Club first: a friendly needs a Team");
+                    navigate(IndexOf("clubs"));
+                }
+            }
+            catch (Exception e) { Notices.Add($"{label}: {e.Message}", error: true); }
+            finally { button.SetEnabled(true); }
+        }, outline);
+        button.name = name;
+        return button;
+    }
+
+    /// <summary>The Tokens the User has, the Wallet's and every Club's, read again.</summary>
+    async void ReadBalance()
+    {
+        if (api == null) return;
+        int read = ++balanceRead;
+        try
+        {
+            var w = await api.Wallet();
+            if (read == balanceRead) ShowTotal(w);
+        }
+        catch (Exception) { /* the last one read stays; the next page reads it again */ }
+    }
+
+    static long Total(WalletOut w) => (w?.Wallet?.Total ?? 0) + (w?.Clubs?.Sum(c => c?.Total ?? 0) ?? 0);
+
+    void ShowTotal(WalletOut w)
+    {
+        total = Total(w);
+        WriteTotal();
+    }
+
+    void WriteTotal()
+    {
+        if (total is not long n) return;
+        balanceText.text = narrow ? Fmt.Brief(n) : n.ToString("#,0", System.Globalization.CultureInfo.InvariantCulture);
+        balance.tooltip = Fmt.Tokens(n);
+    }
+
+    /// <summary>The Tokens in detail: the User's, each Club's and all together, and the way to the Wallet.</summary>
+    internal async void ShowTokens()
+    {
+        if (ActiveSheet != null || AppDialog.Host == null || api == null) return;
+        var menu = Sheet("Tokens", "coin");
+        menu.List.Add(Kit.Wait("Loading the balances…"));
+        menu.Foot("Go to Wallet", () => { menu.Close(); navigate(IndexOf("wallet")); });
+        menu.Open(compact ? null : balance);
+        int read = ++balanceRead;
+        try
+        {
+            var wallet = api.Wallet();
+            var clubs = api.MyClubs();
+            await Task.WhenAll(wallet, clubs);
+            var w = wallet.Result;
+            if (read == balanceRead) ShowTotal(w);
+            if (menu.parent == null) return;
+            var names = (clubs.Result ?? new System.Collections.Generic.List<ClubOut>()).ToDictionary(c => c.Id, c => c.Name);
+            menu.List.Clear();
+            menu.List.Add(TokenRow("User's balance", w?.Wallet));
+            foreach (var b in w?.Clubs ?? new System.Collections.Generic.List<BalanceOut>())
+                menu.List.Add(TokenRow(names.TryGetValue(b.ClubId ?? "", out var n) ? n : $"Club {Fmt.Short(b.ClubId)}", b));
+            var all = new VisualElement();
+            all.AddToClassList("token-row");
+            all.AddToClassList("token-all");
+            all.Add(Kit.Text("Total", "token-name"));
+            all.Add(Kit.Text(Fmt.Tokens(Total(w)), "token-number"));
+            menu.List.Add(all);
+        }
+        catch (Exception e)
+        {
+            menu.List.Clear();
+            menu.List.Add(Kit.Text(e.Message, "bell-empty"));
+        }
+    }
+
+    static VisualElement TokenRow(string name, BalanceOut b)
+    {
+        var row = new VisualElement();
+        row.AddToClassList("token-row");
+        var words = new VisualElement();
+        words.AddToClassList("token-words");
+        var title = Kit.Text(name, "token-name");
+        title.enableRichText = false;
+        words.Add(title);
+        words.Add(Kit.Text($"earned {b?.Earned ?? 0:N0}, bought {b?.Bought ?? 0:N0}", "bell-time"));
+        row.Add(words);
+        row.Add(Kit.Text(Fmt.Tokens(b?.Total ?? 0), "token-number"));
+        return row;
     }
 
     Button Item(int index, bool bottom)
@@ -148,6 +281,7 @@ public sealed class AppFrame : VisualElement
         Select(CurrentShortcut(), dockMarker);
         content.Clear();
         content.Add(page);
+        if (panel != null) ReadBalance();
         if (!compact) RevealSelection();
     }
 
@@ -164,7 +298,7 @@ public sealed class AppFrame : VisualElement
         bool changed = measured && compact != bottom;
         measured = true;
         var focused = panel.focusController.focusedElement as VisualElement;
-        bool restore = changed && (ActiveSheet?.Notifications == false ||
+        bool restore = changed && (ActiveSheet?.More == true ||
             (focused != null && (rail.Contains(focused) || dock.Contains(focused))));
         if (changed) CloseSheet();
         compact = bottom;
@@ -174,14 +308,22 @@ public sealed class AppFrame : VisualElement
         EnableInClassList("side-dock", sideDock);
         EnableInClassList("narrow", size.x - (sideDock ? 72 : 0) <= 650);
         EnableInClassList("small", size.x <= 365);
+        // the top bar's buttons and Tokens before the name and the wordmark
+        bool tight = size.x - (sideDock ? 72 : 0) <= 820;
+        EnableInClassList("tight-top", tight);
+        if (narrow != tight)
+        {
+            narrow = tight;
+            WriteTotal();
+        }
         EnableInClassList("low-frame", size.y <= 840);
         EnableInClassList("shallow", size.y <= 560);
         EnableInClassList("slim-rail", size.x <= 1220);
         if (!compact)
         {
-            bool tight = size.y <= 649, shortRail = size.y <= 540;
-            float pad = tight ? 6 : 18;
-            float height = tight ? Mathf.Clamp((size.y - 64 - 2 * pad) / items.Length, 54, 74)
+            bool low = size.y <= 649, shortRail = size.y <= 540;
+            float pad = low ? 6 : 18;
+            float height = low ? Mathf.Clamp((size.y - 64 - 2 * pad) / items.Length, 54, 74)
                 : Mathf.Clamp(size.y * .106f, 74, 96);
             rail.contentContainer.style.paddingTop = rail.contentContainer.style.paddingBottom = pad;
             rail.EnableInClassList("short-rail", shortRail);
@@ -189,8 +331,8 @@ public sealed class AppFrame : VisualElement
             {
                 button.style.height = height;
                 var icon = button.Q(className: "icon");
-                icon.style.width = icon.style.height = shortRail ? 21 : tight ? 23 : 26;
-                icon.style.marginBottom = shortRail ? 2 : tight ? 4 : 8;
+                icon.style.width = icon.style.height = shortRail ? 21 : low ? 23 : 26;
+                icon.style.marginBottom = shortRail ? 2 : low ? 4 : 8;
             }
             RevealSelection();
         }
@@ -202,9 +344,9 @@ public sealed class AppFrame : VisualElement
 
     public void CloseSheet() => ActiveSheet?.Close();
 
-    ShellSheet Sheet(bool notifications)
+    ShellSheet Sheet(string title, string icon = null, bool notifications = false)
     {
-        var menu = new ShellSheet(notifications);
+        var menu = new ShellSheet(title, icon, notifications);
         currentSheet = menu;
         menu.RegisterCallback<DetachFromPanelEvent>(_ => { if (currentSheet == menu) currentSheet = null; });
         return menu;
@@ -213,7 +355,7 @@ public sealed class AppFrame : VisualElement
     void ShowMore()
     {
         if (ActiveSheet != null || !compact || AppDialog.Host == null) return;
-        var menu = Sheet(notifications: false);
+        var menu = Sheet("More");
         foreach (int i in Secondary)
         {
             var d = Destinations[i];
@@ -235,37 +377,42 @@ public sealed class AppFrame : VisualElement
         count.style.display = n == 0 ? DisplayStyle.None : DisplayStyle.Flex;
         bell.tooltip = n == 0 ? "Notifications" : $"Notifications, {n} unread";
         if (ActiveSheet != null && ActiveSheet.Notifications) ActiveSheet.UpdateNotices(open);
+        // something happened: it may have cost or brought Tokens
+        var latest = Notices.All.FirstOrDefault();
+        if (latest == newest) return;
+        newest = latest;
+        if (latest != null) ReadBalance();
     }
 
     void ShowNotifications()
     {
         if (ActiveSheet != null || AppDialog.Host == null) return;
-        var menu = Sheet(notifications: true);
+        var menu = Sheet("Notifications", P11Icons.Bell, notifications: true);
         menu.UpdateNotices(open);
         menu.Open(compact ? null : bell);
         menu.schedule.Execute(Notices.ReadAll).StartingIn(1000);
     }
 }
 
-/// <summary>One focus scope for the dock's More sheet and the notification list.</summary>
+/// <summary>One focus scope for the dock's More sheet, the notification list and the Tokens.</summary>
 sealed class ShellSheet : AppDialog
 {
     public readonly ScrollView List = new ScrollView();
-    public readonly bool Notifications;
+    public readonly bool Notifications, More;
     readonly VisualElement box = new VisualElement();
     readonly Button close;
     readonly Button clear;
     Button anchor;
 
-    public ShellSheet(bool notifications)
+    public ShellSheet(string title, string icon, bool notifications)
     {
         Notifications = notifications;
-        string title = notifications ? "Notifications" : "More";
+        More = icon == null;
         AddToClassList("shell-sheet");
         box.AddToClassList("sheet-box");
         var head = new VisualElement();
         head.AddToClassList("sheet-head");
-        if (Notifications) head.Add(P11Icons.Of(P11Icons.Bell));
+        if (icon != null) head.Add(P11Icons.Of(icon));
         head.Add(Kit.Text(title, "dialog-title"));
         close = P11Icons.Action(P11Icons.Close, "Close " + title, Close);
         head.Add(close);
@@ -284,6 +431,9 @@ sealed class ShellSheet : AppDialog
         RegisterCallback<KeyDownEvent>(e => { if (e.keyCode == KeyCode.Escape) { e.StopPropagation(); Close(); } });
         RegisterCallback<GeometryChangedEvent>(_ => Place());
     }
+
+    /// <summary>The button under the list.</summary>
+    public void Foot(string label, Action click) => box.Add(Kit.Button(label, click));
 
     public void Open(Button desktopAnchor)
     {

@@ -525,7 +525,7 @@ public sealed class P11App : MonoBehaviour
         if (frame == null)
         {
             pages.Clear();
-            frame = new AppFrame(Session?.Me?.Username, ShowTab, Open);
+            frame = new AppFrame(Session?.Me?.Username, ShowTab, Open, Session?.Api);
             pages.Add(frame);
         }
         if (viewerBar.style.display == DisplayStyle.Flex) CloseMatch();
@@ -714,6 +714,7 @@ public sealed class P11App : MonoBehaviour
             var link = stop == "@club" ? $"/clubs/{club}" : stop == "@team" ? $"/teams/{team}" : stop == "@player" ? $"/players/{player}" : stop;
             // the friendly's dialogs, seen as well as the pages
             if (stop == "@invite") FriendlyDialogs.Invite(api, FriendlyDialogs.OwnTeams(await api.MyClubs()), () => { });
+            else if (stop == "@tokens") frame?.ShowTokens();
             else if (stop == "@finder") _ = ClubFinderDialog.Show(api, team);
             else Open(link);
             await System.Threading.Tasks.Task.Delay(6000);

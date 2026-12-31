@@ -97,7 +97,7 @@ public sealed class PlayerPick : VisualElement
             row.Add(Kit.Text(player.ShirtNumber?.ToString() ?? "–", "player-card-number"));
             var name = Kit.Text($"{player.FirstName} {player.LastName}", "player-card-name");
             name.enableRichText = false;
-            row.Add(SportsUI.Group("player-card-who", name, Kit.Text(SportsUI.Words(player.RoleId), "player-card-role")));
+            row.Add(SportsUI.Group("player-card-who", name, Kit.Position(player.RoleId, "player-card-role")));
             row.Add(SportsUI.Group("player-card-readings", Line(0, "Stamina", "endurance"), Line(1, "Condition", "condition-level")));
             foreach (var child in row.Children()) child.pickingMode = PickingMode.Ignore;
         }

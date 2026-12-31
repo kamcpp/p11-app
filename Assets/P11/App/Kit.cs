@@ -16,6 +16,13 @@ using UnityEngine.UIElements;
 public static class Fmt
 {
     public static string Tokens(long n) => n.ToString("#,0", System.Globalization.CultureInfo.InvariantCulture) + " Tokens";
+    /// <summary>A number short enough for a phone's top bar: "9,850", "12.3K", "1.4M", always rounded down.</summary>
+    public static string Brief(long n)
+    {
+        var c = System.Globalization.CultureInfo.InvariantCulture;
+        if (n < 10_000) return n.ToString("#,0", c);
+        return n < 1_000_000 ? (n / 100 / 10m).ToString("0.#", c) + "K" : (n / 100_000 / 10m).ToString("0.#", c) + "M";
+    }
     public static string Pct(double x) => $"{Math.Round(x * 100)}%";
     /// <summary>A measure carried as a string of billionths (P11 ADR-0367: "823000000" is 0.823, "67000000000" is
     /// 67), as a number; what is not one reads as 0.</summary>
@@ -194,6 +201,17 @@ public static class Kit
     {
         var l = new Label(text);
         if (cls != null) l.AddToClassList(cls);
+        return l;
+    }
+
+    /// <summary>A Player's position in short, in its color and the brand's font (P11 todo 2.14); its words on hover.</summary>
+    public static Label Position(string roleId, string cls = null)
+    {
+        var (code, color) = P11.Protocol.Positions.Of(roleId);
+        var l = Text(code, "position-code");
+        if (cls != null) l.AddToClassList(cls);
+        l.tooltip = SportsUI.Words(roleId);
+        if (UnityEngine.ColorUtility.TryParseHtmlString(color, out var c)) l.style.color = c;
         return l;
     }
 
