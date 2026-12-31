@@ -496,9 +496,9 @@ public sealed class P11App : MonoBehaviour
             var surface = SportsUI.Group("tool-surface", glyph);
             surface.pickingMode = PickingMode.Ignore;
             button.Add(surface);
-            if (!Phone.On)
+            if (!Phone.On || icon != "back")
             {
-                var text = Kit.Text(label, "tool-name");
+                var text = Kit.Text(Phone.On && icon == "statistics" ? "Stats" : label, "tool-name");
                 text.pickingMode = PickingMode.Ignore;
                 button.Add(text);
             }

@@ -266,7 +266,7 @@
 .match-overlay .sb-how { -unity-font-definition: var(--action-font); }
 .phone .match-overlay .scoreboard { top: 5px; bottom: auto; left: 52px; padding: 0 0 3px; }
 .phone .match-overlay .sb-name { font-size: 16px; }
-.phone .match-overlay .tight-score .sb-name { -unity-font-definition: var(--compact-font); font-size: 15px; }
+.phone .match-overlay .tight-score .sb-name { -unity-font-definition: var(--compact-font); font-size: 14px; }
 .phone .match-overlay .sb-stripe { width: 3px; height: 25px; }
 .phone .match-overlay .sb-score { width: 54px; height: 26px; font-size: 20px; }
 .phone .match-overlay .sb-cards { width: 16px; margin: 0 2px; font-size: 11px; }
@@ -1277,7 +1277,7 @@ Button.open-card Label { -unity-text-align: middle-left; }
 .monitoring-label { margin: 0; padding: 0; flex: 1; font-size: 14px; color: var(--muted); }
 .monitoring-figure { margin: 0 4px 0 0; padding: 0; font-size: 14px; color: var(--off-white); -unity-text-align: middle-right; -unity-font-definition: var(--numeric-font); }
 .match-overlay .monitoring-panel .stats-name { flex: none; font-size: 14px; }
-.phone .monitoring-group { margin: 8px 0 2px; font-size: 12px; }
+.phone .monitoring-group { margin: 4px 0 2px; font-size: 12px; }
 .phone .monitoring-row { min-height: 20px; }
 .phone .monitoring-label, .phone .monitoring-figure { font-size: 12px; }
 
@@ -1312,3 +1312,50 @@ Button.open-card Label { -unity-text-align: middle-left; }
 .wide-tactics .position-label .fitness-track { width: 74px; }
 
 .roster-state .position-code.row-role { margin: 0 5px 0 0; padding: 0; font-size: 13px; }
+
+/* Match controls stay in one row. Back keeps its own target next to the score. */
+.phone .viewer-tool .tool-name { display: none; }
+.phone .viewer-bar.named-tools .viewer-tool {
+    width: 76px; flex-direction: column; background-color: #111421f5;
+    border-color: #35394d; border-width: 1px; border-bottom-width: 2px;
+}
+.phone .viewer-bar.named-tools #viewer-back { width: 48px; }
+.phone .viewer-bar.named-tools .tool-surface {
+    height: 25px; border-width: 0; background-color: transparent;
+}
+.phone .viewer-bar.named-tools .tool-name {
+    display: flex; padding: 0; margin: 0; font-size: 12px; white-space: nowrap;
+}
+.phone .viewer-bar.named-tools .selected-tool {
+    background-color: #112d3b; border-bottom-color: var(--cyan);
+}
+.phone .viewer-bar.named-tools .viewer-tool:focus { border-color: var(--focus); }
+.phone .viewer-bar.named-tools .viewer-tool:active { background-color: #155063; }
+.phone .viewer-bar.small-tools .viewer-tool { width: 68px; }
+.phone .viewer-bar.small-tools .tool-name { font-size: 11px; }
+.match-overlay .monitoring-panel { border-top-color: var(--cyan); border-top-width: 2px; }
+.match-overlay .monitoring-panel .stats-name {
+    margin: 9px 0 0; padding: 6px 0 0; border-top-width: 1px; border-top-color: var(--line);
+    -unity-font-definition: var(--action-font); color: var(--off-white);
+}
+.monitoring-label { white-space: normal; min-width: 0; }
+.monitoring-figure { flex-shrink: 0; white-space: nowrap; margin-left: 4px; }
+.phone .match-overlay .monitoring-panel .stats-name { margin-top: 5px; padding-top: 4px; }
+
+.device-head, .device-readings { flex-direction: row; align-items: center; flex-shrink: 0; }
+.device-head { justify-content: space-between; margin: 2px 0 6px; }
+.device-head .monitoring-group { margin: 0; }
+.device-local { margin: 0; padding: 0; color: var(--muted); font-size: 12px; }
+.device-readings { padding: 9px 0; background-color: #1c3040; }
+.device-reading { flex: 1; align-items: center; }
+.device-reading .monitoring-label { font-size: 13px; flex: none; white-space: nowrap; }
+.device-reading .monitoring-figure { margin: 3px 0 0; font-size: 16px; }
+.phone .device-readings { padding: 6px 0; }
+.phone .device-head { margin: 0 0 5px; }
+.phone .device-reading .monitoring-label, .phone .device-local { font-size: 11px; }
+.phone .device-reading .monitoring-figure { font-size: 13px; margin-top: 2px; }
+
+.device-readings.stack-readings { flex-direction: column; align-items: stretch; padding: 4px; }
+.stack-readings .device-reading { flex: none; flex-direction: row; justify-content: space-between; min-height: 23px; }
+.stack-readings .device-reading .monitoring-figure { margin: 0; font-size: 13px; }
+.stack-readings .device-reading .monitoring-label { flex: 1; white-space: normal; }

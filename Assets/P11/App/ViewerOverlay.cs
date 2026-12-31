@@ -33,6 +33,10 @@ public sealed class ViewerOverlay : VisualElement
     readonly VisualElement monitoringPanel;
     readonly ScrollView monitoringRows;
     double monitoringBuilt;
+    readonly List<(Label label, Label figure)> monitoringLines = new();
+    readonly VisualElement jevRows = new VisualElement();
+    readonly List<(Label label, Label figure)> readings = new();
+    VisualElement toolBar;
     readonly ScrollView eventsList;
     long eventsShown = -1;
     readonly VisualElement stateIcon;
@@ -208,8 +212,7 @@ public sealed class ViewerOverlay : VisualElement
         statsPanel.Add(statsRows);
         Add(statsPanel);
 
-        // Monitoring (P11 todo 2.6, ADR-0447): what became of the calls to Jev and what they cost, as the Statistics and in
-        // their place
+        // Device readings are available in every match. Jev groups appear only for sides with reported data.
         monitoringPanel = new VisualElement();
         monitoringPanel.AddToClassList("stats-panel");
         monitoringPanel.AddToClassList("monitoring-panel");
@@ -219,12 +222,30 @@ public sealed class ViewerOverlay : VisualElement
         var monitoringTitle = new Label("Monitoring");
         monitoringTitle.AddToClassList("events-title");
         monitoringHead.Add(monitoringTitle);
-        var closeMonitoring = new Button(() => monitoringPanel.style.display = DisplayStyle.None) { text = "×" };
+        var closeMonitoring = new Button(() =>
+        {
+            monitoringPanel.style.display = DisplayStyle.None;
+            monitoringTool?.Focus();
+        }) { text = "×", tooltip = "Close Monitoring" };
         closeMonitoring.AddToClassList("events-close");
         monitoringHead.Add(closeMonitoring);
         monitoringPanel.Add(monitoringHead);
         monitoringRows = Kit.Scroll();
         monitoringRows.AddToClassList("stats-rows");
+        var device = SportsUI.Group("device-readings");
+        monitoringRows.Add(SportsUI.Group("device-head", Kit.Text("This device", "monitoring-group"),
+            Kit.Text("Local only", "device-local")));
+        device.RegisterCallback<GeometryChangedEvent>(e =>
+            device.EnableInClassList("stack-readings", e.newRect.width < (Phone.On ? 234 : 336)));
+        monitoringRows.Add(device);
+        for (int i = 0; i < 3; i++)
+        {
+            var label = Kit.Text("", "monitoring-label");
+            var figure = Kit.Text("", "monitoring-figure");
+            device.Add(SportsUI.Group("device-reading", label, figure));
+            readings.Add((label, figure));
+        }
+        monitoringRows.Add(jevRows);
         monitoringPanel.Add(monitoringRows);
         Add(monitoringPanel);
 
@@ -340,7 +361,9 @@ public sealed class ViewerOverlay : VisualElement
             statsShownAtFullTime = false;
             statsPanel.style.display = DisplayStyle.None;
             monitoringPanel.style.display = DisplayStyle.None;
-            monitoringRows.Clear();
+            jevRows.Clear();
+            monitoringLines.Clear();
+            monitoringRows.scrollOffset = Vector2.zero;
             seekAt = -1;
         }
         lastPanels = -1;
@@ -402,10 +425,14 @@ public sealed class ViewerOverlay : VisualElement
         bool open = monitoringPanel.style.display != DisplayStyle.Flex;
         monitoringPanel.style.display = open ? DisplayStyle.Flex : DisplayStyle.None;
         monitoringBuilt = double.NegativeInfinity;
-        if (open) ShowMonitoring();
+        if (open)
+        {
+            statsPanel.style.display = DisplayStyle.None;
+            ShowMonitoring();
+        }
     }
 
-    /// <summary>Monitoring's rows, redrawn every second while shown.</summary>
+    // Poll only while open. Keep the existing controls and scroll position across readings.
     void ShowMonitoring()
     {
         double now = Time.realtimeSinceStartupAsDouble;
@@ -418,33 +445,62 @@ public sealed class ViewerOverlay : VisualElement
     /// <summary>The device's own readings (P11 ADR-0486), then the rows of the sides that have any, each under its Team's name.</summary>
     public void ShowMonitoring(params (string team, SideMonitoring calls)[] sides)
     {
-        monitoringRows.Clear();
-        Label Line(VisualElement on, string text, string cls)
+        int index = 0;
+        void Line(string text, string cls, string value = null)
         {
-            var l = new Label(text);
-            l.AddToClassList(cls);
-            on.Add(l);
-            return l;
+            // The shape changes when a side arrives or a replay supplies whole-match totals.
+            if (index < monitoringLines.Count && !monitoringLines[index].label.ClassListContains(cls))
+                Trim();
+            if (index == monitoringLines.Count)
+            {
+                var label = Kit.Text(text, cls);
+                label.enableRichText = false;
+                Label figure = null;
+                if (value == null) jevRows.Add(label);
+                else
+                {
+                    figure = Kit.Text(value, "monitoring-figure");
+                    jevRows.Add(SportsUI.Group("monitoring-row", label, figure));
+                }
+                monitoringLines.Add((label, figure));
+            }
+            var line = monitoringLines[index++];
+            if (line.label.text != text) line.label.text = text;
+            if (line.figure != null && line.figure.text != value) line.figure.text = value;
+        }
+        void Trim()
+        {
+            while (monitoringLines.Count > index)
+            {
+                jevRows.RemoveAt(monitoringLines.Count - 1);
+                monitoringLines.RemoveAt(monitoringLines.Count - 1);
+            }
         }
         void Group(string group, List<(string label, string figure)> rows)
         {
-            Line(monitoringRows, group, "monitoring-group");
-            foreach (var (label, figure) in rows)
-            {
-                var row = new VisualElement();
-                row.AddToClassList("monitoring-row");
-                Line(row, label, "monitoring-label");
-                Line(row, figure, "monitoring-figure");
-                monitoringRows.Add(row);
-            }
+            Line(group, "monitoring-group");
+            foreach (var (label, figure) in rows) Line(label, "monitoring-label", figure);
         }
-        Group("This device", MatchMeter.Rows());
+        var device = MatchMeter.Rows();
+        for (int i = 0; i < readings.Count; i++)
+        {
+            var (label, figure) = readings[i];
+            var (name, value) = device[i];
+            string caption = Phone.On && i == 0 ? "FPS" : name;
+            if (label.text != caption)
+            {
+                label.text = caption;
+                label.tooltip = name;
+            }
+            if (figure.text != value) figure.text = value;
+        }
         foreach (var (team, calls) in sides)
         {
             if (calls == null) continue;
-            Line(monitoringRows, team, "stats-name");
+            Line(team, "stats-name");
             foreach (var (group, rows) in MonitoringRows.Of(calls)) Group(group, rows);
         }
+        Trim();
     }
 
     /// <summary>Whether a picked element is the settings menu or within it.</summary>
@@ -576,7 +632,11 @@ public sealed class ViewerOverlay : VisualElement
         bool open = statsPanel.style.display != DisplayStyle.Flex;
         statsPanel.style.display = open ? DisplayStyle.Flex : DisplayStyle.None;
         statsBuilt = double.NegativeInfinity;
-        if (open) ShowStatistics();
+        if (open)
+        {
+            monitoringPanel.style.display = DisplayStyle.None;
+            ShowStatistics();
+        }
     }
 
     /// <summary>The statistics' rows, redrawn every second while shown; at full time shown by themselves, once.</summary>
@@ -802,6 +862,8 @@ public sealed class ViewerOverlay : VisualElement
     }
     public void BindTools(VisualElement bar)
     {
+        toolBar = bar;
+        lastPanels = -1;
         eventsTool = bar.Q<Button>("viewer-events");
         statsTool = bar.Q<Button>("viewer-statistics");
         monitoringTool = bar.Q<Button>("viewer-monitoring");
@@ -829,7 +891,14 @@ public sealed class ViewerOverlay : VisualElement
         int panels = (replay ? 1 : 0) | (HasCommands ? 2 : 0) | (events ? 4 : 0) | (inspect ? 8 : 0) | (stats ? 16 : 0);
         if (lastPanels == panels && lastWidth == width && lastHeight == height) return;
         lastPanels = panels; lastWidth = width; lastHeight = height;
-        bool separateScore = phone && width - 60 - (HasCommands ? 192 : 144) < 238;
+        // Leave a 48-point Back target and a gap beside the score. The toolbar and
+        // overlay use the same safe width after a rotation or a change of match.
+        bool captions = phone && width >= 60 + 264 + tools * 68;
+        bool smallTools = captions && width < 60 + 296 + tools * 76;
+        toolBar?.EnableInClassList("small-tools", smallTools);
+        toolBar?.EnableInClassList("named-tools", captions);
+        float scoreSpace = width - 60 - tools * (smallTools ? 68 : captions ? 76 : 48);
+        bool separateScore = phone && scoreSpace < 238;
         float top = separateScore ? 104 : phone ? 56 : replay ? 130 : 74;
         float bottom = phone ? 62 : 112;
         float max = Mathf.Max(0, height - top - bottom);
@@ -838,14 +907,14 @@ public sealed class ViewerOverlay : VisualElement
         // The centered desktop radar reserves half its 198-unit pitch plus 11 units of padding
         // on this side. Leave the same 12-unit gutter on either side of the scoreboard.
         float beforeRadar = width * (.5f - 110f / 1600f) - 24;
-        float boardWidth = phone ? Mathf.Clamp(width - 60 - tools * 48, 150, 324)
+        float boardWidth = phone ? Mathf.Clamp(scoreSpace, 150, 354)
             : Mathf.Clamp(beforeRadar, 260, 480);
         if (separateScore) boardWidth = Mathf.Min(width - 8, 324);
         board.style.width = boardWidth;
         board.style.left = separateScore ? (width - boardWidth) / 2 : StyleKeyword.Null;
         board.style.top = separateScore ? 54 : StyleKeyword.Null;
         board.EnableInClassList("compact-score", !phone && boardWidth < 440);
-        board.EnableInClassList("tight-score", boardWidth < 296);
+        board.EnableInClassList("tight-score", boardWidth < 326);
         bool showFlags = boardWidth >= 310;
         homeFlag.style.display = awayFlag.style.display = showFlags ? DisplayStyle.Flex : DisplayStyle.None;
         foreach (var surface in new[] { eventsPanel, inspector, statsPanel, monitoringPanel, settings })
@@ -898,6 +967,8 @@ public sealed class ViewerOverlay : VisualElement
 
     static void Cautions(Label slot, int n)
     {
+        // Avoid reserving space for empty yellow-card counters on phones.
+        if (Phone.On) slot.style.display = n > 0 ? DisplayStyle.Flex : DisplayStyle.None;
         slot.text = n > 1 ? n.ToString() : "";
         slot.EnableInClassList("cautioned", n > 0);
     }

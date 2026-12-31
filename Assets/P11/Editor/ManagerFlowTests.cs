@@ -1890,6 +1890,57 @@ public class ManagerFlowTests
         Assert.IsTrue(offline.Calls.All(c => c.StartsWith("GET ")));
     }
 
+    [TestCase(756, true)]
+    [TestCase(756, false)]
+    [TestCase(667, true)]
+    [TestCase(568, true)]
+    public void LandscapeToolsFitBesideTheScoreInsideTheSafeWidth(int width, bool commands)
+    {
+        var phone = typeof(Phone).GetProperty("On");
+        bool previous = Phone.On;
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var appType = typeof(P11App);
+        var overlay = (ViewerOverlay)appType.GetField("overlay", flags).GetValue(app);
+        VisualElement bar = null;
+        try
+        {
+            // The test surface is already inset. Construct the standard bar and simulate a safe-area resize.
+            phone.SetValue(null, false);
+            appType.GetMethod("BuildViewerBar", flags).Invoke(app, null);
+            bar = (VisualElement)appType.GetField("viewerBar", flags).GetValue(app);
+            phone.SetValue(null, true);
+            overlay.HasCommands = commands;
+            overlay.style.width = bar.style.width = width;
+            overlay.style.height = 360;
+            bar.style.display = DisplayStyle.Flex;
+            bar.Q<Button>("viewer-commands").style.display = commands ? DisplayStyle.Flex : DisplayStyle.None;
+            root.Add(overlay);
+            root.Add(bar);
+            var update = root.panel.GetType().GetMethod("Update", BindingFlags.Instance | BindingFlags.Public |
+                BindingFlags.NonPublic, null, System.Type.EmptyTypes, null);
+            for (int i = 0; i < 5; i++) update.Invoke(root.panel, null);
+            var score = overlay.Q(className: "scoreboard").worldBound;
+            Assert.Greater(score.width, 0);
+            float edge = score.xMax;
+            foreach (var b in bar.Query<Button>(className: "viewer-tool").ToList())
+            {
+                if (b.resolvedStyle.display == DisplayStyle.None || b.name == "viewer-back") continue;
+                Assert.GreaterOrEqual(b.worldBound.xMin, edge - .5f, b.name);
+                Assert.GreaterOrEqual(b.worldBound.height, 48, b.name);
+                Assert.AreEqual(width >= 667 ? DisplayStyle.Flex : DisplayStyle.None,
+                    b.Q<Label>(className: "tool-name").resolvedStyle.display, b.name);
+                edge = b.worldBound.xMax;
+            }
+            Assert.LessOrEqual(edge, width + .5f);
+        }
+        finally
+        {
+            bar?.RemoveFromHierarchy();
+            overlay.RemoveFromHierarchy();
+            phone.SetValue(null, previous);
+        }
+    }
+
     [UnityTest]
     public IEnumerator PortraitReplayKeepsSpeedControlsInsideTheBarAndTeamsReadable()
     {

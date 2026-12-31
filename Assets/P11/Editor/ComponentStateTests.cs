@@ -293,6 +293,62 @@ public class ComponentStateTests
         finally { FriendlyWatcher.Tell(0); }
     }
 
+    [Test]
+    public void MonitoringKeepsTheScrollAndUpdatesOnlyCurrentSides()
+    {
+        root.RemoveFromClassList("phone");
+        var overlay = new ViewerOverlay(() => null);
+        overlay.style.width = 1280;
+        overlay.style.height = 720;
+        root.Add(overlay);
+        overlay.ToggleMonitoring();
+        var panel = overlay.Q(className: "monitoring-panel");
+        var list = panel.Q<ScrollView>();
+        Assert.AreEqual(3, panel.Query(className: "device-reading").ToList().Count);
+        Assert.IsNull(panel.Q(className: "stats-name"));
+
+        var calls = new SideMonitoring { Calls = 12, Answered = 9, Waiting = 1 };
+        overlay.ShowMonitoring(("Atlas FC", calls));
+        for (int i = 0; i < 5; i++) Tick();
+        var row = panel.Q(className: "monitoring-row");
+        var figure = row.Q<Label>(className: "monitoring-figure");
+        Assert.AreEqual("12", figure.text);
+        list.scrollOffset = new Vector2(0, 170);
+        Tick();
+        float position = list.scrollOffset.y;
+        Assert.Greater(position, 0);
+        calls.Calls++;
+        overlay.ShowMonitoring(("Atlas FC", calls));
+        Tick();
+        Assert.AreSame(row, panel.Q(className: "monitoring-row"));
+        Assert.AreEqual("13", figure.text);
+        Assert.AreEqual(position, list.scrollOffset.y, 1f);
+
+        calls.WholeMatch = true;
+        overlay.ShowMonitoring(("Another team", calls));
+        Assert.AreEqual("Another team", panel.Q<Label>(className: "stats-name").text);
+        Assert.IsFalse(panel.Query<Label>().ToList().Any(l => l.text == "Waiting now"));
+        overlay.ShowMonitoring();
+        Assert.IsNull(panel.Q(className: "monitoring-row"));
+        Assert.IsNull(panel.Q(className: "stats-name"));
+        Assert.AreEqual(3, panel.Query(className: "device-reading").ToList().Count);
+    }
+
+    [Test]
+    public void MonitoringAndStatisticsShareOnePanelEvenWithoutAPointer()
+    {
+        var overlay = new ViewerOverlay(() => null);
+        var stats = overlay.Q(className: "stats-panel");
+        var monitor = overlay.Q(className: "monitoring-panel");
+        overlay.ToggleStatistics();
+        overlay.ToggleMonitoring();
+        Assert.AreEqual(DisplayStyle.None, stats.style.display.value);
+        Assert.AreEqual(DisplayStyle.Flex, monitor.style.display.value);
+        overlay.ToggleStatistics();
+        Assert.AreEqual(DisplayStyle.Flex, stats.style.display.value);
+        Assert.AreEqual(DisplayStyle.None, monitor.style.display.value);
+    }
+
     [TestCase(960, 540)]
     [TestCase(1440, 900)]
     public void DesktopScoreboardLeavesSpaceForTheCenteredRadar(int width, int height)
