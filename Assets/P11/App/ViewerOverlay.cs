@@ -898,7 +898,8 @@ public sealed class ViewerOverlay : VisualElement
                 Phase.FirstHalf => "first half",
                 Phase.HalfTime => "half time",
                 Phase.SecondHalf => "second half",
-                Phase.Finished => "full time",
+                // (a side below seven Players: P11 ADR-0482)
+                Phase.Finished => source()?.Events().Any(e => e.Kind == EventKind.Abandoned) == true ? "match stopped" : "full time",
                 _ => "before the kick-off",
             };
             stage.text = char.ToUpperInvariant(phase[0]) + phase.Substring(1);

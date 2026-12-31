@@ -37,6 +37,8 @@ namespace P11.Protocol
                 "second_touch" => "double touch",
                 _ => "offense",
             } + $": {name(e.PlayerId)}",
+            // a side below seven Players (P11 ADR-0482)
+            EventKind.Abandoned => $"match stopped: {(e.Side == Side.Home ? "home" : "away")} has fewer than seven Players",
             EventKind.Restart => Restart(e.Restart),
             EventKind.Save => $"save: {name(e.PlayerId)} {(e.Caught ? "catches" : "parries")} {name(e.Target)}'s shot",
             _ => "",

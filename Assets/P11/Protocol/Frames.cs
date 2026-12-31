@@ -145,6 +145,9 @@ namespace P11.Protocol
                         ev.Target = e.Save.ShooterPlayerId;
                         ev.Caught = e.Save.Caught;
                         break;
+                    case Pb.MatchEvent.KindOneofCase.Abandoned:
+                        ev.Kind = EventKind.Abandoned;
+                        break;
                     default:
                         continue;
                 }

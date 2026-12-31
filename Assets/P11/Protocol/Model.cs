@@ -107,7 +107,7 @@ namespace P11.Protocol
         public float Vx, Vy, Vz;
     }
 
-    public enum EventKind { Goal, Card, Substitution, PhaseChanged, TacticsChanged, Tackle, Exhausted, Foul, Offside, Infringement, Restart, Save }
+    public enum EventKind { Goal, Card, Substitution, PhaseChanged, TacticsChanged, Tackle, Exhausted, Foul, Offside, Infringement, Restart, Save, Abandoned }
 
     /// <summary>Something that happened in the Match, at a tick.</summary>
     public sealed class MatchEvent
