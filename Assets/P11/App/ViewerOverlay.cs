@@ -341,6 +341,20 @@ public sealed class ViewerOverlay : VisualElement
     /// <summary>The settings menu closed (kam: "when anywhere outside the settings menu is clicked, it must be closed").</summary>
     public void CloseSettings() => settings.style.display = DisplayStyle.None;
 
+    /// <summary>Whatever is open over the Match closed, the side's Commands too (Android's back); false when nothing was.</summary>
+    public bool CloseOpen(VisualElement commands)
+    {
+        bool any = ViewerContext.Inspected != null;
+        ViewerContext.Inspected = null;
+        foreach (var e in new[] { settings, eventsPanel, statsPanel, monitoringPanel, commands })
+        {
+            if (e == null || e.style.display != DisplayStyle.Flex) continue;
+            e.style.display = DisplayStyle.None;
+            any = true;
+        }
+        return any;
+    }
+
     /// <summary>A click or tap on `target` (none: the stadium) closes the statistics unless it is on them, or on the
     /// Statistics button, which toggles them itself (P11 todo 2.6a); Monitoring the same (2.6e).</summary>
     public void CloseStatisticsOutside(VisualElement target)

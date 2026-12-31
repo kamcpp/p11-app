@@ -13,6 +13,15 @@ namespace P11.Protocol
         void Clear(string server);
     }
 
+    /// <summary>A phone's secure store reached through the engine (Android's): an item's text, "" when there is none, null when it
+    /// could not be read.</summary>
+    public interface ISecureItems
+    {
+        string Read(string item);
+        void Write(string item, string text);
+        void Delete(string item);
+    }
+
     /// <summary>Signing in to a P11 (its address chosen on the sign-in page, ADR-0293), staying signed in.</summary>
     public interface ISessionApi
     {

@@ -62,6 +62,8 @@ public sealed class ClubFinderDialog : AppDialog
         return d.chosen.Task;
     }
 
+    public override void Back() => Close(null);
+
     void Close(FinderRow r)
     {
         Dismiss();

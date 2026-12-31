@@ -1,6 +1,7 @@
 // What the app keeps in the Keychain of macOS and iOS (ADR-0292, ADR-0298): the refresh token of each server, each account's viewer settings and
 // seen notices, all in one generic password, so macOS asks the User's leave once for a new build and not once for each (kam: "why should I
-// enter the password MULTIPLE TIMES"); nothing readable on disk. Elsewhere (Windows and Android come later) the app keeps it in memory for now.
+// enter the password MULTIPLE TIMES"); nothing readable on disk. On Android the
+// same item is encrypted by a key of the Android Keystore (P11 todo 2.1.5). Elsewhere (Windows comes later) the app keeps it in memory for now.
 using System;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -29,10 +30,13 @@ public sealed class KeychainTokenStore : ITokenStore
         this.item = item;
     }
 
-    /// <summary>The store for this platform: the Keychain on macOS and iOS, else one in memory.</summary>
+    /// <summary>Android's secure store, given by the app as it starts.</summary>
+    public static ISecureItems Android;
+
+    /// <summary>The store for this platform: the Keychain on macOS and iOS, Android's own, else one in memory.</summary>
     public static ITokenStore ForPlatform(string part = "tokens")
     {
-#if UNITY_STANDALONE_OSX || UNITY_EDITOR_OSX || UNITY_IOS
+#if UNITY_STANDALONE_OSX || UNITY_EDITOR_OSX || UNITY_IOS || UNITY_ANDROID
         return new KeychainTokenStore(part);
 #else
         return new MemoryTokenStore();
@@ -125,6 +129,20 @@ public sealed class KeychainTokenStore : ITokenStore
 
     /// <summary>The whole item gone (the tests' own).</summary>
     public void Delete() => p11_keychain_delete(item, Account);
+#elif UNITY_ANDROID && !UNITY_EDITOR
+    /// <summary>What the item holds, empty when there is none; null when it could not be read.</summary>
+    JObject Read()
+    {
+        var text = Android?.Read(item);
+        if (text == null) return null;
+        try { return text == "" ? new JObject() : JObject.Parse(text); }
+        catch (JsonException) { return new JObject(); }
+    }
+
+    void Write(string text) => Android?.Write(item, text);
+
+    /// <summary>The whole item gone (the tests' own).</summary>
+    public void Delete() => Android?.Delete(item);
 #else
     const string Security = "/System/Library/Frameworks/Security.framework/Security";
     const string CoreFoundation = "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation";

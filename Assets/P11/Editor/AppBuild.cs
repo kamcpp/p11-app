@@ -1,4 +1,4 @@
-// The p11-app's builds (ADR-0297): run by p11's `make app-macos` and `make app-ios` in Unity's batch mode.
+// The p11-app's builds (ADR-0297): run by p11's `make app-macos`, `make app-ios` and `make app-android` in Unity's batch mode.
 using UnityEditor;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
@@ -64,20 +64,78 @@ public static class AppBuild
         EditorApplication.Exit(report.summary.result == BuildResult.Succeeded ? 0 : 1);
     }
 
+#if UNITY_ANDROID
+    /// <summary>The Android app (phase 2.1): Builds/P11.aab for Google Play, signed with the upload key the environment names; an APK for a
+    /// device or the emulator, a development build, Builds/P11-dev.apk, with <c>-p11Development</c>. Run with -buildTarget Android. The key,
+    /// its passwords, and this Mac's Android tools where Unity has none of its own, come from `make`: none is kept here.</summary>
+    public static void Android()
+    {
+        bool development = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-p11Development") >= 0;
+        static string Env(string name) => System.Environment.GetEnvironmentVariable(name) is string v && v != "" ? v : null;
+        if (Env("P11_ANDROID_SDK") is string sdk) UnityEditor.Android.AndroidExternalToolsSettings.sdkRootPath = sdk;
+        if (Env("P11_ANDROID_NDK") is string ndk) UnityEditor.Android.AndroidExternalToolsSettings.ndkRootPath = ndk;
+        if (Env("P11_ANDROID_JDK") is string jdk) UnityEditor.Android.AndroidExternalToolsSettings.jdkRootPath = jdk;
+        var android = UnityEditor.Build.NamedBuildTarget.Android;
+        PlayerSettings.productName = "P11";
+        PlayerSettings.companyName = "DeKrypt BV";
+        PlayerSettings.SetApplicationIdentifier(android, "com.prompteleven.p11");
+        PlayerSettings.SetScriptingBackend(android, ScriptingImplementation.IL2CPP);
+        PlayerSettings.SetManagedStrippingLevel(android, ManagedStrippingLevel.Minimal);
+        PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+        // Google Play takes new apps for Android 16 and up only, since 31 August 2026
+        PlayerSettings.Android.targetSdkVersion = (AndroidSdkVersions)36;
+        PlayerSettings.Android.forceInternetPermission = true;
+        PlayerSettings.bundleVersion = Env("P11_ANDROID_VERSION") ?? "1.0";
+        PlayerSettings.Android.bundleVersionCode = int.TryParse(Env("P11_ANDROID_BUILD"), out int build) ? build : 1;
+        // the bundle's first module has a size limit: the stadium goes in a pack of its own, installed with the app
+        PlayerSettings.Android.splitApplicationBinary = !development;
+        EditorUserBuildSettings.buildAppBundle = !development;
+        PlayerSettings.Android.useCustomKeystore = !development;
+        if (!development)
+        {
+            PlayerSettings.Android.keystoreName = Env("P11_ANDROID_KEYSTORE");
+            PlayerSettings.Android.keystorePass = PlayerSettings.Android.keyaliasPass = Env("P11_ANDROID_KEYPASS");
+            PlayerSettings.Android.keyaliasName = "p11-upload";
+        }
+        Splash();
+        Icon();
+        // Android cuts an icon to the phone's own shape and shows its middle: the logo smaller, on two layers, the front one empty
+        var layers = new[] { Plain("Assets/P11/App/Splash/icon-android.png"), Plain("Assets/P11/App/Splash/icon-android-front.png") };
+        var kind = UnityEditor.Android.AndroidPlatformIconKind.Adaptive;
+        var icons = PlayerSettings.GetPlatformIcons(android, kind);
+        foreach (var icon in icons) icon.SetTextures(layers);
+        PlayerSettings.SetPlatformIcons(android, kind, icons);
+        var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+        {
+            scenes = new[] { Scene },
+            target = BuildTarget.Android,
+            targetGroup = BuildTargetGroup.Android,
+            locationPathName = development ? "Builds/P11-dev.apk" : "Builds/P11.aab",
+            options = development ? BuildOptions.Development : BuildOptions.None,
+        });
+        Debug.Log($"[p11] the Android build: {report.summary.result}, {report.summary.totalSize / (1024 * 1024)} MB, {report.summary.totalErrors} errors");
+        EditorApplication.Exit(report.summary.result == BuildResult.Succeeded ? 0 : 1);
+    }
+#endif
+
     /// <summary>The app's icon on every platform: P11's logo alone on the site's ink, square (kam: "the icon must have only the
     /// logo, no text"; before: "use the p11 logo
     /// for the icon", "i meant the app icon in macos and other platrfomrs. use the p11 logo. must show the name and the logo").</summary>
     static void Icon()
     {
-        const string Path = "Assets/P11/App/Splash/icon.png";
-        var importer = (TextureImporter)AssetImporter.GetAtPath(Path);
+        PlayerSettings.SetIcons(UnityEditor.Build.NamedBuildTarget.Unknown, new[] { Plain("Assets/P11/App/Splash/icon.png") }, IconKind.Application);
+    }
+
+    /// <summary>A picture as a plain texture.</summary>
+    static Texture2D Plain(string path)
+    {
+        var importer = (TextureImporter)AssetImporter.GetAtPath(path);
         if (importer != null && importer.textureType != TextureImporterType.Default)
         {
             importer.textureType = TextureImporterType.Default;
             importer.SaveAndReimport();
         }
-        var icon = AssetDatabase.LoadAssetAtPath<Texture2D>(Path);
-        PlayerSettings.SetIcons(UnityEditor.Build.NamedBuildTarget.Unknown, new[] { icon }, IconKind.Application);
+        return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
     }
 
     /// <summary>The splash while the app starts (kam: "the initialization of the app must also show a slpash and

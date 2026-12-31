@@ -409,6 +409,15 @@ public sealed class P11App : MonoBehaviour
     void Update()
     {
         Phone.Tick();
+#if UNITY_ANDROID && !UNITY_EDITOR
+        // back, a button or a swipe from the edge; from the first page the app goes behind the others, still running
+        if (Input.GetKeyDown(KeyCode.Escape) && !GoBack())
+        {
+            using var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
+            using var activity = player.GetStatic<AndroidJavaObject>("currentActivity");
+            activity.Call<bool>("moveTaskToBack", true);
+        }
+#endif
         if (signedOut)
         {
             signedOut = false;
@@ -588,13 +597,52 @@ public sealed class P11App : MonoBehaviour
             pages.Add(frame);
         }
         if (viewerBar.style.display == DisplayStyle.Flex) CloseMatch();
+        // (a page of a kind already on the way here takes that one's place: "Club" on a Team's page goes back, not on)
+        int same = trail.FindIndex(t => t.page.GetType() == page.GetType());
+        if (same >= 0) trail.RemoveRange(same, trail.Count - same);
+        trail.Add((tab, page));
         frame.SetPage(tab, page);
         Show(pages);
+    }
+
+    /// <summary>The pages from a home tab to the one shown, for Android's back button.</summary>
+    readonly System.Collections.Generic.List<(int tab, VisualElement page)> trail = new System.Collections.Generic.List<(int, VisualElement)>();
+
+    /// <summary>Android's back (P11 todo 2.1.6): what is open over the page or the Match closed first, then the Match, then the page
+    /// before, then Watch. False when there is nothing left to go back to.</summary>
+    public bool GoBack()
+    {
+        // (a list of choices, and some dialogs, close by themselves on the same press)
+        if (AppDialog.ClosedFrame == Time.frameCount) return true;
+        if (root.panel?.visualTree.Q(className: GenericDropdownMenu.ussClassName) != null) return true;
+        if (AppDialog.Top is AppDialog dialog)
+        {
+            dialog.Back();
+            return true;
+        }
+        if (viewerBar.style.display == DisplayStyle.Flex)
+        {
+            if (!overlay.CloseOpen(commands)) CloseMatch();
+            return true;
+        }
+        if (frame == null) return false;
+        if (frame.ClosePlay()) return true;
+        if (trail.Count > 1)
+        {
+            trail.RemoveAt(trail.Count - 1);
+            var (tab, page) = trail[^1];
+            frame.SetPage(tab, page);
+            return true;
+        }
+        if (trail.Count == 0 || trail[0].tab == 0) return false;
+        ShowWatch();
+        return true;
     }
 
     /// <summary>A destination of the rail or dock, its page in the app's frame.</summary>
     public void ShowTab(int tab)
     {
+        trail.Clear();
         VisualElement page = tab switch
         {
             0 => new WatchPage(Watch, OpenMatch),

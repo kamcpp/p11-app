@@ -724,6 +724,10 @@ public sealed class PaymentInvoice : VisualElement
 /// <summary>A yes-or-no question over the app (P11 todo 1.5.65: a payment's Pay and Cancel each confirmed).</summary>
 public sealed class ConfirmDialog : AppDialog
 {
+    readonly Action back;
+
+    public override void Back() => back();
+
     ConfirmDialog(string question, string detail, Action<bool> answer, string accept, string decline)
     {
         var box = new VisualElement();
@@ -734,7 +738,8 @@ public sealed class ConfirmDialog : AppDialog
         box.Add(Kit.Text(detail, "muted"));
         var actions = new VisualElement();
         actions.AddToClassList("dialog-actions");
-        actions.Add(Kit.Button(decline, () => { Dismiss(); answer(false); }, outline: true));
+        back = () => { Dismiss(); answer(false); };
+        actions.Add(Kit.Button(decline, back, outline: true));
         actions.Add(Kit.Button(accept, () => { Dismiss(); answer(true); }));
         box.Add(actions);
         Add(box);
@@ -794,6 +799,13 @@ public sealed class PaymentDialog : AppDialog
             $"{Fmt.Tokens(funded.Transferred)} remain in your Club.";
     }
 
+    /// <summary>Asked first, as every payment's Cancel.</summary>
+    public override async void Back()
+    {
+        if (submitting) return;
+        if (await ConfirmDialog.Ask("Cancel?", CancelDetail(), "Yes, cancel", "Go back")) Dismiss();
+    }
+
     PaymentDialog(string title, IEnumerable<VisualElement> fields, Payment first, Func<Task<object>> onPay, P11Rest api,
         Action onDone, Action prepare = null)
     {
@@ -850,11 +862,7 @@ public sealed class PaymentDialog : AppDialog
         actions.AddToClassList("dialog-actions");
         string deed = title.Split(' ')[0];
         pay = Kit.Button(deed, null);
-        var cancel = Kit.Button("Cancel", async () =>
-        {
-            if (submitting) return;
-            if (await ConfirmDialog.Ask("Cancel?", CancelDetail(), "Yes, cancel", "Go back")) Dismiss();
-        }, outline: true);
+        var cancel = Kit.Button("Cancel", Back, outline: true);
         actions.Add(cancel);
 
         bool Ready()

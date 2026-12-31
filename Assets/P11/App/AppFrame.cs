@@ -124,6 +124,7 @@ public sealed class AppFrame : VisualElement
         {
             if (!floatPlay.ClassListContains("open")) return;
             e.StopPropagation();
+            AppDialog.ClosedFrame = Time.frameCount;
             OpenPlay(false);
             floatButton.Focus();
         });
@@ -167,6 +168,14 @@ public sealed class AppFrame : VisualElement
         }, outline);
         button.name = name;
         return button;
+    }
+
+    /// <summary>The floating Play's choices put away; false when they were not shown.</summary>
+    public bool ClosePlay()
+    {
+        if (!floatPlay.ClassListContains("open")) return false;
+        OpenPlay(false);
+        return true;
     }
 
     /// <summary>The floating Play's two choices shown or put away.</summary>

@@ -25,6 +25,7 @@ internal static class P11Dropdown
             !list.ClassListContains(GenericDropdownMenu.containerInnerUssClassName) ||
             list.ClassListContains("p11-options")) return;
 
+        list.RegisterCallback<DetachFromPanelEvent>(_ => AppDialog.ClosedFrame = Time.frameCount);
         list.AddToClassList("p11-options");
         list.verticalScroller.AddToClassList("p11-scrollbar");
         list.mode = ScrollViewMode.Vertical;
