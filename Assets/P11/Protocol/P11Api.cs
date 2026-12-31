@@ -43,6 +43,8 @@ namespace P11.Protocol
             return await LoadMe();
         }
 
+        /// <summary>Whether the sign-in kept on the device is still good. Throws when the server could not say (not reached,
+        /// or an error of its own): the sign-in stays kept, to be tried again (P11 todo 2.29).</summary>
         public async Task<bool> Restore()
         {
             if (await Stored() == null) return false;
@@ -52,7 +54,7 @@ namespace P11.Protocol
                 await LoadMe();
                 return true;
             }
-            catch (ApiException)
+            catch (ApiException e) when (Refused(e))
             {
                 await Forget();
                 return false;
@@ -88,10 +90,18 @@ namespace P11.Protocol
             if (refresh == null) return false;
             try
             {
-                await Keep(await HttpJson.Send(http, HttpMethod.Post, Url("/api/v1/sessions/refresh"), null, new JObject { ["refresh_token"] = refresh }).ConfigureAwait(false)).ConfigureAwait(false);
+                try { await Renew(refresh).ConfigureAwait(false); }
+                catch (ApiException e) when (Refused(e))
+                {
+                    // a second P11 open on this device may just have renewed the same one: its new one then, once
+                    await Task.Delay(400).ConfigureAwait(false);
+                    var newer = await Stored().ConfigureAwait(false);
+                    if (newer == null || newer == refresh) throw;
+                    await Renew(newer).ConfigureAwait(false);
+                }
                 return true;
             }
-            catch (ApiException)
+            catch (ApiException e) when (Refused(e))
             {
                 // a refused renewal signs out (as on the web), and says so
                 await Forget().ConfigureAwait(false);
@@ -99,6 +109,9 @@ namespace P11.Protocol
                 return false;
             }
         }
+
+        async Task Renew(string refresh) => await Keep(await HttpJson.Send(http, HttpMethod.Post, Url("/api/v1/sessions/refresh"), null,
+            new JObject { ["refresh_token"] = refresh }).ConfigureAwait(false)).ConfigureAwait(false);
 
         public async Task SignOut()
         {
@@ -117,6 +130,9 @@ namespace P11.Protocol
                 return await call(AccessToken);
             }
         }
+
+        /// <summary>The server said no to who we are; its own errors (5xx, a deploy) and "too many" say nothing of that.</summary>
+        static bool Refused(ApiException e) => e.Status >= 400 && e.Status < 500 && e.Status != 408 && e.Status != 429;
 
         async Task<Me> LoadMe()
         {

@@ -39,6 +39,15 @@ public sealed class P11App : MonoBehaviour
     /// <summary>The server the sign-in page shows at first: the local stack (kam: "local by default").</summary>
     public const string DefaultServer = LocalServer;
 
+    /// <summary>A phone's one server (kam; P11 todo 2.29): nothing to choose there.</summary>
+    public const string PhoneServer = "https://prompteleven.com";
+
+    /// <summary>The server to begin with: a phone's own, else the one last signed in to.</summary>
+    static string FirstServer => Phone.On ? PhoneServer : PlayerPrefs.GetString(ServerKey, DefaultServer);
+
+    /// <summary>A development run signed in by its arguments: it changes nothing the User's own P11 remembers.</summary>
+    bool testRun;
+
     const string ServerKey = "p11.server";
 
     public ITokenStore Tokens { get; private set; }
@@ -183,7 +192,9 @@ public sealed class P11App : MonoBehaviour
         if (Arg("-p11Server") is string devServer && Arg("-p11Login") is string login && Arg("-p11Password") is string password)
         {
             // a test run keeps nothing in the Keychain (no prompt on the User's screen, no User's token touched)
-            Tokens = new MemoryTokenStore();
+            // (or in an item of its own, to see a sign-in remembered: -p11Keychain)
+            testRun = true;
+            Tokens = Arg("-p11Keychain") is string kept ? new KeychainTokenStore("tokens", kept) : new MemoryTokenStore();
             ViewerSettings.Store = new MemoryTokenStore();
             var refused = await SignIn(devServer, login, password);
             if (refused == null)
@@ -227,18 +238,43 @@ public sealed class P11App : MonoBehaviour
             Debug.Log("[p11] the development sign-in refused: " + refused);
         }
 #endif
+        string startServer = null;
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+        // a run after that one, with no name and password: what it kept
+        if (Arg("-p11Keychain") is string item && Arg("-p11Login") == null)
+        {
+            testRun = true;
+            Tokens = new KeychainTokenStore("tokens", item);
+            ViewerSettings.Store = new MemoryTokenStore();
+            startServer = Arg("-p11Server");
+        }
+#endif
         // signed in before on this server: straight to Watch; a loading page meanwhile, the secure store read off
         // the app's thread (it may ask the User for leave first)
-        var server = PlayerPrefs.GetString(ServerKey, DefaultServer);
+        var server = startServer ?? FirstServer;
         ShowLoading("Signing in…");
         if (await System.Threading.Tasks.Task.Run(() => Tokens.Load(server)) != null)
         {
             Use(server);
-            if (await Session.Restore())
+            bool other = false;
+            while (!other)
             {
-                ShowWatch();
-                return;
+                try
+                {
+                    if (!await Session.Restore()) break;
+                    if (!other) ShowWatch();
+                    return;
+                }
+                // not reached, or an error of the server's: still signed in, tried again (P11 todo 2.29)
+                catch (System.Exception e)
+                {
+                    Debug.Log("[p11] the kept sign-in not checked yet: " + e.Message);
+                    if (other) return;
+                    ShowLoading("P11 cannot be reached. Trying again…", ("Sign in again", () => { other = true; ShowSignIn(server); }));
+                    await System.Threading.Tasks.Task.Delay(3000);
+                }
             }
+            if (other) return;
         }
         ShowSignIn(server);
     }
@@ -265,8 +301,11 @@ public sealed class P11App : MonoBehaviour
             await Session.SignIn(login, password);
             Notices.Use();
             Countries.Forget();
-            PlayerPrefs.SetString(ServerKey, Session.Server);
-            PlayerPrefs.Save();
+            if (!testRun)
+            {
+                PlayerPrefs.SetString(ServerKey, Session.Server);
+                PlayerPrefs.Save();
+            }
             ShowWatch();
             return null;
         }
@@ -466,7 +505,7 @@ public sealed class P11App : MonoBehaviour
     }
 
     /// <summary>A wait as a page: the wordmark and what is being done (never a hang, kam).</summary>
-    void ShowLoading(string what)
+    void ShowLoading(string what, (string label, System.Action click)? way = null)
     {
         frame?.CloseSheet();
         frame = null;
@@ -487,6 +526,12 @@ public sealed class P11App : MonoBehaviour
         var text = new Label(what);
         text.AddToClassList("loading-text");
         page.Add(text);
+        if (way is (string, System.Action) w)
+        {
+            var button = Kit.Button(w.label, w.click, outline: true);
+            button.style.marginTop = 16;
+            page.Add(button);
+        }
         pages.Add(page);
         Show(pages);
     }

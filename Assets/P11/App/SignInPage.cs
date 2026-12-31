@@ -46,13 +46,17 @@ public sealed class SignInPage : VisualElement
             AddField(l, f);
             return f;
         }
-        // the plane or the local stack (kam: "show the local and remote servers both in a combo box")
-        var serverLabel = new Label("Server");
-        var servers = P11App.Servers;
-        if (!servers.Contains(server)) servers.Add(server);
-        var serverField = new DropdownField(servers, server);
-        serverField.AddToClassList("server-choice");
-        AddField(serverLabel, serverField);
+        // the plane or the local stack (kam: "show the local and remote servers both in a combo box"); a phone's is always
+        // prompteleven.com, so nothing to choose (P11 todo 2.29)
+        DropdownField serverField = null;
+        if (!Phone.On)
+        {
+            var servers = P11App.Servers;
+            if (!servers.Contains(server)) servers.Add(server);
+            serverField = new DropdownField(servers, server);
+            serverField.AddToClassList("server-choice");
+            AddField(new Label("Server"), serverField);
+        }
         var login = Field("Email or username", "");
         var password = Field("Password", "", true);
         var error = new Label();
@@ -64,7 +68,7 @@ public sealed class SignInPage : VisualElement
             if (!signIn.enabledSelf) return;
             var restore = Kit.BeginWorking(signIn, "Signing in…");
             error.style.display = DisplayStyle.None;
-            var refused = await app.SignIn(serverField.value, login.value, password.value);
+            var refused = await app.SignIn(serverField?.value ?? P11App.PhoneServer, login.value, password.value);
             if (refused != null)
             {
                 error.text = refused;
@@ -89,7 +93,7 @@ public sealed class SignInPage : VisualElement
             bool shortWindow = height <= 440 && width >= 500;
             bool stacked = width < 800 && !shortWindow;
             stage.EnableInClassList("short-entry", shortWindow);
-            float banner = stacked ? Mathf.Clamp(height - 372, 96, Mathf.Min(420, width * .88f)) : 0;
+            float banner = stacked ? Mathf.Clamp(height - (Phone.On ? 298 : 372), 96, Mathf.Min(420, width * .88f)) : 0;
             stage.style.minHeight = height;
             stage.EnableInClassList("stacked", stacked);
             stage.EnableInClassList("compact-entry", height < 575);

@@ -158,6 +158,47 @@ namespace P11.Tests
         }
 
         [Test]
+        public async Task ASignInStaysKeptThroughTheServersErrorsAndASecondP11sRenewal()
+        {
+            // P11 todo 2.29
+            HttpStatusCode? down = null;
+            var good = "r1";
+            var store = new MemoryTokenStore();
+            Action raced = null;
+            var p11 = new FakeP11((r, body) =>
+            {
+                if (r.RequestUri.AbsolutePath == "/api/v1/me") return FakeP11.Json(HttpStatusCode.OK, "{\"id\":\"u1\",\"username\":\"kam\"}");
+                if (down is HttpStatusCode code) return FakeP11.Json(code, "{}");
+                raced?.Invoke();
+                raced = null;
+                if (!body.Contains(good)) return FakeP11.Json(HttpStatusCode.Unauthorized, "{\"error\":{\"code\":\"invalid_refresh\",\"message\":\"no\"}}");
+                good += "+";
+                return FakeP11.Json(HttpStatusCode.OK, "{\"access_token\":\"a\",\"refresh_token\":\"" + good + "\"}");
+            });
+            store.Save(Server, "r1");
+            P11Session Started() => new P11Session(Server, store, new HttpClient(p11));
+            foreach (var code in new[] { HttpStatusCode.InternalServerError, HttpStatusCode.ServiceUnavailable, (HttpStatusCode)429 })
+            {
+                down = code;
+                var threw = false;
+                try { await Started().Restore(); } catch (ApiException) { threw = true; }
+                Assert.IsTrue(threw, "the server could not say");
+                Assert.AreEqual("r1", store.Load(Server), $"still kept after {code}");
+            }
+            down = null;
+            Assert.IsTrue(await Started().Restore());
+            Assert.AreEqual("r1+", store.Load(Server));
+            // another P11 on this device renews it while this one asks
+            raced = () => { good = "other"; store.Save(Server, "other"); };
+            Assert.IsTrue(await Started().Restore());
+            Assert.AreEqual("other+", store.Load(Server));
+            // truly refused: signed out
+            good = "gone";
+            Assert.IsFalse(await Started().Restore());
+            Assert.IsNull(store.Load(Server));
+        }
+
+        [Test]
         public async Task TheGeneratedRestClientReadsSendsAndRenewsAsTheWebs()
         {
             int wallets = 0;
