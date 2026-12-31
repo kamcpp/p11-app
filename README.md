@@ -36,7 +36,9 @@ open its root. Explicit links still open their requested route. Signing out clea
 On a phone, Play opens a choice between inviting another team and playing a bot.
 The Wallet icon opens personal and club balances directly. Larger headers also show
 a token total that opens the breakdown. On phones, expand Move Tokens or Invest to
-show the form. The ledger shows 15 changes per page. Back returns to the previous task.
+show the form. One-time and monthly reviews repeat the base Tokens and estimated bonus
+for the entered amount. The monthly cap limits the estimate. The remaining allowance
+is known only when the service credits the purchase. The ledger shows 15 changes per page. Back returns to the previous task.
 Android Back closes the current dialog, menu or viewer before returning to the previous page or Home.
 
 - Squad groups Players, Tactics and Training. Search by shirt, name or role.
@@ -47,7 +49,10 @@ Android Back closes the current dialog, menu or viewer before returning to the p
   prioritizing shared ratings and the lineup position’s configured weights. Roster ratings
   remain available if the configuration request fails. Use in draft changes the pitch.
   Save submits the draft. Home checks starters against that draft and reports squad-wide
-  forfeit risk first when fewer than 11 players are fit.
+  forfeit risk first when fewer than 11 players are fit. Open positions link to Tactics.
+  Home confirms readiness only after verifying all 11 distinct starters and their condition.
+  Training flags unsaved changes and identifies fit draft starters missing from the
+  selected group. Saving refreshes the starter preset and preserves custom groups.
   Training keeps the purpose selector and drill list in sync. The planner uses the
   configured time limit and objective. It looks up the success reward using the
   drill configuration’s earnings key and the current win amount from the prices
@@ -59,11 +64,12 @@ Android Back closes the current dialog, menu or viewer before returning to the p
   is pending. The response supplies settlement status without amounts. Earlier settled results
   stay accessible for this team during the current sign-in.
 - Matches groups My matches, Watch and Friendlies. The original `/watch` and `/invitations`
-  routes still work. The badge counts invitations awaiting your reply or confirmation.
+  routes still work. In a single column, My matches shows the next two fixtures first.
+  Expand Upcoming for the full list. The badge counts invitations awaiting your reply or confirmation.
   Friendlies groups received and sent invitations. Tap a row to show its actions on phones.
   Arrange a friendly and Check fixtures stay available even when the inbox is empty.
   Watch opens to All. Mine combines with the selected match type and is hidden when
-  the account has no teams. Failed refreshes label the last scores and show the local
+  the account has no teams. Failed refreshes on Home and Watch label the last scores and show the local
   update time. Live substitutions require review of both players and recheck eligibility
   when the manager confirms.
 - Competitions opens the club country's league and includes a Cups tab. Managers can

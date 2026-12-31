@@ -1012,6 +1012,7 @@ Button.open-card Label { -unity-text-align: middle-left; }
 .home-welcome .wrap { white-space: normal; max-width: 380px; margin: 8px 0 0; }
 .home-welcome .page-title, .home-feature .page-title { white-space: normal; font-size: 30px; }
 .home-kicker { color: var(--cyan); -unity-font-definition: var(--action-font); font-size: 13px; letter-spacing: 1px; margin: 0 0 8px; }
+.home-cached { color: var(--amber); }
 .home-live { color: var(--live); }
 .home-kickoff { color: var(--cyan); margin-top: 12px; }
 .home-start .action, .home-feature .action, .home-friendlies .action { margin: 8px 0 0; min-height: 48px; }
@@ -1220,6 +1221,7 @@ Button.open-card Label { -unity-text-align: middle-left; }
 
 
 /* Manager decisions and lineup review */
+.home-health .health-alert.ready { background-color: #16343a; color: var(--cyan); }
 .home-health .health-alert.critical { background-color: #462338; color: #ffb6b9; border-left-width: 4px; border-left-color: #ff5465; }
 .roster-select, .roster-row, .comparison-line { flex-direction: row; align-items: center; }
 .roster-select { width: 360px; }
@@ -1445,3 +1447,16 @@ Button.open-card Label { -unity-text-align: middle-left; }
 
 .stale-scores .live-dot { display: none; }
 .stale-scores .fixture-meta .fixture-live { color: #ffcc80; }
+
+.drill-draft { flex-direction: row; align-items: center; padding: 3px 8px; background-color: #382b30; }
+.drill-draft .drill-guide { flex: 1; white-space: normal; color: var(--amber); }
+.drill-draft Button { min-height: 46px; margin: 0 0 0 6px; }
+
+.investment-preview { padding: 8px 10px; background-color: #16343a; margin: 6px 0; }
+.investment-preview Label { white-space: normal; }
+.investment-preview .player-name { color: var(--cyan); }
+.investment-preview .muted { font-size: 13px; margin: 3px 0 0; }
+.agenda-heading { flex-direction: row; align-items: center; justify-content: space-between; }
+.agenda-heading Button { min-height: 46px; margin: 0; }
+.team-agenda.collapsed .later-fixture, .across .agenda-heading Button { display: none; }
+.across .team-agenda.collapsed .later-fixture { display: flex; }

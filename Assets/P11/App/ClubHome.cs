@@ -1,3 +1,4 @@
+using Newtonsoft.Json.Linq;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -210,15 +211,21 @@ static class ClubHome
             try
             {
                 var info = await api.GetTeam(team.Id);
-                if (!Current() || info?.Fit == null) return;
-                void Alert(string text, Action action, bool critical = false)
+                if (!Current()) return;
+                void Alert(string text, Action action, bool critical = false, bool ready = false)
                 {
                     var link = Kit.Link(text, action);
                     link.enableRichText = false;
                     link.AddToClassList("health-alert");
                     link.EnableInClassList("critical", critical);
+                    link.EnableInClassList("ready", ready);
                     health.Add(link);
                     if (critical) forfeit = link;
+                }
+                if (info?.Fit == null)
+                {
+                    Alert("Fitness unavailable · Review squad  ›", () => Open(0));
+                    return;
                 }
                 if (info.Fit < Fitness.FieldNeeds)
                 {
@@ -228,27 +235,44 @@ static class ClubHome
                     RiskText();
                     return;
                 }
+                if (draft.Saving) return;
                 bool thin = info.Fit < Fitness.WarnUnder;
-                if (thin) Alert($"Thin squad · {info.Fit} fit · Review squad  ›", () => Open(0));
-                if (info.Fit >= info.Squad || draft.Saving) return;
-                var roster = await api.TeamPlayers(team.Id);
-                if (!Current() || roster == null || draft.Saving) return;
-                var saved = SquadSelection.Saved(info);
-                var xi = SquadSelection.Starters(info, draft);
-                var tired = roster.Where(SquadSelection.Tired).OrderBy(p => Fmt.Billionths(p.Condition)).ToList();
-                var starter = tired.FirstOrDefault(p => xi.Contains(p.Id));
+                string prefix = (thin ? $"Thin squad · {info.Fit} fit · " : "") + (draft.Dirty ? "Draft · " : "");
+                void Unknown() => Alert(thin ? $"Thin squad · {info.Fit} fit · Review squad  ›" :
+                    "Lineup unverified · Check tactics  ›", () => Open(thin ? 0 : 1));
+
+                var slots = new HashSet<long>();
+                var xi = new HashSet<string>();
+                bool Valid(long slot, string player) => slot >= 1 && slot <= Fitness.FieldNeeds &&
+                    !string.IsNullOrWhiteSpace(player) && slots.Add(slot) && xi.Add(player);
+                bool valid = draft.Dirty ? draft.Slots.All(p => Valid(p.Key, p.Value)) :
+                    info.Tactics is JObject tacticsData && tacticsData["players"] is JArray rows &&
+                    rows.All(p => p is JObject && p["slot"]?.Type == JTokenType.Integer &&
+                        p["player_id"]?.Type == JTokenType.String && long.TryParse((string)p["slot"], out var slot) &&
+                        Valid(slot, (string)p["player_id"]));
+                if (!valid) { Unknown(); return; }
+                if (xi.Count < Fitness.FieldNeeds)
+                {
+                    Alert($"{prefix}Open position · {xi.Count} of {Fitness.FieldNeeds} selected · Fill lineup  ›", () => Open(1));
+                    return;
+                }
+
+                List<PlayerOut> roster;
+                try { roster = await api.TeamPlayers(team.Id); }
+                catch (Exception) { roster = null; }
+                if (!Current() || draft.Saving) return;
+                var starters = roster?.Where(p => p != null && xi.Contains(p.Id)).ToList();
+                bool Known(PlayerOut p) => long.TryParse(p.Condition, out var n) && n >= 0 && n <= 1_000_000_000;
+                var starter = starters?.Where(p => Known(p) && SquadSelection.Tired(p))
+                    .OrderBy(p => Fmt.Billionths(p.Condition)).FirstOrDefault();
                 if (starter != null)
-                {
-                    health.Clear();
-                    string context = thin ? $"{info.Fit} fit · " : draft.Dirty ? "Draft · " : "";
-                    Alert($"{context}{starter.LastName} needs rest · {Fmt.Pct(Fmt.Billionths(starter.Condition))} · Compare  ›",
+                    Alert($"{prefix}{starter.LastName} needs rest · {Fmt.Condition(Fmt.Billionths(starter.Condition))} · Compare  ›",
                         () => app.ShowPage(7, new TeamPage(app, team.Id, 1, fromHome: true, homeClub: club, comparePlayer: starter.Id)));
-                }
-                else if (draft.Dirty && tired.Any(p => saved.Contains(p.Id)))
-                {
-                    health.Clear();
-                    Alert((thin ? $"{info.Fit} fit · " : "") + "Lineup changed · Review and save  ›", () => Open(1));
-                }
+                else if (draft.Dirty)
+                    Alert((thin ? $"{info.Fit} fit · " : "") + "Unsaved lineup · Review and save  ›", () => Open(1));
+                else if (thin || starters == null || starters.Count != xi.Count || !xi.SetEquals(starters.Select(p => p.Id)) ||
+                    !starters.All(Known)) Unknown();
+                else Alert("All 11 starters fit · View lineup  ›", () => Open(1), ready: true);
             }
             catch (Exception) { /* The full squad has its own retry. */ }
         }
@@ -307,7 +331,18 @@ static class ClubHome
             finally { retry.SetEnabled(true); }
         }
         (string id, string status, string kickoff, string invites, string last, string homeFlag, string awayFlag)? shown = null;
-        Label homeScore = null, awayScore = null;
+        Label homeScore = null, awayScore = null, liveKind = null;
+        Button liveAction = null;
+        string competition = null;
+        DateTime? lastUpdated = null;
+        void ShowScoreState(bool stale)
+        {
+            if (liveKind == null) return;
+            liveKind.text = (stale ? "LAST SCORE" : "LIVE") + "   ·   " + competition;
+            liveKind.EnableInClassList("home-live", !stale);
+            liveKind.EnableInClassList("home-cached", stale);
+            if (liveAction.enabledSelf) liveAction.text = stale ? "Open match" : "Watch live";
+        }
         page.RegisterCallback<AttachToPanelEvent>(_ =>
         {
             app.Fixtures.Updated += Update;
@@ -322,11 +357,15 @@ static class ClubHome
             if (fixtures == null)
             {
                 if (shown == null) content.Clear();
-                alert.text = shown == null ? "Fixtures unavailable." : "Fixtures may be out of date.";
+                ShowScoreState(true);
+                alert.text = lastUpdated == null ? "Fixtures unavailable." :
+                    $"Update failed · Last updated {lastUpdated:HH:mm:ss}";
                 failure.style.display = DisplayStyle.Flex;
                 return;
             }
+            lastUpdated = DateTime.Now;
             failure.style.display = DisplayStyle.None;
+            ShowScoreState(false);
             var live = fixtures.FirstOrDefault(m => m.Status == "live");
             DateTimeOffset Time(MatchOut m) => Fmt.ServerTime(m.KickoffAt, out var time) ? time : DateTimeOffset.MinValue;
             var next = fixtures.Where(m => m.Status == "scheduled").OrderBy(Time).FirstOrDefault();
@@ -350,7 +389,8 @@ static class ClubHome
                 return;
             }
             shown = key;
-            homeScore = awayScore = null;
+            homeScore = awayScore = liveKind = null;
+            liveAction = null;
             var feature = SportsUI.Group("home-feature", new FootballArt(false), SportsUI.Group("home-shade"));
             if (top == null)
             {
@@ -394,7 +434,24 @@ static class ClubHome
                 }
                 feature.Add(SportsUI.Group("match-pair", Side(top.HomeCountry, top.HomeTeamId, top.HomeName, top.HomeFlag?.ToString()),
                     center, Side(top.AwayCountry, top.AwayTeamId, top.AwayName, top.AwayFlag?.ToString())));
-                if (live != null) feature.Add(Kit.Busy("Watch live", () => app.OpenMatchById(live.Id)));
+                if (live != null)
+                {
+                    liveKind = kind;
+                    competition = top.Kind?.ToUpperInvariant();
+                    var action = Kit.Button("Watch live", null);
+                    action.clicked += async () =>
+                    {
+                        if (!action.enabledSelf) return;
+                        var restore = Kit.BeginWorking(action, "Working…");
+                        try { await app.OpenMatchById(live.Id); }
+                        finally
+                        {
+                            restore();
+                            if (action == liveAction) ShowScoreState(kind.ClassListContains("home-cached"));
+                        }
+                    };
+                    feature.Add(liveAction = action);
+                }
                 else if (next == null)
                 {
                     var result = SportsUI.Group("home-result",

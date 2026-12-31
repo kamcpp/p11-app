@@ -188,6 +188,7 @@ public sealed class TeamPage : VisualElement, IReloads
     internal string TeamId => teamId;
     internal TeamPage ForSection(int pane) => new TeamPage(app, teamId, pane, fromHome: fromHome, homeClub: homeClub);
     readonly PagePosition rosterPosition = new(), fixturePosition = new();
+    bool showAllFixtures;
     string rosterSearch = "", rosterRole;
     int group, rosterSort;
     internal string Section => TabNames[tab];
@@ -321,7 +322,8 @@ public sealed class TeamPage : VisualElement, IReloads
                 throw new InvalidOperationException("Could not load fixtures."), f => Matches(team, f), "Loading matches…"),
             _ => training = new TrainingPage(app.TrainingFor(team.Id), start =>
                 new Loaded<(List<PlayerOut> players, JToken kit)>(Roster,
-                    d => planner = new DrillPanel(api, team.Id, d.players, team.Tactics?["players"] as JArray, start, homeClub?.Name ?? team.Name), "Loading drill…"),
+                    d => planner = new DrillPanel(api, team.Id, d.players, team.Tactics?["players"] as JArray, start,
+                        homeClub?.Name ?? team.Name, draft, () => Show(1)), "Loading drill…"),
                 () => new Loaded<(List<PlayerOut> players, JToken kit)>(Roster,
                     d =>
                     {
@@ -356,6 +358,7 @@ public sealed class TeamPage : VisualElement, IReloads
             if (panes[i] == null) body.Add(panes[i] = Pane(i));
             else if (i == 1 && panes[i].Q<TacticsEditor>() is TacticsEditor editor) CompareWhenReady(editor);
             else if (i == 0) refreshRoster?.Invoke();
+            else if (i == 3) planner?.RefreshDraft();
         }
         for (int i = 0; i < TabNames.Length; i++)
         {
@@ -582,7 +585,21 @@ public sealed class TeamPage : VisualElement, IReloads
         var upcoming = fixtures.Where(m => m.Status == "scheduled").OrderBy(Time).ToList();
         var history = fixtures.Where(m => m.Status != "live" && m.Status != "scheduled" &&
             !P11.Protocol.Invitations.IsOpen(m)).OrderByDescending(Time).ToList();
-        var agenda = SportsUI.Group("team-agenda", Kit.Heading("Upcoming"));
+        var heading = SportsUI.Group("agenda-heading", Kit.Heading("Upcoming"));
+        var agenda = SportsUI.Group("team-agenda", heading);
+        if (upcoming.Count > 2)
+        {
+            var toggle = Kit.Link("", null);
+            toggle.name = "toggle-upcoming";
+            void Render()
+            {
+                toggle.text = showAllFixtures ? "Show next 2" : $"Show all {upcoming.Count}";
+                agenda.EnableInClassList("collapsed", !showAllFixtures);
+            }
+            toggle.clicked += () => { showAllFixtures = !showAllFixtures; Render(); };
+            heading.Add(toggle);
+            Render();
+        }
         if (upcoming.Count == 0) agenda.Add(Kit.Text("No upcoming fixtures.", "muted"));
         var invitations = P11.Protocol.Invitations.Open(fixtures, team.Id);
         var count = invitations.Count;
@@ -625,6 +642,7 @@ public sealed class TeamPage : VisualElement, IReloads
                 {
                     app.ShowPage(7, ForSection(1));
                 }));
+                row.EnableInClassList("later-fixture", upcoming.Count > 2 && m != upcoming[0] && m != upcoming[1]);
                 agenda.Add(row);
             }
             else results.Add(row);
@@ -1154,7 +1172,10 @@ public sealed class DrillPanel : VisualElement
     HashSet<string> starters;
     bool hasLineup, customGroup;
     string savedSummary;
-    Action syncLineup;
+    Action syncLineup, updateDraft;
+    readonly TacticsDraft draft;
+    readonly Action reviewDraft;
+    internal void RefreshDraft() => updateDraft?.Invoke();
     string purpose;
     // A result describes the group at submission, even after roster and lineup changes.
     public readonly struct Participant
@@ -1176,8 +1197,10 @@ public sealed class DrillPanel : VisualElement
     JToken config;
 
     public DrillPanel(P11Rest api, string teamId, List<PlayerOut> players, JArray lineup = null,
-        SubmitDrill submit = null, string clubName = null)
+        SubmitDrill submit = null, string clubName = null, TacticsDraft draft = null, Action reviewDraft = null)
     {
+        this.draft = draft;
+        this.reviewDraft = reviewDraft;
         this.submit = submit;
         this.clubName = clubName;
         this.api = api;
@@ -1281,6 +1304,25 @@ public sealed class DrillPanel : VisualElement
         var participantsText = Kit.Text("", "player-name");
         var groupText = Kit.Text("", "muted");
         plan.Add(SportsUI.Group("drill-head", SportsUI.Group("drill-text", participantsText, groupText), edit));
+        var note = Kit.Text("", "drill-guide");
+        note.enableRichText = false;
+        var warning = SportsUI.Group("drill-draft", note, Kit.Link("Review draft", () => reviewDraft?.Invoke()));
+        plan.Add(warning);
+        updateDraft = () =>
+        {
+            bool pending = draft?.Dirty == true;
+            warning.style.display = pending ? DisplayStyle.Flex : DisplayStyle.None;
+            if (!pending) { note.text = ""; return; }
+            var missing = players.Where(p => Fit(p) && draft.Slots.ContainsValue(p.Id) && !chosen.Contains(p.Id)).ToList();
+            string message = customGroup ? "Your selection trains." : hasLineup ? "Saved starters train." : "First fit players train.";
+            if (missing.Count > 0)
+            {
+                var first = missing[0];
+                var more = missing.Count == 1 ? "" : $" +{missing.Count - 1}";
+                message = $"{first.FirstName} {first.LastName}{more} excluded.";
+            }
+            note.text = $"Unsaved lineup · {message}";
+        };
         void Choose(int index)
         {
             if (index < 0 || index >= drills.Count) return;
@@ -1318,6 +1360,7 @@ public sealed class DrillPanel : VisualElement
             groupText.text = chosen.Count > 30 ? "Select at most 30 players" :
                 customGroup ? (chosen.Count == eligibleCount ? "All fit players" : "Custom group") :
                 hasLineup ? "Fit starters · Saved lineup" : "First 11 fit players";
+            RefreshDraft();
             run.SetEnabled(purpose != null && chosen.Count > 0 && chosen.Count <= 30);
         }
         var entries = new Dictionary<string, Toggle>();
@@ -1344,6 +1387,7 @@ public sealed class DrillPanel : VisualElement
             guide.text = hasLineup ? $"Saved lineup · {savedSummary} Players need 10% condition." :
                 "The first 11 fit players are selected by default. Players need 10% condition.";
             if (!customGroup) SelectPlayers(starters, false);
+            else RefreshDraft();
         };
         syncLineup();
         participants.Add(tools);

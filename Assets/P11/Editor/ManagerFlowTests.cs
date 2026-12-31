@@ -515,7 +515,23 @@ public class ManagerFlowTests
         refresh = app.Fixtures.Read(app.Session, "t");
         yield return Until(() => refresh.IsFaulted && Find("Retry") != null);
         Assert.NotNull(refresh.Exception);
+        Assert.AreSame(button, Find("Open match"));
+        Assert.AreSame(button, root.focusController.focusedElement);
+        Assert.IsNull(Find("Watch live"));
+        StringAssert.Contains("LAST SCORE", root.Q<Label>(className: "home-cached").text);
+        StringAssert.Contains("Last updated", root.Q<Label>(className: "home-stale").text);
+        Assert.AreEqual("2", root.Q<Label>(className: "fixture-goals").text);
+        offline.Fail.Clear();
+        offline.Replies[key] = "[{'id':'m','status':'live','home_goals':3}]";
+        Press(Find("Retry"));
+        yield return Until(() => Find("Watch live") != null);
         Assert.AreSame(button, Find("Watch live"));
+        Assert.AreEqual("3", root.Q<Label>(className: "fixture-goals").text);
+        Assert.IsNull(root.Q(className: "home-cached"));
+        offline.Fail.Add(key);
+        refresh = app.Fixtures.Read(app.Session, "t");
+        yield return Until(() => refresh.IsFaulted && Find("Open match") != null);
+        Assert.NotNull(refresh.Exception);
         offline.Fail.Clear();
         offline.Replies[key] = "[{'id':'m','status':'finished','home_goals':2,'away_goals':1}]";
         Press(Find("Retry"));
@@ -593,11 +609,79 @@ public class ManagerFlowTests
             "{'slot':1,'role_id':'goalkeeper'},{'slot':2,'role_id':'striker'}]}}";
     }
 
-    [UnityTest]
-    public IEnumerator HomeComparesTheTiredStarterBeforeAReserveAndRequiresAnExplicitSave()
+    void HomeLineup(int size, bool rested = true)
     {
         SetUpLineup();
         offline.Replies["GET /clubs"] = "[" + offline.Replies["GET /clubs/c"] + "]";
+        var team = Newtonsoft.Json.Linq.JObject.Parse(offline.Replies["GET /teams/t"]);
+        var roster = Newtonsoft.Json.Linq.JArray.Parse(offline.Replies["GET /teams/t/players"]);
+        var config = Newtonsoft.Json.Linq.JObject.Parse(offline.Replies["GET /config/tactics"]);
+        if (rested)
+        {
+            roster[1]["condition"] = "100000000";
+            team["fit"] = 22;
+        }
+        for (int i = 3; i <= 11; i++)
+        {
+            var id = (i + 10).ToString();
+            roster.Add(Newtonsoft.Json.Linq.JObject.FromObject(new { id, last_name = "Player" + i, condition = "900000000" }));
+            var slot = Newtonsoft.Json.Linq.JObject.FromObject(new { slot = i, role_id = "midfielder" });
+            ((Newtonsoft.Json.Linq.JArray)config["formation_slots"]["4-3-3"]).Add(slot.DeepClone());
+            slot["player_id"] = id;
+            if (i <= size) ((Newtonsoft.Json.Linq.JArray)team["tactics"]["players"]).Add(slot);
+        }
+        offline.Replies["GET /teams/t"] = team.ToString();
+        offline.Replies["GET /teams/t/players"] = roster.ToString();
+        offline.Replies["GET /config/tactics"] = config.ToString();
+    }
+
+    [UnityTest]
+    public IEnumerator HomeVerifiesConditionsAndLinksVacanciesToThePitch()
+    {
+        HomeLineup(11);
+        app.Open("/clubs");
+        yield return Until(() => root.Q(className: "ready") != null);
+        StringAssert.Contains("11 starters fit", root.Q<Button>(className: "health-alert").text);
+        const string roster = "GET /teams/t/players";
+        offline.Replies[roster] = offline.Replies[roster].Replace("100000000", "unknown");
+        app.Open("/clubs");
+        yield return Until(() => root.Q<Button>(className: "health-alert")?.text.Contains("unverified") == true);
+        HomeLineup(10);
+        app.Open("/clubs");
+        yield return Until(() => root.Q<Button>(className: "health-alert")?.text.Contains("10 of 11") == true);
+        Press(root.Q<Button>(className: "health-alert"));
+        yield return Until(() => root.Q<LineupSlot>("slot-11") != null);
+        Assert.AreEqual(-1, root.Q<LineupSlot>("slot-11").Index);
+        root.Q<LineupSlot>("slot-2").Index = -1;
+        app.Open("/clubs");
+        yield return Until(() => root.Q<Button>(className: "health-alert")?.text.Contains("9 of 11") == true);
+        StringAssert.Contains("Draft", root.Q<Button>(className: "health-alert").text);
+    }
+
+    [UnityTest]
+    public IEnumerator DuplicateAssignmentsAndUnavailableRostersNeverShowReady()
+    {
+        HomeLineup(11);
+        const string key = "GET /teams/t";
+        var team = Newtonsoft.Json.Linq.JObject.Parse(offline.Replies[key]);
+        team["tactics"]["players"][10]["player_id"] = "1";
+        offline.Replies[key] = team.ToString();
+        app.Open("/clubs");
+        yield return Until(() => root.Q<Button>(className: "health-alert")?.text.Contains("unverified") == true);
+        Assert.IsNull(root.Q(className: "ready"));
+        HomeLineup(11);
+        offline.Fail.Add("GET /teams/t/players");
+        var previous = root.Q<Button>(className: "health-alert");
+        app.Open("/clubs");
+        yield return Until(() => previous.panel == null &&
+            root.Q<Button>(className: "health-alert")?.text.Contains("unverified") == true);
+        Assert.IsNull(root.Q(className: "ready"));
+    }
+
+    [UnityTest]
+    public IEnumerator HomeComparesTheTiredStarterBeforeAReserveAndRequiresAnExplicitSave()
+    {
+        HomeLineup(11, false);
         const string roster = "GET /teams/t/players";
         offline.Replies[roster] = "[{'id':'4','last_name':'Bench','role_id':'goalkeeper','condition':'20000000'}," +
             offline.Replies[roster].Substring(1);
@@ -832,6 +916,38 @@ public class ManagerFlowTests
         Press(Find("Accept", AppDialog.Host));
         yield return Until(() => offline.Calls.Contains(accept));
         Assert.AreEqual(1, offline.Calls.Count(c => c == accept));
+    }
+
+    [UnityTest]
+    public IEnumerator NarrowScheduleShowsTwoFixturesBeforeResultsAndKeepsExpansion()
+    {
+        SetUpLineup();
+        foreach (int total in new[] { 0, 2, 7 })
+        {
+            var future = Enumerable.Range(1, total).Select(i => "{'id':'" + i + "','status':'scheduled','kind':'league'}");
+            offline.Replies["GET /fixtures"] = "[" + string.Join(",", future.Append("{'id':'r','status':'finished','kind':'league'}")) + "]";
+            var team = new TeamPage(app, "t", 2);
+            app.ShowPage(8, team);
+            yield return Until(() => Find("Replay", team) != null);
+            int Visible() => team.Q(className: "team-agenda").Query(className: "match-row").ToList()
+                .Count(row => row.resolvedStyle.display == DisplayStyle.Flex);
+            yield return Until(() => Visible() == System.Math.Min(total, 2));
+            if (total <= 2) { Assert.IsNull(Find("toggle-upcoming")); continue; }
+            var toggle = Find("Show all 7");
+            Press(toggle);
+            yield return Until(() => Visible() == 7);
+            Assert.AreSame(toggle, Find("Show next 2"));
+            Press(toggle);
+            yield return Until(() => Visible() == 2);
+            var split = team.Q(className: "team-schedule").parent;
+            split.style.width = 920;
+            yield return Until(() => Visible() == 7 && toggle.resolvedStyle.display == DisplayStyle.None);
+            split.style.width = 300;
+            yield return Until(() => Visible() == 2 && toggle.resolvedStyle.display == DisplayStyle.Flex);
+            Press(toggle);
+            team.Reload();
+            yield return Until(() => toggle.panel == null && Find("Show next 2") != null && Visible() == 7);
+        }
     }
 
     [UnityTest]
@@ -1309,6 +1425,44 @@ public class ManagerFlowTests
         Press(Find("Offers"));
         app.Open("/market");
         yield return Until(() => Find("Browse")?.ClassListContains("on") == true);
+    }
+
+    [UnityTest]
+    public IEnumerator InvestmentPreviewsFollowTheTierFloorAndCapWithoutChargingOnCancel()
+    {
+        SetUpWallet();
+        offline.Replies["GET /prices"] = "{'min_purchase_eur':5,'max_purchase_eur':200,'tokens_per_eur':70," +
+            "'bonus_cap_tokens_month':100,'bonus_ladder':[{'from_eur':20,'bonus_percent':10},{'from_eur':10,'bonus_percent':2.5}]}";
+        app.Open("/wallet");
+        yield return Until(() => Find("Invest") != null);
+        Press(Find("wallet-invest"));
+        var amount = root.Q<TextField>("euros");
+        string Estimate(VisualElement scope) => scope.Q(className: "investment-preview").Q<Label>().text;
+        amount.value = "9";
+        Assert.AreEqual("630 Tokens base", Estimate(root));
+        amount.value = "10";
+        Assert.AreEqual("Up to 717 Tokens", Estimate(root));
+        amount.value = "20";
+        Assert.AreEqual("Up to 1,500 Tokens", Estimate(root));
+        foreach (var action in new[] { "Invest", "Set as monthly" })
+        {
+            Press(Find(action));
+            var dialog = root.Q<ConfirmDialog>();
+            Assert.AreEqual("Up to 1,500 Tokens", Estimate(dialog));
+            Assert.IsTrue(dialog.Query<Label>().ToList().Any(l => l.text.Contains("remaining monthly allowance")));
+            Assert.IsTrue(dialog.Query<Label>().ToList().Any(l => l.text.Contains("Personal Wallet")));
+            Press(Find("Go back"));
+        }
+        amount.value = "x";
+        Assert.IsNull(root.Q(className: "investment-preview"));
+        Assert.IsFalse(Find("Invest").enabledSelf);
+        offline.Replies["GET /prices"] = "{'min_purchase_eur':5,'max_purchase_eur':200}";
+        app.Open("/wallet");
+        yield return Until(() => amount.panel == null && root.Query<Label>().ToList()
+            .Any(l => l.text == "Investment rates unavailable."));
+        Assert.IsNull(Find("Invest"));
+        Assert.IsNull(root.Q(className: "investment-preview"));
+        Assert.IsTrue(offline.Calls.All(key => key.StartsWith("GET ")));
     }
 
     [UnityTest]
@@ -2524,9 +2678,18 @@ public class ManagerFlowTests
         CollectionAssert.AreEqual(new[] { true, false, false }, boxes.Select(b => b.value));
         Press(Find("Tactics"));
         root.Q<LineupSlot>("slot-2").Index = 2;
+        Press(Find("Training"));
+        var warning = root.Q(className: "drill-draft");
+        StringAssert.Contains("Chris Lee", warning.Q<Label>().text);
+        CollectionAssert.AreEqual(new[] { true, false, false }, boxes.Select(b => b.value));
+        boxes[2].value = true;
+        StringAssert.DoesNotContain("excluded", warning.Q<Label>().text);
+        Press(Find("Starters"));
+        Press(Find("Review draft"));
         Press(Find("Save"));
         yield return Until(() => Find("Save")?.enabledSelf == false);
         Press(Find("Training"));
+        Assert.AreEqual(DisplayStyle.None, warning.style.display.value);
         CollectionAssert.AreEqual(new[] { true, false, true }, boxes.Select(b => b.value));
         boxes[0].value = false;
         Press(Find("Tactics"));

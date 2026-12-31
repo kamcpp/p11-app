@@ -272,9 +272,9 @@ public sealed class WalletPage : VisualElement, IReloads
     VisualElement Investment(PlanOut plan, PricesOut pr)
     {
         var investment = new VisualElement();
-        var rates = SportsUI.Group("rates", Kit.Text($"{pr?.TokensPerEur} Tokens per euro   /   €{pr?.MinPurchaseEur}–€{pr?.MaxPurchaseEur}", "player-name"));
+        var rates = SportsUI.Group("rates", Kit.Text($"{pr.TokensPerEur} Tokens per euro   /   €{pr.MinPurchaseEur}–€{pr.MaxPurchaseEur}", "player-name"));
         var ladder = SportsUI.Group("bonus-ladder");
-        foreach (var tier in pr?.BonusLadder ?? new List<BonusTier>())
+        foreach (var tier in (pr?.BonusLadder ?? new List<BonusTier>()).Where(t => t?.FromEur != null && t.BonusPercent != null))
             ladder.Add(SportsUI.Group("bonus-tier", Kit.Text($"+{tier.BonusPercent}%", "listing-price"),
                 Kit.Text($"From €{tier.FromEur}", "muted")));
         SportsUI.Columns(ladder, 4, 69, gap: 4);

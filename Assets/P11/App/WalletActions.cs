@@ -8,6 +8,42 @@ using UnityEngine.UIElements;
 /// <summary>Review the exact amount, frequency and destination before making a Wallet request.</summary>
 static class WalletActions
 {
+    // The prices response exposes the monthly ceiling, not the account's unused allowance.
+    static VisualElement Preview(PricesOut prices, long euros)
+    {
+        var title = Kit.Text("Token estimate unavailable.", "player-name");
+        var card = SportsUI.Group("investment-preview", title);
+        if (prices?.TokensPerEur is not long rate || rate <= 0 || euros <= 0 || euros > long.MaxValue / rate) return card;
+        long tokens = euros * rate;
+        title.text = $"{Fmt.Tokens(tokens)} base";
+        var tiers = prices.BonusLadder;
+        // The service supplies percentages derived from whole basis points.
+        bool Valid(BonusTier tier) => tier?.FromEur >= 0 && tier.BonusPercent is double ratePercent &&
+            ratePercent >= 0 && ratePercent <= long.MaxValue / 100;
+        if (tiers == null || !tiers.All(Valid))
+        {
+            card.Add(Kit.Text("Bonus estimate unavailable.", "muted"));
+            return card;
+        }
+        var tier = tiers.Where(t => t.FromEur <= euros).OrderBy(t => t.FromEur).LastOrDefault();
+        decimal percentRate = (decimal)(tier?.BonusPercent ?? 0);
+        if (percentRate <= 0)
+        {
+            card.Add(Kit.Text("No bonus at this amount.", "muted"));
+            return card;
+        }
+        if (prices.BonusCapTokensMonth is not long cap || cap < 0 || percentRate > decimal.MaxValue / tokens)
+        {
+            card.Add(Kit.Text("Bonus estimate unavailable.", "muted"));
+            return card;
+        }
+        long bonus = (long)Math.Min(cap, decimal.Floor(tokens * percentRate / 100m));
+        if (bonus > long.MaxValue - tokens) return card;
+        title.text = $"Up to {Fmt.Tokens(tokens + bonus)}";
+        card.Add(Kit.Text($"{Fmt.Tokens(tokens)} base · Up to {Fmt.Tokens(bonus)} bonus\nBonus depends on your remaining monthly allowance.", "muted"));
+        return card;
+    }
+
     internal static void Investment(VisualElement panel, P11Rest api, PlanOut plan, PricesOut prices, Action reload)
     {
         bool monthly = plan != null && plan.Status != "canceled";
@@ -16,10 +52,12 @@ static class WalletActions
         var error = Kit.InputError();
         var once = Kit.Button("Invest", null);
         var repeat = Kit.Button("Set as monthly", null, outline: true);
+        var preview = new VisualElement();
         repeat.clicked += () => Review(true);
         once.clicked += () => Review(false);
         panel.Add(Kit.FieldRow(euros, once));
         panel.Add(error);
+        panel.Add(preview);
         if (!monthly)
         {
             panel.Add(Kit.Text("No monthly investment.", "plan-status"));
@@ -30,7 +68,10 @@ static class WalletActions
 
         void Validate()
         {
-            bool valid = Amount() != null;
+            var amount = Amount();
+            bool valid = amount != null;
+            preview.Clear();
+            if (amount.HasValue) preview.Add(Preview(prices, amount.Value));
             Kit.Feedback(error, valid ? null : prices?.MinPurchaseEur == null || prices.MaxPurchaseEur == null
                 ? "Investment limits unavailable. Refresh the Wallet." :
                 $"Enter whole euros from €{prices.MinPurchaseEur} to €{prices.MaxPurchaseEur}, using digits only.");
@@ -46,7 +87,9 @@ static class WalletActions
             string title = recurring ? $"Invest €{value} every month?" : $"Invest €{value} once?";
             string detail = recurring ? "This monthly investment will repeat until you stop it." :
                 "This is a one-time investment. The next step may open checkout.";
-            if (!await ConfirmDialog.Ask(title, detail, recurring ? "Start monthly" : "Continue", "Go back")) return;
+            detail = "Personal Wallet · " + detail;
+            if (!await ConfirmDialog.Ask(title, detail, recurring ? "Start monthly" : "Continue", "Go back",
+                summary: Preview(prices, value))) return;
             if (panel.panel == null || Amount() != value) return;
             var restore = Kit.BeginWorking(recurring ? repeat : once, "Working…");
             panel.SetEnabled(false);
