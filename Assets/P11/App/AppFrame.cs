@@ -137,6 +137,10 @@ public sealed class AppFrame : VisualElement
         body.Add(rail);
         content.AddToClassList("content");
         body.Add(content);
+        // on a phone Play floats over the page's corner instead of standing in Matches' heading (kam; P11 todo 2.27)
+        var floating = MatchPlay();
+        floating.name = "float-play";
+        body.Add(floating);
         Add(body);
         dock.AddToClassList("dock");
         for (int i = 0; i < Primary.Length; i++)

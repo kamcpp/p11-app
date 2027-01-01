@@ -296,7 +296,8 @@ public class ComponentStateTests
             frame.style.height = height;
             for (int i = 0; i < 5; i++) Tick();
             Assert.IsNull(frame.Q("header-watch"));
-            Assert.IsNull(frame.Q("float-play"));
+            Assert.AreEqual(frame.ClassListContains("with-dock") ? DisplayStyle.Flex : DisplayStyle.None,
+                frame.Q("float-play").resolvedStyle.display);
             Assert.IsNull(frame.Q(className: "top-play"));
             var shown = new[] { "header-club", "header-wallet" }
                 .Select(n => (VisualElement)frame.Q<Button>(n)).ToList();
