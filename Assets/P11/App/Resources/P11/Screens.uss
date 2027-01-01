@@ -1394,7 +1394,17 @@ Button.open-card Label { -unity-text-align: middle-left; }
 .player-card:focus, .player-card.open { border-color: var(--focus); }
 .player-card.chosen { background-color: #112C36; border-color: var(--cyan); }
 .player-pick-head { margin: 0; background-color: var(--ink); }
-/* a Player's text for Jev (P11 todo 2.9b) */
+/* Player instructions */
+.profile-identity > .profile-instructions { margin-top: 16px; }
+.instruction-player { flex-direction: row; align-items: center; margin-bottom: 14px; }
+.instruction-player .player-name { flex: 1; white-space: normal; margin: 0; padding: 0; }
+.instruction-dialog .instruction-editor { margin-bottom: 0; }
+.instruction-editor.across .instruction-prompts { padding-right: 14px; }
+.instruction-prompts > .muted { margin: 0 0 8px; padding: 0; }
+.instruction-editor .player-text { margin-bottom: 0; }
+.instruction-editor .player-text .unity-base-text-field__input { min-height: 112px; padding-top: 8px; padding-bottom: 8px; }
+.instruction-editor.across .player-text .unity-base-text-field__input { min-height: 84px; }
+.instruction-count { -unity-font-definition: var(--numeric-font); color: var(--muted); font-size: 13px; -unity-text-align: middle-right; margin: 4px 0 8px; padding: 0; }
 .player-texts { margin-top: 10px; padding-top: 6px; border-top-width: 1px; border-color: var(--line); flex-shrink: 0; }
 .player-text .unity-base-text-field__input { min-height: 64px; height: auto; white-space: normal; -unity-text-align: upper-left; }
 .player-text-note { margin: 0 0 8px; padding: 0; font-size: 12px; color: var(--muted); white-space: normal; }
