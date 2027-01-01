@@ -22,9 +22,13 @@ public static class PerimeterAds
     const int SlotWidth = 384, SlotHeight = 64, PerBand = 4, Strips = PerBand * 3, PerStrip = 2, Width = SlotWidth * PerStrip;
     // a band's change every `rotate_ms` at the pitch, half as long again at the supporters', twice
     // at the VIP's: an ad on show 40, 60 and 80 s (four strips changed in turn)
-    static int[] RotateMs => new[] { catalog.rotate_ms, catalog.rotate_ms * 3 / 2, catalog.rotate_ms * 2 };
-    static AdRotation.Slot[] ShownAt(long simMs) =>
-        AdRotation.Bands(PerBand, PerStrip, entries.Count, simMs, RotateMs, catalog.fade_ms, spans: Spans);
+    static int[] rotateMs;
+    static readonly AdRotation.Slot[] shown = new AdRotation.Slot[Strips * PerStrip];
+    static readonly AdRotation.Slot[] soon = new AdRotation.Slot[Strips * PerStrip];
+    static Color32[] band;
+
+    static void Fill(AdRotation.Slot[] slots, long simMs) =>
+        AdRotation.FillBands(slots, PerBand, PerStrip, entries.Count, simMs, rotateMs, catalog.fade_ms, spans: Spans);
 
     /// <summary>The first band of the pitch-side boards, of the supporters' band, of the band over the
     /// VIP glazing; four each.</summary>
@@ -39,11 +43,10 @@ public static class PerimeterAds
     /// then (kam, 2026-12-20: "one add to N spot, N is set per ad entry. by default it is 3").</summary>
     public static int[] Spans;
     static readonly Dictionary<int, Color32[]> panels = new Dictionary<int, Color32[]>();
-    static string arena = "ELEVEN PARK";
     static AdRotation.Slot[] lastShown;
     static readonly List<Texture2D> ribbons = new List<Texture2D>();
 
-    static string[] House => new[] { "PROMPT 11", arena, "PROMPT FOOTBALLING", "PROMPTELEVEN.COM" };
+    static readonly string[] House = { "PROMPT 11", "ELEVEN PARK", "PROMPT FOOTBALLING", "PROMPTELEVEN.COM" };
 
     /// <summary>A ribbon texture the boards show (the day's and the blue hour's), drawn on from now.</summary>
     public static void Adopt(Texture2D ribbon)
@@ -57,8 +60,8 @@ public static class PerimeterAds
     {
         if (string.IsNullOrWhiteSpace(name)) return;
         var upper = name.Trim().ToUpperInvariant();
-        if (upper == arena) return;
-        arena = upper;
+        if (upper == Arena) return;
+        House[1] = upper;
         panels.Clear();
         lastShown = null;
     }
@@ -69,18 +72,35 @@ public static class PerimeterAds
         if (ribbons.Count == 0) return;
         Load();
         if (entries.Count == 0) return;
-        var shown = ShownAt((long)(matchSeconds * 1000f));
+        Fill(shown, (long)(matchSeconds * 1000f));
         // (the plane's creatives once they have arrived, kam, 2026-12-10: "consider each ad spot a
         // full fledged LED display, use real images and videos even"; painted until then)
-        var soon = ShownAt((long)(matchSeconds * 1000f) + catalog.rotate_ms);
+        Fill(soon, (long)(matchSeconds * 1000f) + catalog.rotate_ms);
         if (AdCreatives.Ensure().Draw(shown, soon, entries, ribbons)) { lastShown = null; return; }
         bool any = false;
+        int painted = -1;
         for (int strip = 0; strip < Strips; strip++)
         {
             if (lastShown != null && Same(lastShown, shown, strip)) continue;
             any = true;
-            var band = new Color32[Width * SlotHeight];
-            for (int j = 0; j < PerStrip; j++) Compose(band, j, shown[strip * PerStrip + j]);
+            // Compose overwrites every pixel and SetPixels32 copies the strip before returning.
+            band ??= new Color32[Width * SlotHeight];
+            for (int j = 0; j < PerStrip; j++)
+            {
+                int index = strip * PerStrip + j;
+                var slot = shown[index];
+                // An ad usually spans three slots. Reuse the last composited pixels, even
+                // across a strip boundary, only when the entire transition matches exactly.
+                if (painted >= 0 && Identical(shown[painted], slot))
+                {
+                    int from = painted % PerStrip;
+                    if (from != j)
+                        for (int y = 0; y < SlotHeight; y++)
+                            Array.Copy(band, y * Width + from * SlotWidth, band, y * Width + j * SlotWidth, SlotWidth);
+                }
+                else Compose(band, j, slot);
+                painted = index;
+            }
             foreach (var ribbon in ribbons)
             {
                 if (!ribbon) continue;
@@ -90,7 +110,8 @@ public static class PerimeterAds
         }
         // (the mipmaps too: a board seen from afar shows the same ad)
         if (any) foreach (var ribbon in ribbons) if (ribbon) ribbon.Apply(true, false);
-        lastShown = shown;
+        lastShown ??= new AdRotation.Slot[shown.Length];
+        shown.CopyTo(lastShown, 0);
     }
 
     /// <summary>What a band's slot shows at a moment of the match: an ad's brand, or the house's
@@ -99,7 +120,7 @@ public static class PerimeterAds
     {
         Load();
         if (entries.Count == 0) return null;
-        var shown = ShownAt((long)(matchSeconds * 1000f));
+        Fill(shown, (long)(matchSeconds * 1000f));
         int i = band * PerStrip + slot;
         if (i < 0 || i >= shown.Length) return null;
         var (house, index) = entries[shown[i].Entry];
@@ -113,7 +134,7 @@ public static class PerimeterAds
     {
         Load();
         if (entries.Count == 0) return null;
-        var shown = ShownAt((long)(matchSeconds * 1000f));
+        Fill(shown, (long)(matchSeconds * 1000f));
         int i = band * PerStrip + slot;
         if (i < 0 || i >= shown.Length) return null;
         return Vexus.Viewer.World.AdLinks.Safe(Vexus.Viewer.World.AdLinks.ForNow);
@@ -122,7 +143,7 @@ public static class PerimeterAds
     /// <summary>The platform's line of a house entry.</summary>
     public static string HouseLine(int index) => House[index];
     /// <summary>The ground's name as the platform names it (one of the house lines).</summary>
-    public static string Arena => arena;
+    public static string Arena => House[1];
     /// <summary>The brand of an ad entry.</summary>
     public static string BrandOf(int index) { Load(); return catalog.list[index].brand; }
     /// <summary>The rotation's entries, and one of them.</summary>
@@ -139,6 +160,9 @@ public static class PerimeterAds
                 Mathf.Abs(a[j].Blend - b[j].Blend) > .02f || a[j].Slide != b[j].Slide) return false;
         return true;
     }
+
+    static bool Identical(AdRotation.Slot a, AdRotation.Slot b) =>
+        a.Entry == b.Entry && a.Previous == b.Previous && a.Blend == b.Blend && a.Slide == b.Slide;
 
     static void Compose(Color32[] band, int slot, AdRotation.Slot s)
     {
@@ -169,6 +193,7 @@ public static class PerimeterAds
         if (catalog != null) return;
         var asset = Resources.Load<TextAsset>("PerimeterAds");
         catalog = asset ? JsonUtility.FromJson<Catalog>(asset.text) : new Catalog();
+        rotateMs = new[] { catalog.rotate_ms, catalog.rotate_ms * 3 / 2, catalog.rotate_ms * 2 };
         entries = AdRotation.Entries(catalog.list.Length, House.Length);
     }
 

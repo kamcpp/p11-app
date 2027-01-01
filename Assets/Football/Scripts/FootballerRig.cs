@@ -17,6 +17,17 @@ public sealed partial class FootballerVisual
         kit.SetTexture("_NovaCrest",AthleteAppearance.CrestTexture(false));
     }
 
+    // After destroying a hidden stadium let UnloadUnusedAssets reclaim the kit
+    // textures. Any active renderer retains its own reference to its material.
+    public static void ReleaseKitCaches()
+    {
+        kit = null;
+        doruvaSkin = null;
+        officialsKit = null;
+        SerranoMesh.ReleaseMaterial();
+        PlayerLibrary.ReleasePortraits();
+    }
+
     internal static Material SharedKit()
     {
         if(kit) return kit;
@@ -24,10 +35,14 @@ public sealed partial class FootballerVisual
         if(!shader) shader=Shader.Find("FootballPrompt/Athlete Kit");
         kit=new Material(shader){name="Footballers • dyed cloth, skin and leather"};
         kit.SetTexture("_PortraitAtlas",Resources.Load<Texture2D>("PlayerPortraits"));
-        var squadUv=Resources.Load<Texture2D>("SquadPortraitUV");
-        var squadFaces=squadUv ? squadUv : Resources.Load<Texture2D>("SquadFaceDetails");
+        var squadFaces=Resources.Load<Texture2D>("SquadPortraitUV");
+        kit.SetFloat("_SquadUvAtlas",squadFaces ? 1f : 0f);
+#if UNITY_EDITOR
+        // Keep the older atlas available for authoring without shipping a second copy.
+        if (!squadFaces)
+            squadFaces=UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Football/SquadFaceDetails.png");
+#endif
         if (squadFaces) kit.SetTexture("_SquadFaceDetails",squadFaces);
-        kit.SetFloat("_SquadUvAtlas",squadUv ? 1f : 0f);
         doruvaSkin=Resources.Load<Texture2D>("DoruvaSkin");
         if (doruvaSkin) kit.SetTexture("_DoruvaSkin",doruvaSkin);
         var doruvaNeck=Resources.Load<Texture2D>("DoruvaNeck");

@@ -3,7 +3,7 @@ using UnityEngine;
 public sealed partial class FootballerVisual
 {
     // Staff use fixed identities independent of substitutions and replay seeds.
-    internal void InitializeCoach(int team)
+    internal System.Collections.Generic.IEnumerable<object> InitializeCoach(int team)
     {
         bool home=team==0;
         var s=ScriptableObject.CreateInstance<PlayerStudio>();
@@ -21,8 +21,12 @@ public sealed partial class FootballerVisual
         s.identity.style=home ? SquadIdentity.Style.SidePart : SquadIdentity.Style.Buzz;
         s.identity.beard=home ? SquadIdentity.Beard.Shadow : SquadIdentity.Beard.ShortBoxed;
         SetupRig(80+team,home,false,0,false,s.shinOffset);
-        BuildSerrano(s,coach:true);
-        Destroy(s);
+        try
+        {
+            yield return null;
+            foreach (var part in SerranoParts(s, false, true)) yield return part;
+        }
+        finally { Destroy(s); }
         studioProperties.SetFloat("_Coach",1);
         hips.localPosition=new Vector3(home ? -.024f : .024f,.931f,0);
         for(int i=0;i<2;i++)
@@ -31,6 +35,12 @@ public sealed partial class FootballerVisual
             var ankle=new Vector3(side*.176f,-HeelStud.y,side*(home ? .087f : -.061f));
             SolveLegAim(i,ankle,Quaternion.Euler(0,side*12,0),new Vector3(side*.2f,0,1));
         }
+    }
+
+    internal void SetCoachCrest(bool home)
+    {
+        var crest = AthleteAppearance.CrestTexture(home);
+        if (crest) studioProperties.SetTexture("_ClubCrest", crest);
     }
 
     internal void CoachFromTouchline(int team,Vector3 ball,float seconds)

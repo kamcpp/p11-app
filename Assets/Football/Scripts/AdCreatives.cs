@@ -30,6 +30,12 @@ public sealed class AdCreatives : MonoBehaviour
     readonly Dictionary<string, (VideoPlayer player, RenderTexture target)> clips = new Dictionary<string, (VideoPlayer, RenderTexture)>();
     readonly HashSet<Texture> ribbonsSwapped = new HashSet<Texture>();
     AdRotation.Slot[] lastDrawn;
+    readonly AdCreative[] onShow = new AdCreative[Columns * Rows];
+    readonly bool[] video = new bool[Columns * Rows];
+    readonly HashSet<string> wanted = new HashSet<string>();
+    readonly List<string> stop = new List<string>();
+    readonly Dictionary<(bool house, int index), AdCreative> creatives = new Dictionary<(bool, int), AdCreative>();
+    string mappedArena;
     readonly bool[] stripDrawn = new bool[Rows];
 
     /// <summary>The creatives, started once: the plane's catalog asked for.</summary>
@@ -64,6 +70,7 @@ public sealed class AdCreatives : MonoBehaviour
                 baseUrl = origin.TrimEnd('/') + "/stadium/ads/";
                 failed = false;
                 catalog = null;
+                creatives.Clear();
                 yield return LoadCatalog();
             }
             yield return new WaitForSecondsRealtime(2f);
@@ -91,10 +98,19 @@ public sealed class AdCreatives : MonoBehaviour
     }
 
     /// <summary>The catalog's creative of a rotation's entry, or null.</summary>
-    AdCreative CreativeOf((bool house, int index) entry) =>
-        catalog == null ? null :
-        entry.house ? catalog.House(PerimeterAds.HouseLine(entry.index), PerimeterAds.Arena)
-                    : catalog.Brand(PerimeterAds.BrandOf(entry.index));
+    AdCreative CreativeOf((bool house, int index) entry)
+    {
+        if (catalog == null) return null;
+        if (mappedArena != PerimeterAds.Arena)
+        {
+            mappedArena = PerimeterAds.Arena;
+            creatives.Clear();
+        }
+        if (!creatives.TryGetValue(entry, out var creative))
+            creatives[entry] = creative = entry.house ? catalog.House(PerimeterAds.HouseLine(entry.index), mappedArena)
+                                                      : catalog.Brand(PerimeterAds.BrandOf(entry.index));
+        return creative;
+    }
 
     /// <summary>The boards at a moment, drawn from the creatives: false while they cannot be (the
     /// catalog not arrived, none on the plane), the painted boards then.</summary>
@@ -102,7 +118,6 @@ public sealed class AdCreatives : MonoBehaviour
         IReadOnlyList<Texture2D> ribbons)
     {
         if (failed || catalog == null) return false;
-        var onShow = new AdCreative[shown.Length];
         for (int i = 0; i < shown.Length; i++) onShow[i] = CreativeOf(entries[shown[i].Entry]);
         // (the boards turn to the creatives once every ad on show has arrived)
         if (led == null)
@@ -121,8 +136,8 @@ public sealed class AdCreatives : MonoBehaviour
         }
         Swap(ribbons);
         Want(onShow); Want(soon, entries);
-        var video = AdCatalog.VideoSlots(onShow);
-        Play(onShow, video);
+        AdCatalog.SelectVideos(onShow, video, wanted);
+        Play();
         bool any = false;
         var previous = RenderTexture.active;
         for (int strip = 0; strip < Rows; strip++)
@@ -160,7 +175,9 @@ public sealed class AdCreatives : MonoBehaviour
         }
         RenderTexture.active = previous;
         if (any) led.GenerateMips();
-        lastDrawn = shown;
+        // The rotation buffers are overwritten on the next sample. Keep the prior frame independent.
+        lastDrawn ??= new AdRotation.Slot[shown.Length];
+        shown.CopyTo(lastDrawn, 0);
         return true;
     }
 
@@ -194,7 +211,8 @@ public sealed class AdCreatives : MonoBehaviour
     void Swap(IReadOnlyList<Texture2D> ribbons)
     {
         bool fresh = false;
-        foreach (var r in ribbons) if (r && ribbonsSwapped.Add(r)) fresh = true;
+        for (int i = 0; i < ribbons.Count; i++)
+            if (ribbons[i] && ribbonsSwapped.Add(ribbons[i])) fresh = true;
         if (!fresh) return;
         foreach (var m in Resources.FindObjectsOfTypeAll<Material>())
             if (m && m.mainTexture is Texture2D t && ribbonsSwapped.Contains(t)) m.mainTexture = led;
@@ -255,10 +273,8 @@ public sealed class AdCreatives : MonoBehaviour
     }
 
     // the clips of the spots on show played, at most `AdCatalog.VideosAtOnce`; the others stopped
-    void Play(AdCreative[] onShow, bool[] video)
+    void Play()
     {
-        var wanted = new HashSet<string>();
-        for (int i = 0; i < onShow.Length; i++) if (video[i]) wanted.Add(onShow[i].Video);
         foreach (var v in wanted)
         {
             if (clips.ContainsKey(v)) { if (!clips[v].player.isPlaying) clips[v].player.Play(); continue; }
@@ -276,7 +292,7 @@ public sealed class AdCreatives : MonoBehaviour
             player.Play();
             clips[v] = (player, target);
         }
-        var stop = new List<string>();
+        stop.Clear();
         foreach (var kv in clips) if (!wanted.Contains(kv.Key)) stop.Add(kv.Key);
         foreach (var v in stop)
         {

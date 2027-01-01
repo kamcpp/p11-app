@@ -46,6 +46,11 @@ public sealed class TouchlineCast : MonoBehaviour
 
     public void Build(float length, float width)
     {
+        foreach (var part in BuildParts(length, width)) { }
+    }
+
+    internal IEnumerable<object> BuildParts(float length, float width)
+    {
         halfLength = length * .5f;
         halfWidth = width * .5f;
         material = new Material(Resources.Load<Shader>("TouchlineMaterials")) { name = "Technical area · cloth, hardware and rubber" };
@@ -64,8 +69,10 @@ public sealed class TouchlineCast : MonoBehaviour
             tally.SetColor("_EmissionColor",new Color(.42f,.019f,.010f));
             cameraFinishes=new[]{metal,grip,lens,tally};
         }
+        yield return null;
         referee = Child(transform, "Referee", Vector3.zero).gameObject.AddComponent<FootballerVisual>();
         referee.InitializeOfficial(FootballerVisual.OfficialRole.Center);
+        yield return null;
         for (int i = 0; i < 2; i++)
         {
             bool home = i == 0;
@@ -75,6 +82,7 @@ public sealed class TouchlineCast : MonoBehaviour
             var root = Child(transform, home ? "Near assistant referee" : "Far assistant referee", Vector3.zero);
             referee.actor = root.gameObject.AddComponent<FootballerVisual>();
             referee.actor.InitializeOfficial(home ? FootballerVisual.OfficialRole.Near : FootballerVisual.OfficialRole.Far);
+            yield return null;
             var bench = Child(transform, home ? "Home technical area crew" : "Away technical area crew",
                 new Vector3(side * length * .11f, 0, halfWidth));
             bench.localRotation = Quaternion.Euler(0, 180, 0);
@@ -113,6 +121,7 @@ public sealed class TouchlineCast : MonoBehaviour
             if (portraits!=null) InstallPortraits(seated,portraits,"Substitutes' faces",false);
             else InstallBenchHeads(seated,heads,bones,weights);
             Install(seated, "Bench players", crew, true);
+            yield return null;
             var equipment = new SidelineMesh();
             MakeEquipment(equipment);
             Install(bench, "Drinks and medical kit", equipment, true).localPosition = seated.localPosition;
@@ -143,6 +152,7 @@ public sealed class TouchlineCast : MonoBehaviour
                 coachHeads[i].localPosition = new Vector3(0,1.55f,.015f);
             }
 
+            yield return null;
             // A long lens on each goal-line apron, behind the boards and out of the
             // pitch camera's sightlines. The lens head pans gently towards play.
             var station = Child(transform, "Goal-line camera unit",
@@ -210,21 +220,49 @@ public sealed class TouchlineCast : MonoBehaviour
         SetDaylight(daylight);
     }
 
+    IEnumerator<object> coachBuild;
+
+    IEnumerable<object> BuildCoaches()
+    {
+        SerranoMesh.PrepareMaterial();
+        yield return null;
+        for (int team = 0; team < 2; team++)
+        {
+            var original = coachHeads[team].parent;
+            var root = Child(original.parent, "Touchline manager", original.localPosition);
+            root.localRotation = original.localRotation;
+            root.gameObject.SetActive(false);
+            var actor = root.gameObject.AddComponent<FootballerVisual>();
+            foreach (var part in actor.InitializeCoach(team)) yield return part;
+            root.gameObject.AddComponent<BootContactShadows>().InitializeSeated(new[] { actor });
+            daylightCoaches[team] = actor;
+            yield return null;
+        }
+    }
+
+    internal bool PrepareCoachPart()
+    {
+        if (coachBuild == null && daylightCoaches[0] && daylightCoaches[1]) return false;
+        coachBuild ??= BuildCoaches().GetEnumerator();
+        if (coachBuild.MoveNext()) return true;
+        coachBuild.Dispose();
+        coachBuild = null;
+        return false;
+    }
+
     internal void SetDaylight(bool enabled)
     {
+        // Manual playback and mid-match look changes require a complete cast immediately.
+        if (enabled) while (PrepareCoachPart()) { }
         for(int team=0;team<2;team++)
         {
             var original=coachHeads[team].parent;
-            if(enabled && !daylightCoaches[team])
-            {
-                var root=Child(original.parent,"Touchline manager",original.localPosition);
-                root.localRotation=original.localRotation;
-                var actor=daylightCoaches[team]=root.gameObject.AddComponent<FootballerVisual>();
-                actor.InitializeCoach(team);
-                root.gameObject.AddComponent<BootContactShadows>().InitializeSeated(new[]{actor});
-            }
             original.gameObject.SetActive(!enabled);
-            if(daylightCoaches[team]) daylightCoaches[team].gameObject.SetActive(enabled);
+            if (daylightCoaches[team])
+            {
+                if (enabled) daylightCoaches[team].SetCoachCrest(team == 0);
+                daylightCoaches[team].gameObject.SetActive(enabled);
+            }
         }
         daylightBench=enabled && squads[0]!=null && squads[1]!=null;
         foreach(var crew in seatedCrew) crew.gameObject.SetActive(!daylightBench);
@@ -538,6 +576,7 @@ public sealed class TouchlineCast : MonoBehaviour
     }
     void OnDestroy()
     {
+        coachBuild?.Dispose();
         foreach (var mesh in meshes) if (mesh) Destroy(mesh);
         if (material) Destroy(material);
         if (cameraFinishes!=null) foreach (var finish in cameraFinishes) if (finish) Destroy(finish);

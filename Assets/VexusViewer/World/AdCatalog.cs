@@ -89,15 +89,21 @@ namespace Vexus.Viewer.World
         /// it, at most `max` clips at once, the first spots' first; the others show their image.</summary>
         public static bool[] VideoSlots(AdCreative[] onShow, int max = VideosAtOnce)
         {
-            var playing = new HashSet<string>();
             var slots = new bool[onShow.Length];
+            SelectVideos(onShow, slots, new HashSet<string>(), max);
+            return slots;
+        }
+
+        /// <summary>Reuse the viewer's slot flags and selected clip set across frames.</summary>
+        public static void SelectVideos(AdCreative[] onShow, bool[] slots, HashSet<string> playing, int max = VideosAtOnce)
+        {
+            playing.Clear();
             for (int i = 0; i < onShow.Length; i++)
             {
                 var v = onShow[i]?.Video;
-                if (v == null) continue;
-                if (playing.Contains(v) || playing.Count < max) { playing.Add(v); slots[i] = true; }
+                slots[i] = v != null && (playing.Count < max || playing.Contains(v));
+                if (slots[i]) playing.Add(v);
             }
-            return slots;
         }
     }
 }

@@ -7,11 +7,11 @@ using UnityEngine.Rendering;
 // cost a handful of draw calls even from the full-pitch camera.
 internal sealed class BowlMesh
 {
-    readonly List<Vector3> positions = new List<Vector3>();
-    readonly List<Vector3> normals = new List<Vector3>();
-    readonly List<Vector2> uv = new List<Vector2>();
+    List<Vector3> positions = new List<Vector3>();
+    List<Vector3> normals = new List<Vector3>();
+    List<Vector2> uv = new List<Vector2>();
     readonly List<int> triangles = new List<int>();
-    readonly List<Vector2> movement;
+    List<Vector2> movement;
     float hipHeight, phase, amplitude;
     bool hungFabric;
     Vector3 attachment, stretchAxis;
@@ -63,11 +63,30 @@ internal sealed class BowlMesh
 
     static Vector2 Swatch(int color) => new Vector2(((color & 15) + .5f) / 16f, ((color >> 4) + .5f) / 16f);
 
-    public void AppendFixture(Mesh mesh,Matrix4x4 matrix,int color,bool preserveLensUV=false)
+    // Snapshot Unity data once on the main thread before generating any bays.
+    internal sealed class Fixture
     {
-        var points=mesh.vertices;
+        public readonly Vector3[] points, normals;
+        public readonly Vector2[] uv;
+        public readonly int[] triangles;
+
+        public Fixture(Mesh mesh, bool lens = false)
+        {
+            points = mesh.vertices;
+            normals = mesh.normals;
+            uv = lens ? mesh.uv : null;
+            triangles = mesh.triangles;
+        }
+    }
+
+    public void AppendFixture(Mesh mesh,Matrix4x4 matrix,int color,bool preserveLensUV=false) =>
+        AppendFixture(new Fixture(mesh, preserveLensUV), matrix, color);
+
+    public void AppendFixture(Fixture mesh,Matrix4x4 matrix,int color)
+    {
+        var points=mesh.points;
         var surfaceNormals=mesh.normals;
-        var coordinates=preserveLensUV ? mesh.uv : null;
+        var coordinates=mesh.uv;
         int start=positions.Count;
         var swatch=Swatch(color);
         for (int i=0; i<points.Length; i++)
@@ -90,30 +109,51 @@ internal sealed class BowlMesh
         Vector3 normal = Vector3.Cross(b - a, c - a).normalized;
         bool reverse = Vector3.Dot(normal, outward) < 0f;
         if (reverse) normal = -normal;
-        int i = positions.Count;
-        positions.Add(a); positions.Add(b); positions.Add(c); positions.Add(d);
-        for (int k = 0; k < 4; k++) normals.Add(normal);
+        AddFace(a,b,c,d,normal,normal,ua,ub,uc,ud,reverse);
+    }
+
+    // Adjacent faces of a supporter's sleeves, shirt or head often share an edge.
+    // Preserve seams: the shader reads animation and gesture data from both UV sets.
+    int lastB = -1, lastC = -1;
+
+    bool Matches(int index, Vector3 point, Vector3 normal, Vector2 texcoord, Vector2 motion) =>
+        index >= 0 && positions[index].Equals(point) && normals[index].Equals(normal) &&
+        uv[index].Equals(texcoord) && (movement == null || movement[index].Equals(motion));
+
+    int AddVertex(Vector3 point, Vector3 normal, Vector2 texcoord, Vector2 motion)
+    {
+        int index = positions.Count;
+        positions.Add(point);
+        normals.Add(normal);
+        uv.Add(texcoord);
+        movement?.Add(motion);
+        return index;
+    }
+
+    void AddFace(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 left, Vector3 right,
+                 Vector2 ua, Vector2 ub, Vector2 uc, Vector2 ud, bool reverse)
+    {
         if (handTravel.sqrMagnitude > 0)
         {
             ua += GestureUV(a); ub += GestureUV(b); uc += GestureUV(c); ud += GestureUV(d);
         }
-        uv.Add(ua); uv.Add(ub); uv.Add(uc); uv.Add(ud);
-        if (movement != null)
-        {
-            movement.Add(Motion(a)); movement.Add(Motion(b)); movement.Add(Motion(c)); movement.Add(Motion(d));
-        }
-        triangles.Add(i); triangles.Add(i + (reverse ? 2 : 1)); triangles.Add(i + (reverse ? 1 : 2));
-        triangles.Add(i); triangles.Add(i + (reverse ? 3 : 2)); triangles.Add(i + (reverse ? 2 : 3));
+        Vector2 ma = movement == null ? default : Motion(a);
+        Vector2 md = movement == null ? default : Motion(d);
+        int ia = Matches(lastB,a,left,ua,ma) ? lastB : AddVertex(a,left,ua,ma);
+        int ib = AddVertex(b,right,ub,movement == null ? default : Motion(b));
+        int ic = AddVertex(c,right,uc,movement == null ? default : Motion(c));
+        int id = Matches(lastC,d,left,ud,md) ? lastC : AddVertex(d,left,ud,md);
+        lastB = ib;
+        lastC = ic;
+        triangles.Add(ia); triangles.Add(reverse ? ic : ib); triangles.Add(reverse ? ib : ic);
+        triangles.Add(ia); triangles.Add(reverse ? id : ic); triangles.Add(reverse ? ic : id);
     }
 
-    // Contiguous sections of clothing and skin use the same endpoint normals
-    // on neighboring faces. Reuse the existing vertices and packed layout.
     public void RoundQuad(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Vector3 left,Vector3 right,int color)
     {
-        int start=positions.Count;
-        Quad(a,b,c,d,left+right,color);
-        normals[start]=normals[start+3]=left.normalized;
-        normals[start+1]=normals[start+2]=right.normalized;
+        var p = Swatch(color);
+        bool reverse = Vector3.Dot(Vector3.Cross(b-a,c-a).normalized,left+right) < 0f;
+        AddFace(a,b,c,d,left.normalized,right.normalized,p,p,p,p,reverse);
     }
 
     public void RoundFace(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Vector3 left,Vector3 right,
@@ -124,10 +164,9 @@ internal sealed class BowlMesh
         int swatch=128+portrait*8+skin-64;
         var origin=new Vector2(swatch&15,swatch>>4);
         Vector2 UV(float x,float y) => (origin+new Vector2(.02f+.96f*x,.02f+.96f*y))/16f;
-        int start=positions.Count;
-        Face(a,b,c,d,left+right,UV(lower.x,lower.y),UV(upper.x,lower.y),UV(upper.x,upper.y),UV(lower.x,upper.y));
-        normals[start]=normals[start+3]=left.normalized;
-        normals[start+1]=normals[start+2]=right.normalized;
+        bool reverse = Vector3.Dot(Vector3.Cross(b-a,c-a).normalized,left+right) < 0f;
+        AddFace(a,b,c,d,left.normalized,right.normalized,UV(lower.x,lower.y),UV(upper.x,lower.y),
+                UV(upper.x,upper.y),UV(lower.x,upper.y),reverse);
     }
 
     public void Beam(Vector3 a, Vector3 b, float radius, int color)
@@ -178,34 +217,52 @@ internal sealed class BowlMesh
 
     static ushort UNorm(float value) => (ushort)(Mathf.Clamp01(value)*65535f+.5f);
 
+    public static bool CanPackSupporters =>
+        SystemInfo.SupportsVertexAttributeFormat(VertexAttributeFormat.SNorm8,4) &&
+        SystemInfo.SupportsVertexAttributeFormat(VertexAttributeFormat.UNorm16,2);
+
+    PackedSupporter[] packed;
+    Bounds packedBounds;
+
+    // Called only on complete crowd chunks, after the main thread has
+    // checked buffer format support. Release the staging lists as we go.
+    public void PackSupporters()
+    {
+        if (positions.Count == 0) return;
+        var vertices = new PackedSupporter[positions.Count];
+        Vector3 min = positions[0], max = positions[0];
+        for (int i=0; i<vertices.Length; i++)
+        {
+            Vector3 n = normals[i];
+            Vector2 swatch = uv[i], motion = movement[i];
+            min = Vector3.Min(min,positions[i]);
+            max = Vector3.Max(max,positions[i]);
+            vertices[i] = new PackedSupporter {
+                point = positions[i],
+                nx = (sbyte)Mathf.RoundToInt(n.x*127f), ny = (sbyte)Mathf.RoundToInt(n.y*127f),
+                nz = (sbyte)Mathf.RoundToInt(n.z*127f), u = UNorm(swatch.x), v = UNorm(swatch.y),
+                phase = UNorm(motion.x), weight = UNorm(motion.y)
+            };
+        }
+        // Low-level vertex uploads require explicit bounds. Include the
+        // GPU-driven rise and lateral gestures above the generated mesh.
+        var bounds = new Bounds((min+max)*.5f,max-min);
+        bounds.Expand(new Vector3(.3f,1.1f,.3f));
+        packed = vertices;
+        packedBounds = bounds;
+        positions = normals = null;
+        uv = movement = null;
+    }
+
     Bounds? UploadVertices(Mesh mesh)
     {
-        if (movement != null && !hungFabric &&
-            SystemInfo.SupportsVertexAttributeFormat(VertexAttributeFormat.SNorm8,4) &&
-            SystemInfo.SupportsVertexAttributeFormat(VertexAttributeFormat.UNorm16,2))
+        if (movement != null && !hungFabric && CanPackSupporters) PackSupporters();
+        if (packed != null)
         {
-            var vertices = new PackedSupporter[positions.Count];
-            Vector3 min = positions[0], max = positions[0];
-            for (int i=0; i<vertices.Length; i++)
-            {
-                Vector3 n = normals[i];
-                Vector2 swatch = uv[i], motion = movement[i];
-                min = Vector3.Min(min,positions[i]);
-                max = Vector3.Max(max,positions[i]);
-                vertices[i] = new PackedSupporter {
-                    point = positions[i],
-                    nx = (sbyte)Mathf.RoundToInt(n.x*127f), ny = (sbyte)Mathf.RoundToInt(n.y*127f),
-                    nz = (sbyte)Mathf.RoundToInt(n.z*127f), u = UNorm(swatch.x), v = UNorm(swatch.y),
-                    phase = UNorm(motion.x), weight = UNorm(motion.y)
-                };
-            }
-            mesh.SetVertexBufferParams(vertices.Length,supporterLayout);
-            mesh.SetVertexBufferData(vertices,0,0,vertices.Length);
-            // Low-level vertex uploads require explicit bounds. Include the
-            // GPU-driven rise and lateral gestures above the generated mesh.
-            var bounds = new Bounds((min+max)*.5f,max-min);
-            bounds.Expand(new Vector3(.3f,1.1f,.3f));
-            return bounds;
+            mesh.SetVertexBufferParams(packed.Length,supporterLayout);
+            mesh.SetVertexBufferData(packed,0,0,packed.Length);
+            packed = null;
+            return packedBounds;
         }
         mesh.SetVertices(positions);
         mesh.SetNormals(normals);
@@ -216,11 +273,12 @@ internal sealed class BowlMesh
 
     public Renderer Finish(Transform parent, string name, Material material, BowlSightline owner)
     {
-        if (positions.Count == 0) return null;
+        int count = packed?.Length ?? positions.Count;
+        if (count == 0) return null;
         var go = new GameObject(name);
         go.transform.SetParent(parent, false);
         var mesh = new Mesh { name = name };
-        if (positions.Count > 65535) mesh.indexFormat = IndexFormat.UInt32;
+        if (count > 65535) mesh.indexFormat = IndexFormat.UInt32;
         var customBounds = UploadVertices(mesh);
         mesh.SetTriangles(triangles, 0, !customBounds.HasValue);
         if (customBounds.HasValue)

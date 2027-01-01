@@ -1,3 +1,4 @@
+using System.Threading.Tasks;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -71,7 +72,7 @@ public static class StadiumBowl
 
     /// <summary>The ground built a part at a time, its materials and then each of its eight sections: null after each part, and
     /// at the end its scoreboard. In one go it held the app 2 s before "Loading P11…" was drawn (measured).</summary>
-    public static System.Collections.Generic.IEnumerator<StadiumScoreboard> Parts(Transform parent, float length, float width, bool blueHour)
+    public static System.Collections.Generic.IEnumerator<StadiumScoreboard> Parts(Transform parent, float length, float width, bool blueHour, bool background = false)
     {
         var root = new GameObject(blueHour ? "Blue Hour ground" : "North stand ground");
         root.transform.SetParent(parent, false);
@@ -80,6 +81,7 @@ public static class StadiumBowl
         var atlas = BowlGraphics.Palette();
         var graphics = BowlGraphics.Ribbons(blueHour);
         owner.Own(atlas); owner.Own(graphics);
+        yield return null;
         var finish = Resources.Load<Shader>("BowlArchitecturalFinish");
         Material concrete;
         if (finish && finish.isSupported)
@@ -141,6 +143,7 @@ public static class StadiumBowl
         }
         var led = Display("Match ribbon",graphics,1f,.013f);
         owner.Own(concrete); owner.Own(glow); owner.Own(led);
+        yield return null;
 
         var fabric = BowlGraphics.SupporterCloth();
         owner.Own(fabric);
@@ -149,6 +152,7 @@ public static class StadiumBowl
             new Material(flagShader) { name = "Printed supporter fabric", mainTexture = fabric } :
             Surface("BowlUnlit", "Unlit/Texture", "Printed supporter fabric", fabric);
         owner.Own(flags);
+        yield return null;
         if (!blueHour)
         {
             owner.DaylightArtwork(flags,BowlGraphics.SupporterCloth(true));
@@ -184,21 +188,59 @@ public static class StadiumBowl
             "Standing-seam roof and fascia", "Cantilever and lamp housings", "Canopy floodlight lenses") : null;
         if (blueHourCanopy != null)
             foreach (var mesh in blueHourCanopy) owner.Own(mesh);
-        boardRoot = root.transform;
+        var model = blueHourCanopy == null ? GroundFixtureModel.Shared : null;
+        var fixtures = model == null ? null : new[] {
+            new BowlMesh.Fixture(model.bank), new BowlMesh.Fixture(model.hanger), new BowlMesh.Fixture(model.lens, true)
+        };
+
+        // Keep only two sections in flight. All mesh reads, uploads and object
+        // creation stay on the main thread. Commit in the original compass order.
+#if !UNITY_STANDALONE
+        background = false;
+#endif
+        bool prepack = background && !blueHour && BowlMesh.CanPackSupporters;
+        Stand Create(int index) => new Stand(dims, index, seated, fixtures, prepack);
+        Task<Stand> Generate(int index)
+        {
+            var stand = Create(index);
+            return Task.Run(() =>
+            {
+                foreach (var _ in stand.Generate(null)) { }
+                return stand;
+            });
+        }
+        var pending = background && !blueHour ? new[] { Generate(0), Generate(1) } : null;
         for (int section = 0; section < 8; section++)
         {
             yield return null;
             var go = new GameObject(new[] {"North gallery","North-east curve","East end","South-east curve","South gallery","South-west curve","West end","North-west curve"}[section]);
             go.transform.SetParent(root.transform, false);
-            var builder = new Stand(dims, section, seated);
-            // Keep the loading UI responsive even on the two long stands.
-            // Yield between bays, then between crowd mesh uploads.
+            Stand builder;
             var budget = System.Diagnostics.Stopwatch.StartNew();
-            foreach (var _ in builder.Generate(blueHourCanopy))
+            if (pending != null)
             {
-                if (budget.ElapsedMilliseconds < 8) continue;
-                yield return null;
+                int slot = section % pending.Length;
+                while (!pending[slot].IsCompleted) yield return null;
+                builder = pending[slot].GetAwaiter().GetResult();
+                int next = section + pending.Length;
+                pending[slot] = next < 8 ? Generate(next) : null;
                 budget.Restart();
+            }
+            else
+            {
+                builder = Create(section);
+                foreach (var _ in builder.Generate(blueHourCanopy))
+                {
+                    if (budget.ElapsedMilliseconds < 8) continue;
+                    yield return null;
+                    budget.Restart();
+                }
+            }
+            foreach (var entry in builder.modules)
+            {
+                var module = entry;
+                module.root = root.transform;
+                BoardModules.Add(module);
             }
             builder.stone.Finish(go.transform, "Terraces and cantilever", concrete, owner).receiveShadows = true;
             foreach (var _ in builder.BuildCrowd(go.transform, supporters, owner))
@@ -266,7 +308,6 @@ public static class StadiumBowl
             if (args[i] == "-vexusStandBandRow" && int.TryParse(args[i + 1], out var n)) return Mathf.Max(0, n);
         return 4;
     }
-    static Transform boardRoot;
 
     static Material Display(string name,Texture2D texture,float brightness,float pitch)
     {
@@ -342,6 +383,9 @@ public static class StadiumBowl
         public readonly BowlMesh stone = new BowlMesh(), lights = new BowlMesh(), boards = new BowlMesh();
         public readonly BowlMesh entry = new BowlMesh(), entryLights = new BowlMesh();
         BowlMesh crowd = new BowlMesh(true), distant = new BowlMesh(true);
+        public readonly List<BoardModule> modules = new();
+        readonly BowlMesh.Fixture[] fixtures;
+        readonly bool hasPortraits, packCrowd;
         readonly Material seatedMaterial;
         BowlMesh seated = new BowlMesh(true), seatedFar = new BowlMesh(true), portraits = new BowlMesh(true);
         readonly List<(BowlMesh near, BowlMesh far, BowlMesh seated, BowlMesh seatedFar, BowlMesh portraits)> chunks = new();
@@ -354,8 +398,11 @@ public static class StadiumBowl
         readonly System.Random rng;
         static readonly Vector3 up = Vector3.up;
 
-        public Stand(Layout layout, int section, Material seatedMaterial)
+        public Stand(Layout layout, int section, Material seatedMaterial, BowlMesh.Fixture[] fixtures, bool packCrowd)
         {
+            this.packCrowd = packCrowd;
+            this.fixtures = fixtures;
+            hasPortraits = seatedMaterial != null;
             this.seatedMaterial = seatedMaterial;
             this.layout = layout;
             this.section = section;
@@ -440,6 +487,14 @@ public static class StadiumBowl
 
         void FinishCrowdChunk()
         {
+            if (packCrowd)
+            {
+                crowd.PackSupporters();
+                distant.PackSupporters();
+                seated.PackSupporters();
+                seatedFar.PackSupporters();
+                portraits.PackSupporters();
+            }
             chunks.Add((crowd,distant,seated,seatedFar,portraits));
             seated = new BowlMesh(true);
             seatedFar = new BowlMesh(true);
@@ -600,8 +655,8 @@ public static class StadiumBowl
             Band(stone,a,b,-3.623f,.067f,-3.163f,.917f,Cabinet);
             // (each module kept for the ads' screen-time measurement, kam, 2026-12-09: "how many ad
             // spots we do have in stadium viewer that are in the camera view")
-            BoardModules.Add(new BoardModule {
-                root = boardRoot, section = section, band = id, left = left, right = right,
+            modules.Add(new BoardModule {
+                section = section, band = id, left = left, right = right,
                 a = At(a+margin,-3.614f,.126f), b = At(b-margin,-3.614f,.126f),
                 c = At(b-margin,-3.185f,.894f), d = At(a+margin,-3.185f,.894f) });
             boards.Face(At(a+margin,-3.614f,.126f),At(b-margin,-3.614f,.126f),
@@ -641,7 +696,7 @@ public static class StadiumBowl
                     // "Pitch board's height, top half")
                     Vector3 A = At(p1+margin,face-.03f,y0+Layout.BandRise-LedHeight), Bq = At(q1-margin,face-.03f,y0+Layout.BandRise-LedHeight);
                     Vector3 C = At(q1-margin,face-.03f,y0+Layout.BandRise), D = At(p1+margin,face-.03f,y0+Layout.BandRise);
-                    BoardModules.Add(new BoardModule { root = boardRoot, section = section, band = id, left = l, right = r, stand = true, a = A, b = Bq, c = C, d = D });
+                    modules.Add(new BoardModule { section = section, band = id, left = l, right = r, stand = true, a = A, b = Bq, c = C, d = D });
                     boards.Face(A,Bq,C,D,-n,new Vector2(l,lo),new Vector2(r,lo),new Vector2(r,hi),new Vector2(l,hi));
                 }
                 if (portal && gapRight > p && gapLeft < q)
@@ -941,7 +996,7 @@ public static class StadiumBowl
             float standingCluster = .07f * Mathf.Sin(bay*1.5f + row*.21f + section*3.6f);
             bool standing = v > (singing ? .62f + standingCluster : .89f + standingCluster*.55f);
             bool clapping = v > .43f && v < (singing ? .64f : .53f);
-            bool usePortrait = seatedMaterial && !standing && !clapping;
+            bool usePortrait = hasPortraits && !standing && !clapping;
             var regular = crowd;
             var regularFar = distant;
             if (usePortrait)
@@ -1431,7 +1486,7 @@ public static class StadiumBowl
                 float margin = Mathf.Min((q-p)*.10f,.004f / layout.Length(section,d));
                 Vector3 A = At(p+margin,d+.07f,foot), Bq = At(q-margin,d+.07f,foot);
                 Vector3 C = At(q-margin,d+.07f,top), D = At(p+margin,d+.07f,top);
-                BoardModules.Add(new BoardModule { root = boardRoot, section = section, band = id, left = l, right = r, stand = true, vip = true, a = A, b = Bq, c = C, d = D });
+                modules.Add(new BoardModule { section = section, band = id, left = l, right = r, stand = true, vip = true, a = A, b = Bq, c = C, d = D });
                 boards.Face(A,Bq,C,D,-n,new Vector2(l,lo),new Vector2(r,lo),new Vector2(r,hi),new Vector2(l,hi));
             }
         }
@@ -1668,13 +1723,12 @@ public static class StadiumBowl
                 lampHalo.Face(center-hl-hv,center+hl-hv,center+hl+hv,center-hl+hv,facing,
                     Vector2.zero,Vector2.right,Vector2.one,Vector2.up);
                 int lampTint=(section+bay)%3 == 0 ? 29 : 30;
-                var authored=GroundFixtureModel.Shared;
-                if (authored!=null)
+                if (fixtures!=null)
                 {
                     var mount=Matrix4x4.TRS(center-facing*.18f,Quaternion.LookRotation(facing,rise),Vector3.one);
-                    roof.AppendFixture(authored.bank,mount,5);
-                    roof.AppendFixture(authored.hanger,mount,6);
-                    roofLights.AppendFixture(authored.lens,mount,lampTint,true);
+                    roof.AppendFixture(fixtures[0],mount,5);
+                    roof.AppendFixture(fixtures[1],mount,6);
+                    roofLights.AppendFixture(fixtures[2],mount,lampTint);
                 }
                 else
                 {

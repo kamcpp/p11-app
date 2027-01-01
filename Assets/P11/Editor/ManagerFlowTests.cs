@@ -174,6 +174,92 @@ public class ManagerFlowTests
     }
 
     [UnityTest]
+    public IEnumerator PlayerInstructionsOpenBelowAgeAndSaveMultipleSituationsForThisPlayer()
+    {
+        const string read = "GET /teams/t/texts", write = "PUT /players/9/text";
+        offline.Replies[read] = "{'8':'Stay wide','9':'Press high.'}";
+        app.Open("/players/9");
+        yield return Until(() => Find("Player instructions") != null);
+        var open = Find("Player instructions");
+        var identity = root.Q(className: "profile-identity");
+        Assert.AreSame(identity, open.parent);
+        Assert.AreEqual(identity.IndexOf(identity.Q(className: "profile-age")) + 1, identity.IndexOf(open));
+        Assert.IsNull(root.Q<TextField>("player-text"));
+        Assert.IsFalse(offline.Calls.Contains(read));
+        Press(open);
+        yield return Until(() => root.Q<TextField>("player-text") != null);
+        var dialog = AppDialog.Top;
+        var field = dialog.Q<TextField>("player-text");
+        Assert.AreEqual("Press high.", field.value);
+        Assert.IsFalse(Find("Save", dialog).enabledSelf);
+        Assert.IsFalse(dialog.Query<TextElement>().ToList().Any(e => e.text?.Contains("Jev") == true));
+        Press(Find("On the ball", dialog));
+        Assert.AreEqual("Press high.\nOn the ball, ", field.value);
+        field.value += "play short.";
+        Press(Find("Off the ball", dialog));
+        field.value += "run behind.";
+        var draft = field.value;
+        Assert.AreEqual("Press high.\nOn the ball, play short.\nOff the ball, run behind.", draft);
+        Assert.AreEqual($"{draft.Length} / 200", dialog.Q<Label>(className: "instruction-count").text);
+        offline.Fail.Add(write);
+        Press(Find("Save", dialog));
+        yield return Until(() => !string.IsNullOrEmpty(dialog.Q<Label>(className: "input-error").text));
+        Assert.AreSame(dialog, AppDialog.Top);
+        Assert.AreEqual(draft, field.value);
+        offline.Fail.Remove(write);
+        Press(Find("Save", dialog));
+        yield return Until(() => AppDialog.Top == null);
+        Assert.AreEqual(draft, (string)Newtonsoft.Json.Linq.JObject.Parse(offline.Bodies[write])["text"]);
+        Assert.AreSame(open, root.focusController.focusedElement);
+    }
+
+    [UnityTest]
+    public IEnumerator GoalkeeperInstructionsRetryCancelAndRemoveWithoutOverwritingAnUnreadDraft()
+    {
+        const string read = "GET /teams/t/texts", write = "PUT /players/9/text";
+        offline.Replies["GET /players/9"] = offline.Replies["GET /players/9"].Replace("striker", "goalkeeper");
+        offline.Fail.Add(read);
+        app.Open("/players/9");
+        yield return Until(() => Find("Player instructions") != null);
+        Press(Find("Player instructions"));
+        yield return Until(() => Find("Retry") != null);
+        Assert.IsNull(Find("Save", AppDialog.Top));
+        Assert.IsNull(root.Q<TextField>("player-text"));
+        offline.Fail.Remove(read);
+        offline.Replies[read] = "{'9':'Stay back.'}";
+        Press(Find("Retry"));
+        yield return Until(() => Find("On crosses") != null);
+        var field = root.Q<TextField>("player-text");
+        field.value = new string('x', 199);
+        Assert.IsFalse(Find("On crosses").enabledSelf);
+        Press(Find("Cancel", AppDialog.Top));
+        Assert.IsFalse(offline.Calls.Contains(write));
+        Press(Find("Player instructions"));
+        yield return Until(() => Find("On goal kicks") != null);
+        field = root.Q<TextField>("player-text");
+        Assert.AreEqual("Stay back.", field.value);
+        field.value = "";
+        Press(Find("Save", AppDialog.Top));
+        yield return Until(() => AppDialog.Top == null);
+        Assert.AreEqual("", (string)Newtonsoft.Json.Linq.JObject.Parse(offline.Bodies[write])["text"]);
+    }
+
+    [UnityTest]
+    public IEnumerator PlayerInstructionsArePrivateToEligibleSquadMembers()
+    {
+        offline.Replies["GET /clubs/c"] = "{'id':'c','mine':false}";
+        app.Open("/players/9");
+        yield return Until(() => root.Q(className: "profile-age") != null);
+        Assert.IsNull(Find("Player instructions"));
+        offline.Replies["GET /clubs/c"] = "{'id':'c','mine':true}";
+        offline.Replies["GET /players/9"] = "{'id':'9','team_id':'t','club_id':'c','on_loan_to':'another','role_id':'striker'}";
+        root.Q<PlayerPage>().Reload();
+        yield return Until(() => Find("Release") != null);
+        Assert.IsNull(Find("Player instructions"));
+        Assert.IsFalse(offline.Calls.Contains("GET /teams/t/texts"));
+    }
+
+    [UnityTest]
     public IEnumerator ReleaseConfirmsThePlayerAndReturnsToTheRosterOnce()
     {
         app.Open("/players/9");

@@ -121,7 +121,14 @@ public sealed partial class FootballerVisual
         arm.end.rotation=Quaternion.FromToRotation(axis,axis+outward*(turn/.14f))*rotation;
     }
 
-    void BuildSerrano(PlayerStudio s,bool seated=false,bool coach=false)
+    void BuildSerrano(PlayerStudio s, bool seated = false)
+    {
+        foreach (var part in SerranoParts(s, seated, false)) { }
+    }
+
+    // The daylight managers use the same detailed rig. Let match entry yield
+    // between face, clothing, limb and mesh work without changing their order.
+    IEnumerable<object> SerranoParts(PlayerStudio s, bool seated, bool coach)
     {
         neck=Joint(chest,"Neck",new Vector3(0,.505f*s.torso,0));
         head=Joint(neck,"Head",new Vector3(0,.004f,.016f));
@@ -135,7 +142,9 @@ public sealed partial class FootballerVisual
         handMotion=new SerranoHand[2];
         var model=new SerranoMesh(s,transform,hips,chest,head,coach);
         model.Face();
+        yield return null;
         model.Trunk();
+        yield return null;
         for(int i=0;i<2;i++)
         {
             int side=i*2-1;
@@ -150,6 +159,7 @@ public sealed partial class FootballerVisual
             model.Leg(side,leg.upper,leg.lower,leg.end);
             handMotion[i]=new SerranoHand(arm.end,side);
             model.Arm(side,arm.upper,arm.lower,arm.end,handMotion[i].joints);
+            yield return null;
         }
         headContactSamples=model.headSamples.ToArray();
         chestContactSamples=model.chestSamples.ToArray();
@@ -163,12 +173,12 @@ public sealed partial class FootballerVisual
         exertionLidFraction=SerranoMesh.Squint;
         eyeBlink=geometry.GetBlendShapeIndex(AthleteMesh.BlinkShape);
         exertion=geometry.GetBlendShapeIndex(AthleteMesh.ExertionShape);
-        if(coach) return;
+        if(coach) yield break;
         if(seated)
         {
             for(int i=0;i<2;i++)
                 skinRenderer.SetBlendShapeWeight(geometry.GetBlendShapeIndex(SerranoMesh.ShortsPoseName(i,true)),100);
-            return;
+            yield break;
         }
         shortsMotion=new[]{new ShortsMotion(geometry,0,s.shorts),new ShortsMotion(geometry,1,s.shorts)};
         shortsPoses=new int[4];
@@ -193,6 +203,7 @@ internal sealed partial class SerranoMesh
     readonly List<int> indices=new();
     internal readonly List<Vector3> headSamples=new(),chestSamples=new();
     static Material material;
+    internal static void ReleaseMaterial() => material = null;
     const int Skin=1,Neck=2,Top=3,Hair=4,Rib=5,Short=6,Sock=7,Shoe=8,FaceSkin=9,Eye=11,Ear=12,
               Sole=14,Orange=15,Sleeve=16,Lace=17,MouthLining=18,LidMargin=19,Digit=20,ArmSkin=21;
     internal const float Squint=PlayerStudio.SerranoSquint;
@@ -282,7 +293,7 @@ internal sealed partial class SerranoMesh
         mesh.normals=normals;
     }
 
-    internal Mesh Install(SkinnedMeshRenderer skin,bool seated=false)
+    internal static void PrepareMaterial()
     {
         if(!material)
         {
@@ -292,7 +303,15 @@ internal sealed partial class SerranoMesh
             foreach(string atlas in new[]{"Sheet","Skull","Kit","Jersey","Dermis","Arm","LowerKit"})
                 material.SetTexture("_"+atlas,Resources.Load<Texture2D>("Serrano"+atlas));
         }
-        var mesh=new Mesh{name=s.generatedNumber==0?"Ivo Serrano • independent match mesh":"Atlas generated "+s.generatedNumber,indexFormat=IndexFormat.UInt32};
+    }
+
+    internal Mesh Install(SkinnedMeshRenderer skin,bool seated=false)
+    {
+        PrepareMaterial();
+        var mesh = new Mesh {
+            name = s.generatedNumber == 0 ? "Ivo Serrano • independent match mesh" : "Atlas generated " + s.generatedNumber,
+            indexFormat = pos.Count > ushort.MaxValue ? IndexFormat.UInt32 : IndexFormat.UInt16
+        };
         mesh.SetVertices(pos); mesh.SetUVs(0,surface); mesh.SetTriangles(indices,0);
         mesh.boneWeights=weights.ToArray();
         mesh.bindposes=bones.ConvertAll(b=>b.worldToLocalMatrix*root.localToWorldMatrix).ToArray();

@@ -252,46 +252,86 @@ public sealed class PlayerTagsOverlay : MonoBehaviour
 
     void OnDisable() => PlayerTagsLayer.Shown?.Empty();
 
+    // Cache by roster slot, not by player ID. Substitutions and setting changes replace
+    // the text in place, while positions, speech and action words stay live every frame.
+    internal struct TagText
+    {
+        (string side, int number, string name, string kind) identity;
+        (bool numbers, bool names, bool captain, bool caution, bool bot) options;
+        string label, hover, over;
+
+        void Identify(string side, int number, string name, string kind)
+        {
+            var next = (side, number, name, kind);
+            if (label != null && identity == next) return;
+            identity = next;
+            label = ViewerLabels.PlayerLabel(side, number);
+            hover = ViewerLabels.HoverText(name, label, kind);
+            over = null;
+        }
+
+        public (string over, string hover) Player(in MatchFeed.PlayerPose p, bool numbers, bool names)
+        {
+            Identify(p.side, p.number, p.displayName, "player");
+            var flags = (numbers, names, p.captain, p.cautioned, p.bot);
+            if (over == null || options != flags)
+            {
+                options = flags;
+                over = ViewerLabels.Marked(ViewerLabels.OverHead(label, p.displayName, numbers, names),
+                    p.captain, p.cautioned, p.bot);
+            }
+            return (over, hover);
+        }
+
+        public string Figure(in MatchFeed.FigurePose figure)
+        {
+            Identify(null, 0, figure.displayName, figure.kind);
+            return hover;
+        }
+    }
+
+    TagText[] text = Array.Empty<TagText>();
+
     /// <summary>Each player's and official's line on the screen (feet to head, GUI pixels), its
     /// label's place and its words; those behind the camera left out.</summary>
     void Collect(Camera cam, MatchFeed.Frame f, FootballerVisual[] shown)
     {
         bodies.Clear();
         tags.Clear();
+        int count = f.players.Length + (f.figures?.Length ?? 0);
+        if (text.Length < count) Array.Resize(ref text, count);
+        var screen = new Vector2(Screen.width, Screen.height);
+        float hudScale = BarStack.Scale(Screen.safeArea);
         for (int i = 0; i < f.players.Length; i++)
         {
-            var p = f.players[i];
+            ref readonly var p = ref f.players[i];
             var body = shown != null && i < shown.Length && shown[i] != null ? shown[i].transform : null;
             Vector3 feet = body != null ? body.position : p.position;
             float tall = body != null ? body.localScale.y : 1f;
-            string label = ViewerLabels.PlayerLabel(p.side, p.number);
-            // (what stands over its head: its side and number in a drill or when the page shows numbers, its
-            // name when the page shows names; nothing otherwise)
-            string over = ViewerLabels.Marked(ViewerLabels.OverHead(label, p.displayName, ViewerContext.Labels || ViewerContext.Numbers,
-                ViewerContext.Names), p.captain, p.cautioned, p.bot);
-            Add(cam, feet, tall, over, ViewerLabels.HoverText(p.displayName, label, "player"), p.saying, bars?.Invoke(i, false) ?? 0,
-                p.tag);
+            var words = text[i].Player(p, ViewerContext.Labels || ViewerContext.Numbers, ViewerContext.Names);
+            Add(cam, screen, hudScale, feet, tall, words.over, words.hover, p.saying, bars?.Invoke(i, false) ?? 0, p.tag);
         }
         if (f.figures != null)
             for (int i = 0; i < f.figures.Length; i++)
             {
-                var figure = f.figures[i];
-                Add(cam, figure.position, 1f, "", ViewerLabels.HoverText(figure.displayName, "", figure.kind), figure.saying,
-                    bars?.Invoke(i, true) ?? 0);
+                ref readonly var figure = ref f.figures[i];
+                string hover = text[f.players.Length + i].Figure(figure);
+                Add(cam, screen, hudScale, figure.position, 1f, "", hover, figure.saying, bars?.Invoke(i, true) ?? 0);
             }
     }
 
-    void Add(Camera cam, Vector3 feet, float tall, string label, string hover, string saying, int barsShown, string word = null)
+    void Add(Camera cam, Vector2 screen, float hudScale, Vector3 feet, float tall, string label, string hover,
+        string saying, int barsShown, string word = null)
     {
         var foot = cam.WorldToViewportPoint(feet);
         var head = cam.WorldToViewportPoint(feet + Vector3.up * BodyHeight * tall);
-        var top = cam.WorldToViewportPoint(feet + Vector3.up * LabelHeight * tall);
         if (foot.z <= 0f || head.z <= 0f) return;
-        Vector2 Gui(Vector3 v) => new Vector2(v.x * Screen.width, (1f - v.y) * Screen.height);
+        Vector2 Gui(Vector3 v) => new Vector2(v.x * screen.x, (1f - v.y) * screen.y);
         Vector2 footAt = Gui(foot), headAt = Gui(head);
         bodies.Add((footAt.x, footAt.y, headAt.x, headAt.y));
-        var mark = Gui(top);
-        float s = BarStack.Final(BarStack.Scale(Screen.safeArea), BarStack.Size(cam, feet + Vector3.up * LabelHeight * tall));
+        var top = feet + Vector3.up * LabelHeight * tall;
+        var mark = Gui(cam.WorldToViewportPoint(top));
+        float s = BarStack.Final(hudScale, BarStack.Size(cam, top));
         tags.Add((label, hover, mark, saying, BarStack.Top(mark.y, barsShown, s), word));
     }
 }

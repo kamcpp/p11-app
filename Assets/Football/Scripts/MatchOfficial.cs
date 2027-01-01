@@ -1,3 +1,6 @@
+using System;
+using System.Buffers.Binary;
+using System.Runtime.InteropServices;
 using System.IO;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -19,7 +22,8 @@ public sealed partial class FootballerVisual
         string path = "Officials/" + role;
         var asset = Resources.Load<TextAsset>(path);
         if (!asset) throw new FileNotFoundException("Missing match official " + path);
-        using var reader = new BinaryReader(new MemoryStream(asset.bytes, false));
+        byte[] meshData = OfficialData(asset);
+        using var reader = new BinaryReader(new MemoryStream(meshData, false));
         if (reader.ReadUInt32() != 0x31464552) throw new InvalidDataException(path + " expected REF1");
         int count = reader.ReadInt32(), indices = reader.ReadInt32();
         scale = reader.ReadSingle();
@@ -53,7 +57,7 @@ public sealed partial class FootballerVisual
         var bind = new Matrix4x4[bones.Length];
         for (int i = 0; i < bones.Length; ++i)
             bind[i] = bones[i].worldToLocalMatrix * transform.localToWorldMatrix;
-        geometry = ReadOfficial(reader, count, indices, bind, role);
+        geometry = ReadOfficial(meshData.AsSpan(28), count, indices, bind, role);
         skinRenderer = gameObject.AddComponent<SkinnedMeshRenderer>();
         skinRenderer.sharedMesh = geometry;
         skinRenderer.bones = bones;
@@ -74,13 +78,49 @@ public sealed partial class FootballerVisual
         jerseyTrail = eyeBlink = bootFlex[0] = bootFlex[1] = -1;
     }
 
-    // Packed vertex layout from unity/Art/export_officials.py. Each part uses
-    // at most two joints and two registered texture projections per vertex.
-    static Mesh ReadOfficial(BinaryReader data, int count, int indices, Matrix4x4[] bind, OfficialRole role)
+    // REF2 stores the same REF1 vertices in byte planes and consecutive index
+    // deltas. Restore directly into the single buffer used by the mesh reader.
+    internal static byte[] OfficialData(TextAsset asset)
     {
-        if (count < 1 || indices < 3 || indices%3 != 0 ||
-            data.BaseStream.Length - data.BaseStream.Position != count*36L + indices*4L)
+        var source = asset.GetData<byte>().AsReadOnlySpan();
+        if (BinaryPrimitives.ReadUInt32LittleEndian(source) != 0x32464552) return asset.bytes;
+        int count = BinaryPrimitives.ReadInt32LittleEndian(source.Slice(4));
+        int indices = BinaryPrimitives.ReadInt32LittleEndian(source.Slice(8));
+        if (count < 1 || indices < 3 || indices % 3 != 0 || source.Length != 28 + count*36L + indices*4L)
+            throw new InvalidDataException("Invalid packed match official.");
+
+        var data = new byte[source.Length];
+        source.Slice(0, 28).CopyTo(data);
+        data[3] = (byte)'1';
+        MeshBytePlanes.Unpack(source.Slice(28, count * 36), data.AsSpan(28, count * 36), 36);
+        int start = 28 + count * 36;
+        var deltas = MemoryMarshal.Cast<byte, int>(source.Slice(start));
+        var triangles = MemoryMarshal.Cast<byte, int>(data.AsSpan(start));
+        int index = 0;
+        for (int i = 0; i < indices; i++) triangles[i] = index += deltas[i];
+        return data;
+    }
+
+    // Packed vertex layout from unity/Art/export_officials.py.
+    [StructLayout(LayoutKind.Sequential, Pack = 1)]
+    readonly struct OfficialVertex
+    {
+        public readonly Vector3 position;
+        public readonly sbyte nx, ny, nz;
+        public readonly byte region;
+        public readonly Color32 color;
+        public readonly ushort u, v, s, t;
+        public readonly byte controlX, controlY;
+        readonly ushort reserved;
+        public readonly byte first, second, weight;
+        readonly byte padding;
+    }
+
+    static Mesh ReadOfficial(ReadOnlySpan<byte> data, int count, int indices, Matrix4x4[] bind, OfficialRole role)
+    {
+        if (count < 1 || indices < 3 || indices%3 != 0 || data.Length != count*36L + indices*4L)
             throw new InvalidDataException("Invalid match official mesh " + role);
+        var vertices = MemoryMarshal.Cast<byte, OfficialVertex>(data.Slice(0, count * 36));
         var positions = new Vector3[count];
         var normals = new Vector3[count];
         var colors = new Color32[count];
@@ -89,24 +129,21 @@ public sealed partial class FootballerVisual
         var weights = new BoneWeight[count];
         for (int i = 0; i < count; ++i)
         {
-            positions[i] = new Vector3(data.ReadSingle(), data.ReadSingle(), data.ReadSingle());
-            normals[i] = new Vector3(data.ReadSByte(), data.ReadSByte(), data.ReadSByte()).normalized;
-            byte region = data.ReadByte();
-            colors[i] = new Color32(data.ReadByte(), data.ReadByte(), data.ReadByte(), data.ReadByte());
-            uv[i] = new Vector4(data.ReadUInt16(), data.ReadUInt16(), data.ReadUInt16(), data.ReadUInt16())/65535f;
-            controls[i] = new Vector3(data.ReadByte()/255f, data.ReadByte()/255f, region);
-            data.ReadUInt16(); // Reserved material channels
-            int first = data.ReadByte(), second = data.ReadByte();
-            float t = data.ReadByte()/255f;
-            data.ReadByte();
+            ref readonly var vertex = ref vertices[i];
+            positions[i] = vertex.position;
+            normals[i] = new Vector3(vertex.nx, vertex.ny, vertex.nz).normalized;
+            colors[i] = vertex.color;
+            uv[i] = new Vector4(vertex.u, vertex.v, vertex.s, vertex.t)/65535f;
+            controls[i] = new Vector3(vertex.controlX/255f, vertex.controlY/255f, vertex.region);
+            int first = vertex.first, second = vertex.second;
+            float t = vertex.weight/255f;
             if (first >= bind.Length || second >= bind.Length) throw new InvalidDataException("Invalid official joint");
             weights[i] = new BoneWeight {
                 boneIndex0 = t > .5f ? second : first, boneIndex1 = t > .5f ? first : second,
                 weight0 = Mathf.Max(t, 1-t), weight1 = Mathf.Min(t, 1-t)
             };
         }
-        var triangles = new int[indices];
-        for (int i = 0; i < indices; ++i) triangles[i] = data.ReadInt32();
+        var triangles = MemoryMarshal.Cast<byte, int>(data.Slice(count * 36)).ToArray();
         var mesh = new Mesh {
             name = role + " referee • revised", indexFormat = IndexFormat.UInt32,
             vertices = positions, normals = normals, colors32 = colors,

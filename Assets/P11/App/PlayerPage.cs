@@ -83,6 +83,12 @@ public sealed class PlayerPage : VisualElement, IReloads
                 SportsUI.Metric("XP", $"{p.XpTotal:N0}"), fitness),
             Detail("Best role", SportsUI.Words(p.BestRoleId)),
             SportsUI.Group("profile-age", Detail("Age", Fmt.Years(p.Age ?? 0)), Detail("Height", $"{p.HeightCm} cm")));
+        if (d.club?.Mine == true && !string.IsNullOrEmpty(p.TeamId) && p.OnLoanTo == null)
+        {
+            var instructions = Kit.Button("Player instructions", () => PlayerTexts.Edit(api, p));
+            instructions.AddToClassList("profile-instructions");
+            identity.Add(instructions);
+        }
         if (p.OnLoanTo != null) identity.Add(Detail("On loan", $"to Club {Fmt.Short(p.OnLoanTo)}"));
 
         var axes = new List<(string, int, Color)>();
@@ -124,8 +130,6 @@ public sealed class PlayerPage : VisualElement, IReloads
         var description = SportsUI.Group("profile-description", appearance, features);
         description.RegisterCallback<GeometryChangedEvent>(e => description.EnableInClassList("split-description", e.newRect.width >= 530));
         page.Add(description);
-        if (d.club != null && d.club.Mine == true && p.TeamId != null && p.OnLoanTo == null)
-            page.Add(PlayerTexts.Permanent(api, p.Id, p.TeamId));
         if (d.club != null && d.club.Mine == true)
         {
             page.Add(Kit.Heading("Manage"));
