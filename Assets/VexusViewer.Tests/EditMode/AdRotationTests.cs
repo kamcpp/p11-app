@@ -89,5 +89,23 @@ namespace Vexus.Viewer.Tests
             Assert.AreEqual(bands[1].Entry, bands[2].Entry);
             Assert.AreNotEqual(bands[2].Entry, bands[3].Entry);
         }
+
+        [Test]
+        public void reused_bands_clear_old_transitions_on_seek_and_catalog_change()
+        {
+            var slots = new AdRotation.Slot[8];
+            int[] pace = { 10000, 15000 };
+            int[] spans = { 1, 3, 2 };
+            AdRotation.FillBands(slots, 2, 2, 3, 10500, pace, 1000, spans: spans);
+            CollectionAssert.AreEqual(new[] { 1, 1, 1, 2, 2, 2, 0, 1 }, slots.Select(s => s.Entry));
+            CollectionAssert.AreEqual(new[] { 0, -1, -1, 1, -1, -1, -1, -1 }, slots.Select(s => s.Previous));
+            CollectionAssert.AreEqual(new[] { .5f, 1f, 1f, .5f, 1f, 1f, 1f, 1f }, slots.Select(s => s.Blend));
+
+            AdRotation.FillBands(slots, 2, 2, 4, 0, pace, 1000, spans: spans);
+            CollectionAssert.AreEqual(new[] { 0, 0, 0, 1, 2, 2, 2, 3 }, slots.Select(s => s.Entry));
+            Assert.IsTrue(slots.All(s => s.Previous == -1 && s.Blend == 1f && s.Slide == 0));
+            AdRotation.FillBands(slots, 2, 2, 0, 0, pace, 1000);
+            CollectionAssert.AreEqual(new AdRotation.Slot[8], slots);
+        }
     }
 }

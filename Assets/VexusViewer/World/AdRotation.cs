@@ -24,34 +24,42 @@ namespace Vexus.Viewer.World
         public static Slot[] Runs(int spots, int[] spans, int start, long simMs, int rotateMs, int fadeMs)
         {
             var result = new Slot[spots];
-            int entries = spans == null ? 0 : spans.Length;
-            if (spots == 0 || entries == 0 || rotateMs <= 0) return result;
+            FillRuns(result, spans?.Length ?? 0, spans, start, simMs, rotateMs, fadeMs);
+            return result;
+        }
+
+        static int Spots(int[] spans, int entry) => spans == null ? DefaultSpots : System.Math.Max(1, spans[entry]);
+
+        static void FillRuns(System.Span<Slot> result, int entries, int[] spans, int start, long simMs, int rotateMs, int fadeMs)
+        {
+            if (entries == 0 || rotateMs <= 0)
+            {
+                result.Clear();
+                return;
+            }
             long step = simMs / rotateMs;
             long into = simMs - step * rotateMs;
             float blend = step == 0 || fadeMs <= 0 || into >= fadeMs ? 1f : (float)into / fadeMs;
-            int[] Layout(long s)
+            // Walk the two layouts in parallel. Each entry can cover a different number of slots.
+            int now = (int)((start + step) % entries);
+            int before = (now + entries - 1) % entries;
+            int nextChange = 0, previousChange = 0;
+            bool fading = step > 0 && blend < 1f;
+            for (int i = 0; i < result.Length; i++)
             {
-                var shown = new int[spots];
-                int e = (int)((start + s) % entries), at = 0;
-                while (at < spots)
+                if (i == nextChange)
                 {
-                    int span = System.Math.Max(1, spans[e]);
-                    for (int k = 0; k < span && at < spots; k++) shown[at++] = e;
-                    e = (e + 1) % entries;
+                    if (i > 0) now = (now + 1) % entries;
+                    nextChange += Spots(spans, now);
                 }
-                return shown;
-            }
-            var now = Layout(step);
-            var before = step > 0 && blend < 1f ? Layout(step - 1) : null;
-            for (int i = 0; i < spots; i++)
-                result[i] = new Slot
+                if (fading && i == previousChange)
                 {
-                    Entry = now[i],
-                    Previous = before != null && before[i] != now[i] ? before[i] : -1,
-                    Blend = before != null && before[i] != now[i] ? blend : 1f,
-                    Slide = 0,
-                };
-            return result;
+                    if (i > 0) before = (before + 1) % entries;
+                    previousChange += Spots(spans, before);
+                }
+                bool changed = fading && before != now;
+                result[i] = new Slot { Entry = now, Previous = changed ? before : -1, Blend = changed ? blend : 1f };
+            }
         }
 
         /// <summary>One slot: the entry shown, the one before while it changes (-1 none), how far the
@@ -136,23 +144,25 @@ namespace Vexus.Viewer.World
         public static Slot[] Bands(int strips, int stripSize, int entries, long simMs, int[] rotateMs, int fadeMs,
             long stagger = 2300, int[] spans = null)
         {
+            var all = new Slot[rotateMs.Length * strips * stripSize];
+            FillBands(all, strips, stripSize, entries, simMs, rotateMs, fadeMs, stagger, spans);
+            return all;
+        }
+
+        /// <summary>Write a complete rotation into the viewer's reusable slot buffer.</summary>
+        public static void FillBands(System.Span<Slot> all, int strips, int stripSize, int entries, long simMs,
+            int[] rotateMs, int fadeMs, long stagger = 2300, int[] spans = null)
+        {
             int perBand = strips * stripSize;
-            var all = new Slot[rotateMs.Length * perBand];
-            // (each ad over its adjacent spots, 3 when not named, since 2026-12-20; each band a set of ads further
-            // along: as many as fit a band)
-            if (spans == null || spans.Length != entries)
-            {
-                spans = new int[entries];
-                for (int e = 0; e < entries; e++) spans[e] = DefaultSpots;
-            }
+            if (all.Length != rotateMs.Length * perBand) throw new System.ArgumentException("Wrong number of slots", nameof(all));
+            if (spans?.Length != entries) spans = null;
+            int fit = 0;
+            for (int at = 0; entries > 0 && at < perBand; fit++) at += Spots(spans, fit % entries);
             for (int g = 0; g < rotateMs.Length; g++)
             {
-                int fit = 0;
-                for (int at = 0, e = 0; entries > 0 && at < perBand; e = (e + 1) % entries, fit++) at += System.Math.Max(1, spans[e]);
-                var band = Runs(perBand, spans, entries > 0 ? g * fit % entries : 0, simMs + g * stagger, rotateMs[g], fadeMs);
-                for (int i = 0; i < perBand; i++) all[g * perBand + i] = band[i];
+                int start = entries > 0 ? g * fit % entries : 0;
+                FillRuns(all.Slice(g * perBand, perBand), entries, spans, start, simMs + g * stagger, rotateMs[g], fadeMs);
             }
-            return all;
         }
 
         /// <summary>The entries the boards show, the house's lines a third of them (kam: "PROMPT 11,

@@ -103,6 +103,32 @@ public class StadiumFlowTests
     }
 
     [UnityTest]
+    public IEnumerator HiddenStadiumWaitsForShadersBeforeCapturingTheGround()
+    {
+        var ground = new GameObject("Preparing stadium");
+        var shaders = new TaskCompletionSource<bool>();
+        try
+        {
+            var director = ground.AddComponent<MatchDirector>();
+            director.enabled = false;
+            director.Prepare(shaders.Task);
+            yield return Until(() => ground.transform.Find("Match ball · 32 bonded panels") != null);
+            // Allow the remaining build steps to run with compilation pending.
+            for (int i = 0; i < 5; i++) yield return null;
+            Assert.IsFalse(director.Ready);
+            Assert.IsNull(director.BuildFailure);
+            shaders.SetResult(true);
+            yield return Until(() => director.Ready);
+            Assert.IsFalse(director.enabled);
+        }
+        finally
+        {
+            shaders.TrySetResult(true);
+            Object.Destroy(ground);
+        }
+    }
+
+    [UnityTest]
     public IEnumerator BootOpenPauseReturnDelayAndSignOut()
     {
         using var http = new HttpClient(new Offline());
@@ -140,8 +166,20 @@ public class StadiumFlowTests
             yield return Until(() => director.Ready && feed.Source?.Displayed != null && ViewerContext.BodiesStand);
             Assert.IsNull(feed.ClipSource);
             Debug.Log($"Offline match ready in {timer.ElapsedMilliseconds} ms. Unity allocated memory before entry {allocated} bytes, in match {UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong()} bytes.");
+            Material PlayerKit() => ground.transform.Find("Home 2").GetComponent<SkinnedMeshRenderer>().sharedMaterial;
+            var kitId = PlayerKit().GetEntityId();
+            var managers = Array.FindAll(ground.GetComponentsInChildren<SkinnedMeshRenderer>(),
+                renderer => renderer.name == "Touchline manager");
+            Assert.AreEqual(2, managers.Length, "Both managers must be ready with the daylight lineup.");
+            foreach (var manager in managers)
+            {
+                Assert.IsNotNull(manager.sharedMesh);
+                Assert.IsTrue(manager.sharedMesh.vertexCount > 0);
+                Assert.AreEqual(UnityEngine.Rendering.IndexFormat.UInt16, manager.sharedMesh.indexFormat);
+            }
             app.ReleaseHiddenStadium();
             yield return null;
+            Assert.AreEqual(kitId, PlayerKit().GetEntityId(), "Active match materials must remain loaded.");
             Assert.IsTrue(director != null, "A low memory warning must preserve an active match.");
             var replay = feed.Source;
             replay.Paused = true;
@@ -160,6 +198,8 @@ public class StadiumFlowTests
             yield return Until(() => ground == null);
             yield return Resources.UnloadUnusedAssets();
             Debug.Log($"Unity allocated memory after releasing the hidden stadium {UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong()} bytes.");
+            Assert.IsFalse(Array.Exists(Resources.FindObjectsOfTypeAll<Material>(), m => m.GetEntityId().Equals(kitId)),
+                "A released stadium must not retain the player kit.");
             match.State = "live";
             match.TeamId = "home";
             app.OpenMatch(match);
@@ -169,6 +209,8 @@ public class StadiumFlowTests
             feed = ground.GetComponent<MatchFeed>();
             yield return Until(() => feed.Source?.Displayed != null && ViewerContext.BodiesStand);
             var viewer = root.Q<ViewerOverlay>();
+            var newKit = PlayerKit();
+            Assert.IsTrue(newKit != null && newKit.shader != null, "The next match must restore its kit.");
             Assert.IsTrue(viewer.HasCommands);
             viewer.ToggleSettings("example");
             var toggle = viewer.Query<Toggle>().Where(t => t.text == "30 seconds behind").First();

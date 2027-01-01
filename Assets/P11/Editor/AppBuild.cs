@@ -22,14 +22,27 @@ public static class AppBuild
         PlayerSettings.resizableWindow = true;
         Splash();
         Icon();
-        var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+        var options = new BuildPlayerOptions
         {
             scenes = new[] { Scene },
             target = BuildTarget.StandaloneOSX,
             locationPathName = development ? "Builds/Debug/P11.app" : "Builds/Release/P11.app",
             // Lossless block compression preserves the authored stadium and face textures.
             options = development ? BuildOptions.Development : BuildOptions.CompressWithLz4HC,
-        });
+        };
+        var target = UnityEditor.Build.NamedBuildTarget.Standalone;
+        var previous = PlayerSettings.GetManagedStrippingLevel(target);
+        BuildReport report;
+        try
+        {
+            // Trim unused framework code while keeping the app and its reflected types.
+            if (!development) PlayerSettings.SetManagedStrippingLevel(target, ManagedStrippingLevel.Minimal);
+            report = BuildPipeline.BuildPlayer(options);
+        }
+        finally
+        {
+            if (!development) PlayerSettings.SetManagedStrippingLevel(target, previous);
+        }
         Debug.Log($"[p11] the macOS build: {report.summary.result}, {report.summary.totalSize / (1024 * 1024)} MB, {report.summary.totalErrors} errors");
         EditorApplication.Exit(report.summary.result == BuildResult.Succeeded ? 0 : 1);
     }

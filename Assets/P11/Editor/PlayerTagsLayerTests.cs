@@ -44,6 +44,37 @@ public class PlayerTagsLayerTests
         .Where(l => l.resolvedStyle.display == DisplayStyle.Flex && l.parent.resolvedStyle.display == DisplayStyle.Flex)
         .Select(l => l.text).ToArray();
 
+    [Test]
+    public void RosterSlotReusesTextUntilThePlayerOrTheirMarkersChange()
+    {
+        var text = new PlayerTagsOverlay.TagText();
+        var p = new MatchFeed.PlayerPose { side = "A", number = 7, displayName = "Harris" };
+        var first = text.Player(p, true, true);
+        Assert.AreEqual("A7 Harris", first.over);
+        Assert.AreEqual("Harris\nside A · number 7", first.hover);
+        p.saying = "Here!";
+        var next = text.Player(p, true, true);
+        Assert.AreSame(first.over, next.over);
+        Assert.AreSame(first.hover, next.hover);
+        Assert.AreEqual("Harris", text.Player(p, false, true).over);
+        Assert.AreEqual("A7", text.Player(p, true, false).over);
+        p.captain = true;
+        Assert.AreEqual("(C)", text.Player(p, false, false).over);
+        p.cautioned = true;
+        p.bot = true;
+        Assert.AreEqual("<color=#FF8FC8>A7</color> (C) <color=#FFD21F>▮</color>", text.Player(p, true, false).over);
+
+        p = new MatchFeed.PlayerPose { side = "B", number = 12, displayName = "Lee" };
+        var replacement = text.Player(p, true, true);
+        Assert.AreEqual("B12 Lee", replacement.over);
+        Assert.AreEqual("Lee\nside B · number 12", replacement.hover);
+        var official = new MatchFeed.FigurePose { kind = "referee", displayName = "Sam" };
+        Assert.AreEqual("Sam\nreferee", text.Figure(official));
+        official.kind = "coach";
+        Assert.AreEqual("Sam\ncoach", text.Figure(official));
+        Assert.AreEqual(replacement, text.Player(p, true, true));
+    }
+
     [UnityTest]
     public IEnumerator ALabelStandsOnItsPlaceAndGoesWhenItsPlayerDoes()
     {

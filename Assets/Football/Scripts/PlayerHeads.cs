@@ -1,27 +1,23 @@
+using System;
+using System.Buffers.Binary;
 using System.IO;
+using System.Runtime.InteropServices;
 using UnityEngine;
 
 internal static class PlayerHeads
 {
-    internal enum Material { Skin, Hair, Eyes, Brows, SculptedHair }
+    internal enum Material : byte { Skin, Hair, Eyes, Brows, SculptedHair }
 
+    // Versions 2 through 4 store 8 floats, a material byte and three signed blink offsets.
+    // Version 3 adds index deltas. Version 4 also groups vertex bytes in tiles.
+    [StructLayout(LayoutKind.Sequential, Pack = 1)]
     internal readonly struct Vertex
     {
-        public readonly Vector3 position, normal, blink;
+        public readonly Vector3 position, normal;
         public readonly Vector2 uv;
         public readonly Material material;
-
-        public Vertex(BinaryReader reader,bool expressions)
-        {
-            position = ReadVector(reader);
-            normal = ReadVector(reader);
-            uv = new Vector2(reader.ReadSingle(), reader.ReadSingle());
-            material = (Material)reader.ReadByte();
-            blink=expressions ? new Vector3(reader.ReadInt16(),reader.ReadInt16(),reader.ReadInt16())/32768f : Vector3.zero;
-        }
-
-        static Vector3 ReadVector(BinaryReader reader) =>
-            new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
+        readonly short dx, dy, dz;
+        public Vector3 blink => new Vector3(dx, dy, dz) / 32768f;
     }
 
     internal sealed class Head
@@ -30,20 +26,44 @@ internal static class PlayerHeads
         public readonly Vertex[] vertices;
         public readonly ushort[] triangles;
         public readonly bool hasBlink;
-        public readonly float scalpHeight;
+        public float scalpHeight { get; private set; }
 
-        public Head(BinaryReader reader,bool expressions)
+        public Head(ReadOnlySpan<byte> data, int version)
         {
-            hasBlink=expressions;
-            skin = new Color32(reader.ReadByte(), reader.ReadByte(), reader.ReadByte(), 255);
-            vertices = new Vertex[reader.ReadInt32()];
-            triangles = new ushort[reader.ReadInt32()];
-            for (int i = 0; i < vertices.Length; i++)
+            hasBlink = version >= 2;
+            skin = new Color32(data[0], data[1], data[2], 255);
+            int count = BinaryPrimitives.ReadInt32LittleEndian(data.Slice(3));
+            int indices = BinaryPrimitives.ReadInt32LittleEndian(data.Slice(7));
+            if (count < 0 || indices < 0 || 11L + count * (hasBlink ? 39L : 33L) + indices * 2L > data.Length)
+                throw new InvalidDataException("Invalid portrait mesh size.");
+            vertices = new Vertex[count];
+            triangles = new ushort[indices];
+        }
+
+        public int PayloadSize => checked(vertices.Length * (hasBlink ? 39 : 33) + triangles.Length * 2);
+
+        public void Decode(ReadOnlySpan<byte> data, int version)
+        {
+            int stride = hasBlink ? 39 : 33;
+            var packed = data.Slice(0, checked(vertices.Length * stride));
+            var output = MemoryMarshal.AsBytes(vertices.AsSpan());
+            if (version == 4) MeshBytePlanes.Unpack(packed, output, stride);
+            else if (hasBlink) packed.CopyTo(output);
+            else
             {
-                var vertex = vertices[i] = new Vertex(reader,expressions);
-                if (vertex.material == Material.Skin) scalpHeight = Mathf.Max(scalpHeight, vertex.position.y);
+                // Older sideline faces omit the blink offsets. Leave those bytes zero.
+                for (int i = 0; i < vertices.Length; i++)
+                    packed.Slice(i * stride, stride).CopyTo(output.Slice(i * 39, stride));
             }
-            for (int i = 0; i < triangles.Length; i++) triangles[i] = reader.ReadUInt16();
+            data.Slice(packed.Length, triangles.Length * 2).CopyTo(MemoryMarshal.AsBytes(triangles.AsSpan()));
+            if (version >= 3)
+                for (int j = 1; j < triangles.Length; j++)
+                    triangles[j] = unchecked((ushort)(triangles[j] + triangles[j - 1]));
+            float highest = 0;
+            for (int i = 0; i < vertices.Length; i++)
+                if (vertices[i].material == Material.Skin && vertices[i].position.y > highest)
+                    highest = vertices[i].position.y;
+            scalpHeight = highest;
         }
     }
 
@@ -72,16 +92,43 @@ internal static class PlayerHeads
     static Head[] Load(string resource)
     {
         var asset = Resources.Load<TextAsset>(resource);
-        if (!asset) return System.Array.Empty<Head>();
-        // The decoded heads are cached. Release the original native blob as
-        // soon as we have the managed copy (about 29 MiB for SquadHeads).
-        var bytes = asset.bytes;
-        if (Application.isPlaying) Resources.UnloadAsset(asset);
-        using var reader = new BinaryReader(new MemoryStream(bytes, false));
-        int version=reader.ReadInt32();
-        if (version!=1 && version!=2) throw new InvalidDataException("Unsupported footballer head format.");
-        var heads = new Head[reader.ReadInt32()];
-        for (int i = 0; i < heads.Length; i++) heads[i] = new Head(reader,version==2);
-        return heads;
+        if (!asset) return Array.Empty<Head>();
+        try
+        {
+            // Borrow the native bytes only during decoding, avoiding a second 29 MiB buffer.
+            var bytes = asset.GetData<byte>();
+            var data = bytes.AsReadOnlySpan();
+            int version = BinaryPrimitives.ReadInt32LittleEndian(data);
+            if (version < 1 || version > 4) throw new InvalidDataException("Unsupported footballer head format.");
+            int count = BinaryPrimitives.ReadInt32LittleEndian(data.Slice(4));
+            if (count < 0 || count > (data.Length - 8) / 11)
+                throw new InvalidDataException("Invalid portrait count.");
+            var heads = new Head[count];
+            // Allocate once on the main thread. Each worker fills a different
+            // head, and all finish before we return the native data to Unity.
+            var offsets = new int[heads.Length];
+            int offset = 8;
+            for (int i = 0; i < heads.Length; i++)
+            {
+                heads[i] = new Head(data.Slice(offset), version);
+                offsets[i] = offset + 11;
+                offset = checked(offsets[i] + heads[i].PayloadSize);
+            }
+            if (offset != data.Length) throw new InvalidDataException("Incorrect portrait data length.");
+#if UNITY_STANDALONE || UNITY_EDITOR
+            if (version == 4)
+            {
+                System.Threading.Tasks.Parallel.For(0, heads.Length, i =>
+                    heads[i].Decode(bytes.AsReadOnlySpan().Slice(offsets[i]), version));
+                return heads;
+            }
+#endif
+            for (int i = 0; i < heads.Length; i++) heads[i].Decode(data.Slice(offsets[i]), version);
+            return heads;
+        }
+        finally
+        {
+            if (Application.isPlaying) Resources.UnloadAsset(asset);
+        }
     }
 }

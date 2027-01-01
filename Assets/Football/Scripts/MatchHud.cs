@@ -114,6 +114,7 @@ internal sealed class MatchHud
         }
     }
 
+    internal void PreparePercentages() => paint.PreparePercentages();
     public void Dispose() => paint.Dispose();
 
     void StaminaBar(float cx, float bottom, float stamina, float scale)

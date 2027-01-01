@@ -54,5 +54,20 @@ namespace Vexus.Viewer.Tests
             var slots = AdCatalog.VideoSlots(onShow);
             CollectionAssert.AreEqual(new[] { true, true, false, true, true, true, false, true, false }, slots);
         }
+
+        [Test]
+        public void reused_video_slots_drop_old_clips_and_keep_repeated_spots_in_sync()
+        {
+            var a = new AdCreative { Video = "a" };
+            var b = new AdCreative { Video = "b" };
+            var slots = new bool[4];
+            var playing = new System.Collections.Generic.HashSet<string>();
+            AdCatalog.SelectVideos(new[] { a, b, a, a }, slots, playing, 1);
+            CollectionAssert.AreEqual(new[] { true, false, true, true }, slots);
+            CollectionAssert.AreEquivalent(new[] { "a" }, playing);
+            AdCatalog.SelectVideos(new[] { null, b, a, new AdCreative() }, slots, playing, 1);
+            CollectionAssert.AreEqual(new[] { false, true, false, false }, slots);
+            CollectionAssert.AreEquivalent(new[] { "b" }, playing);
+        }
     }
 }

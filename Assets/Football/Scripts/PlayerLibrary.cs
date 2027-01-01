@@ -17,6 +17,8 @@ public static class PlayerLibrary
     static Model[] library;
     static readonly Texture2D[] plates=new Texture2D[Count/4];
 
+    internal static void ReleasePortraits() => Array.Clear(plates, 0, plates.Length);
+
     internal static Model Get(int id)
     {
         if(id<1 || id>Count) throw new ArgumentOutOfRangeException(nameof(id));

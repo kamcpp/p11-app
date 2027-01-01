@@ -1,3 +1,4 @@
+using System.Threading.Tasks;
 using UnityEngine;
 
 /// <summary>Places the match feed in the stadium. Only the TypeScript engine decides play.</summary>
@@ -35,7 +36,7 @@ public sealed class MatchDirector : MonoBehaviour
     const int BuiltAFrame = 1;
     int built;
     FootballerVisual[] building;
-    AtlasMatchPlayer atlasModel, sprintSource;
+    AtlasMatchPlayer sprintRig, sprintSource;
     bool forceSerrano, forceLegacy, useStudio, previewSquads;
     PlayerStudio studio, generated;
     SquadRecipe squad, home, away;
@@ -129,19 +130,54 @@ public sealed class MatchDirector : MonoBehaviour
         var profile = custom ? studio.Profile() : fullMatch ? SquadProfiles.Find(club, p.number) : null;
         bool atlasKit = profile == null ? p.team == 0 : club == "Atlas FC";
         body.Initialize(i, atlasKit, p.keeper, p.number, false, profile);
-        if (!p.keeper && club == "Atlas FC" && atlasModel && (p.number == 8 || (!fullMatch && profile == null)))
+        if (!p.keeper && club == "Atlas FC" && (p.number == 8 || (!fullMatch && profile == null)))
         {
-            atlas[i] = Instantiate(atlasModel, actor.transform, false);
+            var prefab = Resources.Load<GameObject>("Atlas/Number 8");
+            if (!prefab || !prefab.TryGetComponent(out AtlasMatchPlayer model)) return body;
+            atlas[i] = Instantiate(model, actor.transform, false);
             atlas[i].Bind(body, p.number);
             if (!sprintSource) sprintSource = atlas[i];
         }
         return body;
     }
 
+#if UNITY_STANDALONE_OSX || UNITY_EDITOR
+    // Metal compiles the batched blend-shape compute kernels on first use.
+    // The graphics-state trace cannot warm them. A single actor was not enough
+    // to select the batched path in the macOS player.
+    const int WarmSkinBatch = 7;
+
+    internal static System.Collections.IEnumerator WarmSkin(FootballerVisual actor)
+    {
+        if (!actor.TryGetComponent<SkinnedMeshRenderer>(out var skin) ||
+            !skin.sharedMesh || skin.sharedMesh.blendShapeCount < 3) yield break;
+
+        // Exercise the common three-shape pose under the opaque loading page.
+        // Restore the exact weights before the lineup can be presented.
+        float a = skin.GetBlendShapeWeight(0);
+        float b = skin.GetBlendShapeWeight(1);
+        float c = skin.GetBlendShapeWeight(2);
+        try
+        {
+            for (int i = 0; i < 3; i++) skin.SetBlendShapeWeight(i, 1f);
+            yield return new WaitForEndOfFrame();
+        }
+        finally
+        {
+            if (skin)
+            {
+                skin.SetBlendShapeWeight(0, a);
+                skin.SetBlendShapeWeight(1, b);
+                skin.SetBlendShapeWeight(2, c);
+            }
+        }
+    }
+#endif
+
     /// <summary>A body's sprint and actions.</summary>
     void Dress(FootballerVisual body)
     {
-        body.UseMocapSprint(SquadSprintMotion.For(atlasModel, sprintSource));
+        body.UseMocapSprint(SquadSprintMotion.For(sprintRig, sprintSource));
         body.UseMatchActions(Resources.Load<MatchActionLibrary>("MatchActions"));
     }
 
@@ -391,19 +427,49 @@ public sealed class MatchDirector : MonoBehaviour
     // build automatically, while the app explicitly requests the first match.
     void Start() => Prepare();
 
+#if UNITY_STANDALONE && ENABLE_MONO && !UNITY_EDITOR
+    // Mono otherwise compiles the entire first pose on the frame the lineup
+    // appears. Resolve the managed entry points once while building the ground.
+    // The worker never invokes the methods or reads scene objects.
+    static Task poseWarmup;
+
+    static void WarmPoseCode()
+    {
+        const System.Reflection.BindingFlags methods = System.Reflection.BindingFlags.Public |
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance |
+            System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.DeclaredOnly;
+        try
+        {
+            foreach (var method in typeof(FootballerVisual).GetMethods(methods))
+                if (!method.ContainsGenericParameters && !method.IsAbstract)
+                    _ = method.MethodHandle.GetFunctionPointer();
+        }
+        catch (System.Exception error)
+        {
+            // The runtime can still compile on first use.
+            Debug.LogWarning($"[p11] Skipping pose warm-up: {error.Message}");
+        }
+    }
+#endif
+
     bool preparing;
     public System.Exception BuildFailure { get; private set; }
 
-    public void Prepare()
+    public void Prepare() => Prepare(Task.CompletedTask);
+
+    public void Prepare(Task shaderWarmup)
     {
         if (preparing || Ready || BuildFailure != null) return;
         preparing = true;
-        StartCoroutine(PrepareParts());
+#if UNITY_STANDALONE && ENABLE_MONO && !UNITY_EDITOR
+        poseWarmup ??= Task.Run(WarmPoseCode);
+#endif
+        StartCoroutine(PrepareParts(shaderWarmup));
     }
 
-    System.Collections.IEnumerator PrepareParts()
+    System.Collections.IEnumerator PrepareParts(Task shaderWarmup)
     {
-        var parts = Build(System.Environment.GetCommandLineArgs());
+        var parts = Build(System.Environment.GetCommandLineArgs(), shaderWarmup);
         while (true)
         {
             try { if (!parts.MoveNext()) yield break; }
@@ -420,7 +486,7 @@ public sealed class MatchDirector : MonoBehaviour
     /// <summary>The stadium built: its ground, its pitch, touchline, ball and first moment, one a frame.</summary>
     public bool Ready { get; private set; }
 
-    System.Collections.IEnumerator Build(string[] args)
+    System.Collections.IEnumerator Build(string[] args, Task shaderWarmup)
     {
         var clock = System.Diagnostics.Stopwatch.StartNew();
         void Step(string what) { Debug.Log($"[p11] {what}: {clock.ElapsedMilliseconds} ms"); clock.Restart(); }
@@ -428,7 +494,7 @@ public sealed class MatchDirector : MonoBehaviour
         clock.Restart();
         var look = StartupLook(args);
         if (look != MatchLook.BlueHour)
-            for (var parts = StadiumBowl.Parts(transform, Length, Width, false); parts.MoveNext();)
+            for (var parts = StadiumBowl.Parts(transform, Length, Width, false, background: !enabled && !ManualPlayback); parts.MoveNext();)
             {
                 Step("a part of the ground");
                 originalGround = parts.Current;
@@ -446,8 +512,12 @@ public sealed class MatchDirector : MonoBehaviour
         cuttings = gameObject.AddComponent<TurfClippings>();
         cuttings.Initialize(transform);
         touchline = gameObject.AddComponent<TouchlineCast>();
-        touchline.Build(Length, Width);
+        foreach (var part in touchline.BuildParts(Length, Width)) yield return part;
         Step("the touchline");
+        // The app opens its feed after preparation. Keep coach construction
+        // out of the first displayed match frame and bind the crests later.
+        if (!enabled && ViewerContext.Look == "daylight")
+            while (touchline.PrepareCoachPart()) yield return null;
         yield return null;
         clock.Restart();
         finish = new GoalFinish(transform, Length);
@@ -458,9 +528,13 @@ public sealed class MatchDirector : MonoBehaviour
         if (System.Array.IndexOf(args, "-footballAtlasPassage") >= 0)
             PlayAtlasMidfieldPassage();
         else if (enabled || ManualPlayback) ShowMoment(0, 1f / 60);
+        else if (ViewerContext.Stamina || ViewerContext.Condition) hud.PreparePercentages();
         Step("the first moment");
         yield return null;
         clock.Restart();
+        // The probe draws the ground even with all stadium cameras disabled.
+        // Wait for the optional warm-up to finish, including its fallback path.
+        while (shaderWarmup != null && !shaderWarmup.IsCompleted) yield return null;
         presentation.CaptureGroundReflection();
         Step("the ground reflection");
         Ready = true;
@@ -778,13 +852,14 @@ public sealed class MatchDirector : MonoBehaviour
         // Teams dressed in their colors and crests, its players' faces by shirt number; the bodies
         // built again when the look changes, a crest arriving included)
         bool hadPlayers = players != null;
-        string look = Look(frame);
+        var look = Look(frame);
         if (look != builtLook && players != null) ResetPlayback(rebuildPlayers: true);
         // (the 22 bodies built a few a frame, not all in one: a frame of a second held the app, kam: "NOTHING IN THE APP
         // MUST BLOCK THE UI THREAD"; the rest of the moment waits until they are all there)
         if (building != null && (look != builtLook || building.Length != frame.players.Length))
         {
             foreach (var b in building) if (b != null) Destroy(b.gameObject);
+            if (generated) Destroy(generated);
             building = null;
         }
         if (players == null && building == null)
@@ -797,8 +872,10 @@ public sealed class MatchDirector : MonoBehaviour
             playerIds = new string[building.Length];
             appearanceKeys=new (int,int,int)[building.Length];
             atlasPlayers = new AtlasMatchPlayer[building.Length];
-            var atlasPrefab = Resources.Load<GameObject>("Atlas/Number 8");
-            atlasModel = atlasPrefab ? atlasPrefab.GetComponent<AtlasMatchPlayer>() : null;
+            // Ordinary squads only sample the sprint. BuildBody loads the full Atlas skin on demand.
+            var atlasPrefab = Resources.Load<GameObject>("Atlas/Sprint");
+            if (!atlasPrefab) atlasPrefab = Resources.Load<GameObject>("Atlas/Number 8");
+            sprintRig = atlasPrefab ? atlasPrefab.GetComponent<AtlasMatchPlayer>() : null;
             var args = System.Environment.GetCommandLineArgs();
             forceSerrano = System.Array.IndexOf(args, "-footballSerrano") >= 0;
             forceLegacy = System.Array.IndexOf(args, "-footballCustomPlayer") >= 0;
@@ -839,9 +916,19 @@ public sealed class MatchDirector : MonoBehaviour
             generated=squad==null && home==null && away==null ? null : ScriptableObject.CreateInstance<PlayerStudio>();
             sprintSource = null;
             built = 0;
+            if (!ManualPlayback) return;
         }
         if (building != null)
         {
+#if UNITY_STANDALONE_OSX && !UNITY_EDITOR
+            bool warmSkin = !ManualPlayback && !ViewerContext.BodiesStand && feed.Source != null &&
+                building.Length == 22 && SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Metal;
+            if (warmSkin && built == building.Length - WarmSkinBatch)
+                for (int i = 0; i < WarmSkinBatch; i++) StartCoroutine(WarmSkin(building[i]));
+#endif
+            // Prepare clips between the two sides, without starting playback.
+            if (!ManualPlayback && built == building.Length / 2) pitchAudio.PrepareVoices();
+            bool addingBodies = built < building.Length;
             for (int n = 0; n < BuiltAFrame && built < building.Length; n++, built++)
             {
                 partClock.Restart();
@@ -852,10 +939,16 @@ public sealed class MatchDirector : MonoBehaviour
             }
             Part($"the body {built}");
             if (built < building.Length) return;
+            if (addingBodies)
+            {
+                foreach (var player in building) Dress(player);
+                Part("dressing");
+                // Leave the first full-team pose its own frame.
+                if (!ManualPlayback) return;
+            }
             players = building;
             building = null;
             if(generated) Destroy(generated);
-            foreach (var player in players) Dress(player);
             GetComponent<BootContactShadows>()?.SetPlayers(players);
         }
         ViewerContext.BodiesStand = true;
@@ -1032,7 +1125,9 @@ public sealed class MatchDirector : MonoBehaviour
         return false;
     }
 
-    string builtLook;
+    // Compare each side's appearance directly, without formatting a key every frame.
+    ((string id, string primary, string secondary, bool crest, bool bot) home,
+     (string id, string primary, string secondary, bool crest, bool bot) away) builtLook;
     bool? hudFromPage;
     Vector2 lastMouse, lastClickAt;
     /// <summary>A left-button drag begun on the stadium (one begun on the app's controls never swings the camera).</summary>
@@ -1042,10 +1137,20 @@ public sealed class MatchDirector : MonoBehaviour
     bool showStamina = true;
     bool crestsAsked;
 
-    static string Look(MatchFeed.Frame f) =>
-        $"{f.homeTeamId}|{f.homePrimary}|{f.homeSecondary}|{f.awayTeamId}|{f.awayPrimary}|{f.awaySecondary}|" +
-        $"{TeamLook.CrestOf(f.homeTeamId) != null}|{TeamLook.CrestOf(f.awayTeamId) != null}|" +
-        $"{f.players != null && System.Array.Exists(f.players, p => p.team == 0 && p.bot)}|{f.players != null && System.Array.Exists(f.players, p => p.team == 1 && p.bot)}";
+    static ((string, string, string, bool, bool), (string, string, string, bool, bool)) Look(MatchFeed.Frame f)
+    {
+        bool homeBot = false, awayBot = false;
+        if (f.players != null)
+            for (int i = 0; i < f.players.Length; i++)
+            {
+                ref readonly var p = ref f.players[i];
+                if (!p.bot) continue;
+                if (p.team == 0) homeBot = true;
+                if (p.team == 1) awayBot = true;
+            }
+        return ((f.homeTeamId ?? "", f.homePrimary ?? "", f.homeSecondary ?? "", TeamLook.CrestOf(f.homeTeamId) != null, homeBot),
+                (f.awayTeamId ?? "", f.awayPrimary ?? "", f.awaySecondary ?? "", TeamLook.CrestOf(f.awayTeamId) != null, awayBot));
+    }
 
     void ApplyLook(MatchFeed.Frame f)
     {
@@ -1068,8 +1173,8 @@ public sealed class MatchDirector : MonoBehaviour
         }
         AthleteAppearance.SideKits[0] = homeKit;
         AthleteAppearance.SideKits[1] = awayKit;
-        AthleteAppearance.SideBots[0] = f.players != null && System.Array.Exists(f.players, p => p.team == 0 && p.bot);
-        AthleteAppearance.SideBots[1] = f.players != null && System.Array.Exists(f.players, p => p.team == 1 && p.bot);
+        AthleteAppearance.SideBots[0] = builtLook.home.bot;
+        AthleteAppearance.SideBots[1] = builtLook.away.bot;
         Vexus.Viewer.World.TeamColors.Set(homeKit?.Item1, awayKit?.Item1);
         AthleteAppearance.CrestOverride[0] = platform ? TeamLook.CrestOf(f.homeTeamId) : null;
         AthleteAppearance.CrestOverride[1] = platform ? TeamLook.CrestOf(f.awayTeamId) : null;

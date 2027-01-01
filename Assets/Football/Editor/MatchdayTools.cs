@@ -224,7 +224,7 @@ public static class MatchdayTools
     // 2026-12-09, "do 1 and 2 now"; the squad's portraits alone 85 MB raw)
     static readonly string[] WebCompressed = {
         "Assets/Football/Resources/SquadPortraitUV.png",
-        "Assets/Football/Resources/SquadFaceDetails.png",
+        "Assets/Football/SquadFaceDetails.png",
         "Assets/Football/Resources/SquadLimbDetails.png",
         "Assets/Football/Resources/DoruvaLimbDetail.png",
         "Assets/Football/Showcase/FullPlayerStudy/jersey.png",

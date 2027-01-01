@@ -22,6 +22,15 @@ internal sealed class MatchHudPainter
     Font font;
     RenderTexture previous;
 
+    // The first request initializes the dynamic font atlas. Request just the
+    // common percentage glyphs here. Other sizes and labels still load on demand.
+    internal void PreparePercentages()
+    {
+        if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) return;
+        font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        if (font != null) font.RequestCharactersInTexture("0123456789%…", 7, FontStyle.Bold);
+    }
+
     public bool Begin(RenderTexture target, int width, int height)
     {
         if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
@@ -31,7 +40,7 @@ internal sealed class MatchHudPainter
             var shader = Resources.Load<Shader>("MatchHud");
             if (shader == null || !shader.isSupported) return false;
             material = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
-            font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            if (font == null) font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         }
         previous = RenderTexture.active;
         RenderTexture.active = target;

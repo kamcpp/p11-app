@@ -70,6 +70,11 @@ internal sealed class PitchAudio : MonoBehaviour
     public bool Muted => muted;
     public void SetMuted(bool silent) { if (silent != muted) Toggle(); }
 
+    internal void PrepareVoices()
+    {
+        if (!muted && clips == null) MakeVoiceBank();
+    }
+
     void MakeVoiceBank()
     {
         LoadVoiceBank();

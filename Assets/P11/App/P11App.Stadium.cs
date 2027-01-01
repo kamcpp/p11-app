@@ -1,4 +1,5 @@
 using System.IO;
+using GraphicsStateCollection = UnityEngine.Rendering.GraphicsStateCollection;
 using System.Linq;
 using System.Threading.Tasks;
 using P11.Protocol;
@@ -28,7 +29,7 @@ public sealed partial class P11App
 #else
         if (!File.Exists(path)) return;
 #endif
-        var states = new UnityEngine.Rendering.GraphicsStateCollection();
+        var states = new GraphicsStateCollection();
         if (!states.LoadFromFile(path) || states.graphicsDeviceType != SystemInfo.graphicsDeviceType ||
             states.runtimePlatform != Application.platform)
         {
@@ -36,21 +37,71 @@ public sealed partial class P11App
             return;
         }
         var clock = System.Diagnostics.Stopwatch.StartNew();
-        var job = states.WarmUp(default);
-        while (!job.IsCompleted) await Awaitable.NextFrameAsync();
-        job.Complete();
-        Debug.Log($"[p11] {states.totalGraphicsStateCount} shader states warmed in {clock.ElapsedMilliseconds} ms");
+#if UNITY_STANDALONE_OSX && !UNITY_EDITOR
+        await MetalLibraries.Prepare();
+#endif
+        int total = states.totalGraphicsStateCount;
+        int lastFrame = -1;
+        async Task WarmGroup(GraphicsStateCollection group, int batch)
+        {
+            while (!group.isWarmedUp)
+            {
+                // Both groups resume on the main thread. Metal can block inside
+                // scheduling, so submit at most one batch per loading frame.
+                while (Time.frameCount == lastFrame) await Awaitable.NextFrameAsync();
+                lastFrame = Time.frameCount;
+                int before = group.completedWarmupCount;
+                var job = group.WarmUpProgressively(batch, default);
+                Unity.Jobs.JobHandle.ScheduleBatchedJobs();
+                while (!job.IsCompleted) await Awaitable.NextFrameAsync();
+                job.Complete();
+                if (group.completedWarmupCount <= before)
+                    throw new System.InvalidOperationException("Shader warm-up made no progress.");
+            }
+        }
+
+        // Serrano's two large passes can each keep a Metal job busy for
+        // hundreds of milliseconds. Let other shaders progress in that time.
+        var surfaces = SeparateSurfaces(states, path);
+        if (surfaces == null) await WarmGroup(states, 3);
+        else await Task.WhenAll(WarmGroup(surfaces, 1), WarmGroup(states, 4));
+        Debug.Log($"[p11] {total} shader states warmed in {clock.ElapsedMilliseconds} ms");
+    }
+
+    static GraphicsStateCollection SeparateSurfaces(GraphicsStateCollection states, string path)
+    {
+        if (states.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Metal) return null;
+        var variants = new System.Collections.Generic.List<GraphicsStateCollection.ShaderVariant>();
+        states.GetVariants(variants);
+        const string surface = "FootballPrompt/Serrano";
+        if (!variants.Exists(v => v.shader && v.shader.name == surface)) return null;
+
+        var surfaces = new GraphicsStateCollection();
+        if (!surfaces.LoadFromFile(path)) return null;
+        int total = states.totalGraphicsStateCount;
+        foreach (var variant in variants)
+        {
+            if (!variant.shader) continue;
+            var other = variant.shader.name == surface ? states : surfaces;
+            other.RemoveVariant(variant.shader, variant.passId, variant.keywords);
+        }
+        if (states.totalGraphicsStateCount + surfaces.totalGraphicsStateCount == total &&
+            states.totalGraphicsStateCount > 0 && surfaces.totalGraphicsStateCount > 0) return surfaces;
+
+        // A changed or partially resolved trace can still warm as one group.
+        if (!states.LoadFromFile(path)) throw new System.InvalidOperationException("Cannot reload stadium shader trace.");
+        return null;
     }
 
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
     /// <summary>The shader states a run uses, recorded to ship (the development arguments, <c>-p11TracePso</c> a file):
     /// saved when the run quits.</summary>
-    static UnityEngine.Rendering.GraphicsStateCollection tracing;
+    static GraphicsStateCollection tracing;
 
     static void TraceShaders()
     {
         if (Arg("-p11TracePso") is not string file) return;
-        tracing = new UnityEngine.Rendering.GraphicsStateCollection();
+        tracing = new GraphicsStateCollection();
         Debug.Log($"[p11] tracing the shader states: {tracing.BeginTrace()}");
         Application.quitting += () =>
         {
@@ -88,17 +139,19 @@ public sealed partial class P11App
         StartCoroutine(UnloadAfterDestruction());
     }
 
-    static System.Collections.IEnumerator UnloadAfterDestruction()
+    System.Collections.IEnumerator UnloadAfterDestruction()
     {
         yield return null;
+        if (stadium == null) FootballerVisual.ReleaseKitCaches();
         yield return Resources.UnloadUnusedAssets();
     }
 
     async Task WarmStadium()
     {
         var director = stadium.GetComponent<MatchDirector>();
-        director.Prepare();
-        try { await WarmShaders(); }
+        var shaders = WarmShaders();
+        director.Prepare(shaders);
+        try { await shaders; }
         catch (System.Exception e) { Debug.LogWarning($"[p11] Skipping shader warm-up: {e.Message}"); }
         while (director != null && !director.Ready)
         {
