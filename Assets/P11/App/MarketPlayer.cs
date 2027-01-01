@@ -67,7 +67,7 @@ sealed class MarketPlayer : AppDialog
             summary.Add(Kit.Text($"Best role · {SportsUI.Words(player.BestRoleId)}", "wrap"));
         if (player.Abilities is JObject values && values.Count > 0)
         {
-            summary.Add(Kit.Heading("Top abilities"));
+            summary.Add(Kit.Heading("Top abilities", ManagerGuide.Roles.Icon()));
             var best = values.Properties().Select(a => (a.Name, score: PlayerPage.Ability(values, a.Name)))
                 .OrderByDescending(a => a.score).Take(4);
             foreach (var ability in best)

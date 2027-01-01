@@ -74,7 +74,7 @@ public sealed class LedgerList : VisualElement
         pager.Add(range);
         pager.Add(prev);
         pager.Add(next);
-        var heading = Kit.Heading("Ledger");
+        var heading = Kit.Heading("Ledger", ManagerGuide.Earn.Icon());
         heading.style.flexGrow = 1;
         var head = SportsUI.Group("ledger-head", heading, pager);
         head.style.flexDirection = FlexDirection.Row;
@@ -218,7 +218,7 @@ public sealed class WalletPage : VisualElement, IReloads
         var page = Kit.Page();
         page.AddToClassList("wallet-page");
         page.RegisterCallbackOnce<AttachToPanelEvent>(_ => page.GetFirstAncestorOfType<AppFrame>()?.ShowTotal(d.w));
-        page.Add(Head.Of("Wallet", Reload));
+        page.Add(Head.Of("Wallet", Reload, ManagerGuide.Balances.Icon()));
         combined.text = AppFrame.Total(d.w) is long sum && d.w.Clubs?.Count > 0 ? $"Total · {sum:N0}" : "";
         var total = Balance("Personal Wallet", d.w.Wallet, wallet: true);
         var balances = SportsUI.Group("balances");
@@ -226,7 +226,7 @@ public sealed class WalletPage : VisualElement, IReloads
             balances.Add(Balance(names.TryGetValue(b.ClubId ?? "", out var n) ? n : $"Club {Fmt.Short(b.ClubId)}", b));
         SportsUI.Columns(balances, 2, d.w?.Clubs?.Any(LargeAmount) == true ? 268 : 142, gap: 8);
         var summary = SportsUI.Group("wallet-summary", total, balances);
-        var investment = SportsUI.Group("investment", Kit.Heading("Invest"));
+        var investment = SportsUI.Group("investment", Kit.Heading("Invest", ManagerGuide.Buy.Icon()));
         var transfers = SportsUI.Group("wallet-transfers");
         var history = SportsUI.Group("wallet-history");
         history.RegisterCallback<GeometryChangedEvent>(e =>
@@ -353,21 +353,34 @@ public sealed class LeaguesPage : VisualElement, IReloads
         var cupList = SportsUI.Group("cup-list");
         var cupSection = SportsUI.Group("cup-section", Kit.Heading("Cups"), cupList);
         var league = new VisualElement();
+        var ranked = new List<string>();
+        void ReadTable()
+        {
+            if (showCups || league.panel == null) return;
+            foreach (var id in ranked) app.ProgressFor(id).Mark(ManagerStep.League);
+        }
+        league.RegisterCallback<AttachToPanelEvent>(_ => ReadTable());
         var tabs = SportsUI.Group("tabs");
+        var standingsHelp = ManagerGuide.Table.Icon();
+        var cupsHelp = ManagerGuide.Cups.Icon();
         tabs.Add(Kit.Tab("My league", () => Select(false)));
         tabs.Add(Kit.Tab("Cups", () => Select(true)));
         page.Add(tabs);
         void Select(bool cups)
         {
             showCups = cups;
+            (cups ? standingsHelp : cupsHelp).RemoveFromHierarchy();
+            tabs.Add(cups ? cupsHelp : standingsHelp);
             tabs[0].EnableInClassList("on", !cups);
             tabs[1].EnableInClassList("on", cups);
             league.style.display = cups ? DisplayStyle.None : DisplayStyle.Flex;
             cupSection.style.display = cups ? DisplayStyle.Flex : DisplayStyle.None;
             if (!cups && league.childCount == 0) ShowLeague();
+            ReadTable();
         }
         void ShowLeague()
         {
+            ranked.Clear();
             league.Clear();
             if (string.IsNullOrWhiteSpace(code) || clubTeams.Count == 0)
             {
@@ -385,6 +398,7 @@ public sealed class LeaguesPage : VisualElement, IReloads
                 else app.Open("/matches");
             }));
             routes.Add(Kit.Link("Watch our league", () => app.WatchLeague(mine: true)));
+            routes.Add(ManagerGuide.Promotion.Icon());
             league.Add(routes);
             string name = Countries.Name(code);
             async Task<List<LevelOut>> Read()
@@ -399,6 +413,8 @@ public sealed class LeaguesPage : VisualElement, IReloads
             {
                 var result = Levels(code, levels, clubTeams);
                 var rows = levels.SelectMany(l => l.Standings ?? new List<StandingRow>()).ToList();
+                ranked = rows.Where(r => r.Position > 0 && clubTeams.Contains(r.TeamId)).Select(r => r.TeamId).ToList();
+                ReadTable();
                 string message = rows.Count == 0 ? $"{name} · No standings published yet." :
                     !rows.Any(r => clubTeams.Contains(r.TeamId)) ?
                     $"{name} · Your team isn’t in the published standings. Placement is unconfirmed." : null;
@@ -756,12 +772,20 @@ public sealed class MarketPage : VisualElement, IReloads
         d.clubs = ActiveClub.Only(d.clubs);
         var mine = new HashSet<string>(d.clubs.Select(c => c.Id));
         var page = position.Page();
-        page.Add(Head.Of("Market", Reload));
+        var head = Head.Of("Market", Reload);
+        page.Add(head);
+        var help = new[]
+        {
+            ManagerGuide.Market.Icon(),
+            ManagerGuide.Sign.Icon(),
+            ManagerGuide.Offers.Icon(),
+            ManagerGuide.List.Icon()
+        };
         var tabs = SportsUI.Group("tabs");
         tabs.AddToClassList("market-tabs");
         page.Add(tabs);
         var inbox = SportsUI.Group("inbox-body");
-        var manage = SportsUI.Group("manage-listings", Kit.Heading("Your listings"),
+        var manage = SportsUI.Group("manage-listings", Kit.Heading("Your listings", ManagerGuide.Fees.Icon()),
             Kit.Text("Review players currently up for sale or loan.", "receipt-hint"));
         var bids = SportsUI.Split(inbox, manage, 57, 810);
         bids.AddToClassList("market-bids");
@@ -925,7 +949,9 @@ public sealed class MarketPage : VisualElement, IReloads
         }
         void Select(int index)
         {
+            help[section].RemoveFromHierarchy();
             section = index;
+            head.Insert(1, help[section]);
             for (int i = 0; i < panes.Length; i++)
             {
                 tabs[i].EnableInClassList("on", i == section);
@@ -1148,7 +1174,7 @@ public sealed class MarketPage : VisualElement, IReloads
         var which = new DropdownField("Club", labels, 0);
         which.AddToClassList("form-field");
         VisualElement buyer = clubs.Count == 1 ? Kit.Text($"From {labels[0]}", "offer-buyer") : which;
-        var fields = new[] { buyer, Kit.Text("The seller must accept before the club pays. Any Wallet transfer happens now.", "offer-terms") };
+        var fields = new[] { buyer, Kit.Text("The seller must accept before the club pays. Any Wallet transfer happens now and stays in the club if declined.", "offer-terms") };
         Payment PaymentFor(int i) => i >= 0 && l.Price > 0 ? Payment.Priced(api, Terms(l), l.Price, clubs[i].Id) : null;
         PaymentDialog dialog = null;
         which.RegisterValueChangedCallback(_ => dialog?.Use(PaymentFor(which.index)));
@@ -1196,7 +1222,7 @@ public sealed class AccountPage : VisualElement
         loaded = new Loaded<RestMe>(async () => await api.Me() ??
             throw new InvalidOperationException("Couldn’t load your profile."), Build, "Loading the account…",
             "Couldn’t load your profile. You can still sign out.");
-        var body = SportsUI.Group("account-body", head, loaded);
+        var body = SportsUI.Group("account-body", head, Kit.Link("Manager’s handbook", () => HandbookDialog.Open()), loaded);
         if (app.Analytics is { Available: true } analytics)
         {
             var toggle = Kit.Button("", null, outline: true);
@@ -1208,7 +1234,7 @@ public sealed class AccountPage : VisualElement
             };
             Refresh();
             body.Add(SportsUI.Group("account-analytics", Kit.Heading("Optional analytics"),
-                Kit.Text("Share device information and identifier, sessions, referral channel and campaign, screens, gameplay, performance, Jev usage and cost, Token activity and purchase amounts with GameAnalytics. We exclude your name, instruction text and payment details. You can change this choice for this account on this device at any time.", "wrap"),
+                Kit.Text("Share device information and identifier, sessions, referral channel and campaign, screens, gameplay, performance, player decision service usage and cost, Token activity and purchase amounts with GameAnalytics. We exclude your name, instruction text and payment details. You can change this choice for this account on this device at any time.", "wrap"),
                 toggle));
         }
         page.Add(body);

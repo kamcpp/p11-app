@@ -11,7 +11,7 @@ using UnityEngine.UIElements;
 public static class PlayerTexts
 {
     public const int Longest = 200;
-    public const string Note = "An external AI service reads these instructions. Leave out personal details.";
+    public const string Note = "An external AI service may process these instructions. Leave out personal details.";
 
     /// <summary>How long a text counts, in words, in the order offered.</summary>
     public static readonly (TextLasts lasts, string words)[] Lengths =
@@ -32,9 +32,9 @@ public static class PlayerTexts
 
     static Label Warning() => Kit.Text(Note, "player-text-note");
 
-    public static void Edit(P11Rest api, PlayerOut player)
+    public static void Edit(P11Rest api, PlayerOut player, Action saved = null)
     {
-        if (AppDialog.Host != null) new InstructionsDialog(api, player).Open();
+        if (AppDialog.Host != null) new InstructionsDialog(api, player, saved).Open();
     }
 
     sealed class InstructionsDialog : AppDialog
@@ -45,10 +45,13 @@ public static class PlayerTexts
         readonly Label error = Kit.InputError();
         bool saving;
 
-        public InstructionsDialog(P11Rest api, PlayerOut player)
+        readonly Action onSaved;
+
+        public InstructionsDialog(P11Rest api, PlayerOut player, Action saved)
         {
             this.api = api;
             this.player = player;
+            onSaved = saved;
             var head = SportsUI.Group("dialog-head", Kit.Text("Player instructions", "dialog-title"),
                 P11Icons.Action(P11Icons.Close, "Close dialog", Back, "dialog-close"));
             var body = Kit.Scroll();
@@ -56,7 +59,8 @@ public static class PlayerTexts
             Kit.KeepInputVisible(body);
             var name = Kit.Text($"{player.FirstName} {player.LastName}".Trim(), "player-name");
             name.enableRichText = false;
-            body.Add(SportsUI.Group("instruction-player", Kit.Position(player.RoleId), name));
+            body.Add(SportsUI.Group("instruction-player", Kit.Position(player.RoleId), name,
+                ManagerGuide.Instructions.Icon()));
             actions = SportsUI.Group("dialog-actions", Kit.Button("Cancel", Back, outline: true));
             body.Add(new Loaded<string>(Read, Editor, "Loading instructions…", "Couldn’t load instructions."));
             var box = SportsUI.Group("dialog", head, body, error, actions);
@@ -119,6 +123,7 @@ public static class PlayerTexts
                     await api.SetPlayerText(player.Id, new TextIn { Text = text.value });
                     AppAnalytics.For(api)?.Track(remove ? "Jev:InstructionsRemoved" : "Jev:InstructionsSaved");
                     if (api.Lifetime.IsCancellationRequested || panel == null) return;
+                    if (!remove) onSaved?.Invoke();
                     Notices.Add(string.IsNullOrWhiteSpace(text.value) ? "Instructions removed" : "Instructions saved");
                     Dismiss();
                 }
@@ -159,7 +164,7 @@ public static class PlayerTexts
         public InMatch(List<PlayerOut> squad, PlayerPick.Reading reading, Func<List<PlayerText>> now, Func<PlayerText, Task> send)
         {
             AddToClassList("player-texts");
-            Add(Kit.Text("Player instructions", "commands-title"));
+            Add(SportsUI.Group("guide-line", Kit.Text("Player instructions", "commands-title"), ManagerGuide.LiveText.Icon()));
             Player = new PlayerPick("Player", squad, reading);
             Player.Picked += p =>
             {

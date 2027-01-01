@@ -212,6 +212,7 @@ public sealed partial class ViewerOverlay : VisualElement
         var statsTitle = new Label("Match Statistics");
         statsTitle.AddToClassList("events-title");
         statsHead.Add(statsTitle);
+        statsHead.Add(ManagerGuide.Stats.Icon());
         var closeStats = new Button(() => statsPanel.style.display = DisplayStyle.None) { text = "×" };
         closeStats.AddToClassList("events-close");
         statsHead.Add(closeStats);
@@ -243,6 +244,7 @@ public sealed partial class ViewerOverlay : VisualElement
         var monitoringTitle = new Label("Monitoring");
         monitoringTitle.AddToClassList("events-title");
         monitoringHead.Add(monitoringTitle);
+        monitoringHead.Add(ManagerGuide.Monitor.Icon());
         var closeMonitoring = new Button(() =>
         {
             monitoringPanel.style.display = DisplayStyle.None;
@@ -313,6 +315,7 @@ public sealed partial class ViewerOverlay : VisualElement
         var eventsTitle = new Label("Events");
         eventsTitle.AddToClassList("events-title");
         eventsHead.Add(eventsTitle);
+        eventsHead.Add(ManagerGuide.Events.Icon());
         var closeEvents = new Button(() => eventsPanel.style.display = DisplayStyle.None) { text = "×" };
         closeEvents.AddToClassList("events-close");
         eventsHead.Add(closeEvents);

@@ -123,17 +123,17 @@ public sealed partial class ViewerOverlay
             row.Add(Value(index));
             inspectorRows.Add(row);
         }
-        inspectorRows.Add(Kit.Heading("Movement"));
+        inspectorRows.Add(Kit.Heading("Movement", ManagerGuide.Movement.Icon()));
         Row(0, "Doing");
         var speeds = SportsUI.Group("inspect-speeds");
         foreach (var (index, label) in new[] { (1, "Speed"), (2, "Sprint"), (3, "Carry") })
             speeds.Add(SportsUI.Group("inspect-cell", Kit.Text(label, "inspect-key"), Value(index)));
         inspectorRows.Add(speeds);
-        inspectorRows.Add(Kit.Heading("Physical condition"));
+        inspectorRows.Add(Kit.Heading("Physical condition", ManagerGuide.Energy.Icon()));
         Row(4, "Stamina", 0);
         Row(5, "Condition", 1);
         Row(6, "Reaction");
-        inspectorRows.Add(Kit.Heading("Perception"));
+        inspectorRows.Add(Kit.Heading("Perception", ManagerGuide.Perception.Icon()));
         Row(7, "Last call");
         Row(8, "Sees");
         Row(9, "Touches it saw");
@@ -394,7 +394,7 @@ public sealed partial class ViewerOverlay
         list.AddToClassList("panel-scroll");
         settings.Add(list);
         settings.BringToFront();
-        void Switch(string label, string key, bool now)
+        void Switch(string label, string key, bool now, ManagerGuide guide = null)
         {
             // The whole row remains a native keyboard and touch toggle.
             var t = new Toggle { text = label, value = now };
@@ -410,10 +410,13 @@ public sealed partial class ViewerOverlay
                 if (key == "delay") ChangeDelay?.Invoke(e.newValue);
                 else ViewerSettings.Set(account, key, e.newValue);
             });
-            list.Add(t);
+            list.Add(guide == null ? t : SportsUI.Group("guide-line", t, guide.Icon()));
         }
         if (!replay && ChangeDelay != null && source() is P11Source live)
+        {
             Switch("30 seconds behind", "delay", live.Delayed);
+            list.Add(SportsUI.Group("guide-line", Kit.Text("Delay disables live commands.", "guide-warning"), ManagerGuide.Delay.Icon()));
+        }
         Switch("Stamina bars", "stamina", ViewerContext.Stamina);
         Switch("Condition bars", "condition", ViewerContext.Condition);
         Switch("Calls", "calls", ViewerContext.Clouds);
@@ -425,7 +428,7 @@ public sealed partial class ViewerOverlay
         // (P11 ADR-0342: the circles in each side's color in the Match, the mini pitch, the referee's decisions, the
         // ball's height, the A7 / B3 labels)
         Switch("Circles", "circles", ViewerContext.Circles);
-        Switch("Mini pitch", "radar", ViewerContext.Radar);
+        Switch("Mini pitch", "radar", ViewerContext.Radar, ManagerGuide.Radar);
         Switch("Referee's decisions", "decisions", ViewerContext.Decisions);
         Switch("Ball height", "ball-height", ViewerContext.BallHeight);
         Switch("A7 / B3 labels", "labels", ViewerContext.Labels);
@@ -447,6 +450,8 @@ public sealed partial class ViewerOverlay
         Switch("Director", "director", ViewerContext.Director);
         Choice("Look", "look", new[] { "Daylight", "Original", "Blue hour", "Night" },
             new[] { "daylight", "original", "blue-hour", "night" }, ViewerContext.Look);
+        list.Add(Kit.Link("Manager’s handbook", () => HandbookDialog.Open(stadium: true)));
+        if (!replay) list.Add(Kit.Text("Live play continues while you read.", "player-text-note"));
         settings.style.display = DisplayStyle.Flex;
     }
 }

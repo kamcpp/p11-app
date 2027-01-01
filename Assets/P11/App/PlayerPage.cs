@@ -64,6 +64,7 @@ public sealed class PlayerPage : VisualElement, IReloads
                 app.ShowPage(7, new TeamPage(app, p.TeamId, returnPlayer: p.Id, fromHome: fromHome));
         }));
         head.Add(Kit.Text("PLAYER PROFILE", "page-title"));
+        head.Add(ManagerGuide.Score.Icon());
         page.Add(head);
         var categories = (d.config?["categories"] as JArray ?? new JArray())
             .Select(c => ((string)c["name"], (c["abilities"] as JArray ?? new JArray()).Select(a => ((string)a["id"], (string)a["name"])).ToList())).ToList();
@@ -76,7 +77,7 @@ public sealed class PlayerPage : VisualElement, IReloads
         var banner = SportsUI.Group("identity-banner", Kit.Text($"{p.ShirtNumber:00}", "shadow-number"), bio, portrait);
         FootballArt.Pitch(banner);
         var condition = (float)Fmt.Billionths(p.Condition);
-        var fitness = SportsUI.Metric("Condition", Fmt.Condition(condition));
+        var fitness = SportsUI.Metric("Condition", p.Condition == null ? "–" : Fmt.Condition(condition));
         fitness.Add(SportsUI.Meter(condition));
         var identity = SportsUI.Group("profile-identity", banner,
             SportsUI.Group("profile-metrics", SportsUI.Metric("Score", p.TotalScore?.ToString() ?? "–"),
@@ -85,7 +86,8 @@ public sealed class PlayerPage : VisualElement, IReloads
             SportsUI.Group("profile-age", Detail("Age", Fmt.Years(p.Age ?? 0)), Detail("Height", $"{p.HeightCm} cm")));
         if (d.club?.Mine == true && !string.IsNullOrEmpty(p.TeamId) && p.OnLoanTo == null)
         {
-            var instructions = Kit.Button("Player instructions", () => PlayerTexts.Edit(api, p));
+            var instructions = Kit.Button("Player instructions", () => PlayerTexts.Edit(api, p,
+                () => app.ProgressFor(p.TeamId).Mark(ManagerStep.Instructions)));
             instructions.AddToClassList("profile-instructions");
             identity.Add(instructions);
         }
@@ -111,7 +113,8 @@ public sealed class PlayerPage : VisualElement, IReloads
         }
         SportsUI.Columns(ratings, 4, 140, gap: 8);
         var chart = new AbilityRadar(axes, 1000, categories.Select(c => c.Item1).ToList());
-        var diagram = SportsUI.Group("profile-diagram", Kit.Text("Abilities", "heading"), chart);
+        var diagram = SportsUI.Group("profile-diagram", Kit.Row(Kit.Text("Abilities", "heading"),
+            ManagerGuide.Growth.Icon()), chart);
         var overview = SportsUI.Group("profile-overview", identity, diagram);
         overview.RegisterCallback<GeometryChangedEvent>(e =>
         {
@@ -132,7 +135,7 @@ public sealed class PlayerPage : VisualElement, IReloads
         page.Add(description);
         if (d.club != null && d.club.Mine == true)
         {
-            page.Add(Kit.Heading("Manage"));
+            page.Add(Kit.Heading("Manage", ManagerGuide.Instructions.Icon()));
             var moves = new VisualElement();
             moves.AddToClassList("team-moves");
             foreach (var t in (d.club.Teams ?? new List<TeamSummary>()).Where(t => t.Id != p.TeamId))

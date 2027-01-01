@@ -1318,7 +1318,7 @@ Button.open-card Label { -unity-text-align: middle-left; }
 .paired .tactic-settings .unity-base-popup-field__text { font-size: 14px; -unity-text-align: middle-left; }
 
 .paired-state { padding: 0; margin-bottom: 0; }
-.paired-state .tactic-row { width: 38%; max-width: 154px; padding: 0; margin: 0 6px 0 0; }
+.paired-state .tactic-row { width: 30%; max-width: 154px; padding: 0; margin: 0 6px 0 0; }
 .paired-state .tactic > Label, .paired-state .icon { display: none; }
 .paired-state .tactic .unity-base-popup-field__input { min-height: 48px; }
 .paired-state .unity-base-popup-field__text { -unity-text-align: middle-center; }
@@ -1506,3 +1506,40 @@ Button.open-card Label { -unity-text-align: middle-left; }
 .agenda-heading Button { min-height: 46px; margin: 0; }
 .team-agenda.collapsed .later-fixture, .across .agenda-heading Button { display: none; }
 .across .team-agenda.collapsed .later-fixture { display: flex; }
+
+/* Keep the help target separate from the action or dropdown it describes. */
+.home-health { flex-direction: row; align-items: center; }
+.home-health .health-alert { flex: 1; min-width: 0; }
+.home-health .help-button { align-self: stretch; height: auto; background-color: var(--surface); }
+.paired .tactic-settings .help-button .icon, .paired-state .help-button .icon { display: flex; }
+.tactic-settings .tactic-row { padding-right: 0; }
+.tactic-settings.compact-preferences .tactic-row { width: 100%; padding-left: 6px; }
+.compact-preferences .tactic-row > .icon { display: none; }
+.compact-preferences .tactic-row .tactic > Label { width: 38%; font-size: 14px; }
+.compact-preferences .tactic-row .unity-base-popup-field__text { font-size: 14px; }
+
+/* Manager onboarding and handbook */
+.guide-line { flex-direction: row; align-items: center; flex-shrink: 0; }
+.guide-line > Label, .guide-line > Toggle, #start-summary { flex-grow: 1; flex-shrink: 1; min-width: 0; white-space: normal; }
+.start-guide { flex-shrink: 0; margin-bottom: 8px; background-color: var(--surface); padding: 0 10px; }
+.start-guide .link { margin: 0; padding: 4px; min-height: 40px; -unity-text-align: middle-left; white-space: normal; }
+.start-guide .guide-line .link { font-size: 15px; }
+.phone .start-guide .guide-line .link { font-size: 13px; }
+.start-guide .guide-line > .link { flex-shrink: 0; }
+.start-steps { border-top-width: 1px; border-color: var(--line); padding-top: 6px; }
+.start-steps .muted { white-space: normal; margin: 0 4px 4px; font-size: 14px; }
+.start-steps .link.completed { color: var(--muted); }
+.drill-submit { flex-shrink: 0; background-color: var(--surface); }
+.guide-warning { font-size: 14px; color: var(--amber); margin: 4px 8px; white-space: normal; flex-shrink: 0; }
+.dialog.handbook { width: 720px; max-width: 100%; height: 88%; }
+.handbook .dialog-title { white-space: normal; flex-shrink: 1; }
+.handbook TextField, .handbook DropdownField { margin: 0 0 8px; flex-shrink: 0; }
+.handbook .dialog-body { flex-grow: 1; min-height: 0; }
+.handbook .home-kicker { margin: 10px 0; }
+.guide-entry { flex-shrink: 0; background-color: var(--surface2); padding: 12px; margin-bottom: 8px; }
+.guide-entry Label { white-space: normal; margin: 0 0 6px; }
+.guide-entry .muted { margin: 0; }
+.start-grid { margin-top: 6px; }
+.start-item { background-color: var(--surface2); padding: 0 6px; justify-content: center; }
+.start-item .link { min-height: 44px; }
+.start-item .muted { margin: 0 4px 8px; }

@@ -18,9 +18,8 @@ namespace P11.Protocol
         {
             if (fit >= WarnUnder) return null;
             string have = $"{team} has only {fit} of {squad} Players fit to play (10% condition or more)";
-            return fit < FieldNeeds
-                ? $"{have}: fewer than 11, so its next League or Cup Match is forfeited 3-0 and its next friendly is withdrawn. Let them rest."
-                : $"{have}. Under 11 its next League or Cup Match is forfeited 3-0 and its next friendly is withdrawn. Let them rest.";
+            return have + (fit < FieldNeeds ? ". Fewer than 11 fit now." : ". Keep reserves fit.") +
+                " Under 11 at kick-off means a league or cup forfeit or a friendly withdrawal.";
         }
 
         /// <summary>A forfeited Match's note after its state (ADR-0395): who forfeited it.</summary>

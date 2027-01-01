@@ -57,9 +57,21 @@ public sealed partial class P11App : MonoBehaviour
     public P11Session Session { get; private set; }
     readonly System.Collections.Generic.Dictionary<string, TacticsDraft> drafts = new();
     readonly System.Collections.Generic.Dictionary<string, TrainingLog> training = new();
+    readonly System.Collections.Generic.Dictionary<string, ManagerProgress> progress = new();
+    internal ManagerProgress ProgressFor(string team)
+    {
+        if (!progress.TryGetValue(team, out var value))
+            progress.Add(team, value = new ManagerProgress(Session.Server, testRun ? null : Session.Me?.Id, team, Session.Api));
+        return value;
+    }
+
     internal TrainingLog TrainingFor(string team)
     {
-        if (!training.TryGetValue(team, out var log)) training.Add(team, log = new TrainingLog(Session.Api));
+        if (!training.TryGetValue(team, out var log))
+        {
+            var milestones = ProgressFor(team);
+            training.Add(team, log = new TrainingLog(Session.Api, () => milestones.Mark(ManagerStep.Drill)));
+        }
         return log;
     }
 
@@ -466,6 +478,7 @@ public sealed partial class P11App : MonoBehaviour
         PendingBidCount = null;
         Countries.Forget();
         drafts.Clear();
+        progress.Clear();
         ClearTraining();
         ClubSetupId = null;
         SentOffers = new();
@@ -592,6 +605,7 @@ public sealed partial class P11App : MonoBehaviour
     /// it must be closed"); the Settings button toggles its menu itself.</summary>
     void CloseMenus(VisualElement target)
     {
+        if (target is GameHelp || target?.GetFirstAncestorOfType<GameHelp>() != null) return;
         if (AppDialog.Top != null) return;
         bool onSettingsButton = ViewerOverlay.Within(target, settingsButton);
         if (!overlay.InSettings(target) && !onSettingsButton) overlay.CloseSettings();
@@ -703,6 +717,8 @@ public sealed partial class P11App : MonoBehaviour
     {
         if (focused) Analytics?.RefreshLedger();
         if (focused && root != null) P11Motion.Refresh(root);
+        if (focused)
+            foreach (var checklist in progress.Values) checklist.Refresh();
     }
 
     void OnApplicationPause(bool paused)
@@ -761,6 +777,7 @@ public sealed partial class P11App : MonoBehaviour
         PendingBidCount = null;
         Countries.Forget();
         drafts.Clear();
+        progress.Clear();
         ClearTraining();
         ClubSetupId = null;
         SentOffers = new();
@@ -833,7 +850,7 @@ public sealed partial class P11App : MonoBehaviour
     public bool GoBack()
     {
         // (a list of choices, and some dialogs, close by themselves on the same press)
-        if (AppDialog.ClosedFrame == Time.frameCount) return true;
+        if (AppDialog.ClosedFrame == Time.frameCount || GameHelp.Dismiss(root)) return true;
         if (root.panel?.visualTree.Q(className: GenericDropdownMenu.ussClassName) != null) return true;
         if (AppDialog.Top is AppDialog dialog)
         {

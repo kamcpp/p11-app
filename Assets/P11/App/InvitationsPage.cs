@@ -60,7 +60,8 @@ public sealed class InvitationsPage : VisualElement, IReloads
             Kit.Button("Invite a team", () => FriendlyDialogs.Invite(api, teams, Reload)),
             Kit.Button("Play a bot now", () => FriendlyDialogs.PlayBot(api, teams, Reload), outline: true));
         SportsUI.Columns(options, 2, 124, 8);
-        var arrange = SportsUI.Group("friendly-setup", Kit.Heading("Arrange a friendly"),
+        var arrange = SportsUI.Group("friendly-setup", Kit.Heading("Arrange a friendly",
+            ManagerGuide.Friendly.Icon()),
             Kit.Text("Review the cost before confirming.", "muted"), options);
         var side = SportsUI.Group("friendly-side", arrange,
             Kit.Link("Check fixtures  ›", () => app.Open("/matches")));

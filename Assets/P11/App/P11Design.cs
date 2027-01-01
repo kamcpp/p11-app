@@ -128,7 +128,7 @@ public static class P11Design
 public static class P11Icons
 {
     public const string Watch = "watch", Clubs = "clubs", Wallet = "wallet", Leagues = "leagues-and-cups",
-        Market = "market", Account = "account", Bell = "bell", Close = "close", Error = "alert",
+        Market = "market", Info = "info", Account = "account", Bell = "bell", Close = "close", Error = "alert",
         Invitations = "invitations", Warning = "alert", Refresh = "refresh", Youth = "youth", Groups = "group";
 
     public static VisualElement Of(string name, int size = P11Design.IconSize)
@@ -136,8 +136,29 @@ public static class P11Icons
         var icon = new VisualElement { pickingMode = PickingMode.Ignore };
         icon.AddToClassList("icon");
         icon.style.width = icon.style.height = size;
-        icon.style.backgroundImage = Resources.Load<Texture2D>("P11/Icons/" + name);
+        if (name == Info) icon.generateVisualContent += DrawInfo;
+        else icon.style.backgroundImage = Resources.Load<Texture2D>("P11/Icons/" + name);
         return icon;
+    }
+
+    static void DrawInfo(MeshGenerationContext context)
+    {
+        var pen = context.painter2D;
+        var center = context.visualElement.contentRect.center;
+        float unit = center.x / 11;
+        pen.strokeColor = pen.fillColor = context.visualElement.resolvedStyle.color;
+        pen.lineWidth = 1.8f * unit;
+        pen.BeginPath();
+        pen.Arc(center, 9 * unit, 0, 360);
+        pen.Stroke();
+        pen.BeginPath();
+        pen.Arc(center + Vector2.down * (4 * unit), 1.35f * unit, 0, 360);
+        pen.Fill();
+        pen.lineWidth = 2.3f * unit;
+        pen.BeginPath();
+        pen.MoveTo(center - Vector2.up * unit);
+        pen.LineTo(center + Vector2.up * (5 * unit));
+        pen.Stroke();
     }
 
     public static Button Action(string name, string label, Action click, string role = null)

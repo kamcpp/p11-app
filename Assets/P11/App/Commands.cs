@@ -25,21 +25,23 @@ public sealed class CommandsPanel : VisualElement
     List<string> entered;
     JObject tactics = new JObject();
     int sent;
+    readonly Action saved;
     /// <summary>The Players on the pitch the lists were drawn for (P11 todo 1.5.61).</summary>
     string drawnFor;
     PlayerPick off, sub;
     /// <summary>The texts for Jev, once it is seen to play the side (P11 todo 2.9b).</summary>
     PlayerTexts.InMatch texts;
 
-    public CommandsPanel(ICommandApi commands, P11Rest api, Func<P11Source> source, string matchId, string teamId)
+    public CommandsPanel(ICommandApi commands, P11Rest api, Func<P11Source> source, string matchId, string teamId, Action saved = null)
     {
         this.commands = commands;
         this.api = api;
         this.source = source;
         this.matchId = matchId;
         this.teamId = teamId;
+        this.saved = saved;
         AddToClassList("commands");
-        Add(Kit.Text("Commands", "commands-title"));
+        Add(SportsUI.Group("guide-line", Kit.Text("Commands", "commands-title"), ManagerGuide.Commands.Icon()));
         body = new VisualElement();
         body.Add(Kit.Wait("Loading the squad…"));
         // (scrolled where the screen is lower than the panel, a phone's)
@@ -105,13 +107,18 @@ public sealed class CommandsPanel : VisualElement
     {
         texts = new PlayerTexts.InMatch(squad, Now, () => Own()?.Texts, async told =>
         {
+            if (source()?.Delayed == true || api.Lifetime.IsCancellationRequested) return;
             // a permanent one is kept with the Club too
             if (told.Lasts == TextLasts.Permanent)
             {
-                try { await api.SetPlayerText(told.PlayerId, new TextIn { Text = told.Text }); }
+                try
+                {
+                    await api.SetPlayerText(told.PlayerId, new TextIn { Text = told.Text });
+                    if (!api.Lifetime.IsCancellationRequested && !string.IsNullOrWhiteSpace(told.Text)) saved?.Invoke();
+                }
                 catch (Exception e) { if (!api.Lifetime.IsCancellationRequested) Notices.Add(e is ApiException x ? x.Message : $"The text was not saved: {e.Message}", error: true); return; }
             }
-            await Send("Jev:Instruction", () => commands.SetPlayerText(matchId, teamId, Id(), told.PlayerId, told.Text, told.Lasts));
+            await Send("Jev:Instruction", "Player instruction accepted.", () => commands.SetPlayerText(matchId, teamId, Id(), told.PlayerId, told.Text, told.Lasts));
         });
         scroll.Add(texts);
     }
@@ -122,7 +129,7 @@ public sealed class CommandsPanel : VisualElement
     public async void Mentality(string mentality)
     {
         tactics["mentality_id"] = mentality;
-        await Send("Manager:Mentality", () => commands.SetMentality(matchId, teamId, Id(), tactics.ToString(), mentality));
+        await Send("Manager:Mentality", $"{SportsUI.Words(mentality)} mentality accepted.", () => commands.SetMentality(matchId, teamId, Id(), tactics.ToString(), mentality));
     }
 
     /// <summary>The User's Players on the pitch now, by the newest frame (its side the one its squad plays on).</summary>
@@ -150,9 +157,10 @@ public sealed class CommandsPanel : VisualElement
             row.Add(Kit.Busy(SportsUI.Words(m), async () =>
             {
                 tactics["mentality_id"] = mentality;
-                await Send("Manager:Mentality", () => commands.SetMentality(matchId, teamId, Id(), tactics.ToString(), mentality));
+                await Send("Manager:Mentality", $"{SportsUI.Words(mentality)} mentality accepted.", () => commands.SetMentality(matchId, teamId, Id(), tactics.ToString(), mentality));
             }, outline: true));
         }
+        body.Add(Kit.Heading("Mentality", ManagerGuide.LiveMentality.Icon()));
         body.Add(row);
         var onPitch = OnPitch();
         drawnFor = Lineup.Key(onPitch);
@@ -173,6 +181,7 @@ public sealed class CommandsPanel : VisualElement
         PlayerPick goes = off, comes = sub;
         goes.Toggled += open => { if (open) comes.Show(false); };
         comes.Toggled += open => { if (open) goes.Show(false); };
+        body.Add(Kit.Heading("Substitution", ManagerGuide.Subs.Icon()));
         body.Add(off);
         body.Add(sub);
         var left = squad.Where(p => !onPitch.Contains(p.Id) && !Lineup.CanComeOn(entered, p.Id)).Select(p => p.LastName).ToList();
@@ -207,7 +216,7 @@ public sealed class CommandsPanel : VisualElement
                 string Name(PlayerOut p) => (p.ShirtNumber.HasValue ? $"#{p.ShirtNumber} " : "") +
                     $"{p.FirstName} {p.LastName}".Trim();
                 if (!await ConfirmDialog.Ask("Make this substitution?",
-                    $"Off   {Name(a)}\nOn   {Name(b)}\n\nA player taken off cannot return.",
+                    $"Off   {Name(a)}\nOn   {Name(b)}\n\nAt the next stoppage. A player taken off cannot return.",
                     "Substitute", "Go back")) return;
                 if (panel == null) return;
             }
@@ -218,7 +227,7 @@ public sealed class CommandsPanel : VisualElement
                 Draw();
                 return;
             }
-            await Send("Manager:Substitution", () => commands.Substitute(matchId, teamId, Id(), a.Id, b.Id));
+            await Send("Manager:Substitution", "Substitution accepted. Watch for the next stoppage.", () => commands.Substitute(matchId, teamId, Id(), a.Id, b.Id));
             off = sub = null;
             Draw();
         });
@@ -231,7 +240,7 @@ public sealed class CommandsPanel : VisualElement
         body.Add(refresh);
     }
 
-    async System.Threading.Tasks.Task Send(string action, Func<System.Threading.Tasks.Task<CommandAnswer>> call)
+    async System.Threading.Tasks.Task Send(string action, string confirmation, Func<System.Threading.Tasks.Task<CommandAnswer>> call)
     {
         try
         {
@@ -246,7 +255,9 @@ public sealed class CommandsPanel : VisualElement
                 analytics.Track(action + ":ResponseMs", (float)clock.Elapsed.TotalMilliseconds);
             }
             if (api.Lifetime.IsCancellationRequested) return;
-            Notices.Add(a.Accepted ? $"Command accepted: from tick {a.AppliesAtTick}" : $"Command rejected: {a.Reason}", error: !a.Accepted);
+            var reason = a.Reason?.IndexOf("Jev", StringComparison.OrdinalIgnoreCase) >= 0
+                ? "Player instructions are unavailable for this side." : a.Reason;
+            Notices.Add(a.Accepted ? confirmation : $"Command rejected: {reason}", error: !a.Accepted);
         }
         catch (Exception e)
         {

@@ -63,6 +63,7 @@ public sealed class WatchPage : VisualElement
         field.Add(search);
         field.Add(P11Icons.Of("search", 18));
         head.Add(field);
+        head.Add(ManagerGuide.Watch.Icon());
         filters.style.flexShrink = 0;
         var controls = SportsUI.Group("watch-controls", head);
         filters.Add(controls);

@@ -210,7 +210,8 @@ public sealed partial class P11App
         overlay.HasCommands = mine;
         commandsButton.style.display = mine ? DisplayStyle.Flex : DisplayStyle.None;
         if (!mine) return;
-        commands = new CommandsPanel(Live, Session.Api, () => feed != null ? feed.Source : null, m.MatchId, m.TeamId);
+        commands = new CommandsPanel(Live, Session.Api, () => feed != null ? feed.Source : null, m.MatchId, m.TeamId,
+            () => ProgressFor(m.TeamId).Mark(ManagerStep.Instructions));
         commands.style.display = DisplayStyle.None;
         overlay.AddCommands(commands);
     }

@@ -52,6 +52,104 @@ public class ComponentStateTests
     }
 
     [UnityTest]
+    public IEnumerator HelpMouseClickTogglesAndHoverAloneExpires()
+    {
+        root.style.flexGrow = 1;
+        var icon = GameHelp.Icon("Tempo", "How quickly the team moves the ball.");
+        icon.style.marginTop = 100;
+        root.Add(icon);
+        yield return null;
+        Tick();
+        void Move(Vector2 at)
+        {
+            using var move = PointerMoveEvent.GetPooled(new Event { type = EventType.MouseMove, mousePosition = at });
+            root.SendEvent(move);
+        }
+        void Click()
+        {
+            var mouse = new Event { type = EventType.MouseDown, mousePosition = icon.worldBound.center, button = 0 };
+            using (var down = PointerDownEvent.GetPooled(mouse)) root.SendEvent(down);
+            mouse.type = EventType.MouseUp;
+            using (var up = PointerUpEvent.GetPooled(mouse)) root.SendEvent(up);
+            Tick();
+        }
+        Move(icon.worldBound.center);
+        yield return Until(() => { Tick(); return root.Q<GameHelp>() != null; });
+        Move(root.worldBound.max - Vector2.one);
+        yield return Until(() => { Tick(); return root.Q<GameHelp>() == null; });
+        Move(icon.worldBound.center);
+        Click();
+        Assert.IsNotNull(root.Q<GameHelp>());
+        Click();
+        Assert.IsNull(root.Q<GameHelp>());
+    }
+
+    [UnityTest]
+    public IEnumerator HelpPreviewsOnHoverAndStaysOpenAfterActivation()
+    {
+        root.style.flexGrow = 1;
+        var icon = GameHelp.Icon("Condition", "Players need 10% condition to play.");
+        root.Add(icon);
+        yield return null;
+        Tick();
+        Assert.GreaterOrEqual(icon.layout.width, P11Design.Target);
+        Assert.GreaterOrEqual(icon.layout.height, P11Design.Target);
+        var mouse = new Event { type = EventType.MouseMove, mousePosition = icon.worldBound.center };
+        using (var move = PointerMoveEvent.GetPooled(mouse)) root.SendEvent(move);
+        yield return Until(() => { Tick(); return root.Q<GameHelp>() != null; });
+        Tick();
+        var preview = root.Q<GameHelp>();
+        Assert.NotNull(preview);
+        Assert.AreEqual("Condition", preview.Q<Label>(className: "help-title").text);
+        Assert.IsNull(root.focusController.focusedElement);
+        Submit(icon);
+        mouse.mousePosition = root.worldBound.center;
+        using (var move = PointerMoveEvent.GetPooled(mouse)) root.SendEvent(move);
+        float until = Time.realtimeSinceStartup + .22f;
+        while (Time.realtimeSinceStartup < until) yield return null;
+        Tick();
+        Assert.AreSame(preview, root.Q<GameHelp>());
+        Submit(icon);
+        Assert.IsNull(root.Q<GameHelp>());
+        Assert.IsFalse(icon.ClassListContains("help-open"));
+    }
+
+    [UnityTest]
+    public IEnumerator HelpFitsThePhoneAndClosesWithoutLeavingThePage()
+    {
+        root.style.flexGrow = 1;
+        var first = GameHelp.Icon("Score", "Each role gives more weight to different abilities.");
+        var second = ManagerGuide.Fitness.Icon();
+        second.style.position = Position.Absolute;
+        second.style.right = second.style.bottom = 0;
+        root.Add(first);
+        root.Add(second);
+        yield return null;
+        Tick();
+        first.Focus();
+        Assert.NotNull(root.Q<GameHelp>());
+        Submit(second);
+        Tick();
+        Tick();
+        var card = root.Query<GameHelp>().ToList().Single();
+        Assert.AreEqual("Match fitness", card.Q<Label>(className: "help-title").text);
+        Assert.GreaterOrEqual(card.worldBound.xMin, 0);
+        Assert.LessOrEqual(card.worldBound.xMax, root.worldBound.xMax);
+        Assert.GreaterOrEqual(card.worldBound.yMin, 0);
+        Assert.LessOrEqual(card.worldBound.yMax, second.worldBound.yMin);
+        using (var cancel = NavigationCancelEvent.GetPooled()) second.SendEvent(cancel);
+        Assert.IsNull(root.Q<GameHelp>());
+        Assert.AreSame(second, root.focusController.focusedElement);
+        Submit(second);
+        using (var down = PointerDownEvent.GetPooled(new Event { type = EventType.MouseDown, mousePosition = root.worldBound.center }))
+            root.SendEvent(down);
+        Assert.IsNull(root.Q<GameHelp>());
+        Submit(second);
+        second.RemoveFromHierarchy();
+        Assert.IsNull(root.Q<GameHelp>());
+    }
+
+    [UnityTest]
     public IEnumerator FocusDoesNotMoveTheText()
     {
         var field = Kit.Field("Club name", "Rivermere");
@@ -1072,7 +1170,8 @@ public class ComponentStateTests
         Tick();
         Tick();
         Assert.AreSame(save, header.Q<Button>());
-        Assert.IsNull(editor.Q(className: "tactic-settings").Q<Button>());
+        Assert.IsNull(editor.Q(className: "tactic-settings").Q<Button>(className: "action"));
+        Assert.AreEqual(7, editor.Query<Button>(className: "help-button").ToList().Count);
         Assert.AreEqual(7, editor.Query(className: "tactic-row").ToList().Count);
         editor.style.width = 288;
         Tick();
@@ -1531,7 +1630,7 @@ public class ComponentStateTests
             CollectionAssert.AreEqual(new[] { "jev a True", "accept" }, fake.Sent);
 
             fake.Sent.Clear();
-            Submit(Named(Row(Friendly("scheduled", true, null), "h"), "Match settings (Jev on)"));
+            Submit(Named(Row(Friendly("scheduled", true, null), "h"), "Match settings (external)"));
             yield return null;
             dialog = AppDialog.Host.Q<FormDialog>();
             Assert.IsTrue(dialog.Q<Toggle>("friendly-jev").value);
@@ -1540,7 +1639,7 @@ public class ComponentStateTests
             yield return Until(() => dialog.panel == null);
             CollectionAssert.AreEqual(new[] { "jev h False" }, fake.Sent);
 
-            Assert.IsNull(Named(Row(Friendly("live", true, null), "h"), "Match settings (Jev on)"), "none once kicked off");
+            Assert.IsNull(Named(Row(Friendly("live", true, null), "h"), "Match settings (external)"), "none once kicked off");
         }
         finally
         {

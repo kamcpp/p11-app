@@ -90,6 +90,28 @@ Android Back closes the current dialog, menu or viewer before returning to the p
   loan forms estimate the fee and net proceeds at the asking price. Review listing
   shows the terms before posting and lets the manager return to the draft.
 
+Circled **i** buttons explain the nearby control or the selected tab. Hover or focus
+an icon to preview its tip. Click, tap or submit to keep it open. Use the same icon,
+click outside, press Escape or use Android Back to dismiss it. The tip leaves the
+current page and draft in place. Use a topic from `ManagerGuide` with `.Icon()` for
+an inline button or the second argument to `Kit.Heading`. The same topic supplies
+the short explanation and longer example in the searchable Manager’s handbook.
+Open the handbook from first-club setup, Home, Account or stadium Settings.
+Opening it during a live match leaves play running.
+
+**Getting started** on Home tracks six optional steps. Review the squad, check a
+saved formation with eleven distinct fit starters, save a non-empty instruction,
+finish a drill, play a bot friendly and view a published league position. Opening
+a payment form never completes a step. Expanding the checklist checks the current
+friendly fee and outstanding drills. Hide it from the expanded list and restore
+it from Home’s handbook. The club service stores completed steps and visibility per
+account and team. Home and app focus refresh the checklist. The app merges old
+device progress and retries unsent changes from the device cache after a connection
+failure. Concurrent updates can add steps without clearing another device’s work.
+Only an explicit hide or restore changes an existing visibility preference.
+The app records drill completion when it receives a finished or settled result
+during the sign-in. It cannot reconstruct earlier unobserved drills.
+
 Opening Watch from Matches or a direct link keeps the previous page mounted. Use Back to return to the
 same draft, filters and scroll position. Selecting another destination leaves that preview.
 The red indicator covers public live games. Only your games are followed for notifications.
@@ -115,11 +137,11 @@ trophies, and token are under `Resources/P11/Art`. Numbers and controls remain n
 Home, Matches, Watch, the viewer and standings prefer supplied team flags. A cached crest or
 initials identify teams when no design is available. Country selectors keep national flags.
 
-Friendlies count replies and confirmations owed by the manager. Each side can choose Jev before
+Friendlies count replies and confirmations owed by the manager. Each side can choose an external decision model before
 kickoff. A failed settings request leaves the invitation pending. Permanent instructions are on
-the manager’s player profiles. Timed instructions are available through Commands when Jev is active.
+the manager’s player profiles. Timed instructions are available through Commands when supported by the active decision model.
 Substitutions require a match roster and pitch data. Players already taken off cannot reenter.
-Monitoring includes local device readings in live matches and replays, with Jev figures when available.
+Monitoring includes local device readings in live matches and replays, with decision service figures when available.
 
 Use the Kit factories for actions, tabs, chips, headings and fields. Use `P11Icons.Action` for icon
 buttons and `P11Icons.Of` for decorative icons. The 22-point glyph sits in a 48-point action target.
@@ -243,7 +265,7 @@ prompts, URLs, credentials, account IDs, match IDs and payment references out of
 | Screens | `Screen:Visit`, `Screen:Seconds` and `Feature:FirstVisit` by page or primary tab. Wallet, fixtures, league, cups and market sections are included. |
 | Matches | `Match:Selected`, `Loaded` (seconds to first displayed frame), halftime, full time, abandonment, load failure, exit during load, early exit, buffering, stalls and disconnects split by Live and Replay. Watch seconds exclude pause, buffering, errors and time after full time. Playing requires an owned live match. |
 | Performance and viewer | Unity startup to app Awake, stadium preparation in seconds, average viewer FPS, settings toggles including sound and mini pitch (radar), camera index, look, replay speed and seeking. |
-| Management and Jev | Tactics saved and formation changed. Mentality, substitution and live instruction submissions, accepted, rejected, failed and response time in ms. Persistent instructions saved or removed. Jev settings, calls, answers, decisions used, input tokens, USD cost and mean and p95 latency in ms per observed own side at live full time. |
+| Management and player decisions | Tactics saved and formation changed. Mentality, substitution and live instruction submissions, accepted, rejected, failed and response time in ms. Persistent instructions saved or removed. Decision service settings, calls, answers, decisions used, input tokens, USD cost and mean and p95 latency in ms per observed own side at live full time. |
 | Friendlies and competitions | Bot requests, invitations sent, accepted or declined, confirmations, withdrawals, friendly completions, fixture inspection, cup entry and league or cup matches played. |
 | Training and market | Drill selection, start, completion, objective outcome and credited reward. Player views, signings, listings, offer submissions and acceptances. Rejection requires a returned rejection or an observed open offer changing to rejected. |
 | Token economy | GameAnalytics Resource events use currency `Tokens`, item type `Economy` and a fixed item category. Credits and debits use Source and Sink. Transfers count once on the receiving side as a design event. Insufficient balance records the shortfall once per payment dialog. |

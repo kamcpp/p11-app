@@ -25,17 +25,17 @@ namespace P11.Tests
             var frame = Frames.From(new Pb.WorldFrame { AwayMonitoring = Wire() });
             Assert.IsNull(frame.HomeMonitoring, "none carried: none shown");
             var m = frame.AwayMonitoring;
-            Assert.AreEqual("1,200", Figure(m, "Calls to Jev", "Made"));
-            Assert.AreEqual("1,000 (83.3%)", Figure(m, "Calls to Jev", "Answered"));
-            Assert.AreEqual("800 (64%)", Figure(m, "Decisions", "Jev's"));
-            Assert.AreEqual("450 (36%)", Figure(m, "Decisions", "The CPU brain's"));
+            Assert.AreEqual("1,200", Figure(m, "Decision requests", "Made"));
+            Assert.AreEqual("1,000 (83.3%)", Figure(m, "Decision requests", "Answered"));
+            Assert.AreEqual("800 (64%)", Figure(m, "Decisions", "From requests"));
+            Assert.AreEqual("450 (36%)", Figure(m, "Decisions", "Other decisions"));
             Assert.AreEqual("190 (15.8%)", Figure(m, "Missed", "All"));
             Assert.AreEqual("100 (8.3%)", Figure(m, "Errors", "All"));
             Assert.AreEqual("200 (20%)", Figure(m, "Answers not used", "All"), "kam's ratio of answers dropped");
             Assert.AreEqual("230 ms", Figure(m, "Answer time", "95 of 100 within"));
             Assert.AreEqual("$0.0357", Figure(m, "Price", "Cost so far"));
             Assert.AreEqual("$0.000036", Figure(m, "Price", "Per answered call"));
-            Assert.AreEqual("$0.000045", Figure(m, "Price", "Per Decision of Jev's"));
+            Assert.AreEqual("$0.000045", Figure(m, "Price", "Per decision used"));
             Assert.AreEqual("$0.0071 (20%)", Figure(m, "Price", "On answers not used"));
             Assert.AreEqual("$0.0714", Figure(m, "Price", "Expected for the Match"));
         }
@@ -55,7 +55,7 @@ namespace P11.Tests
             var wire = Wire();
             wire.WholeMatch = true;
             var m = Frames.From(new Pb.WorldFrame { HomeMonitoring = wire }).HomeMonitoring;
-            Assert.AreEqual("1,200", Figure(m, "Calls to Jev, the whole Match", "Made"));
+            Assert.AreEqual("1,200", Figure(m, "Decision requests, the whole Match", "Made"));
             Assert.AreEqual("$0.0357", Figure(m, "Price", "Cost"));
             var labels = MonitoringRows.Of(m).SelectMany(g => g.rows).Select(r => r.label).ToList();
             CollectionAssert.DoesNotContain(labels, "Waiting now");

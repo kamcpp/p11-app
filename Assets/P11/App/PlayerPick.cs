@@ -96,7 +96,7 @@ public sealed class PlayerPick : VisualElement
         level.style.width = Length.Percent(condition * 100f);
         var line = SportsUI.Group("player-option", Kit.Text(player.ShirtNumber?.ToString() ?? "–", "player-card-number"), name,
             Kit.Position(player.RoleId, "player-option-role"), Kit.Text($"{player.TotalScore}", "player-option-score"),
-            SportsUI.Group("player-card-track", level), Kit.Text(Fmt.Pct(condition), "player-card-value"));
+            SportsUI.Group("player-card-track", level), Kit.Text(Fmt.Condition(condition), "player-card-value"));
         line.Query().ForEach(e => e.pickingMode = PickingMode.Ignore);
         return line;
     }

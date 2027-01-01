@@ -93,7 +93,7 @@ public static class FriendlyDialogs
                 Quote(dialog, api, "A friendly against a Bot", t.ClubId);
                 _ = MeanOf(t);
             }));
-        fields.Add(Kit.Text("A friendly against a Bot, a minute from now."));
+        fields.Add(SportsUI.Group("guide-line", Kit.Text("A friendly against a Bot, a minute from now.", "wrap"), ManagerGuide.Bot.Icon()));
         fields.Add(condition);
         fields.Add(help);
         var (jev, aboutJev) = TeamPage.JevField(false);
@@ -119,7 +119,7 @@ public static class FriendlyDialogs
             return r;
         }, api, done);
         dialog.CompletedEvent = "Friendly:BotRequested";
-        dialog.ReviewContext = () => $"{team.Label} vs Bot · {condition.value}% condition\nKick-off in a minute · Jev {(jev.value ? "on" : "off")}\nPaid by {team.ClubName}.";
+        dialog.ReviewContext = () => $"{team.Label} vs Bot · {condition.value}% condition\nKick-off in a minute · External model {(jev.value ? "on" : "off")}\nPaid by {team.ClubName}.";
         Quote(dialog, api, "A friendly against a Bot", team.ClubId);
         _ = MeanOf(team);
     }
@@ -158,7 +158,8 @@ public static class FriendlyDialogs
         away.Add(new Label("Away Club"));
         away.Add(choose);
         var (jev, aboutJev) = TeamPage.JevField(false);
-        fields.AddRange(new VisualElement[] { away, asap, at, jev, aboutJev });
+        fields.AddRange(new VisualElement[] { away, asap, at, jev, aboutJev,
+            SportsUI.Group("guide-line", Kit.Text("Your club pays when you send the invitation. Withdrawing costs your fee.", "wrap"), ManagerGuide.Withdraw.Icon()) });
         dialog = PaymentDialog.ShowForm("Invite For Friendly", fields, null, () =>
         {
             if (string.IsNullOrWhiteSpace(other?.TeamId)) throw new FieldError(away, "Choose an away Club.");
@@ -178,7 +179,7 @@ public static class FriendlyDialogs
             string time = asap.value ? "As soon as both confirm" : at.value + " local time";
             string otherSide = other.Mine == true ? $"\n{other.Name} also pays {Fmt.Tokens(dialog.QuotedPrice)} immediately." :
                 "\nThe other side pays on confirmation.";
-            return $"{team.Label} vs {other.Name}\n{time} · Jev {(jev.value ? "on" : "off")}\nPaid by {team.ClubName}." + otherSide;
+            return $"{team.Label} vs {other.Name}\n{time} · External model {(jev.value ? "on" : "off")}\nPaid by {team.ClubName}." + otherSide;
         };
         Quote(dialog, api, "A friendly against another Team", team.ClubId);
     }

@@ -97,7 +97,7 @@ public sealed class DrillPanel : VisualElement
         var page = Kit.Page();
         var participants = SportsUI.Group("drill-players");
         var people = SportsUI.Group("drill-people");
-        var heading = Kit.Heading($"Players ({chosen.Count})");
+        var heading = Kit.Heading($"Players ({chosen.Count})", ManagerGuide.Group.Icon());
         void JumpTo(VisualElement section, VisualElement focus)
         {
             focus?.Focus();
@@ -108,7 +108,7 @@ public sealed class DrillPanel : VisualElement
         var minutes = (long?)config?["max_minutes"];
         var duration = Kit.Text(minutes > 0 ? $"Up to {minutes} min" : "", "drill-duration");
         duration.style.display = minutes > 0 ? DisplayStyle.Flex : DisplayStyle.None;
-        var reward = Kit.Text("Players earn XP. Meet the objective to earn Tokens for your club.", "drill-guide");
+        var reward = Kit.Text("Players earn XP. Club rewards depend on meeting the objective.", "drill-guide");
         reward.name = "drill-reward";
         reward.enableRichText = false;
         string item = (string)config?["tokens_when_met_item"];
@@ -129,12 +129,13 @@ public sealed class DrillPanel : VisualElement
                 catch (Exception) { /* Price availability must never block the drill. */ }
             });
         var plan = SportsUI.Group("drill-plan",
-            SportsUI.Group("drill-head", Kit.Heading("Plan a drill"), duration), reward);
+            SportsUI.Group("drill-head", Kit.Heading("Plan a drill", ManagerGuide.Rewards.Icon()), duration), reward);
         var options = SportsUI.Group("drill-options", plan, Kit.Heading("All drills"));
         page.Add(SportsUI.Split(options, participants, 50, 530));
         var run = Kit.Busy("Run the drill", Start);
         var selection = Kit.Text("Choose a purpose", "player-name");
         int eligibleCount = players.Count(Fit);
+        var cost = Kit.Text("", "guide-warning");
         var count = Kit.Text("", "muted");
         var purposes = SportsUI.Group("purposes");
         var drills = (config?["purposes"] as JArray ?? new JArray()).OfType<JObject>()
@@ -143,7 +144,7 @@ public sealed class DrillPanel : VisualElement
         var picker = new DropdownField(names, -1) { name = "drill-purpose", tooltip = "Choose a purpose" };
         picker.formatSelectedValueCallback = v => string.IsNullOrEmpty(v) ? "Choose a purpose" : v;
         picker.SetEnabled(drills.Count > 0);
-        plan.Add(Kit.Text("Purpose", "muted"));
+        plan.Add(SportsUI.Group("guide-line", Kit.Text("Purpose", "muted"), ManagerGuide.Purpose.Icon()));
         plan.Add(picker);
         var objective = Kit.Text(drills.Count == 0 ? "No drills available." : "Select a drill to see its objective.", "drill-objective");
         var diagram = SportsUI.Group("drill-preview");
@@ -204,6 +205,9 @@ public sealed class DrillPanel : VisualElement
             string group = customGroup ? (chosen.Count == eligibleCount ? "All fit" : "Custom") :
                 hasLineup ? "Starters" : "First fit";
             count.text = chosen.Count == 0 ? "Choose players" : $"{group} · {chosen.Count} of {eligibleCount} fit";
+            int atRisk = players.Count(p => chosen.Contains(p.Id) && Fmt.Billionths(p.Condition) < .2);
+            cost.text = "Each player spends 10 condition points, even on a miss." +
+                (atRisk == 0 ? "" : $" {atRisk} could drop below 10%.");
             participantsText.text = Countries.Count(chosen.Count, "player") + " selected";
             groupText.text = chosen.Count > 30 ? "Select at most 30 players" :
                 customGroup ? (chosen.Count == eligibleCount ? "All fit players" : "Custom group") :
@@ -269,7 +273,8 @@ public sealed class DrillPanel : VisualElement
             people.Add(box);
         }
         UpdateSelection();
-        var footer = SportsUI.Group("run-footer", SportsUI.Group("drill-text", selection, count), run);
+        var footer = SportsUI.Group("drill-submit", cost,
+            SportsUI.Group("run-footer", SportsUI.Group("drill-text", selection, count), run));
         // A two-line purpose can grow the pinned summary after keyboard focus has scrolled into view.
         page.contentViewport.RegisterCallback<GeometryChangedEvent>(e =>
         {

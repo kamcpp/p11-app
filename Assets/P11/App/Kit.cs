@@ -156,7 +156,13 @@ public static class Kit
 
     public static VisualElement Title(string text) => Marked(text.ToUpperInvariant(), true);
 
-    public static VisualElement Heading(string text) => Marked(text, false);
+    public static VisualElement Heading(string text, Button help = null)
+    {
+        var row = Marked(text, false);
+        // Section headings use row-reverse so the brand mark precedes the label.
+        if (help != null) row.Insert(0, help);
+        return row;
+    }
 
     static VisualElement Marked(string text, bool display)
     {

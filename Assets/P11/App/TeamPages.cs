@@ -38,7 +38,7 @@ sealed class ReplacementDialog : AppDialog
         Func<PlayerOut, string> targetRole, string formation, bool dirty, JToken kit, bool youth,
         Action<PlayerOut, PlayerOut> apply)
     {
-        var box = SportsUI.Group("dialog", SportsUI.Group("dialog-head", Kit.Text("Compare players", "dialog-title"),
+        var box = SportsUI.Group("dialog", SportsUI.Group("dialog-head", Kit.Text("Compare players", "dialog-title"), ManagerGuide.Roles.Icon(),
             P11Icons.Action(P11Icons.Close, "Close dialog", Dismiss, "dialog-close")));
         box.AddToClassList("compare-dialog");
         var body = Kit.Scroll();
@@ -291,8 +291,17 @@ public sealed class TeamPage : VisualElement, IReloads
         DrillPanel planner = null;
         TrainingPage training = null;
         refreshRoster = null;
+        var progress = app.ProgressFor(team.Id);
+        TacticsEditor pitch = null;
+        VisualElement squadList = null;
+        void Reviewed()
+        {
+            if (tab == 0 && squadList?.panel != null) progress.Mark(ManagerStep.Squad);
+            if (tab == 1 && pitch?.panel != null && pitch.ReadyEleven) progress.Mark(ManagerStep.Lineup);
+        }
         void LineupSaved()
         {
+            Reviewed();
             planner?.UseLineup(team.Tactics?["players"] as JArray);
             training?.RefreshLineup();
             refreshRoster?.Invoke();
@@ -307,13 +316,21 @@ public sealed class TeamPage : VisualElement, IReloads
         VisualElement Editor(List<PlayerOut> players, JToken config, JToken kit)
         {
             var editor = new TacticsEditor(api, team, players, config, LineupSaved, kit, saveSlot, draft);
+            pitch = editor;
+            editor.RegisterCallback<AttachToPanelEvent>(_ => Reviewed());
             editor.schedule.Execute(() => CompareWhenReady(editor));
             return editor;
         }
         VisualElement Pane(int i) => i switch
         {
             0 => new Loaded<(List<PlayerOut> players, JToken kit)>(Roster,
-                d => Players(team, d.players, d.kit), "Loading players…"),
+                d =>
+                {
+                    var rosterView = Players(team, d.players, d.kit);
+                    if (d.players.Count > 0) squadList = rosterView;
+                    rosterView.RegisterCallback<AttachToPanelEvent>(_ => Reviewed());
+                    return rosterView;
+                }, "Loading players…"),
             1 => new Loaded<(List<PlayerOut> players, JToken kit, JToken config)>(async () =>
             {
                 var squad = await Roster();
@@ -363,6 +380,7 @@ public sealed class TeamPage : VisualElement, IReloads
             else if (i == 1 && panes[i].Q<TacticsEditor>() is TacticsEditor editor) CompareWhenReady(editor);
             else if (i == 0) refreshRoster?.Invoke();
             else if (i == 3) planner?.RefreshDraft();
+            Reviewed();
         }
         for (int i = 0; i < TabNames.Length; i++)
         {
@@ -479,6 +497,7 @@ public sealed class TeamPage : VisualElement, IReloads
             chip.EnableInClassList("on", at == group);
             filters.Add(chip);
         }
+        filters.Add(ManagerGuide.Starters.Icon());
         search.RegisterValueChangedCallback(_ => Filter());
         role.RegisterValueChangedCallback(_ => Filter());
         order.RegisterValueChangedCallback(_ => Filter());
@@ -522,7 +541,7 @@ public sealed class TeamPage : VisualElement, IReloads
             row.Add(SportsUI.Group("col-score", SportsUI.Metric("Score", p.TotalScore?.ToString() ?? "–"), P11Icons.Of("next", 16)));
             var status = Kit.Text("", "xi-status");
             bio.Add(SportsUI.Group("roster-state", Kit.Position(p.RoleId, "row-role"), status));
-            var stat = Kit.Text(p.Condition == null ? "–" : Fmt.Pct(condition), "row-fitness");
+            var stat = Kit.Text(p.Condition == null ? "–" : Fmt.Condition(condition), "row-fitness");
             stat.EnableInClassList("needs-rest", SquadSelection.Tired(p));
             row.Add(stat);
             var compare = Kit.Link("Compare", () => Compare(id));
@@ -560,6 +579,7 @@ public sealed class TeamPage : VisualElement, IReloads
 
     VisualElement Matches(TeamOut team, List<MatchOut> fixtures)
     {
+        app.ProgressFor(team.Id).Observe(fixtures, team.Id);
         var page = fixturePosition.Page();
         if (FitWarning(team) is VisualElement warn) page.Add(warn);
         // no price in a heading: the Pay dialog shows it (P11 todo 1.5.76)
@@ -613,7 +633,7 @@ public sealed class TeamPage : VisualElement, IReloads
             () => app.Open("/invitations"));
         arrange.name = "arrange-friendly";
         var schedule = SportsUI.Group("team-schedule", agenda, arrange);
-        results.Add(Kit.Heading("Results"));
+        results.Add(Kit.Heading("Results", ManagerGuide.Watching.Icon()));
         if (history.Count == 0) results.Add(Kit.Text("No results yet.", "muted"));
         page.Add(SportsUI.Split(schedule, results, 52, 850));
         foreach (var m in upcoming.Concat(history))
@@ -677,9 +697,9 @@ public sealed class TeamPage : VisualElement, IReloads
     /// ADR-0470); no charge of its own, open to every User (P11 ADR-0471).</summary>
     internal static (Toggle on, Label about) JevField(bool on)
     {
-        var jev = new Toggle { name = "friendly-jev", text = "Play with Jev", value = on };
+        var jev = new Toggle { name = "friendly-jev", text = "Use external decision model", value = on };
         jev.AddToClassList("form-field");
-        return (jev, Kit.Text("Jev makes decisions for your players during this friendly. This only affects your side and costs no extra Tokens.", "muted"));
+        return (jev, Kit.Text("Use an external decision model for your side in this friendly. It can read player instructions. There’s no extra Token charge.", "muted"));
     }
 
     /// <summary>The actions this Team's side has on a friendly between Clubs (P11 todo 1.5.63, ADR-0377): accept or decline
@@ -753,7 +773,7 @@ public sealed class TeamPage : VisualElement, IReloads
                     return await api.ChangeFriendlyKickoff(id, new KickoffIn { KickoffAt = kickoff, Asap = soon });
                 }, api, reload);
             }, outline: true));
-            row.Add(Kit.Button(withJev ? "Match settings (Jev on)" : "Match settings", () =>
+            row.Add(Kit.Button(withJev ? "Match settings (external)" : "Match settings", () =>
             {
                 var (jev, about) = JevField(withJev);
                 FormDialog.Show("Match settings", new VisualElement[]
@@ -764,7 +784,7 @@ public sealed class TeamPage : VisualElement, IReloads
                 }, api, reload);
             }, outline: true));
             row.Add(Kit.Button("Withdraw", () => Asked("Withdraw from this friendly?",
-                "You get nothing back; the other side gets all its Tokens back.", async () => await api.WithdrawFriendly(id), "Withdrawn", "Friendly:Withdrawn"), outline: true));
+                "You lose any fee you paid. The other side gets its payment back.", async () => await api.WithdrawFriendly(id), "Withdrawn", "Friendly:Withdrawn"), outline: true));
         }
     }
 }

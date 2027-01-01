@@ -27,7 +27,7 @@ sealed class LineupDialog : AppDialog
         string Fitness(PlayerOut p) => p.Condition == null ? "Condition unknown" :
             Fmt.Condition(Fmt.Billionths(p.Condition)) + " condition" + (SquadSelection.Tired(p) ? " · Rest" : "");
         var box = SportsUI.Group("dialog", SportsUI.Group("dialog-head",
-            Kit.Text(SportsUI.Words(role), "dialog-title"),
+            Kit.Text(SportsUI.Words(role), "dialog-title"), ManagerGuide.Automatic.Icon(),
             P11Icons.Action(P11Icons.Close, "Close dialog", Dismiss, "dialog-close")));
         box.AddToClassList("lineup-dialog");
         void Apply(int index)
@@ -136,6 +136,11 @@ public sealed class TacticsEditor : VisualElement
         Draw();
     }
 
+    internal bool ReadyEleven => !draft.Dirty && !draft.Saving && positions.Count == 11 &&
+        slots.Count == 11 && slots.Values.Distinct().Count() == 11 &&
+        positions.All(p => (long?)p["slot"] is long id && slots.TryGetValue(id, out var player) &&
+            players.Any(q => q.Id == player && q.Condition != null && !SquadSelection.Tired(q)));
+
     void Status()
     {
         bool dirty = draft.Dirty;
@@ -219,7 +224,7 @@ public sealed class TacticsEditor : VisualElement
         controls = page;
         message = Kit.Text("", "draft-message");
         discard = Kit.Link("Discard", Discard);
-        state = SportsUI.Group("tactic-state", message, discard);
+        state = SportsUI.Group("tactic-state", message, discard, ManagerGuide.Formation.Icon());
         page.Add(state);
         var layoutGroup = SportsUI.Group("tactic-layout");
         var settings = SportsUI.Group("tactic-settings", Kit.Text("Team tactics", "heading"));
@@ -247,7 +252,12 @@ public sealed class TacticsEditor : VisualElement
                 Edited();
             });
             var line = SportsUI.Group("tactic-row", P11Icons.Of(k.Replace('_', '-'), 20), pick);
-            if (k == "formation") selector = line; else settings.Add(line);
+            if (k == "formation") selector = line;
+            else
+            {
+                line.Add(ManagerGuide.Preference(k).Icon());
+                settings.Add(line);
+            }
         }
         field.Add(selector);
         field.Add(board);
@@ -267,6 +277,7 @@ public sealed class TacticsEditor : VisualElement
             var position = wide ? settings : paired ? state : field;
             if (selector.parent != position) position.Insert(wide ? 1 : 0, selector);
             layoutGroup.EnableInClassList("paired", paired);
+            settings.EnableInClassList("compact-preferences", width < 460 || (wide && width < 1100));
             var target = saveSlot ?? settings;
             if (save.parent != target) target.Add(save);
             if (!save.ClassListContains("working")) save.text = saveSlot != null ? "Save" : "Save the tactics";

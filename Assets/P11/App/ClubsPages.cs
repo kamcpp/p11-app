@@ -191,7 +191,7 @@ public sealed class ClubsPage : VisualElement, IReloads
         // the payment dialog (P11 todo 1.5.65): the Wallet pays a Club and its first Team
         var dialog = PaymentDialog.ShowForm("Create Club", new VisualElement[]
         {
-            name, country, city,
+            name, country, Kit.Text("Your main team automatically enters this country’s league.", "wrap"), city,
         }, pay, () =>
         {
             // Match the service's trimmed Unicode scalar counts, including non-BMP characters.

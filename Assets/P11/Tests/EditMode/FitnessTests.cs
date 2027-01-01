@@ -11,7 +11,7 @@ public class FitnessTests
         Assert.IsNull(Fitness.Warning("Mine FC", 16, 22));
         StringAssert.Contains("only 15 of 22 Players fit", Fitness.Warning("Mine FC", 15, 22));
         StringAssert.Contains("Under 11", Fitness.Warning("Mine FC", 15, 22));
-        StringAssert.Contains("fewer than 11, so its next League or Cup Match is forfeited 3-0", Fitness.Warning("Mine FC", 10, 22));
+        StringAssert.Contains("Fewer than 11 fit now. Under 11 at kick-off means a league or cup forfeit", Fitness.Warning("Mine FC", 10, 22));
     }
 
     [Test]

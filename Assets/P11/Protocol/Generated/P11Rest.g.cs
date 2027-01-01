@@ -796,6 +796,39 @@ namespace P11.Protocol.Rest
     }
 
     /// <summary>
+    /// Getting started for one account and Team. Only the owner can read or change it.
+    /// </summary>
+    public sealed class GettingStartedProgress
+    {
+        /// <summary>
+        /// Completed steps to merge: squad 1, lineup 2, instructions 4, drill 8, bot friendly 16, league 32.
+        /// </summary>
+        public long? Completed;
+        /// <summary>
+        /// Omit to keep the current preference. Null in a response means no preference yet.
+        /// </summary>
+        public bool? Hidden;
+
+        public static GettingStartedProgress FromJson(JToken j)
+        {
+            if (Rest.Of(j) == null) return null;
+            return new GettingStartedProgress
+            {
+                Completed = (long?)j["completed"],
+                Hidden = (bool?)j["hidden"],
+            };
+        }
+
+        public JObject ToJson()
+        {
+            var o = new JObject();
+            if (Completed != null) o["completed"] = Completed.Value;
+            if (Hidden != null) o["hidden"] = Hidden.Value;
+            return o;
+        }
+    }
+
+    /// <summary>
     /// Whether Jev plays a side of a friendly (ADR-0470).
     /// </summary>
     public sealed class JevIn
@@ -3173,6 +3206,26 @@ namespace P11.Protocol.Rest
         {
             var a = await Send("GET", $"/api/v1/teams/{Uri.EscapeDataString(id.ToString())}", null, null).ConfigureAwait(false);
             return global::P11.Protocol.Rest.TeamOut.FromJson(a.Body);
+        }
+
+        /// <summary>
+        /// Reads the owner's Getting started checklist, initially empty.
+        /// GET /api/v1/teams/{id}/getting-started (club-service).
+        /// </summary>
+        public async Task<GettingStartedProgress> GettingStarted(string id)
+        {
+            var a = await Send("GET", $"/api/v1/teams/{Uri.EscapeDataString(id.ToString())}/getting-started", null, null).ConfigureAwait(false);
+            return global::P11.Protocol.Rest.GettingStartedProgress.FromJson(a.Body);
+        }
+
+        /// <summary>
+        /// Merges completed steps atomically and returns the resulting checklist.
+        /// PUT /api/v1/teams/{id}/getting-started (club-service).
+        /// </summary>
+        public async Task<GettingStartedProgress> SaveGettingStarted(string id, GettingStartedProgress body)
+        {
+            var a = await Send("PUT", $"/api/v1/teams/{Uri.EscapeDataString(id.ToString())}/getting-started", null, body?.ToJson()).ConfigureAwait(false);
+            return global::P11.Protocol.Rest.GettingStartedProgress.FromJson(a.Body);
         }
 
         /// <summary>

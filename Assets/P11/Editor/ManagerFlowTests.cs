@@ -25,6 +25,7 @@ public class ManagerFlowTests
         public TaskCompletionSource<HttpResponseMessage> HoldNationalities;
         public TaskCompletionSource<HttpResponseMessage> HoldLeagueSizes;
         public TaskCompletionSource<HttpResponseMessage> HoldRenewal;
+        public TaskCompletionSource<HttpResponseMessage> HoldChecklist;
         public TaskCompletionSource<HttpResponseMessage> HoldTeam;
         public TaskCompletionSource<HttpResponseMessage> HoldSave;
         public string LastTactics;
@@ -66,6 +67,7 @@ public class ManagerFlowTests
             if (key == "GET /config/nationalities" && HoldNationalities != null) return HoldNationalities.Task;
             if (key == "GET /countries" && HoldLeagueSizes != null) return HoldLeagueSizes.Task;
             if (key == "POST /sessions/refresh" && HoldRenewal != null) return HoldRenewal.Task;
+            if (key == ReadProgress && HoldChecklist != null) return HoldChecklist.Task;
             if (key == "GET /teams/t" && HoldTeam != null) return HoldTeam.Task;
             string json = Replies.TryGetValue(key, out var reply) ? reply : "[]";
             return Task.FromResult(new HttpResponseMessage(key == "POST /clubs" ? HttpStatusCode.Accepted : HttpStatusCode.OK)
@@ -174,6 +176,312 @@ public class ManagerFlowTests
     }
 
     [UnityTest]
+    public IEnumerator GettingStartedUsesLiveFeesAndRestoresWithoutSpending()
+    {
+        HomeLineup(11);
+        offline.Replies["GET /prices"] = "{'prices':{'extra_friendly':825}}";
+        app.Open("/clubs");
+        yield return Until(() => Find("start-summary") != null);
+        var progress = app.ProgressFor("t");
+        Assert.IsFalse(progress.Has(ManagerStep.Squad));
+        StringAssert.Contains("0/6", Find("start-summary").text);
+        Press(Find("start-summary"));
+        yield return Until(() => root.Query<Label>().ToList().Any(l => l.text?.Contains("825") == true));
+        Press(Find("start-bot"));
+        yield return Until(() => AppDialog.Top != null);
+        Assert.IsFalse(progress.Has(ManagerStep.Bot));
+        AppDialog.Top.Back();
+        yield return Until(() => Find("Cancel payment") != null);
+        Press(Find("Cancel payment"));
+        yield return Until(() => AppDialog.Top == null);
+        Press(Find("Hide checklist"));
+        Assert.IsTrue(progress.Has(ManagerStep.Hidden));
+        Assert.IsFalse(app.ProgressFor("other").Has(ManagerStep.Hidden));
+        Press(Find("Handbook"));
+        Press(Find("Show Getting started on Home"));
+        Assert.IsFalse(progress.Has(ManagerStep.Hidden));
+        Press(Find("start-summary"));
+        Press(Find("start-squad"));
+        yield return Until(() => progress.Has(ManagerStep.Squad));
+        Assert.IsFalse(progress.Has(ManagerStep.Lineup));
+        Press(Find("Tactics"));
+        yield return Until(() => progress.Has(ManagerStep.Lineup));
+        Press(Find("‹  Home"));
+        yield return Until(() => Find("start-summary") != null);
+        StringAssert.Contains("2/6", Find("start-summary").text);
+        Assert.IsTrue(offline.Calls.All(key => key.StartsWith("GET ")));
+    }
+
+    [UnityTest]
+    public IEnumerator HandbookSearchAndSectionFilterWorkOfflineOnPhone()
+    {
+        offline.Disconnected = true;
+        HandbookDialog.Open();
+        var box = AppDialog.Top;
+        var field = box.Q<TextField>("guide-search");
+        var section = box.Q<DropdownField>("guide-section");
+        Assert.AreEqual(ManagerGuide.All.Count, box.Query(className: "guide-entry").ToList().Count);
+        foreach (var t in ManagerGuide.All)
+            StringAssert.DoesNotContain("jev", $"{t.Section} {t.Title} {t.Tip} {t.Detail}".ToLowerInvariant());
+        field.value = "CONDITION points";
+        yield return Until(() => box.Q(className: "guide-entry")?.layout.width > 0);
+        Assert.IsTrue(box.Query<Label>().ToList().Any(l => l.text == "Drill rewards"));
+        section.value = "Tactics";
+        Assert.IsNull(box.Q(className: "guide-entry"));
+        field.value = "";
+        yield return Until(() => box.Q(className: "guide-entry")?.layout.width > 0);
+        Assert.IsTrue(box.Query<Label>().ToList().Any(l => l.text == "Combining tactics"));
+        Assert.Greater(box.Q<ScrollView>().contentViewport.layout.height, 80);
+        foreach (var entry in box.Query(className: "guide-entry").ToList())
+            Assert.LessOrEqual(entry.worldBound.xMax, root.worldBound.xMax);
+        Assert.IsTrue(app.GoBack());
+        Assert.IsNull(AppDialog.Top);
+        Assert.IsEmpty(offline.Calls);
+    }
+
+    const string ReadProgress = "GET /teams/t/getting-started";
+    const string SaveProgress = "PUT /teams/t/getting-started";
+
+    [UnityTest]
+    public IEnumerator HomeRestoresTheServerChecklistOnAFreshDeviceAndOnlySendsChanges()
+    {
+        HomeLineup(11);
+        string account = System.Guid.NewGuid().ToString();
+        string key = ManagerProgress.StorageKey(app.Session.Server, account, "t");
+        try
+        {
+            typeof(P11Session).GetProperty("Me").SetValue(app.Session, new Me { Id = account });
+            offline.Replies[ReadProgress] = "{'completed':9,'hidden':true}";
+            app.Open("/clubs");
+            yield return Until(() => Find("start-summary")?.text.Contains("2/6") == true);
+            Assert.AreEqual(DisplayStyle.None, Find("start-summary").style.display.value);
+            Assert.IsFalse(offline.Calls.Contains(SaveProgress));
+            Press(Find("Handbook"));
+            offline.Replies[SaveProgress] = "{'completed':41,'hidden':false}";
+            Press(Find("Show Getting started on Home"));
+            yield return Until(() => Find("start-summary").text.Contains("3/6"));
+            var body = Newtonsoft.Json.Linq.JObject.Parse(offline.Bodies[SaveProgress]);
+            Assert.AreEqual(false, (bool)body["hidden"]);
+            Assert.AreEqual(9, (int)body["completed"]);
+            Assert.IsTrue(app.ProgressFor("t").Has(ManagerStep.League));
+            Assert.IsFalse(app.ProgressFor("t").Has(ManagerStep.Hidden));
+        }
+        finally { PlayerPrefs.DeleteKey(key); }
+    }
+
+    [UnityTest]
+    public IEnumerator ChecklistMergesOldDeviceDataAndStepsFinishedDuringARead()
+    {
+        string account = System.Guid.NewGuid().ToString();
+        string key = ManagerProgress.StorageKey(app.Session.Server, account, "t");
+        try
+        {
+            PlayerPrefs.SetInt(key, (int)(ManagerStep.Drill | ManagerStep.Hidden));
+            var progress = new ManagerProgress(app.Session.Server, account, "t", app.Session.Api);
+            offline.HoldChecklist = new TaskCompletionSource<HttpResponseMessage>();
+            offline.Replies[SaveProgress] = "{'completed':41,'hidden':false}";
+            progress.Refresh();
+            yield return Until(() => offline.Calls.Contains(ReadProgress));
+            progress.Mark(ManagerStep.Squad);
+            offline.HoldChecklist.SetResult(new HttpResponseMessage(HttpStatusCode.OK)
+                { Content = new StringContent("{'completed':32,'hidden':false}") });
+            yield return Until(() => !progress.Syncing);
+            Assert.IsFalse(progress.RetryNeeded);
+            Assert.IsTrue(progress.Has(ManagerStep.Squad | ManagerStep.Drill | ManagerStep.League));
+            Assert.IsFalse(progress.Has(ManagerStep.Hidden));
+            var body = Newtonsoft.Json.Linq.JObject.Parse(offline.Bodies[SaveProgress]);
+            Assert.AreEqual(41, (int)body["completed"]);
+            Assert.IsNull(body["hidden"], "A stale device must respect the other device’s restore.");
+            Assert.AreEqual(1, offline.Calls.Count(c => c == SaveProgress));
+        }
+        finally { PlayerPrefs.DeleteKey(key); }
+    }
+
+    [UnityTest]
+    public IEnumerator ChecklistRetriesOfflineStepsAndVisibilityAfterRestart()
+    {
+        string account = System.Guid.NewGuid().ToString();
+        string key = ManagerProgress.StorageKey(app.Session.Server, account, "t");
+        try
+        {
+            offline.Disconnected = true;
+            var progress = new ManagerProgress(app.Session.Server, account, "t", app.Session.Api);
+            progress.Mark(ManagerStep.Drill);
+            progress.Mark(ManagerStep.Hidden);
+            yield return Until(() => progress.RetryNeeded);
+            offline.Disconnected = false;
+            offline.Replies[ReadProgress] = "{'completed':1,'hidden':false}";
+            offline.Replies[SaveProgress] = "{'completed':9,'hidden':true}";
+            var reopened = new ManagerProgress(app.Session.Server, account, "t", app.Session.Api);
+            reopened.Refresh();
+            yield return Until(() => !reopened.Syncing);
+            Assert.IsFalse(reopened.RetryNeeded);
+            Assert.IsTrue(reopened.Has(ManagerStep.Hidden | ManagerStep.Squad | ManagerStep.Drill));
+            var body = Newtonsoft.Json.Linq.JObject.Parse(offline.Bodies[SaveProgress]);
+            Assert.AreEqual(true, (bool)body["hidden"]);
+            Assert.AreEqual(9, (int)body["completed"]);
+            offline.Replies[ReadProgress] = "{'completed':9,'hidden':false}";
+            reopened.Refresh();
+            yield return Until(() => !reopened.Syncing);
+            Assert.IsFalse(reopened.Has(ManagerStep.Hidden));
+        }
+        finally { PlayerPrefs.DeleteKey(key); }
+    }
+
+    [UnityTest]
+    public IEnumerator ChecklistIgnoresRepliesAfterSignOut()
+    {
+        string account = System.Guid.NewGuid().ToString();
+        string key = ManagerProgress.StorageKey(app.Session.Server, account, "t");
+        try
+        {
+            var progress = new ManagerProgress(app.Session.Server, account, "t", app.Session.Api);
+            offline.HoldChecklist = new TaskCompletionSource<HttpResponseMessage>();
+            progress.Refresh();
+            yield return Until(() => offline.Calls.Contains(ReadProgress));
+            app.Session.EndInteraction();
+            offline.HoldChecklist.SetResult(new HttpResponseMessage(HttpStatusCode.OK)
+                { Content = new StringContent("{'completed':63,'hidden':true}") });
+            yield return Until(() => !progress.Syncing);
+            Assert.IsFalse(PlayerPrefs.HasKey(key));
+            Assert.IsFalse(progress.Has(ManagerStep.Hidden));
+            Assert.IsFalse(offline.Calls.Contains(SaveProgress));
+        }
+        finally { PlayerPrefs.DeleteKey(key); }
+    }
+
+    [Test]
+    public void ChecklistPersistsPerServerAccountAndTeam()
+    {
+        string id = System.Guid.NewGuid().ToString();
+        string key = ManagerProgress.StorageKey("server", id, "t");
+        try
+        {
+            var first = new ManagerProgress("server", id, "t");
+            first.Mark(ManagerStep.Drill);
+            first.Mark(ManagerStep.Hidden);
+            var reopened = new ManagerProgress("server", id, "t");
+            Assert.IsTrue(reopened.Has(ManagerStep.Drill | ManagerStep.Hidden));
+            reopened.Restore();
+            var restored = new ManagerProgress("server", id, "t");
+            Assert.IsFalse(restored.Has(ManagerStep.Hidden));
+            Assert.IsTrue(restored.Has(ManagerStep.Drill));
+            Assert.IsFalse(new ManagerProgress("server", id, "other").Has(ManagerStep.Drill));
+            Assert.IsFalse(new ManagerProgress("server", id + "2", "t").Has(ManagerStep.Drill));
+            Assert.IsFalse(new ManagerProgress("other", id, "t").Has(ManagerStep.Drill));
+        }
+        finally { PlayerPrefs.DeleteKey(key); }
+    }
+
+    [UnityTest]
+    public IEnumerator ChecklistRejectsTiredStartersAndUnsavedReplacements()
+    {
+        HomeLineup(11, false);
+        app.Open("/clubs");
+        yield return Until(() => Find("start-summary") != null);
+        Press(Find("start-summary"));
+        Press(Find("start-lineup"));
+        yield return Until(() => root.Q<LineupSlot>("slot-2") != null);
+        var progress = app.ProgressFor("t");
+        Assert.IsFalse(progress.Has(ManagerStep.Lineup));
+        root.Q<LineupSlot>("slot-2").Index = 2;
+        Assert.IsFalse(progress.Has(ManagerStep.Lineup));
+        const string write = "PUT /teams/t/tactics";
+        offline.Fail.Add(write);
+        Press(Find("Save"));
+        yield return Until(() => offline.Calls.Contains(write) && Find("Save")?.enabledSelf == true);
+        Assert.IsFalse(progress.Has(ManagerStep.Lineup));
+        offline.Fail.Remove(write);
+        offline.Replies[write] = "{'id':'t'}";
+        Press(Find("Save"));
+        yield return Until(() => progress.Has(ManagerStep.Lineup));
+        Assert.IsFalse(progress.Has(ManagerStep.Squad));
+    }
+
+    [Test]
+    public void BotMilestoneRequiresActualPlayByThisTeam()
+    {
+        var progress = app.ProgressFor("t");
+        var m = new P11.Protocol.Rest.MatchOut { HomeTeamId = "t", Kind = "friendly", Status = "scheduled" };
+        void Check(bool played)
+        {
+            progress.Observe(new[] { m }, "t");
+            Assert.AreEqual(played, progress.Has(ManagerStep.Bot));
+        }
+        Check(false);
+        m.Status = "finished";
+        m.AwayTeamId = "opponent";
+        Check(false);
+        m.AwayTeamId = null;
+        m.HomeTeamId = "other";
+        Check(false);
+        m.HomeTeamId = "t";
+        m.ForfeitedBy = "home";
+        Check(false);
+        m.ForfeitedBy = null;
+        Check(true);
+    }
+
+    [UnityTest]
+    public IEnumerator HelpKeepsTacticsDraftAndBackClosesOnlyTheTip()
+    {
+        SetUpLineup();
+        yield return OpenLineup();
+        var pick = root.Q<LineupSlot>("slot-2");
+        pick.Index = 2;
+        var icon = root.Q(className: "tactic-state").Q<Button>(className: "help-button");
+        Press(icon);
+        Assert.IsNotNull(root.Q<GameHelp>());
+        Assert.IsTrue(app.GoBack());
+        Assert.IsNull(root.Q<GameHelp>());
+        Assert.AreSame(pick, root.Q<LineupSlot>("slot-2"));
+        Assert.AreEqual(2, pick.Index);
+        Assert.IsTrue(Find("Save").enabledSelf);
+        Assert.IsTrue(offline.Calls.All(key => key.StartsWith("GET ")));
+    }
+
+    [UnityTest]
+    public IEnumerator TacticsHelpExplainsPlayerDecisionsWithoutNamingTheModel()
+    {
+        SetUpLineup();
+        yield return OpenLineup();
+        var icons = root.Q<TacticsEditor>().Query<Button>(className: "help-button").ToList();
+        Assert.AreEqual(7, icons.Count);
+        foreach (var icon in icons)
+        {
+            Press(icon);
+            AssertModelNeutralHelp(icon);
+        }
+    }
+
+    void AssertModelNeutralHelp(Button icon)
+    {
+        var tip = root.Q<GameHelp>();
+        Assert.NotNull(tip);
+        StringAssert.DoesNotContain("Jev", icon.tooltip);
+        StringAssert.DoesNotContain("Jev", tip.Q<Label>(className: "help-title").text);
+        StringAssert.DoesNotContain("Jev", tip.Q<Label>(className: "help-copy").text);
+    }
+
+    [UnityTest]
+    public IEnumerator MarketHelpFollowsTheSelectedTab()
+    {
+        SetUpMarket();
+        app.Open("/market");
+        yield return Until(() => Find("Offer") != null);
+        var head = root.Q(className: "market-page").Q(className: "page-head");
+        foreach (var (tab, topic) in new[] { ("Browse", "Sales and loans"), ("Offers", "Tracking offers"),
+            ("Listings", "Listing a player"), ("Signings", "Signing a player") })
+        {
+            Press(Find(tab));
+            Assert.IsNull(root.Q<GameHelp>());
+            Press(head.Query<Button>(className: "help-button").ToList().Single());
+            Assert.AreEqual(topic, root.Q<Label>(className: "help-title").text);
+        }
+        Assert.IsTrue(offline.Calls.All(key => key.StartsWith("GET ")));
+    }
+
+    [UnityTest]
     public IEnumerator PlayerInstructionsOpenBelowAgeAndSaveMultipleSituationsForThisPlayer()
     {
         const string read = "GET /teams/t/texts", write = "PUT /players/9/text";
@@ -193,6 +501,10 @@ public class ManagerFlowTests
         Assert.AreEqual("Press high.", field.value);
         Assert.IsFalse(Find("Save", dialog).enabledSelf);
         Assert.IsFalse(dialog.Query<TextElement>().ToList().Any(e => e.text?.Contains("Jev") == true));
+        var help = dialog.Q<Button>(className: "help-button");
+        Press(help);
+        AssertModelNeutralHelp(help);
+        Press(help);
         Press(Find("On the ball", dialog));
         Assert.AreEqual("Press high.\nOn the ball, ", field.value);
         field.value += "play short.";
@@ -206,9 +518,11 @@ public class ManagerFlowTests
         yield return Until(() => !string.IsNullOrEmpty(dialog.Q<Label>(className: "input-error").text));
         Assert.AreSame(dialog, AppDialog.Top);
         Assert.AreEqual(draft, field.value);
+        Assert.IsFalse(app.ProgressFor("t").Has(ManagerStep.Instructions));
         offline.Fail.Remove(write);
         Press(Find("Save", dialog));
         yield return Until(() => AppDialog.Top == null);
+        Assert.IsTrue(app.ProgressFor("t").Has(ManagerStep.Instructions));
         Assert.AreEqual(draft, (string)Newtonsoft.Json.Linq.JObject.Parse(offline.Bodies[write])["text"]);
         Assert.AreSame(open, root.focusController.focusedElement);
     }
@@ -492,6 +806,7 @@ public class ManagerFlowTests
         StringAssert.Contains("Forfeit", root.Q<Button>(className: "health-alert").text);
         Assert.AreEqual(DisplayStyle.None, root.Q(className: "activity-list").resolvedStyle.display);
         Assert.IsFalse(offline.Calls.Contains("GET /cups"));
+        Assert.IsFalse(app.ProgressFor("t").Has(ManagerStep.League));
         Press(Find("club-activity"));
         yield return Until(() => Find("Browse cups") != null);
         Press(root.Q(className: "home-offers").Q<Button>());
@@ -500,6 +815,7 @@ public class ManagerFlowTests
         Assert.IsTrue(offline.Calls.All(key => key.StartsWith("GET ")));
         app.Open("/leagues");
         yield return Until(() => root.Q(className: "standings") != null);
+        Assert.IsTrue(app.ProgressFor("t").Has(ManagerStep.League));
         Assert.IsTrue(Find("My league").ClassListContains("on"));
         Assert.AreEqual(1, root.Query(className: "own-standing").ToList().Count);
         Press(Find("Cups"));
@@ -1398,10 +1714,14 @@ public class ManagerFlowTests
         offline.Replies["GET /config/drills"] = "{'tokens_when_met_item':'drill'," +
             "'purposes':[{'id':'p','name':'Passing','objective':'30 passes'}]}";
         offline.Fail.Add("GET /prices");
+        offline.Replies["GET /teams/t/players"] = offline.Replies["GET /teams/t/players"].Replace("800000000", "150000000");
         app.ShowPage(7, new TeamPage(app, "t", 3));
         yield return Until(() => offline.Calls.Contains("GET /prices"));
         Press(root.Q<Button>(className: "choice"));
         Assert.IsTrue(Find("Run the drill").enabledSelf);
+        var warning = root.Q<Label>(className: "guide-warning");
+        StringAssert.Contains("10 condition points", warning.text);
+        StringAssert.Contains("1 could drop below 10%", warning.text);
         Assert.IsFalse(root.Q<Label>("drill-reward").text.Any(char.IsDigit));
     }
 
@@ -1696,6 +2016,7 @@ public class ManagerFlowTests
         offline.Fail.Add(table);
         Press(Find("Refresh standings"));
         yield return Until(() => Find("Retry") != null);
+        Assert.IsFalse(app.ProgressFor("t").Has(ManagerStep.League));
         Assert.IsTrue(Find("My league").ClassListContains("on"));
         Assert.IsNull(Find("Refresh standings"));
         Press(Find("Watch our league"));
@@ -2252,6 +2573,8 @@ public class ManagerFlowTests
         Press(Find("confirm-accept"));
         yield return Until(() => calls.Pairs.Count > 0);
         Assert.AreEqual(("2", "1"), calls.Pairs.Single());
+        Assert.IsTrue(Notices.All.Any(n => n.Title.Contains("next stoppage")));
+        Assert.IsFalse(Notices.All.Any(n => n.Title.Contains("from tick")));
     }
 
     [Test]
@@ -2566,23 +2889,24 @@ public class ManagerFlowTests
         offline.Replies["GET /drills/d"] = "{'id':'d','state':'finished','met':true,'successes':34,'attempts':40}";
         Press(Find("Check again"));
         yield return Until(() => Has("Applying rewards"));
+        Assert.IsTrue(app.ProgressFor("t").Has(ManagerStep.Drill));
         Assert.IsTrue(Has("34 of 40"));
-        Assert.IsFalse(Has("club earned Tokens"));
+        Assert.IsFalse(Has("Check the ledger for any club reward"));
         Assert.AreSame(card, root.Q(className: "training-card"));
         Assert.IsTrue(card.Q<Foldout>().value);
         offline.Replies["GET /drills/d"] = offline.Replies["GET /drills/d"].Replace("finished","settled");
         Press(Find("Check rewards"));
-        yield return Until(() => Has("club earned Tokens"));
+        yield return Until(() => Has("Check the ledger for any club reward"));
         Assert.AreSame(card, root.Q(className: "training-card"));
         Assert.AreEqual(DisplayStyle.None, Find("Check rewards").style.display.value);
         Drill();
-        yield return Until(() => Has("club earned Tokens"));
+        yield return Until(() => Has("Check the ledger for any club reward"));
         Assert.AreEqual(1, offline.Calls.Count(c => c == "POST /drills"));
         Assert.AreEqual(3, offline.Calls.Count(c => c == "GET /drills/d"));
         Press(Find("Plan another drill"));
         yield return Until(() => Find("Run the drill") != null);
         Press(Find("‹  Drill progress"));
-        yield return Until(() => Has("club earned Tokens"));
+        yield return Until(() => Has("Check the ledger for any club reward"));
         Assert.AreEqual(3, offline.Calls.Count(c => c == "GET /drills/d"));
     }
 
@@ -2641,7 +2965,7 @@ public class ManagerFlowTests
         app.ShowPage(AppFrame.IndexOf("clubs"), new TeamPage(app, "t", 3));
         yield return Until(() => root.Query<Label>().ToList().Any(l => l.text == "OBJECTIVE MISSED"));
         Assert.IsTrue(root.Query<Label>().ToList().Any(l => l.text == "IN PROGRESS"));
-        Assert.IsFalse(root.Query<Label>().ToList().Any(l => l.text?.Contains("club earned Tokens") == true));
+        Assert.IsFalse(root.Query<Label>().ToList().Any(l => l.text?.Contains("Check the ledger for any club reward") == true));
         Assert.AreEqual(2, offline.Calls.Count(c => c == "POST /drills"));
     }
 

@@ -15,7 +15,9 @@ static class ClubHome
         var pitch = SportsUI.Group("home-welcome", new FootballArt(false), SportsUI.Group("home-shade"),
             Kit.Text("YOUR FIRST CLUB", "home-kicker"),
             Kit.Text("Build your squad", "page-title"),
-            Kit.Text("Choose your name, country and city. Start with 22 players.", "wrap"));
+            Kit.Text(ManagerGuide.Manager.Tip, "wrap"),
+            Kit.Text(ManagerGuide.Club.Tip, "wrap"),
+            Kit.Link("Manager’s handbook", () => HandbookDialog.Open()));
         var start = SportsUI.Group("home-start", Kit.Text("Club and first team", "player-name"), purchase);
         page.Add(SportsUI.Split(pitch, start, 53, 465));
         page.Add(Browse(app));
@@ -135,6 +137,10 @@ static class ClubHome
         head.Insert(2, league);
         head.Insert(3, Kit.Link("All cups", () => app.ShowPage(4, new LeaguesPage(app, cups: true))));
         page.Add(head);
+        var own = FriendlyDialogs.OwnTeams(new[] { club });
+        var guide = new GettingStarted(app, team.Id, Open,
+            () => FriendlyDialogs.PlayBot(api, own.Where(t => t.Id == team.Id).ToList(), reload), OpenLeague);
+        page.Add(guide);
         var actions = SportsUI.Group("home-actions");
         void Open(int tab) => app.ShowPage(AppFrame.IndexOf("clubs"),
             new TeamPage(app, team.Id, tab, fromHome: true, homeClub: club));
@@ -159,7 +165,6 @@ static class ClubHome
         {
             tactics.text = draft.Saving ? "Saving…" : draft.Dirty ? "Unsaved" : "";
             tactics.style.display = tactics.text.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
-            // Training polling pauses away from the tab. Avoid claiming a drill is still running.
             drill.text = training.Starting ? "Starting…" : training.Entries.Count == 0 ? "" :
                 training.Entries.Any(e => e.Drill.State != "settled") ? "Check status" : "See result";
             drill.style.display = drill.text.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
@@ -175,7 +180,6 @@ static class ClubHome
             draft.Changed -= Progress;
             training.Changed -= Progress;
         });
-        var own = FriendlyDialogs.OwnTeams(new[] { club });
         void Play() => FriendlyDialogs.PlayBot(api, own, reload);
         void Invite() => FriendlyDialogs.Invite(api, own, reload);
         var content = SportsUI.Group("home-fixtures", Kit.Wait("Checking fixtures…"));
@@ -270,9 +274,9 @@ static class ClubHome
         void RiskText()
         {
             if (forfeit == null) return;
-            var consequence = nextKind == "friendly" ? "The friendly will be withdrawn." :
-                nextKind == "league" || nextKind == "cup" ? "You forfeit 3–0." : "League or cup loss 3–0, friendly withdrawn.";
-            forfeit.text = $"Forfeit risk · {fitCount} fit · Review squad  ›\nFewer than 11 fit at kickoff. {consequence}";
+            var consequence = nextKind == "friendly" ? "the friendly is withdrawn" :
+                nextKind is "league" or "cup" ? "you forfeit" : "you risk a forfeit or friendly withdrawal";
+            forfeit.text = $"Forfeit risk · {fitCount} fit · Review squad  ›\nWithout 11 fit at kick-off, {consequence}.";
         }
         async void CheckFitness()
         {
@@ -288,6 +292,7 @@ static class ClubHome
                     link.EnableInClassList("critical", critical);
                     link.EnableInClassList("ready", ready);
                     health.Add(link);
+                    health.Add((critical ? ManagerGuide.Forfeit : ManagerGuide.Fitness).Icon());
                     if (critical) forfeit = link;
                 }
                 if (info?.Fit == null)
@@ -438,6 +443,7 @@ static class ClubHome
             lastUpdated = DateTime.Now;
             failure.style.display = DisplayStyle.None;
             ShowScoreState(false);
+            guide.Fixtures(fixtures);
             var live = fixtures.FirstOrDefault(m => m.Status == "live");
             DateTimeOffset Time(MatchOut m) => Fmt.ServerTime(m.KickoffAt, out var time) ? time : DateTimeOffset.MinValue;
             var scheduled = fixtures.Where(m => m.Status == "scheduled").OrderBy(Time).ToList();

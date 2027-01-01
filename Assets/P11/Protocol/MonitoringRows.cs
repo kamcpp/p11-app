@@ -31,15 +31,15 @@ namespace P11.Protocol
             // the totals of an old Match know its calls alone, not every Decision
             var decisions = new List<(string, string)>();
             if (!m.WholeMatch) decisions.Add(("All", Number(m.Decisions)));
-            decisions.Add(("Jev's", Share(m.Used, m.Decisions)));
-            decisions.Add(("The CPU brain's", Share(m.Decisions - m.Used, m.Decisions)));
-            if (!m.WholeMatch) decisions.Add(("Jev not asked", Share(m.NotAsked, m.Decisions)));
+            decisions.Add(("From requests", Share(m.Used, m.Decisions)));
+            decisions.Add(("Other decisions", Share(m.Decisions - m.Used, m.Decisions)));
+            if (!m.WholeMatch) decisions.Add(("No request", Share(m.NotAsked, m.Decisions)));
             var price = new List<(string, string)>
             {
                 ("Input tokens", Number(m.InputTokens)),
                 (m.WholeMatch ? "Cost" : "Cost so far", Cost(m.PriceNanodollars, "0.0000")),
                 ("Per answered call", Each(m.Answered)),
-                ("Per Decision of Jev's", Each(m.Used)),
+                ("Per decision used", Each(m.Used)),
                 ("On answers not used", Cost(m.UnusedNanodollars, "0.0000") +
                     (m.PriceNanodollars == 0 ? "" : $" ({(100.0 * m.UnusedNanodollars / m.PriceNanodollars).ToString("0.#", CultureInfo.InvariantCulture)}%)")),
                 ("Calls of unknown price", Number(m.Calls - m.Answered - m.Waiting)),
@@ -47,7 +47,7 @@ namespace P11.Protocol
             if (!m.WholeMatch) price.Add(("Expected for the Match", Cost(m.ExpectedNanodollars, "0.0000")));
             return new List<(string, List<(string, string)>)>
             {
-                (m.WholeMatch ? "Calls to Jev, the whole Match" : "Calls to Jev", calls),
+                (m.WholeMatch ? "Decision requests, the whole Match" : "Decision requests", calls),
                 // right after the calls: how many, and how much (kam)
                 ("Price", price),
                 ("Decisions", decisions),
@@ -61,8 +61,8 @@ namespace P11.Protocol
                 {
                     ("All", Share(errors, m.Calls)),
                     ("Too many requests", Number(m.TooMany)),
-                    ("Jev overloaded", Number(m.Overloaded)),
-                    ("Jev not reached", Number(m.Unreachable)),
+                    ("Service overloaded", Number(m.Overloaded)),
+                    ("Service unreachable", Number(m.Unreachable)),
                     ("Key refused", Number(m.KeyRefused)),
                     ("Wrong request", Number(m.BadRequest)),
                     ("Unreadable reply", Number(m.Unreadable)),

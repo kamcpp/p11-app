@@ -22,7 +22,8 @@ sealed class TrainingLog
     public event Action Changed;
     bool closed;
 
-    public TrainingLog(P11Rest api) => this.api = api;
+    readonly Action finished;
+    public TrainingLog(P11Rest api, Action finished = null) => (this.api, this.finished) = (api, finished);
 
     public void Close()
     {
@@ -52,7 +53,11 @@ sealed class TrainingLog
     void Result(DrillOut previous, DrillOut drill)
     {
         if (drill.State is not ("finished" or "settled")) return;
-        if (previous?.State is not ("finished" or "settled")) AppAnalytics.For(api)?.Track("Training:Completed");
+        if (previous?.State is not ("finished" or "settled"))
+        {
+            finished?.Invoke();
+            AppAnalytics.For(api)?.Track("Training:Completed");
+        }
         if (previous?.Met == null && drill.Met.HasValue)
             AppAnalytics.For(api)?.Track(drill.Met.Value ? "Training:ObjectiveMet" : "Training:ObjectiveMissed");
     }
@@ -255,7 +260,7 @@ sealed class TrainingPage : VisualElement
                 $"{d.Successes} of {d.Attempts} successful attempts\n" : "";
             string reward = !paid ? "Applying rewards…" : d.Met switch
             {
-                true => "Players earned XP and the club earned Tokens.",
+                true => "Players earned XP. Check the ledger for any club reward.",
                 false => "Players earned XP. No club reward.",
                 _ => "Reward details unavailable."
             };
