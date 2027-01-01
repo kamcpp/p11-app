@@ -217,7 +217,12 @@ public sealed partial class P11App
 
     int matchRequest;
 
-    public void OpenMatch(WatchItem m) => OpenMatch(m, false);
+    public void OpenMatch(WatchItem m)
+    {
+        // Retrying preparation or changing the delay is still the same selection.
+        Analytics?.SelectMatch(m);
+        OpenMatch(m, false);
+    }
 
     async void OpenMatch(WatchItem m, bool delayed)
     {
@@ -253,6 +258,7 @@ public sealed partial class P11App
         {
             if (this == null || request != matchRequest) return;
             Debug.LogWarning($"[p11] Stadium preparation failed: {e.Message}");
+            Analytics?.Track("Match:PreparationFailed");
             overlay.PreparationFailed(() => OpenMatch(m, delayed));
             return;
         }
@@ -262,6 +268,7 @@ public sealed partial class P11App
         stadium.GetComponent<MatchDirector>()?.ReapplyViewerChoices();
         // in the kits the sides wear (P11 ADR-0340)
         feed.OpenInstance(m.MatchId, !m.Live, m.HomeName, m.AwayName, new[] { m.HomeShirt, m.HomeTrim, m.AwayShirt, m.AwayTrim }, delayed);
+        Analytics?.StadiumReady();
         overlay.Open(new MatchInfo
         {
             MatchId = m.MatchId, HomeName = m.HomeName, AwayName = m.AwayName, HomeCountry = m.HomeCountry, AwayCountry = m.AwayCountry,

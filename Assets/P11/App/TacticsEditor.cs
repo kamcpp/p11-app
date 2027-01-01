@@ -196,6 +196,7 @@ public sealed class TacticsEditor : VisualElement
             "Replace tactics", "Keep editing")) return;
         if (panel == null || draft.Saving) return;
         var payload = draft.Payload(layout);
+        bool changedFormation = draft.SavedFormation != (string)payload["formation_id"];
         var restore = Kit.BeginWorking(save, "Saving…");
         draft.BeginSave();
         TeamOut result = null;
@@ -203,6 +204,8 @@ public sealed class TacticsEditor : VisualElement
         finally { restore(); draft.EndSave(result != null ? payload : null); }
         if (result != null)
         {
+            AppAnalytics.For(api)?.Track("Manager:TacticsSaved");
+            if (changedFormation) AppAnalytics.For(api)?.Track("Manager:FormationChanged");
             team.Tactics = payload;
             if (panel != null) saved?.Invoke();
         }

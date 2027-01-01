@@ -210,10 +210,11 @@
 .account-banner { margin-top: 14px; border-left-width: 4px; border-left-color: var(--good); }
 .account-banner .page-title { margin: 8px 0; white-space: normal; }
 .account-status { font-size: 13px; color: var(--good); -unity-font-definition: var(--numeric-font); }
-.account-deletion { margin-top: 26px; border-top-width: 1px; border-color: var(--line); padding: 10px 0 18px; }
+.account-analytics .wrap { margin: 10px 0 16px; }
+.account-analytics, .account-deletion { margin-top: 26px; border-top-width: 1px; border-color: var(--line); padding: 10px 0 18px; }
 .account-deletion .section-row { margin-bottom: 16px; }
-.account-deletion .action { align-self: flex-start; }
-.narrow .account-deletion .action { align-self: stretch; }
+.account-analytics .action, .account-deletion .action { align-self: flex-start; }
+.narrow .account-analytics .action, .narrow .account-deletion .action { align-self: stretch; }
 .club-copy { flex: 1; min-width: 0; }
 .club-banner { margin: -16px -16px 10px; min-height: 106px; }
 .club-banner .page-title { font-size: 31px; white-space: normal; }
@@ -525,7 +526,7 @@ Button.event-entry:hover, Button.event-entry:focus { background-color: #16414F; 
 .account-body { width: 100%; max-width: 890px; align-self: center; }
 .account-banner { min-height: 248px; justify-content: center; padding-right: 37%; margin-bottom: 0; }
 .account-banner .page-title { font-size: 54px; }
-.account-body .account-dates, .account-deletion { background-color: var(--surface); padding: 16px; }
+.account-body .account-dates, .account-analytics, .account-deletion { background-color: var(--surface); padding: 16px; }
 .account-head { flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; }
 .account-head .action { min-height: 48px; margin: 0; }
 .account-head .page-title { margin-right: 8px; }

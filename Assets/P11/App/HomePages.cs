@@ -323,6 +323,7 @@ public sealed class LeaguesPage : VisualElement, IReloads
     readonly Loaded<(ClubOut club, List<CupOut> cups)> loaded;
     readonly P11App app;
     bool showCups;
+    internal string AnalyticsSection => showCups ? "Cups" : "League";
 
     public LeaguesPage(P11App app, bool cups = false)
     {
@@ -378,6 +379,7 @@ public sealed class LeaguesPage : VisualElement, IReloads
             var routes = SportsUI.Group("league-actions");
             routes.Add(Kit.Link("Club fixtures", () =>
             {
+                AppAnalytics.For(api)?.Track("Competition:InspectFixtures");
                 if (clubTeams.Count == 1) app.ShowPage(8, new TeamPage(app, clubTeams.First(), 2, fromHome: true,
                     homeClub: d.club));
                 else app.Open("/matches");
@@ -535,6 +537,7 @@ public sealed class LeaguesPage : VisualElement, IReloads
             Fmt.LocalTime(cup.StartsAt) + " local time") + " · " + Places(cup);
         var dialog = PaymentDialog.Show($"Enter {cup.Name}", new VisualElement[] { Kit.Text(eventInfo, "wrap"), which, status },
             payment: null, onPay: null, api: api, onDone: onDone);
+        dialog.CompletedEvent = "Competition:CupEntered";
 
         // Switching back to a previous team must also invalidate its first request.
         int request = 0;
@@ -643,7 +646,11 @@ internal static class ListingTerms
             return await ConfirmDialog.Ask($"List {p.FirstName} {p.LastName}?", detail, title, "Go back");
         }
         FormDialog.Show(title, fields, "Review listing", async () => await api.CreateListing(request),
-            api, onDone: done, valid: Valid, review: Review);
+            api, onDone: () =>
+            {
+                AppAnalytics.For(api)?.Track("Market:PlayerListed");
+                done?.Invoke();
+            }, valid: Valid, review: Review);
     }
 }
 
@@ -694,6 +701,10 @@ public sealed class MarketPage : VisualElement, IReloads
     readonly Loaded<(List<ListingOut> listings, List<ClubOut> clubs)> loaded;
 
     int section;
+    internal string AnalyticsSection => section switch
+    {
+        1 => "Signings", 2 => "Offers", 3 => "Listings", _ => "Market"
+    };
     readonly P11App app;
     readonly string selectedListing;
     bool showSent, refreshInbox;
@@ -865,6 +876,8 @@ public sealed class MarketPage : VisualElement, IReloads
                     return;
                 }
                 if (list.Count == 0) return;
+                if (AppAnalytics.For(api) is AppAnalytics analytics)
+                    foreach (var offer in list) analytics.OfferStatus(offer.Id, offer.Status);
                 var sorted = list.OrderByDescending(o => o.Status == "open").ThenByDescending(o => o.Price).ToList();
                 int open = sorted.Count(o => o.Status == "open");
                 var fold = new Foldout { value = expandedOffers.TryGetValue(listing.Id, out bool expanded) ? expanded : open > 0 };
@@ -1115,7 +1128,11 @@ public sealed class MarketPage : VisualElement, IReloads
                     () => $"{listing.PlayerName} · {Terms(listing)} to {recipient}. " +
                     $"The offer is {AskingPrice(o.Price)} before the {(loan ? "10%" : "5%")} platform fee.{proceeds}",
                     loan ? "Accept loan" : "Sell player", "Go back",
-                    () => Act.Run(api, () => api.AcceptOffer(offer.Id), "Offer accepted", Reload));
+                    () => Act.Run(api, () => api.AcceptOffer(offer.Id), "Offer accepted", () =>
+                    {
+                        AppAnalytics.For(api)?.Track("Market:OfferAccepted");
+                        Reload();
+                    }));
                 accept.SetEnabled(o.Price > 0);
                 row.Add(accept);
             }
@@ -1146,6 +1163,8 @@ public sealed class MarketPage : VisualElement, IReloads
             var offer = await api.MakeOffer(l.Id, request);
             api.Lifetime.ThrowIfCancellationRequested();
             if (offer == null) throw new InvalidOperationException("The offer could not be verified.");
+            AppAnalytics.For(api)?.Track("Market:OfferSubmitted");
+            if (offer.Status == "rejected") AppAnalytics.For(api)?.Track("Market:OfferRejected");
             sent[(l.Id, request.ClubId)] = new Receipt
             {
                 Player = l.PlayerName, Terms = Terms(l), Buyer = labels[which.index],
@@ -1177,7 +1196,22 @@ public sealed class AccountPage : VisualElement
         loaded = new Loaded<RestMe>(async () => await api.Me() ??
             throw new InvalidOperationException("Couldn’t load your profile."), Build, "Loading the account…",
             "Couldn’t load your profile. You can still sign out.");
-        page.Add(SportsUI.Group("account-body", head, loaded));
+        var body = SportsUI.Group("account-body", head, loaded);
+        if (app.Analytics is { Available: true } analytics)
+        {
+            var toggle = Kit.Button("", null, outline: true);
+            void Refresh() => toggle.text = analytics.Enabled ? "Turn off analytics" : "Allow analytics";
+            toggle.clicked += () =>
+            {
+                analytics.SetEnabled(!analytics.Enabled);
+                Refresh();
+            };
+            Refresh();
+            body.Add(SportsUI.Group("account-analytics", Kit.Heading("Optional analytics"),
+                Kit.Text("Share device information and identifier, sessions, referral channel and campaign, screens, gameplay, performance, Jev usage and cost, Token activity and purchase amounts with GameAnalytics. We exclude your name, instruction text and payment details. You can change this choice for this account on this device at any time.", "wrap"),
+                toggle));
+        }
+        page.Add(body);
         Add(page);
     }
 

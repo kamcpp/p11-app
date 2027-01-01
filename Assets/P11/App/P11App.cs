@@ -47,6 +47,7 @@ public sealed partial class P11App : MonoBehaviour
 
     /// <summary>A development run signed in by its arguments: it changes nothing the User's own P11 remembers.</summary>
     bool testRun;
+    internal AppAnalytics Analytics { get; private set; }
 
     const string ServerKey = "p11.server";
 
@@ -232,11 +233,14 @@ public sealed partial class P11App : MonoBehaviour
         Pages["clubs"] = id => new ClubPage(this, id);
         Pages["teams"] = id => new TeamPage(this, id);
         Pages["players"] = id => new PlayerPage(this, id);
+        Analytics = AppAnalytics.Create();
+        if (Analytics != null) Analytics.StartupSeconds = Time.realtimeSinceStartup;
         Tokens = KeychainTokenStore.ForPlatform();
         // the viewer's settings in the secure store too, a set per account (kam)
         ViewerSettings.Store = KeychainTokenStore.ForPlatform("settings");
         BindStadium(FindAnyObjectByType<MatchDirector>());
         Application.lowMemory += ReleaseHiddenStadium;
+        Application.wantsToQuit += FinishAnalytics;
         var panel = ScriptableObject.CreateInstance<PanelSettings>();
         P11Design.Configure(panel);
         panel.scaleMode = PanelScaleMode.ScaleWithScreenSize;
@@ -274,7 +278,7 @@ public sealed partial class P11App : MonoBehaviour
         root.Add(pages);
         BuildViewerBar();
         // the scoreboard, the replay's controls and the settings over the stadium (step 1.6.6a)
-        overlay = new ViewerOverlay(() => feed != null ? feed.Source : null, CloseMatch);
+        overlay = new ViewerOverlay(() => feed != null ? feed.Source : null, CloseMatch) { Analytics = Analytics };
         overlay.BindTools(viewerBar);
         overlay.style.display = DisplayStyle.None;
         overlay.AddToClassList("inset");
@@ -416,7 +420,7 @@ public sealed partial class P11App : MonoBehaviour
                     bool restored = await restoring.Restore();
                     if (this == null || restoring != Session || other) return;
                     if (!restored) break;
-                    ShowHome();
+                    SignedIn(restored: true);
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
                     // (the kept sign-in's newest replay, for the meter: P11 todo 2.34)
                     if (Arg("-p11Match") == "newest" && (await ClubWatch.List(null, null, false)).Past is { Count: > 0 } past) OpenMatch(past[0]);
@@ -448,6 +452,7 @@ public sealed partial class P11App : MonoBehaviour
 
     internal void UseSession(P11Session session, System.Net.Http.HttpClient client = null)
     {
+        Analytics?.SignOut();
         Session?.EndInteraction();
         if (viewerBar != null && viewerBar.style.display == DisplayStyle.Flex) CloseMatch();
         watcher?.Forget();
@@ -492,7 +497,7 @@ public sealed partial class P11App : MonoBehaviour
                 PlayerPrefs.SetString(ServerKey, Session.Server);
                 PlayerPrefs.Save();
             }
-            ShowHome();
+            SignedIn();
             return null;
         }
         catch (ApiException e) { return e.Message; }
@@ -503,6 +508,12 @@ public sealed partial class P11App : MonoBehaviour
                 "Can’t reach the local server. Check that it’s running." :
                 "Couldn’t sign in. Check your connection and server, then try again.";
         }
+    }
+
+    void SignedIn(bool restored = false)
+    {
+        if (!testRun) Analytics?.SignIn(Session.Server, Session.Me?.Id, Session.Api, restored);
+        ShowHome();
     }
 
     internal async void RequestSignOut()
@@ -521,6 +532,7 @@ public sealed partial class P11App : MonoBehaviour
 
     public async void SignOut()
     {
+        Analytics?.SignOut();
         Session?.EndInteraction();
         CloseMatch();
         watcher?.Forget();
@@ -605,6 +617,25 @@ public sealed partial class P11App : MonoBehaviour
         Notices.Add("Your session has ended: sign in again.", error: true);
     }
 
+    string AnalyticsScreen()
+    {
+        if (viewerBar.style.display == DisplayStyle.Flex) return "Viewer";
+        return frame?.Current switch
+        {
+            TeamPage t => t.Section == "My matches" ? "Fixtures" : t.Section,
+            PlayerPage => "Player",
+            ClubPage => "Club",
+            MarketPage m => m.AnalyticsSection,
+            LeaguesPage l => l.AnalyticsSection,
+            WalletPage => "Wallet",
+            _ => frame?.Selected switch
+            {
+                0 => "Watch", 1 => "Invitations", 2 => "Home", 3 => "Wallet",
+                4 => "League", 5 => "Market", 6 => "Account", 7 => "Squad", 8 => "Fixtures", _ => null
+            }
+        };
+    }
+
     void Update()
     {
         Phone.Tick();
@@ -622,6 +653,8 @@ public sealed partial class P11App : MonoBehaviour
             signedOut = false;
             SignedOutByTheServer();
         }
+        if (Analytics?.Active == true)
+            Analytics.Tick(AnalyticsScreen(), feed != null ? feed.Source : null, Time.unscaledDeltaTime);
         // the lab's labels (drawn over everything) only once the Match's first frame is here: never over "Loading the
         // Match…" (kam's screenshot)
         if (stadiumShown && stadiumScripts.Length > 3 && stadiumScripts[3] != null)
@@ -634,10 +667,20 @@ public sealed partial class P11App : MonoBehaviour
             Debug.Log($"[p11] a frame of {Time.unscaledDeltaTime * 1000:0} ms on {Where()} (frame {Time.frameCount}, {Time.realtimeSinceStartup:0.0} s)");
     }
 
+    // Unity asks before the native SDK shuts down in OnApplicationQuit.
+    bool FinishAnalytics()
+    {
+        Analytics?.SignOut();
+        return true;
+    }
+
     void OnDestroy()
     {
+        Application.wantsToQuit -= FinishAnalytics;
         Application.lowMemory -= ReleaseHiddenStadium;
         if (root == null) return;
+        // On quit the SDK has already shut down its native worker.
+        if (!Application.exitCancellationToken.IsCancellationRequested) Analytics?.SignOut();
         Session?.EndInteraction();
         watcher?.Forget();
         friendlies?.Forget();
@@ -658,11 +701,13 @@ public sealed partial class P11App : MonoBehaviour
 
     void OnApplicationFocus(bool focused)
     {
+        if (focused) Analytics?.RefreshLedger();
         if (focused && root != null) P11Motion.Refresh(root);
     }
 
     void OnApplicationPause(bool paused)
     {
+        Analytics?.Pause(paused);
         // (iOS or Unity may put the sound's kind back while the app is away)
         if (!paused && stadiumShown && stadium != null) Phone.HeardInSilentMode();
     }
@@ -701,6 +746,7 @@ public sealed partial class P11App : MonoBehaviour
 
     void ShowSignIn(string server, string message = null)
     {
+        Analytics?.SignOut();
         Session?.EndInteraction();
         ViewerContext.Session = null;
         ViewerContext.Live = null;
@@ -1052,6 +1098,7 @@ public sealed partial class P11App : MonoBehaviour
 
     public void CloseMatch()
     {
+        Analytics?.CloseMatch();
         lookup++;
         matchRequest++;
         MatchWatcher.Watching = null;

@@ -690,14 +690,21 @@ public sealed class TeamPage : VisualElement, IReloads
         string id = m.Id;
         bool home = m.HomeTeamId == teamId;
         bool mine = home ? m.HomeConfirmed == true : m.AwayConfirmed == true;
-        async void Asked(string question, string detail, Func<Task<object>> call, string done)
+        Action Completed(string name) => () =>
         {
-            if (await ConfirmDialog.Ask(question, detail)) await Act.Run(api, call, done, reload);
+            AppAnalytics.For(api)?.Track(name);
+            reload?.Invoke();
+        };
+        async void Asked(string question, string detail, Func<Task<object>> call, string done, string name)
+        {
+            if (await ConfirmDialog.Ask(question, detail)) await Act.Run(api, call, done, Completed(name));
         }
         bool withJev = P11.Protocol.Friendlies.JevOf(m, teamId);
         async Task SetJev(bool on)
         {
-            if (on != withJev) await api.SetFriendlyJev(id, new JevIn { TeamId = teamId, On = on });
+            if (on == withJev) return;
+            await api.SetFriendlyJev(id, new JevIn { TeamId = teamId, On = on });
+            AppAnalytics.For(api)?.Track(on ? "Jev:Enabled" : "Jev:Disabled");
         }
         if (m.Status == "invited" && !home)
         {
@@ -713,10 +720,10 @@ public sealed class TeamPage : VisualElement, IReloads
                     // the setting first: refused, nothing is accepted
                     await SetJev(jev.value);
                     return await api.AcceptFriendly(id);
-                }, api, reload);
+                }, api, Completed("Friendly:InvitationAccepted"));
             }));
             var decline = Kit.Button("Decline", () => Asked("Decline this friendly?", "The inviter gets its Tokens back.",
-                async () => await api.DeclineFriendly(id), "Invitation declined"), outline: true);
+                async () => await api.DeclineFriendly(id), "Invitation declined", "Friendly:InvitationRejected"), outline: true);
             decline.AddToClassList("destructive");
             row.Add(decline);
         }
@@ -726,13 +733,13 @@ public sealed class TeamPage : VisualElement, IReloads
                 if (!home && m.AwayPaid != true)
                 {
                     var dialog = PaymentDialog.Show($"Confirm the friendly against {m.HomeName}", null, null,
-                        async () => await api.ConfirmFriendly(id), api, reload);
+                        async () => await api.ConfirmFriendly(id), api, Completed("Friendly:Confirmed"));
                     dialog.ReviewContext = () => $"{m.AwayName} vs {m.HomeName}\nKick-off {P11.Protocol.Friendlies.KickoffWords(m.Asap == true, m.KickoffAt)}.\nYour club pays for your side.";
                     FriendlyDialogs.Quote(dialog, api, $"Your side of the friendly against {m.HomeName}", clubId);
                 }
                 else
                     Asked("Confirm this friendly?", $"No further charge. Kick-off {P11.Protocol.Friendlies.KickoffWords(m.Asap == true, m.KickoffAt)}.",
-                        async () => await api.ConfirmFriendly(id), "Friendly confirmed");
+                        async () => await api.ConfirmFriendly(id), "Friendly confirmed", "Friendly:Confirmed");
             }));
         bool open = m.Status == "invited" || m.Status == "accepted" || m.Status == "scheduled";
         if (open && !(m.Status == "invited" && !home))
@@ -757,7 +764,7 @@ public sealed class TeamPage : VisualElement, IReloads
                 }, api, reload);
             }, outline: true));
             row.Add(Kit.Button("Withdraw", () => Asked("Withdraw from this friendly?",
-                "You get nothing back; the other side gets all its Tokens back.", async () => await api.WithdrawFriendly(id), "Withdrawn"), outline: true));
+                "You get nothing back; the other side gets all its Tokens back.", async () => await api.WithdrawFriendly(id), "Withdrawn", "Friendly:Withdrawn"), outline: true));
         }
     }
 }

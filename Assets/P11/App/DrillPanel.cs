@@ -170,9 +170,10 @@ public sealed class DrillPanel : VisualElement
             }
             note.text = $"Unsaved lineup · {message}";
         };
-        void Choose(int index)
+        void Choose(int index, bool selected = true)
         {
             if (index < 0 || index >= drills.Count) return;
+            if (selected) AppAnalytics.For(api)?.Track("Training:DrillSelected");
             var drill = drills[index];
             purpose = (string)drill["id"];
             purposeName = selection.text = names[index];
@@ -194,7 +195,7 @@ public sealed class DrillPanel : VisualElement
             row.Add(SportsUI.Group("choice-dot"));
             purposes.Add(row);
         }
-        if (purpose != null) Choose(drills.FindIndex(d => (string)d["id"] == purpose));
+        if (purpose != null) Choose(drills.FindIndex(d => (string)d["id"] == purpose), false);
         SportsUI.Columns(purposes, 2, 255, gap: 5);
         options.Add(purposes);
         void UpdateSelection()

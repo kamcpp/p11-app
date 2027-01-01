@@ -115,7 +115,9 @@ public static class PlayerTexts
                 Kit.Feedback(error, null);
                 try
                 {
+                    bool remove = string.IsNullOrWhiteSpace(text.value);
                     await api.SetPlayerText(player.Id, new TextIn { Text = text.value });
+                    AppAnalytics.For(api)?.Track(remove ? "Jev:InstructionsRemoved" : "Jev:InstructionsSaved");
                     if (api.Lifetime.IsCancellationRequested || panel == null) return;
                     Notices.Add(string.IsNullOrWhiteSpace(text.value) ? "Instructions removed" : "Instructions saved");
                     Dismiss();

@@ -53,7 +53,11 @@ static class ClubHome
                     app.ClubSetupId = null;
                     if (result.State == "failed")
                         Notices.Add("Club setup failed. " + (result.Reason ?? "Check your Wallet before trying again."), error: true);
-                    else Notices.Add("Your club is ready.");
+                    else
+                    {
+                        AppAnalytics.For(api)?.Track("Onboarding:ClubCreated");
+                        Notices.Add("Your club is ready.");
+                    }
                     reload();
                 }
                 else status.text = "Setup is in progress. You can leave this page and check back on Home.";
@@ -336,7 +340,11 @@ static class ClubHome
                     Alert((thin ? $"{info.Fit} fit · " : "") + "Unsaved lineup · Review and save  ›", () => Open(1));
                 else if (thin || starters == null || starters.Count != xi.Count || !xi.SetEquals(starters.Select(p => p.Id)) ||
                     !starters.All(Known)) Unknown();
-                else Alert("All 11 starters fit · View lineup  ›", () => Open(1), ready: true);
+                else
+                {
+                    AppAnalytics.For(api)?.Once("Onboarding:FirstTeamReady");
+                    Alert("All 11 starters fit · View lineup  ›", () => Open(1), ready: true);
+                }
             }
             catch (Exception) { /* The full squad has its own retry. */ }
         }

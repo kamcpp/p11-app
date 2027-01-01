@@ -40,6 +40,7 @@ sealed class MarketPlayer : AppDialog
         {
             if (offer != null && actions.childCount == 1)
                 actions.Add(Kit.Button("Offer", () => { Dismiss(); offer(); }));
+            if (terms != null) AppAnalytics.For(api)?.Track("Market:PlayerViewed");
             return Scout(api, player);
         }, "Loading player…"));
         box.Add(body);

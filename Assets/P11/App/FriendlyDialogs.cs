@@ -110,6 +110,7 @@ public static class FriendlyDialogs
             return new FriendlyIn { TeamId = team.Id, Opponent = "bot", BotCondition = mean, Jev = jev.value };
         }, async request =>
         {
+            dialog.Jev = request.Jev;
             var r = await api.CreateFriendly(request);
             api.Lifetime.ThrowIfCancellationRequested();
             // its notification opens its viewer for the minute before the kick-off (kam)
@@ -117,6 +118,7 @@ public static class FriendlyDialogs
                 Notices.Add("Friendly against a Bot made: kick-off in a minute", $"/matches/{m.Id}/live?team={request.TeamId}");
             return r;
         }, api, done);
+        dialog.CompletedEvent = "Friendly:BotRequested";
         dialog.ReviewContext = () => $"{team.Label} vs Bot · {condition.value}% condition\nKick-off in a minute · Jev {(jev.value ? "on" : "off")}\nPaid by {team.ClubName}.";
         Quote(dialog, api, "A friendly against a Bot", team.ClubId);
         _ = MeanOf(team);
@@ -165,7 +167,12 @@ public static class FriendlyDialogs
             {
                 TeamId = team.Id, Opponent = "team", OpponentTeamId = other.TeamId, KickoffAt = kickoff, Asap = soon, Jev = jev.value,
             };
-        }, async request => await api.CreateFriendly(request), api, done);
+        }, async request =>
+        {
+            dialog.Jev = request.Jev;
+            return await api.CreateFriendly(request);
+        }, api, done);
+        dialog.CompletedEvent = "Friendly:InvitationSent";
         dialog.ReviewContext = () =>
         {
             string time = asap.value ? "As soon as both confirm" : at.value + " local time";

@@ -207,6 +207,7 @@ public sealed class ClubsPage : VisualElement, IReloads
             app.ClubSetupId = id;
             Reload();
         });
+        dialog.CompletedEvent = "Onboarding:ClubCreated";
         dialog.ReviewContext = () => $"{name.value.Trim()} · {city.value.Trim()} · {country.value}";
         dialog.Requote = async () =>
         {
@@ -383,6 +384,7 @@ public sealed class ClubPage : VisualElement, IReloads
     {
         var dialog = PaymentDialog.Show("Create Team", new VisualElement[] { Kit.Text($"A team of 22 players for {club.Name}.") },
             null, async () => await api.BuyTeam(club.Id), api, Reload);
+        dialog.CompletedEvent = "Onboarding:TeamCreated";
         dialog.ReviewContext = () => $"A team of 22 players for {club.Name}.";
         dialog.Quote(async () =>
         {
@@ -426,6 +428,7 @@ public sealed class ClubPage : VisualElement, IReloads
             {
                 var dialog = PaymentDialog.Show($"Sign {who}", null, null,
                     async () => await api.Sign(club.Id, new SigningIn { OfferId = offerId }), api, reload);
+                dialog.CompletedEvent = "Market:PlayerSigned";
                 dialog.ReviewContext = () => $"Paid by {club.Name}.";
                 dialog.Quote(async () => Payment.Priced(api, $"Signing {who}", Payment.PriceOf(await api.Prices(), "signing"), club.Id));
             }));

@@ -99,6 +99,9 @@ static class WalletActions
                 {
                     var p = await Act.Run(api, () => api.PlanPut(new PlanIn { AmountEur = value }));
                     if (p == null) return;
+                    if (!string.IsNullOrEmpty(p.CheckoutUrl))
+                        AppAnalytics.For(api)?.Track("Wallet:CheckoutStarted:Monthly");
+                    else if (p.Status == "active") AppAnalytics.For(api)?.Track("Wallet:PlanSet");
                     if (p.CheckoutUrl != null) Application.OpenURL(p.CheckoutUrl);
                     Notices.Add(p.Status == "pending" ? "Monthly investment pending" : "Monthly investment set");
                     reload();
@@ -106,6 +109,7 @@ static class WalletActions
                 }
                 var checkout = await Act.Run(api, () => api.Checkout(new CheckoutIn { AmountEur = value }));
                 if (checkout == null) return;
+                AppAnalytics.For(api)?.Checkout(checkout, value);
                 if (checkout.Fake == true)
                     await Act.Run(api, () => api.FakePay(new FakePayIn { PurchaseId = checkout.PurchaseId }),
                         $"{Fmt.Tokens((checkout.Tokens ?? 0) + (checkout.BonusTokens ?? 0))} credited", reload);
@@ -129,7 +133,14 @@ static class WalletActions
             if (!await ConfirmDialog.Ask("Stop monthly investment?", $"Stop the €{plan.AmountEur} monthly plan?",
                 "Stop plan", "Keep plan", destructive: true) || panel.panel == null) return;
             var restore = Kit.BeginWorking(repeat, "Stopping…");
-            try { await Act.Run(api, () => api.PlanDelete(), "Monthly investment stopped", reload); }
+            try
+            {
+                await Act.Run(api, () => api.PlanDelete(), "Monthly investment stopped", () =>
+                {
+                    AppAnalytics.For(api)?.Track("Wallet:SubscriptionCancelled");
+                    reload();
+                });
+            }
             finally { restore(); }
         }
     }

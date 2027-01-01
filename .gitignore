@@ -13,3 +13,7 @@
 # the plane's address, written by make app-macos from p11's plane settings (never kept here)
 /Assets/StreamingAssets/server.txt
 /Assets/StreamingAssets/server.txt.meta
+
+# Local GameAnalytics keys, created by Window > GameAnalytics > Select Settings.
+/Assets/Resources/GameAnalytics/
+/Assets/Resources/GameAnalytics.meta

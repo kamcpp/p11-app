@@ -40,11 +40,21 @@ sealed class TrainingLog
             var drill = await api.StartDrill(request);
             if (closed) return;
             if (string.IsNullOrEmpty(drill?.Id)) throw new InvalidOperationException("Couldn’t confirm the drill.");
+            AppAnalytics.For(api)?.Track("Training:Started");
+            Result(null, drill);
             Entries.Insert(0, new Entry { Name = title, Participants = participants, Objective = objective, Drill = drill });
             Notices.Add($"{title} started");
         }
         catch (Exception e) { if (!closed) Notices.Add(e.Message, error: true); }
         finally { Starting = false; Changed?.Invoke(); }
+    }
+
+    void Result(DrillOut previous, DrillOut drill)
+    {
+        if (drill.State is not ("finished" or "settled")) return;
+        if (previous?.State is not ("finished" or "settled")) AppAnalytics.For(api)?.Track("Training:Completed");
+        if (previous?.Met == null && drill.Met.HasValue)
+            AppAnalytics.For(api)?.Track(drill.Met.Value ? "Training:ObjectiveMet" : "Training:ObjectiveMissed");
     }
 
     internal static string Outcome(DrillOut drill) => drill.Met switch
@@ -65,6 +75,7 @@ sealed class TrainingLog
             if (drill?.Id != entry.Drill.Id) entry.Stale = true;
             else
             {
+                Result(entry.Drill, drill);
                 entry.Drill = drill;
                 entry.Stale = false;
                 if (drill.State == "settled")

@@ -1,6 +1,7 @@
 {
   "name": "P11.App",
   "references": [
+    "GameAnalyticsSDK",
     "P11.Playback",
     "P11.Stadium",
     "P11.Protocol",

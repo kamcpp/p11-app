@@ -19,6 +19,7 @@ public sealed partial class ViewerOverlay : VisualElement
     /// <summary>Each Player's place at the last frame seen, and its tick, for an inspected Player's speed.</summary>
     readonly System.Collections.Generic.Dictionary<string, (float x, float y, uint tick)> lastPlaces =
         new System.Collections.Generic.Dictionary<string, (float, float, uint)>();
+    internal AppAnalytics Analytics { get; set; }
     float inspectedSpeed = -1f;
     /// <summary>The sides' Players' Abilities, and the Ability categories, for the inspector's Ability Diagram (P11
     /// ADR-0343).</summary>
@@ -162,7 +163,12 @@ public sealed partial class ViewerOverlay : VisualElement
         for (int i = 0; i < 3; i++)
         {
             uint v = values[i];
-            speeds[i] = new Button(() => { if (source() is P11Source s) s.Speed = v; }) { text = $"{v}×" };
+            speeds[i] = new Button(() =>
+            {
+                if (source() is not P11Source s || s.Speed == v) return;
+                s.Speed = v;
+                Analytics?.Track("Viewer:ReplaySpeed", v);
+            }) { text = $"{v}×" };
             speeds[i].AddToClassList("replay-speed");
             replayBar.Add(speeds[i]);
         }
@@ -170,6 +176,7 @@ public sealed partial class ViewerOverlay : VisualElement
         {
             if (source() is not P11Source match) return;
             match.Speed = match.Speed switch { 1 => 4u, 4 => 16u, _ => 1u };
+            Analytics?.Track("Viewer:ReplaySpeed", match.Speed);
             cycleSpeed.text = $"{match.Speed}×";
         }) { name = "cycle-speed", text = "1×", tooltip = "Change replay speed" };
         cycleSpeed.AddToClassList("replay-speed");
@@ -692,6 +699,7 @@ public sealed partial class ViewerOverlay : VisualElement
             for (int i = 0; i < 3; i++) speeds[i].EnableInClassList("on", s.Speed == values[i]);
             if (seekAt >= 0 && Time.realtimeSinceStartupAsDouble >= seekWhen)
             {
+                Analytics?.Track("Viewer:Seek");
                 s.Seek(seekAt);
                 seekAt = -1;
             }

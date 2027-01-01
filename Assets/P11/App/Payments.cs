@@ -270,6 +270,10 @@ public sealed class PaymentDialog : AppDialog
     bool submitting;
     Payment funded;
     Action<string> trackPending;
+    readonly P11Rest client;
+    bool reportedShortfall;
+    internal string CompletedEvent { get; set; }
+    internal bool? Jev { get; set; }
     internal long QuotedPrice => payment.Price;
     internal Func<string> ReviewContext { get; set; }
     internal Func<Task<Payment>> Requote { get; set; }
@@ -299,6 +303,7 @@ public sealed class PaymentDialog : AppDialog
     PaymentDialog(string title, IEnumerable<VisualElement> fields, Payment first, Func<Task<object>> onPay, P11Rest api,
         Action onDone, Action prepare = null, Func<string> offerClub = null)
     {
+        client = api;
         this.offerClub = offerClub;
         var box = new VisualElement();
         box.AddToClassList("dialog");
@@ -422,15 +427,23 @@ public sealed class PaymentDialog : AppDialog
                 if (!offer) Notices.Add($"{title}: sent");
                 var r = await action();
                 if (lifetime.IsCancellationRequested) return;
+                void Completed()
+                {
+                    var analytics = AppAnalytics.For(api);
+                    analytics?.Track(CompletedEvent);
+                    if (Jev.HasValue) analytics?.Track(Jev.Value ? "Jev:Enabled" : "Jev:Disabled");
+                    onDone?.Invoke();
+                }
                 if (Sagas.Of(r) is string saga)
                 {
                     if (trackPending != null) trackPending(saga);
-                    else Sagas.Follow(api, title, saga, onDone);
+                    else Sagas.Follow(api, title, saga, Completed);
                 }
                 else
                 {
                     if (!offer) Notices.Add($"{title}: done");
-                    onDone?.Invoke();
+                    if (r == null || r is RestAnswer { Status: 202 }) onDone?.Invoke();
+                    else Completed();
                 }
                 Dismiss();
             }
@@ -538,6 +551,11 @@ public sealed class PaymentDialog : AppDialog
         if (!affordable)
         {
             long missing = payment.HasBalances ? payment.Split.wallet - payment.Wallet.Total.Value : 0;
+            if (missing > 0 && !reportedShortfall && AppAnalytics.For(client) is AppAnalytics analytics)
+            {
+                reportedShortfall = true;
+                analytics.Track("Tokens:Insufficient", missing);
+            }
             warning.text = missing > 0
                 ? $"You need {missing:#,0} more {(missing == 1 ? "Token" : "Tokens")}."
                 : "Balances unavailable. Reopen to retry.";

@@ -406,6 +406,7 @@ public sealed partial class ViewerOverlay
             t.RegisterValueChangedCallback(e =>
             {
                 track.EnableInClassList("enabled-switch", e.newValue);
+                Analytics?.Track("Viewer:" + key + (e.newValue ? ":On" : ":Off"));
                 if (key == "delay") ChangeDelay?.Invoke(e.newValue);
                 else ViewerSettings.Set(account, key, e.newValue);
             });
@@ -434,7 +435,11 @@ public sealed partial class ViewerOverlay
             int at = System.Array.IndexOf(values, now);
             var d = new DropdownField(label, new System.Collections.Generic.List<string>(names), at < 0 ? 0 : at);
             d.AddToClassList("settings-choice");
-            d.RegisterValueChangedCallback(e => ViewerSettings.Set(account, key, values[d.index]));
+            d.RegisterValueChangedCallback(e =>
+            {
+                ViewerSettings.Set(account, key, values[d.index]);
+                Analytics?.Track("Viewer:" + key + ":" + values[d.index]);
+            });
             list.Add(d);
         }
         Choice("Camera", "camera", new[] { "Broadcast", "Pitch-side", "High corner", "Goal line", "A Player's lens" },

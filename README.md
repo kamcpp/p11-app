@@ -214,6 +214,56 @@ changed it last, cleaned to desktop and mobile (ADR-0288, ADR-0296): see
 - Open the folder in Unity 6000.6.9f1. From p11's root, `make app-macos` builds the `.app` into `Builds/`
   after the client check and the EditMode tests (ADR-0297, to come in step 1.6.8).
 
+### Optional GameAnalytics
+
+Unity Package Manager pins the [GameAnalytics Unity SDK](https://github.com/GameAnalytics/GA-SDK-UNITY/tree/8.4.0)
+to 8.4.0. A normal checkout has no keys and sends nothing. Keep the settings asset out
+of v2 builds (ADR-0479). The Editor, batch runs, command-line test sign-ins and Intel
+Macs skip collection. The bundled macOS native library is arm64 only.
+
+For a configured build, open **Window → GameAnalytics → Select Settings** in Unity.
+Add the target platform and its Game Key and Secret Key. Use a separate test game
+for validation. The local `Assets/Resources/GameAnalytics/Settings.asset` is ignored
+by Git. Unity bundles it in the player, so include only the intended game's SDK keys.
+P11 creates the GameAnalytics object at runtime. Leave the scene unchanged.
+
+In the built app, sign in and choose **Account → Optional analytics → Allow analytics**.
+The expanded consent defaults to off, including for people who allowed the older
+match-selection-only option. Each server and account has its own preference on the
+device. Sessions start on opt-in, sign-in or restore and stop on backgrounding,
+sign-out or withdrawal. The SDK uses its device identifier and device information.
+Advertising ID tracking and automatic error submission are disabled. Keep names,
+prompts, URLs, credentials, account IDs, match IDs and payment references out of events.
+
+#### What the events measure
+
+| Group | Interpretation |
+| --- | --- |
+| Account and onboarding | `FirstConsentedSession`, login or restore, first observed manual login, completed club and team creation, first fit saved lineup on Home, first live match played. First milestones are local to the account, server and device. Signup happens outside the client. |
+| Screens | `Screen:Visit`, `Screen:Seconds` and `Feature:FirstVisit` by page or primary tab. Wallet, fixtures, league, cups and market sections are included. |
+| Matches | `Match:Selected`, `Loaded` (seconds to first displayed frame), halftime, full time, abandonment, load failure, exit during load, early exit, buffering, stalls and disconnects split by Live and Replay. Watch seconds exclude pause, buffering, errors and time after full time. Playing requires an owned live match. |
+| Performance and viewer | Unity startup to app Awake, stadium preparation in seconds, average viewer FPS, settings toggles including sound and mini pitch (radar), camera index, look, replay speed and seeking. |
+| Management and Jev | Tactics saved and formation changed. Mentality, substitution and live instruction submissions, accepted, rejected, failed and response time in ms. Persistent instructions saved or removed. Jev settings, calls, answers, decisions used, input tokens, USD cost and mean and p95 latency in ms per observed own side at live full time. |
+| Friendlies and competitions | Bot requests, invitations sent, accepted or declined, confirmations, withdrawals, friendly completions, fixture inspection, cup entry and league or cup matches played. |
+| Training and market | Drill selection, start, completion, objective outcome and credited reward. Player views, signings, listings, offer submissions and acceptances. Rejection requires a returned rejection or an observed open offer changing to rejected. |
+| Token economy | GameAnalytics Resource events use currency `Tokens`, item type `Economy` and a fixed item category. Credits and debits use Source and Sink. Transfers count once on the receiving side as a design event. Insufficient balance records the shortfall once per payment dialog. |
+| Wallet | One-off and monthly checkout starts, plan setting and successful cancellation. EUR Business events and first or repeat purchase require a non-simulated one-off checkout matched to an investment credit by reference and exact cents. Recurring and unmatched credits only affect Token flows. |
+| Acquisition | The first opted-in session reads a recognized `utm_medium` from the launch URL and reports platform and known installer. Unknown channels stay unknown. Optional `Assets/Resources/GameAnalytics/Campaigns.txt` lists approved campaign slugs, one per line, up to 32 ASCII letters, digits, underscores or hyphens. Only exact `utm_campaign` matches are reported. |
+
+While opted in, the client checks the ledger on sign-in, resume, return to focus
+and about once a minute. The first read establishes a baseline. The cursor and
+up to 32 pending checkout hashes and amounts stay local. Withdrawal clears them.
+A missing cursor beyond the latest 250 changes resets the baseline. This is
+client-observed telemetry. Other devices can observe the same account activity.
+Use the payment provider and server ledger for authoritative revenue, renewals
+and activity outside the app.
+
+To verify in a test game's live events, opt in, open Wallet, watch a live match
+and leave a replay early. Check for one selection and load per viewing, watch
+seconds and a replay early exit. Retry or change the delay without an extra
+selection. Confirm a simulated checkout sends no Business event. Turn analytics
+off and check that later screen and match actions send nothing.
+
 ### Playback and verification
 
 The manager opens without building the stadium. The first match prepares the ground in stages.

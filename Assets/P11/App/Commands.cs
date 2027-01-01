@@ -111,7 +111,7 @@ public sealed class CommandsPanel : VisualElement
                 try { await api.SetPlayerText(told.PlayerId, new TextIn { Text = told.Text }); }
                 catch (Exception e) { if (!api.Lifetime.IsCancellationRequested) Notices.Add(e is ApiException x ? x.Message : $"The text was not saved: {e.Message}", error: true); return; }
             }
-            await Send(() => commands.SetPlayerText(matchId, teamId, Id(), told.PlayerId, told.Text, told.Lasts));
+            await Send("Jev:Instruction", () => commands.SetPlayerText(matchId, teamId, Id(), told.PlayerId, told.Text, told.Lasts));
         });
         scroll.Add(texts);
     }
@@ -122,7 +122,7 @@ public sealed class CommandsPanel : VisualElement
     public async void Mentality(string mentality)
     {
         tactics["mentality_id"] = mentality;
-        await Send(() => commands.SetMentality(matchId, teamId, Id(), tactics.ToString(), mentality));
+        await Send("Manager:Mentality", () => commands.SetMentality(matchId, teamId, Id(), tactics.ToString(), mentality));
     }
 
     /// <summary>The User's Players on the pitch now, by the newest frame (its side the one its squad plays on).</summary>
@@ -150,7 +150,7 @@ public sealed class CommandsPanel : VisualElement
             row.Add(Kit.Busy(SportsUI.Words(m), async () =>
             {
                 tactics["mentality_id"] = mentality;
-                await Send(() => commands.SetMentality(matchId, teamId, Id(), tactics.ToString(), mentality));
+                await Send("Manager:Mentality", () => commands.SetMentality(matchId, teamId, Id(), tactics.ToString(), mentality));
             }, outline: true));
         }
         body.Add(row);
@@ -218,7 +218,7 @@ public sealed class CommandsPanel : VisualElement
                 Draw();
                 return;
             }
-            await Send(() => commands.Substitute(matchId, teamId, Id(), a.Id, b.Id));
+            await Send("Manager:Substitution", () => commands.Substitute(matchId, teamId, Id(), a.Id, b.Id));
             off = sub = null;
             Draw();
         });
@@ -231,15 +231,28 @@ public sealed class CommandsPanel : VisualElement
         body.Add(refresh);
     }
 
-    async System.Threading.Tasks.Task Send(Func<System.Threading.Tasks.Task<CommandAnswer>> call)
+    async System.Threading.Tasks.Task Send(string action, Func<System.Threading.Tasks.Task<CommandAnswer>> call)
     {
         try
         {
             if (api.Lifetime.IsCancellationRequested || source()?.Delayed == true) return;
+            var analytics = AppAnalytics.For(api);
+            analytics?.Track(action + ":Submitted");
+            var clock = System.Diagnostics.Stopwatch.StartNew();
             var a = await call();
+            if (analytics != null && analytics == AppAnalytics.For(api))
+            {
+                analytics.Track(action + (a.Accepted ? ":Accepted" : ":Rejected"));
+                analytics.Track(action + ":ResponseMs", (float)clock.Elapsed.TotalMilliseconds);
+            }
             if (api.Lifetime.IsCancellationRequested) return;
             Notices.Add(a.Accepted ? $"Command accepted: from tick {a.AppliesAtTick}" : $"Command rejected: {a.Reason}", error: !a.Accepted);
         }
-        catch (Exception e) { if (!api.Lifetime.IsCancellationRequested) Notices.Add(e is ApiException x ? x.Message : $"The command was not sent: {e.Message}", error: true); }
+        catch (Exception e)
+        {
+            AppAnalytics.For(api)?.Track(action + ":Failed");
+            if (!api.Lifetime.IsCancellationRequested)
+                Notices.Add(e is ApiException x ? x.Message : $"The command was not sent: {e.Message}", error: true);
+        }
     }
 }

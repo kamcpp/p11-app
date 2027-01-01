@@ -103,12 +103,14 @@ public sealed class MatchWatcher : VisualElement
         followed[m.MatchId] = stream;
         bool Active() => followed.TryGetValue(m.MatchId, out var current) && current == stream;
         uint last = 0;
+        bool abandoned = false;
         stream.Frame += f =>
         {
             if (!Active()) return;
             string score = $"{m.HomeName} {f.HomeGoals} – {f.AwayGoals} {m.AwayName}";
             foreach (var e in f.Events)
             {
+                if (e.Kind == EventKind.Abandoned) abandoned = true;
                 if (e.Tick < last) continue; // (the frames held on joining: told only once)
                 string said = e.Kind switch
                 {
@@ -126,7 +128,11 @@ public sealed class MatchWatcher : VisualElement
                 if (said != null && Watching != m.MatchId) Notices.Add(said, link);
             }
             last = Math.Max(last, f.Tick + 1);
-            if (f.Phase == Phase.Finished) Drop(m.MatchId);
+            if (f.Phase == Phase.Finished)
+            {
+                if (!abandoned) app.Analytics?.Played(m, f.HomeMonitoring, f.AwayMonitoring);
+                Drop(m.MatchId);
+            }
         };
         stream.Ended += _ => { if (Active()) Drop(m.MatchId); };
     }
