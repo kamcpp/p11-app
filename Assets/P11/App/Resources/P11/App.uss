@@ -493,12 +493,6 @@ TextField { margin: 0; }
 .match-tabs .watch-signal { top: 8px; left: 50%; translate: 25px 0; }
 .play-sheet .sheet-list .action { margin: 12px 0 0; min-height: 48px; }
 .frame #match-play { margin: 0 6px 0 0; padding: 0 29px 0 13px; font-size: 15px; min-height: 46px; }
-/* a phone's Play: one floating button over the page's corner (P11 todo 2.27), the last row clear of it */
-.frame #float-play { display: none; position: absolute; right: 16px; bottom: 16px; margin: 0; width: 132px; height: 52px; min-height: 52px; font-size: 16px; white-space: nowrap; }
-.frame.with-dock #float-play { display: flex; }
-.frame.with-dock #match-play { display: none; }
-.with-dock .page-scroll > #unity-content-and-vertical-scroll-container > #unity-content-viewport > #unity-content-container,
-.with-dock .watch-parts > #unity-content-and-vertical-scroll-container > #unity-content-viewport > #unity-content-container { padding-bottom: 84px; }
 .match-count { position: absolute; top: 6px; right: 9px; margin: 0; padding: 0 3px; min-width: 16px; height: 16px; border-radius: 8px; background-color: var(--cyan); color: var(--ink); font-size: 11px; -unity-text-align: middle-center; }
 .dock .match-count { top: 3px; right: 12%; }
 .with-dock .topbar { padding: 0 8px; }

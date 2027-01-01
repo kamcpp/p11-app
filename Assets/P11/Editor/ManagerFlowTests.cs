@@ -1506,11 +1506,8 @@ public class ManagerFlowTests
         Press(Find("dock-matches"));
         yield return Until(() => Find("match-play") != null && Find("match-watch") != null);
         var watch = Find("match-watch");
+        var play = Find("match-play");
         Assert.IsNull(root.Q(className: "topbar").Q("match-play"));
-        // with the dock Play floats over the corner; the heading's own one is for wide windows
-        var play = Find("float-play");
-        Assert.AreEqual(DisplayStyle.Flex, play.resolvedStyle.display);
-        Assert.AreEqual(DisplayStyle.None, Find("match-play").resolvedStyle.display);
         Assert.NotNull(watch.Q(className: "watch-signal"));
         Press(play);
         yield return Until(() => Find("match-invite") != null && Find("match-bot") != null);
@@ -1531,7 +1528,7 @@ public class ManagerFlowTests
         yield return Until(() => Find("‹  Back to My matches") != null && Find("Refresh matches") != null);
         Press(Find("‹  Back to My matches"));
         yield return Until(() => root.focusController.focusedElement == watch);
-        Assert.AreSame(play, Find("float-play"));
+        Assert.AreSame(play, Find("match-play"));
         Assert.IsTrue(offline.Calls.All(key => key.StartsWith("GET ")));
     }
 

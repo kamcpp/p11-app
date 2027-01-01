@@ -978,7 +978,7 @@ public sealed partial class P11App : MonoBehaviour
                             choices.Add(Kit.Button($"{club.Name} · {team.Name}",
                                 () => ShowPage(tab, new TeamPage(this, team.Id, pane, homeClub: club)), outline: true));
                     }
-                    if (play != null) play.style.display = choices.childCount > 0 ? StyleKeyword.Null : DisplayStyle.None;
+                    if (play != null) play.style.display = choices.childCount > 0 ? DisplayStyle.Flex : DisplayStyle.None;
                     if (choices.childCount == 0)
                     {
                         choices.Add(Kit.Text("Finish club setup on Home to manage your team.", "empty"));
